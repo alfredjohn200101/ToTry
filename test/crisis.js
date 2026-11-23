@@ -1020,6 +1020,70 @@ const PROBE = `(() => {
     else console.log(`  ✓ ${'breath ending (still heavy)'.padEnd(34)} reaches a real helpline`);
   }
 
+  // ── the LET-GO breath's still-heavy branch ────────────────────────────────────────────────────
+  // The door above drives openBreath with reason:'test' and NO onClose — which is every caller but
+  // one, and is exactly why it never saw this. _letGoSurf owns its ending: close() runs its onClose,
+  // which shows The Release 220ms later. It ran on the still-heavy branch too, so "Let someone in" put
+  // the helpline sheet up and The Release's closeOpenSheets() tore it down a fifth of a second later,
+  // then logged a release telling them they "let it pass". Live from v527 until v675.
+  // So this door drives the REAL _letGoSurf, waits well past the 220ms, and asks two questions: is a
+  // helpline still visible and tappable BY GEOMETRY (the same PROBE every door uses — the bridge carries
+  // the urgent aria-label), and was a release logged — read from RAW localStorage, never an app reader.
+  {
+    const ctx = await browser.newContext({ viewport:{ width:414, height:896 } });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { const s=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+      s('totry_onboarded',true); s('totry_name','Sam'); s('totry_faith_tradition','christianity');
+      // totry_v and totry_h are the keys the APP'S OWN READERS use (loadV/loadH). A door seeded with a
+      // key only the test believes in reports the app broken -- that happened once already,
+      // with totry_vices against a loadV() that reads totry_v.
+      s('totry_v',[{n:'porn',since:Date.now()-86400000*5,kind:'vice'}]);
+      s('totry_h',[{n:'Read',a:'',done:[]}]); });   // totry_h is what loadH() reads
+    await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil:'domcontentloaded' });
+    await page.waitForTimeout(2900);
+    await page.evaluate(() => document.querySelectorAll('.companion-overlay,.companion-backdrop').forEach(e=>e.classList.remove('open')));
+    const r = await page.evaluate(async () => {
+     try {
+      // RAW localStorage, never ls() or releaseCount(): an app reader can be the thing that is wrong.
+      const raw = () => { let v = null;
+        try { v = JSON.parse(localStorage.getItem('totry_releases') || 'null'); } catch (_) { return -1; }
+        return v == null ? 0 : (Array.isArray(v) ? v.length : -1); };
+      if (typeof _letGoSurf !== 'function') return { missing:true };
+      // the protocol is shortened so the run finishes inside the test rather than in real minutes
+      BREATH_PROTOCOLS.settle = { name:'Settle', cycles:1, phases:[{l:'In',s:0.05,scale:1.4},{l:'Out',s:0.05,scale:1}] };
+      const before = raw();
+      _letGoSurf();
+      await new Promise(x=>setTimeout(x,150));
+      const ov = document.querySelector('.breath-overlay');
+      if (!ov) return { shown:false, why:'no breath overlay' };
+      const pick = (sel,n) => [...ov.querySelectorAll(sel)].find(x=>x.textContent.trim()===String(n));
+      pick('.b-pre button', 8)?.click();
+      await new Promise(x=>setTimeout(x,2600));
+      pick('.b-post button', 8)?.click();          // unchanged — it did not work for them
+      await new Promise(x=>setTimeout(x,250));
+      const bb = ov.querySelector('.b-done-bridge');
+      if (!bb) return { shown:false, why:'still heavy, and "Let someone in" was never offered' };
+      bb.click();
+      await new Promise(x=>setTimeout(x,1200));     // the defect fired at 220ms; this is well past it
+      return { shown:true, before, after: raw(), releaseOv: !!document.querySelector('.totry-release-ov') };
+     } catch (e) { return { shown:false, why:'the drive threw — ' + String(e && e.message).slice(0,90) }; }
+    });
+    const p = (r && r.shown) ? await page.evaluate(PROBE) : null;
+    checks++;
+    if (r.missing) findings.push('the let-go breath: _letGoSurf is not a function — this door could not reach the path, which proves nothing');
+    else if (!r.shown) findings.push(`the let-go breath: ${r.why}`);
+    else if (r.before !== 0) findings.push(`the let-go breath: calibration failed — ${r.before} release(s) were already stored before the breath, so the count below proves nothing`);
+    else if (!p.card) findings.push('the let-go breath: still heavy, "Let someone in" — NO helpline on screen 1200ms later (The Release tore the sheet down)');
+    else if (!p.tels) findings.push('the let-go breath: the helpline sheet has no tel: link');
+    else if (!p.usable) findings.push(`the let-go breath: the helpline is NOT usable — ${JSON.stringify(p.detail)}`);
+    else console.log(`  ✓ ${'let-go breath (still heavy)'.padEnd(34)} ${p.detail.number} still on screen 1200ms later`);
+    // A SEPARATE question, kept OUT of the chain above for the reason the DOORS loop gives: the
+    // helpline can be perfect and the door can still do harm — here, by counting the moment as a win.
+    if (r && r.shown && r.before === 0 && (r.after !== 0 || r.releaseOv))
+      findings.push(`the let-go breath: still heavy, yet The Release ${r.releaseOv ? 'is on screen' : 'is not on screen'} and ${r.after} release(s) were logged — it told them they "let it pass"`);
+    await ctx.close();
+  }
+
   // ── a sign-in that never answers ──────────────────────────────────────────────────────────────
   // Not a free-text door either, and the one state this app promises can never hide the helplines was
   // the one nobody had put a floor under. supabase-js has no timeout: on one bar of signal the OTP

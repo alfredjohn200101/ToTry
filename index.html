@@ -23821,7 +23821,10 @@ function openBreath(id, opts){
     // app after the person has walked away is a battery cost for nothing.
     try{ if(typeof haptic==='function') haptic('tickEnd'); }catch(_){} }
   function close(){ cleanup(); ov.remove(); if(opts && typeof opts.onClose==='function'){ const cb=opts.onClose; opts.onClose=null; try{ cb(); }catch(_){} } }
-  q('.b-x').onclick=close;
+  // × MEANS "GET ME OUT", NEVER "I LET IT PASS". The one caller that owns the ending (_letGoSurf)
+  // hands it to The Release, which logs a release on DISPLAY and says "you let it pass instead of
+  // feeding it" — so a tap on × halfway through the first breath used to be counted and told it won.
+  q('.b-x').onclick=function(){ opts.onClose=null; close(); };
   q('.b-change').onclick=()=>{ cleanup(); ov.remove(); openBreathMenu(); };
   function show(sec){ ['.b-pre','.b-run','.b-post','.b-done'].forEach(s=>{ const e=q(s); if(e) e.style.display=(s===sec)?(s==='.b-run'?'flex':'block'):'none'; }); }
   function buildScale(container, cb){ if(!container) return; container.innerHTML=''; for(let n=0;n<=10;n++){ const b=document.createElement('button'); b.textContent=n; b.style.cssText='width:26px;height:34px;border-radius:var(--rs);border:1px solid var(--bd);background:var(--bg3);color:var(--tx2);font-size:var(--t-sm);cursor:pointer'; b.onclick=()=>cb(n); container.appendChild(b); } }
@@ -23839,7 +23842,22 @@ function openBreath(id, opts){
     // through still guided precisely those breaths, while the gap it sat through was not stillness.
     state.startedAt = Date.now();
     try{ state.secs = Math.round((p.cycles||0) * (p.phases||[]).reduce(function(a,ph){ return a + (parseFloat(ph.s)||0); }, 0)); }catch(_){ state.secs = 0; }
-    function doneMsg(){ show('.b-done'); q('.b-done-msg').textContent = p.done || (_breathFaithOn()?'Rest here a moment. That was a work — small, real, yours.':'Notice how your body feels now. That was one real thing done.'); q('.b-done-btn').onclick=close; try{ if(typeof logEvent==='function') logEvent('breath'); }catch(_){} if(typeof haptic==='function') haptic('tap'); }
+    // A FINISHED BREATH CAN END OFF THE PHONE. Offered, never forced: _logRelease counts on DISPLAY, so
+    // only the person's own tap may add to "N times you walked back into your life" — somebody who came
+    // from the eating or Train breath and goes back to log a meal must not be counted as having left.
+    // Not for the stillness breath (no reason), not on the still-heavy branch (afterDone never calls
+    // this there), and not when a caller owns the ending. `did` is app copy plus the 0–10 integers from
+    // buildScale, never anything typed, so theRelease's raw insert of it stays safe. The three gates
+    // live HERE and nowhere else, so doneMsg calls it unconditionally and the reason gate is live.
+    function offerRelease(did){
+      const more=q('.b-done-more'); if(!more || !reason || (opts && opts.onClose)) return;
+      more.style.display='block';
+      more.innerHTML='<button class="btn primary b-done-rel" style="width:100%;margin-bottom:8px">I’ll put the phone down</button>';
+      const rb=more.querySelector('.b-done-rel');
+      if(rb) rb.onclick=function(){ opts.onClose=null; close(); if(typeof theRelease==='function') theRelease({did:did}); };
+      const b=q('.b-done-btn'); if(b){ b.className='btn quiet b-done-btn'; b.textContent='Back to the app'; }
+    }
+    function doneMsg(){ show('.b-done'); q('.b-done-msg').textContent = p.done || (_breathFaithOn()?'Rest here a moment. That was a work — small, real, yours.':'Notice how your body feels now. That was one real thing done.'); q('.b-done-btn').onclick=close; offerRelease('You stopped, and breathed it through.'); try{ if(typeof logEvent==='function') logEvent('breath'); }catch(_){} if(typeof haptic==='function') haptic('tap'); }
     function afterDone(){ show('.b-done'); const d=state.before-state.after; let msg; if(d>=3) msg='From '+state.before+' to '+state.after+'. You just moved it — with nothing but your breath.'; else if(d>0) msg='From '+state.before+' to '+state.after+'. Even a little down is the wave passing. You stayed.'; else msg='Still heavy — and you showed up and did the work anyway. That counts. If it stays high, let a real person in.'; q('.b-done-msg').textContent=msg;
       // This is the escalation branch: the person has just told us, on a 0–10 scale, that a minute of
       // guided breathing did NOT move their distress. Naming the right next step and then offering
@@ -23847,6 +23865,11 @@ function openBreath(id, opts){
       const more=q('.b-done-more');
       if(more){
         if(d<=0){
+          // THE CALLER'S ENDING NEVER RUNS HERE. They just said breathing did not help, and the let-go
+          // caller's ending is The Release — whose closeOpenSheets() tore the helpline sheet down 220ms
+          // after "Let someone in" put it up, then logged a release telling them they "let it pass".
+          // Cleared once, here, so all three buttons on this branch are covered.
+          opts.onClose = null;
           more.style.display='block';
           more.innerHTML='<button class="btn b-done-bridge" style="width:100%;margin-bottom:8px">Let someone in</button>'+
                          '<button class="btn b-done-stay" style="width:100%;background:none;border-color:var(--bd);color:var(--tx2)">Stay with me a minute</button>';
@@ -23854,7 +23877,7 @@ function openBreath(id, opts){
           if(bb) bb.onclick=function(){ close(); if(typeof bridgeToRealHelp==='function') bridgeToRealHelp('heavy'); };
           const bs=more.querySelector('.b-done-stay');
           if(bs) bs.onclick=function(){ close(); if(typeof openCompanionForUrge==='function') openCompanionForUrge(); else if(typeof openFeelingDoor==='function') openFeelingDoor(); };
-        } else { more.style.display='none'; more.innerHTML=''; }
+        } else { more.style.display='none'; more.innerHTML=''; offerRelease('You breathed it from '+state.before+' down to '+state.after+'.'); }
       }
       q('.b-done-btn').onclick=close; try{ if(typeof logEvent==='function') logEvent('breath'); }catch(_){} }
     function askAfter(){ show('.b-post'); buildScale(q('.b-scale2'), (n)=>{ state.after=n; _breathLog({protocol:id, reason:reason, before:state.before, after:n, secs:state.secs, startedAt:state.startedAt}); afterDone(); }); }

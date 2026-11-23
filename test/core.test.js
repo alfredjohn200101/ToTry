@@ -19340,6 +19340,198 @@ H.section('reduced motion calms the app without deleting guided breathing');
     'and "Skip — just breathe" carries a 44px minimum, not the 19px it rendered at');
 }
 
+// ── THE LET-GO BREATH TORE DOWN THE HELPLINES IT HAD JUST PUT UP ──────────────────────────────────
+// openBreath's close() runs the caller's `onClose`, and exactly one caller passes one: _letGoSurf,
+// whose ending is The Release. It ran on EVERY close(), the still-heavy branch included — so somebody
+// who rated 8 then 8 and tapped "Let someone in" got the helpline sheet, and 220ms later The Release's
+// closeOpenSheets() removed it and logged a release reading "let it pass instead of feeding it".
+// Live since v527. test/crisis.js only ever drove that branch with reason:'test' and no onClose, which
+// is why nothing saw it. And × mid-breath ran the same ending: counted, and told it had won.
+// These tests EXECUTE the real openBreath, _letGoSurf, bridgeToRealHelp, theRelease and _logRelease
+// against a small fake DOM and a virtual clock. Nothing of close() is reconstructed.
+H.section('a breath that did not help never runs the caller’s ending, and a finished one only OFFERS the Release');
+{
+  const breathWorld = function () {
+    const attached = [];
+    const classAttrs = (html) => { const out = []; const re = /class="([^"]*)"/g; let m; while ((m = re.exec(html))) out.push(m[1]); return out; };
+    const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    function mkEl(tag) {
+      const el = {
+        tagName: tag, className: '', style: {}, dataset: {}, id: '', textContent: '', children: [], attrs: {},
+        onclick: null, removed: false, _html: '', _kids: {},
+        setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; }, focus() {},
+        appendChild(c) { this.children.push(c); return c; },
+        remove() { this.removed = true; const i = attached.indexOf(this); if (i >= 0) attached.splice(i, 1); },
+        // Single-class selectors only, matched as a whole TOKEN of a class attribute in this element's
+        // own markup — `b-done` must not find `b-done-msg`. A class that is not in the markup is null,
+        // which is what makes "no `.b-done-rel` was rendered" a real observation.
+        querySelector(sel) {
+          const cls = sel.replace(/^\./, '');
+          if (this._kids[cls]) return this._kids[cls];
+          const hit = classAttrs(this._html).find((v) => v.split(/\s+/).indexOf(cls) >= 0);
+          if (!hit) return null;
+          const k = mkEl('x'); k.className = hit;
+          const t = this._html.match(new RegExp('class="' + reEsc(hit) + '"[^>]*>([^<]*)<'));
+          k.textContent = t ? t[1] : '';
+          this._kids[cls] = k; return k;
+        },
+        querySelectorAll() { return []; },
+        classList: { add() {}, remove() {}, contains() { return false; } },
+      };
+      Object.defineProperty(el, 'innerHTML', { get() { return this._html; },
+        set(v) { this._html = String(v); this._kids = {}; this.children = []; } });
+      return el;
+    }
+    const has = (el, c) => (' ' + el.className + ' ').indexOf(' ' + c + ' ') >= 0;
+    const document = {
+      createElement: mkEl,
+      body: { appendChild(el) { attached.push(el); return el; } },
+      querySelectorAll(sel) {
+        if (sel === '.modal-bg.open') return attached.filter((e) => has(e, 'modal-bg') && has(e, 'open'));
+        if (sel === '.breath-overlay') return attached.filter((e) => has(e, 'breath-overlay'));
+        return [];
+      },
+      querySelector() { return null; }, getElementById() { return null; },
+    };
+    // A virtual clock: the 220ms the let-go ending waits is exactly the window the defect lived in.
+    let now = 0, seq = 0; const Q = [];
+    const st = (f, ms) => { const id = ++seq; Q.push({ id, f, at: now + (ms || 0) }); return id; };
+    const ct = (id) => { const i = Q.findIndex((t) => t.id === id); if (i >= 0) Q.splice(i, 1); };
+    const run = (ms) => { const end = now + ms;
+      for (;;) { Q.sort((a, b) => a.at - b.at || a.id - b.id); const t = Q[0]; if (!t || t.at > end) break; Q.shift(); now = t.at; t.f(); }
+      now = end; };
+    const store = {};
+    const opened = { companion: 0 };
+    const L = H.load(['openBreath', '_protoFor', '_breathScale', '_breathKind', '_breathLog', '_breathFaithOn',
+      '_letGoSurf', 'theRelease', '_logRelease', 'releaseCount', 'bridgeToRealHelp'], {
+      document, setTimeout: st, clearTimeout: ct, setInterval: () => 0, clearInterval: () => {},
+      requestAnimationFrame: (f) => f(),
+      ls: (k, v) => { if (v === undefined) return store[k]; store[k] = v; },
+      // Shortened so a whole session runs inside the virtual clock, as test/crisis.js does in a browser.
+      BREATH_PROTOCOLS: { settle: { name: 'Settle', why: 'x', cycles: 1,
+        phases: [{ l: 'In', s: 1, scale: 1.4 }, { l: 'Out', s: 1, scale: 1 }] } },
+      haptic: () => {}, logEvent: () => {}, Speak: { stop() {} }, svgIcon: () => '', _esc: (s) => s, _escFew: (s) => s,
+      _bridgeLines: () => '<a href="tel:131114">Lifeline 13 11 14</a>', faithGuide: () => null, HEALTH_FINDER: 'x',
+      nextSmallThingHTML: () => '', reachOutSuggestion: () => null, isGuest: () => false,
+      openBreathMenu: () => {}, openCompanionForUrge: () => { opened.companion++; }, closeServingModal: () => {},
+      faithLevel: () => 'full',
+    });
+    const ov = () => attached.find((e) => has(e, 'breath-overlay'));
+    const rate = (sel, n) => { const o = ov(); const c = o && o.querySelector(sel);
+      const b = (c && c.children || []).find((x) => String(x.textContent) === String(n)); if (b) b.onclick(); return !!b; };
+    // Rate before, let the protocol run to its end, rate after.
+    const breathe = (before, after) => { const a = rate('.b-scale', before); run(5000); return a && rate('.b-scale2', after); };
+    return { L, run, ov, rate, breathe, store, opened,
+      more: () => { const o = ov(); return o && o.querySelector('.b-done-more'); },
+      bridge: () => attached.find((e) => /Urgent: real people you can contact right now/.test(e.innerHTML)),
+      release: () => attached.find((e) => e.className === 'totry-release-ov'),
+      releases: () => (store.totry_releases || []) };
+  };
+  const tryRun = (label, fn) => { try { return fn(); } catch (e) { H.ok(false, label + ' threw: ' + (e && e.message)); return null; } };
+
+  // CALIBRATION. The fake DOM must be able to SEE the defect: The Release, shown over an open bridge,
+  // removes it and logs a release. Without this, "the bridge is still there" below could be a blind
+  // instrument rather than the fix.
+  tryRun('calibration', () => {
+    const W = breathWorld();
+    W.L.bridgeToRealHelp('heavy');
+    const b = W.bridge();
+    W.L.theRelease({ did: 'x' });
+    H.ok(!!b && b.removed === true && !!W.release() && W.releases().length === 1,
+      'calibration: in this fake DOM The Release DOES tear down an open bridge and log a release — so a bridge that survives below is the fix, not a blind probe');
+  });
+
+  // (a) THE DEFECT. let-go, 8 then 8, "Let someone in", then well past the 220ms.
+  tryRun('(a) let-go still heavy', () => {
+    const W = breathWorld();
+    W.L._letGoSurf();
+    H.ok(W.breathe(8, 8), 'the let-go breath was driven through both scales (8 → 8)');
+    const bb = W.more() && W.more().querySelector('.b-done-bridge');
+    H.ok(!!bb, 'and the still-heavy branch offers "Let someone in"');
+    if (!bb) return;
+    bb.onclick();
+    W.run(1200);
+    const b = W.bridge();
+    H.ok(!!b && !b.removed,
+      'let-go breath, still heavy, "Let someone in": the helpline sheet is STILL on screen 1200ms later — the let-go Release used to tear it down at 220ms');
+    H.ok(!W.release() && W.releases().length === 0,
+      'and no release was shown or logged — they just said breathing did not help, so nothing may tell them they "let it pass"');
+  });
+  tryRun('(a2) still heavy, the other two buttons', () => {
+    const W = breathWorld(); W.L._letGoSurf(); W.breathe(8, 8);
+    W.ov().querySelector('.b-done-btn').onclick(); W.run(1200);
+    H.eq(W.releases().length, 0, 'still heavy then "I’m ready" logs no release either — the clear covers every button on that branch');
+    const W2 = breathWorld(); W2.L._letGoSurf(); W2.breathe(8, 8);
+    const stay = W2.more() && W2.more().querySelector('.b-done-stay');
+    if (stay) { stay.onclick(); W2.run(1200); }
+    H.ok(!!stay && W2.releases().length === 0 && W2.opened.companion === 1,
+      'and "Stay with me a minute" opens the companion with no Release laid over it');
+  });
+
+  // (B) × is "get me out", never "I let it pass".
+  tryRun('(B) close mid-breath', () => {
+    const W = breathWorld(); W.L._letGoSurf(); W.rate('.b-scale', 8); W.run(1300);
+    const o = W.ov();
+    H.ok(!!o, 'the let-go breath is mid-run when × is tapped');
+    if (!o) return;
+    o.querySelector('.b-x').onclick(); W.run(1200);
+    H.ok(o.removed && W.releases().length === 0 && !W.release(),
+      '× mid-breath on the let-go path closes the breath and logs NO release — a tap on × is not "you let it pass"');
+  });
+
+  // (b)–(g) THE OFFER. Only with a reason, only when the breath came down, only when no caller owns the ending.
+  tryRun('(b) still heavy, no caller', () => {
+    const W = breathWorld(); W.L.openBreath('settle', { reason: 'test' }); W.breathe(8, 8);
+    H.ok(!W.more().querySelector('.b-done-rel') && !!W.more().querySelector('.b-done-bridge'),
+      'a breath that did not move it (8 → 8) offers the bridge and NOT the Release');
+  });
+  tryRun('(c) came down, no caller', () => {
+    const W = breathWorld(); W.L.openBreath('settle', { reason: 'test' }); W.breathe(8, 3);
+    // Asked FIRST, before anything reads the overlay: a forced Release removes the overlay with it.
+    H.ok(W.releases().length === 0 && !W.release(),
+      'OFFERING the Release logs nothing and shows nothing — _logRelease counts on display, so only their tap may count');
+    const o = W.ov();
+    H.ok(!!o, 'and the breath is still on screen, waiting for their choice');
+    if (!o) return;
+    const rb = W.more().querySelector('.b-done-rel'), btn = o.querySelector('.b-done-btn');
+    H.ok(!!rb && W.more().style.display === 'block', 'a breath that came down (8 → 3) offers "I’ll put the phone down"');
+    H.ok(/\bprimary\b/.test(rb ? rb.className : '') && /\bquiet\b/.test(btn.className) && btn.textContent === 'Back to the app',
+      'as the primary, with the way back into the app demoted to a quiet "Back to the app"');
+    if (!rb) return;
+    rb.onclick(); W.run(50);
+    const r = W.releases();
+    H.ok(!!W.release() && r.length === 1 && /from 8 down to 3/.test(r[0].via) && o.removed,
+      'tapping it closes the breath and shows The Release, logging exactly one release that names "from 8 down to 3"');
+    const W2 = breathWorld(); W2.L.openBreath('settle', { reason: 'test' }); W2.breathe(8, 3);
+    W2.ov().querySelector('.b-done-btn').onclick(); W2.run(1200);
+    H.ok(W2.releases().length === 0 && !W2.release(), 'and "Back to the app" leaves with no release logged');
+  });
+  tryRun('(d) no reason', () => {
+    const W = breathWorld(); W.L.openBreath('settle'); W.run(5000);
+    const btn = W.ov().querySelector('.b-done-btn');
+    H.ok(!W.more().querySelector('.b-done-rel') && /\bprimary\b/.test(btn.className) && btn.textContent !== 'Back to the app',
+      'the stillness breath (no reason) offers no Release and keeps "I’m ready" as the primary');
+    btn.onclick(); W.run(1200);
+    H.eq(W.releases().length, 0, 'and ending it logs no release');
+  });
+  tryRun('(e) let-go came down', () => {
+    const W = breathWorld(); W.L._letGoSurf(); W.breathe(8, 3);
+    H.ok(!W.more().querySelector('.b-done-rel'), 'when a caller owns the ending (let-go, 8 → 3) there is no second offer');
+    W.ov().querySelector('.b-done-btn').onclick(); W.run(1200);
+    H.eq(W.releases().length, 1, 'and "I’m ready" yields exactly ONE release, the caller’s, not two');
+  });
+  tryRun('(f) skip with a reason', () => {
+    const W = breathWorld(); W.L.openBreath('settle', { reason: 'test' });
+    const o = W.ov(); o.querySelector('.b-skip').onclick(); W.run(5000);
+    H.eq(W.releases().length, 0, 'the skipped breath reaches its end with nothing logged before their tap');
+    const rb = W.more() && W.more().querySelector('.b-done-rel');
+    H.ok(!!rb, '"Skip — just breathe" with a reason still offers the Release at the end');
+    if (rb) { rb.onclick(); W.run(50); }
+    H.ok(W.releases().length === 1 && /breathed it through/.test(W.releases()[0].via),
+      'and its copy names what they did without inventing a number they never gave');
+  });
+}
+
 // ── window.open RETURNS NULL WHEN REFUSED; IT DOES NOT THROW ─────────────────────────────────────
 // Settings -> Help & FAQ called `try{ window.open('support.html','_blank','noopener') }catch(_){
 // location.href = ... }`. A refused open returns null, so the catch never fired and the fallback was
