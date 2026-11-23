@@ -3,6 +3,10 @@
 
 ---
 
+## ⛔ 23 Nov 2026 — DO NOT UPLOAD BUILD 16. Build 17 is coming.
+> The letting-go breath tears down the helpline sheet 220ms after "Let someone in" (since v527). See
+> the top of `ASC-SUBMIT-PACK.md`. Fixed in v675; build 17 carries it.
+
 ## ▶ 19 Nov 2026 — UPLOAD BUILD 16 (v673), NOT BUILD 15.
 > Build 15 had no permission step before personal data goes to a third-party AI (Apple 5.1.2(i)).
 > Build 16 is archived, exported and verified out of the IPA; the details and the provider items to

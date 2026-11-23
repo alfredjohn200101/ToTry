@@ -1,5 +1,14 @@
 # App Store Connect — submission pack
 
+> ## ⛔ 23 Nov 2026 — DO NOT UPLOAD BUILD 16 EITHER. BUILD 17 WILL CARRY THE FIX.
+>
+> A broken crisis path, reproduced deterministically (and live since v527, so build 16 has it): in the
+> letting-go breath, somebody who rates their distress as no better and taps "Let someone in" gets the
+> helpline sheet — and 220ms later the let-go Release tears it down, says they "let it pass instead
+> of feeding it", and logs a release. The fix is in v675 (with a new door in `npm run crisis` that
+> drives it in a browser), and build 17 is cut from it after the App Store reviewer pass. Everything
+> below this banner still describes build 16 until it is re-derived for build 17.
+
 > ## ▶ 19 Nov 2026 — SUBMIT BUILD 16 (v673). BUILD 15 IS RETIRED.
 >
 > Build 15 sent the person's why, identity sentence and journal text to a model on first open with
