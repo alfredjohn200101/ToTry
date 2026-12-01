@@ -327,7 +327,7 @@ function renderHomeInsight(){
       const a = spiritualOnWinDays.reduce((x,y)=>x+y,0)/spiritualOnWinDays.length;
       const b = spiritualOther.reduce((x,y)=>x+y,0)/spiritualOther.length;
       if(a - b >= 1){
-        insights.push('On the days you won a fight, your spiritual check-in tended to be higher. Whatever you\u2019re doing on those days \u2014 prayer, scripture, showing up \u2014 it seems to be holding.');
+        insights.push('On the days you won a fight, your spiritual check-in tended to be higher. Whatever you\u2019re doing on those days \u2014 ' + faithNudgeWords().doing + ' \u2014 it seems to be holding.');
       }
     }
   }
@@ -473,7 +473,7 @@ function renderTodayForYou(){
       return;
     }
     if(eyebrowEl) eyebrowEl.textContent = 'This morning';
-    if(msgEl) msgEl.textContent = (first ? first + ', begin' : 'Begin') + ' the day before the day begins you — a word, your gratitude, your intention, a prayer. A few quiet minutes.';
+    if(msgEl) msgEl.textContent = (first ? first + ', begin' : 'Begin') + ' the day before the day begins you — a word, your gratitude, your intention, ' + faithNudgeWords().act + '. A few quiet minutes.';
     if(actEl){
       actEl.innerHTML =
         '<button class="btn primary" onclick="go(&apos;morning&apos;)" style="margin-bottom:8px">Begin your morning →</button>' +

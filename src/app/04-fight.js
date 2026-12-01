@@ -1177,7 +1177,7 @@ function fightVice(i){
     '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:18px">What\'s happening?</div>'+
     '<button class="btn primary stack" style="margin-bottom:8px;padding:14px;font-size:var(--t-base);text-align:left;line-height:1.4" onclick="startLiveIntervention('+i+')">'+
       '<div style="font-weight:600">'+svgIcon("shield")+' Fighting right now</div>'+
-      '<div style="font-size:var(--t-cap);opacity:0.85;font-weight:400;margin-top:3px">Open the live SOS &mdash; breathing, scripture, win/loss</div>'+
+      '<div style="font-size:var(--t-cap);opacity:0.85;font-weight:400;margin-top:3px">Open the live SOS &mdash; breathing, '+(faithNudgeWords().id==='secular'?'a reflection':(curFaith().scriptureWord||'a reflection'))+', win/loss</div>'+
     '</button>'+
     '<button class="btn stack" style="margin-bottom:8px;padding:14px;font-size:var(--t-base);text-align:left;line-height:1.4" onclick="startQuickLog('+i+')">'+
       '<div style="font-weight:600">'+svgIcon("edit")+' Log a past fight</div>'+

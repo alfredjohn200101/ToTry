@@ -4230,7 +4230,8 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
         <button type="button" class="ios-row tint" onclick="fillIdentity('is not ruled by what tempts them')"><span class="ios-row-body"><span class="ios-row-title">Is not ruled by what tempts them</span></span></button>
         <button type="button" class="ios-row tint" onclick="fillIdentity('shows up even when it\'s hard')"><span class="ios-row-body"><span class="ios-row-title">Shows up even when it’s hard</span></span></button>
         <button type="button" class="ios-row tint" onclick="fillIdentity('lives with discipline and love')"><span class="ios-row-body"><span class="ios-row-title">Lives with discipline and love</span></span></button>
-        <button type="button" class="ios-row tint" onclick="fillIdentity('walks with God and gets things done')"><span class="ios-row-body"><span class="ios-row-title">Walks with God and gets things done</span></span></button>
+        <!-- Neutral on purpose: this step comes BEFORE ob-faith, so the tradition is not known yet and the default person is secular. It said "Walks with God". -->
+        <button type="button" class="ios-row tint" onclick="fillIdentity('lives by what matters and gets things done')"><span class="ios-row-body"><span class="ios-row-title">Lives by what matters and gets things done</span></span></button>
         <button type="button" class="ios-row tint" onclick="fillIdentity('is becoming who they were meant to be')"><span class="ios-row-body"><span class="ios-row-title">Is becoming who they were meant to be</span></span></button>
       </div>
     </div>
@@ -13539,7 +13540,7 @@ function buildCtx(){
   // the Sunday check-in, and buildCtx \u2014 318 lines, the biggest AI surface in the app, the one a
   // person actually talks to \u2014 builds its own context and calls neither. Third miss of the same
   // fix. It costs a metric person nothing: _unitsNote() returns '' unless they read lb or mi.
-  return brotherSys() + sharedWisdomNote() + (typeof _unitsNote==='function' ? _unitsNote() : '') + `You're their whole-life coach here as well as their brother — you have their REAL data right now, so use it.
+  return brotherSys() + sharedWisdomNote() + (typeof _unitsNote==='function' ? _unitsNote() : '') + `You're their whole-life coach here as well as their big sibling — you have their REAL data right now, so use it.
 
 WHO THEY ARE:
 ${userName} | Day ${getDayCount()} of their journey${habitsWeek}${identity?'\nIDENTITY (who they are becoming): "'+identity+'"':''}${season?'\nCURRENT SEASON: '+season:''}${why?'\nTHEIR WHY: "'+why+'"':''}
@@ -16419,6 +16420,26 @@ function faithAssent(){
   }catch(_){}
   return 'Noted';
 }
+// THE WORDS A NUDGE USES FOR THE PRACTICE ITSELF. Eight surfaces the multi-faith pass never reached
+// still spoke one tradition at everybody: the rough-morning card cited Lamentations and asked for
+// "one prayer", Home offered "a prayer" and "prayer, scripture, showing up", the vice plan's only
+// non-physical move was "Pray", and the progress check-in offered "Closer to God" — all to the
+// default person, who is secular. Kept OUTSIDE the registry on purpose: each tradition's slice of
+// it is hashed into the voice fingerprint, and these are screen words, not voice instructions. Faith on 'light'
+// reads as secular here, exactly as _faithLine() treats it. A tradition added to the registry
+// without a row here fails the gate rather than silently borrowing the secular words.
+function faithNudgeWords(){
+  let id = 'secular';
+  try{ if(!(typeof faithLevel === 'function' && faithLevel() === 'light')) id = curFaith().id; }catch(_){ id = 'secular'; }
+  const W = {
+    christianity: { id:'christianity', act:'a prayer', doing:'prayer, scripture, showing up', move:'Pray', area:'Closer to God', fresh:'New mercies this morning (Lamentations 3:23).' },
+    islam:        { id:'islam', act:'a du’a', doing:'prayer, the Qur’an, showing up', move:'Pray', area:'Closer to Allah', fresh:'Today is a new page.' },
+    hinduism:     { id:'hinduism', act:'a prayer', doing:'prayer, the Gita, showing up', move:'Pray', area:'Closer to the Divine', fresh:'Today is a new page.' },
+    buddhism:     { id:'buddhism', act:'a moment of stillness', doing:'sitting, the Dhammapada, showing up', move:'Sit', area:'Deeper in my practice', fresh:'Today is a new page.' },
+    secular:      { id:'secular', act:'a moment of stillness', doing:'stillness, reflection, showing up', move:'', area:'Living by what matters', fresh:'Today is a new page.' }
+  };
+  return W[id] || W.secular;
+}
 // Their own book, not the Bible tab. openReader() already serves the Qur'an, the Gita, the
 // Dhammapada and Meditations; Christianity's reader is the Bible tab itself.
 function openMyBook(){
@@ -16762,7 +16783,9 @@ function applyCoachVoiceCopy(){
         + 'as you go. Ask ' + (them ? them + ' ' : '') + 'anything.';
       return;
     }
-    el.textContent = who + ' read your whole story \u2014 your training, your fight, your money, your faith, '
+    // "your faith" to somebody who has none, or who dialled it down, is a claim about them that is not true.
+    el.textContent = who + ' read your whole story \u2014 your training, your fight, your money, '
+      + (faithNudgeWords().id === 'secular' ? '' : 'your faith, ')
       + 'what weighs on you. Not a search bar. Someone who knows you, and points you toward who you\u2019re '
       + 'becoming. Ask ' + (them ? them + ' ' : '') + 'anything.';
   }catch(_){}
@@ -19174,7 +19197,9 @@ function renderAdaptiveMorning(){
     // Rough day yesterday — encourage
     tagText = 'Yesterday — hard';
     headlineText = 'Yesterday was rough. Today is new.';
-    bodyText = (yEvening.release ? 'You wrote: "' + yEvening.release + '". ' : '') + 'You don\'t have to carry it forward. New mercies this morning (Lamentations 3:23). Start small today — one habit, one win, one prayer.';
+    // The scripture and "one prayer" are the Christian row of faithNudgeWords(), not every reader's.
+    const _nw = faithNudgeWords();
+    bodyText = (yEvening.release ? 'You wrote: "' + yEvening.release + '". ' : '') + 'You don\'t have to carry it forward. ' + _nw.fresh + ' Start small today — one habit, one win, one ' + _nw.act.replace(/^an? /, '') + '.';
   }
   else if(_yKnown && yHabitsTotal > 0 && yHabitsDone === 0){
     // Skipped everything yesterday
@@ -20436,7 +20461,7 @@ function fightVice(i){
     '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:18px">What\'s happening?</div>'+
     '<button class="btn primary stack" style="margin-bottom:8px;padding:14px;font-size:var(--t-base);text-align:left;line-height:1.4" onclick="startLiveIntervention('+i+')">'+
       '<div style="font-weight:600">'+svgIcon("shield")+' Fighting right now</div>'+
-      '<div style="font-size:var(--t-cap);opacity:0.85;font-weight:400;margin-top:3px">Open the live SOS &mdash; breathing, scripture, win/loss</div>'+
+      '<div style="font-size:var(--t-cap);opacity:0.85;font-weight:400;margin-top:3px">Open the live SOS &mdash; breathing, '+(faithNudgeWords().id==='secular'?'a reflection':(curFaith().scriptureWord||'a reflection'))+', win/loss</div>'+
     '</button>'+
     '<button class="btn stack" style="margin-bottom:8px;padding:14px;font-size:var(--t-base);text-align:left;line-height:1.4" onclick="startQuickLog('+i+')">'+
       '<div style="font-weight:600">'+svgIcon("edit")+' Log a past fight</div>'+
@@ -24122,8 +24147,13 @@ function openVicePlan(i){
   if(typeof loadV==='function') loadV();
   const v=(typeof vices!=='undefined'&&vices[i])?vices[i]:null; if(!v) return;
   const plan=v.plan||{};
-  const MOVES=['Walk it off','Breathe','Message someone','Leave the room','Wait it out 20 min','Pray','Cold water'];
+  // The one non-physical move is the person's own practice, and a secular person is offered none
+  // rather than "Pray". A move somebody already SAVED stays on the sheet whatever their tradition is
+  // now, so a plan written before a change can still be seen and switched off.
+  const _mv=faithNudgeWords().move;
+  const MOVES=['Walk it off','Breathe','Message someone','Leave the room','Wait it out 20 min'].concat(_mv?[_mv]:[],['Cold water']);
   const chosen=new Set((plan.move?String(plan.move).split(' · '):[]).filter(Boolean));
+  chosen.forEach(mv=>{ if(MOVES.indexOf(mv)<0) MOVES.push(mv); });
   let mode=v.mode||'quit';
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:92vh;overflow-y:auto">'+
@@ -24388,7 +24418,7 @@ function _raffleCopy(kind){
 // lands in Supabase app_events (event='feedback') so it's queryable; raffle opt-in attaches their
 // sign-in email so winners can be contacted. See ANALYTICS-QUERIES.md for the raffle/feedback queries.
 function openProgressCheckin(){
-  const AREAS=['Clearer head','More disciplined','Better sleep','Stronger / fitter','Less of my vice','More at peace','More energy','Closer to God','More present with people'];
+  const AREAS=['Clearer head','More disciplined','Better sleep','Stronger / fitter','Less of my vice','More at peace','More energy',faithNudgeWords().area,'More present with people'];
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   const picked=new Set();
   // A sheet like every other: the title in the sheet-title role (it named the display face itself at
@@ -31342,16 +31372,27 @@ function renderBibleSavedPanel(){
 let curMood='\u{1F610}';
 const PROMPTS=[
   'What was the hardest moment today and how did you handle it?','What did you choose well today, even if it was small?',
-  'What is one thing you want to do differently tomorrow?','How did your faith show up \u2014 or not \u2014 today?',
+  'What is one thing you want to do differently tomorrow?','{faith}',
   'What vice tried to take hold today and what happened?','What are you most grateful for right now?',
   'What does the person you\'re becoming look like today?','What fear are you still carrying that you need to let go?',
-  'Where did God show up today, even in something small?','What would you tell yourself from a month ago?',
+  '{divine}','What would you tell yourself from a month ago?',
   'What does winning actually look like for you today?','Who are you doing this for, really?',
   'What is the one thing you\'re avoiding that you know you need to face?','How did your body feel today and what does that tell you?',
   'What does discipline feel like right now \u2014 punishment or identity?','What is the difference between who you were and who you\'re becoming?',
   'What do you need to forgive yourself for today?','What would you do tomorrow if you weren\'t afraid?',
   'If someone watched your whole day on replay, what would they see?','What promise did you keep today, even a small one?',
 ];
+// Two of the twenty asked every reader about their faith and about God, two days in every twenty.
+// They are tokens now, so the rotation stays at twenty and each reader is asked in their own words —
+// a secular person, or anyone with faith dialled to light, gets a question that needs no belief.
+function _journalPrompt(day){
+  const p=PROMPTS[day%PROMPTS.length];
+  if(p!=='{faith}'&&p!=='{divine}') return p;
+  let id='secular', divine=null;
+  try{ id=faithNudgeWords().id; divine=(id!=='secular')?(curFaith().divine||null):null; }catch(_){ id='secular'; divine=null; }
+  if(p==='{faith}') return id==='secular'?'What did you stand for today, even quietly?':'How did your '+(divine?'faith':'practice')+' show up \u2014 or not \u2014 today?';
+  return divine?'Where did '+divine+' show up today, even in something small?':'What small good thing showed up today that you almost missed?';
+}
 function openJournal(){
   curMood='\u{1F610}';
   document.querySelectorAll('.mood-btn').forEach(b=>b.classList.remove('on'));
@@ -31359,7 +31400,7 @@ function openJournal(){
   document.getElementById('j-urges').value='';
   document.getElementById('j-wins').value='';
   const day=getDayCount();
-  document.getElementById('journal-prompt').textContent='Day '+day+' \u2014 '+PROMPTS[day%PROMPTS.length];
+  document.getElementById('journal-prompt').textContent='Day '+day+' \u2014 '+_journalPrompt(day);
   document.getElementById('journal-modal').classList.add('open');
 }
 
@@ -42304,7 +42345,7 @@ async function _fuelGenerate(){
   const _habits = _fuelHabitLines();
   const _recipeBlock = _fuelRecipeLines() + _habits + _fuelAdherenceLines() + _fuelRejectLines()
     + _fuelTryLines(!!_habits || !!_fuelRecipeLines());
-  const prompt = _gentleRule + _recipeBlock + "Build a realistic "+(p.mealsPerDay||4)+"-meal day for one person, plus a weekly shopping list, in "+(p.country||'Australia')+". Context: "+brief+". Daily targets: the meals MUST total close to "+cal+" kcal (within ~5%) and reach about "+ctx.pro+"g protein (goal: "+ctx.goalDir+") — adjust portion sizes to hit these numbers. Weekly grocery budget ~"+curSym()+(p.budget||0)+". STRICTLY respect these dietary requirements and NEVER include any forbidden food (e.g. if vegan, no animal products; if 'no beef', no beef anywhere): "+dietStr+(p.restrictions?('; '+p.restrictions):'')+". "+((p.includeSupps!==false)?"May include 1-2 evidence-backed supermarket supplements (creatine, whey, electrolytes), optional and food-first.":"No supplements.")+" Give FULL macros per meal: cal, protein, carbs, fat. The DAY must also cover MICRONUTRIENTS — enough fibre, iron, calcium, healthy fats/omega-3, potassium, and a real range of vegetables and fruit; summarise this in 'microNote' with rough fibre grams. "+(preworkout.length?("Time carbohydrate around training. "+timingStr+" In 'carbNote', say what to eat before training referencing those times."):"In 'carbNote', explain carb timing generally and note that adding their training schedule unlocks exact meal times.")+" If their context shows an eating-related struggle or a hard time of day (late-night snacking, stress/boredom eating, alcohol, a risk window), address it directly in the plan — e.g. build in a genuinely satisfying planned snack for that window so they are not reaching for the vice on an empty stomach — and name it warmly in that meal's 'why' or in carbNote (like a big brother who knows their fight). The person shops at these stores: "+shopsStr+". For EVERY shopping item, set 'shop' to exactly ONE of those store names — choose the store that is cheapest or most likely to stock it, so the list is organised store-by-store for one trip each. Use typical current prices at that store (estimates, to confirm in-store). Keep 'items' and 'why' SHORT. Return ONLY compact JSON, no prose: {\"meals\":[{\"name\":\"\",\"items\":\"\",\"cal\":0,\"pro\":0,\"carbs\":0,\"fat\":0,\"why\":\"\"}],\"microNote\":\"\",\"carbNote\":\"\",\"shopping\":[{\"item\":\"\",\"price\":0,\"shop\":\"\"}],\"total\":0,\"note\":\"\"}. Each \"why\" ties the meal to their goal. \"note\" says the science is general \u2014 do NOT write anything about prices being estimates, the app says that itself, with the button that fixes it.";
+  const prompt = _gentleRule + _recipeBlock + "Build a realistic "+(p.mealsPerDay||4)+"-meal day for one person, plus a weekly shopping list, in "+(p.country||'Australia')+". Context: "+brief+". Daily targets: the meals MUST total close to "+cal+" kcal (within ~5%) and reach about "+ctx.pro+"g protein (goal: "+ctx.goalDir+") — adjust portion sizes to hit these numbers. Weekly grocery budget ~"+curSym()+(p.budget||0)+". STRICTLY respect these dietary requirements and NEVER include any forbidden food (e.g. if vegan, no animal products; if 'no beef', no beef anywhere): "+dietStr+(p.restrictions?('; '+p.restrictions):'')+". "+((p.includeSupps!==false)?"May include 1-2 evidence-backed supermarket supplements (creatine, whey, electrolytes), optional and food-first.":"No supplements.")+" Give FULL macros per meal: cal, protein, carbs, fat. The DAY must also cover MICRONUTRIENTS — enough fibre, iron, calcium, healthy fats/omega-3, potassium, and a real range of vegetables and fruit; summarise this in 'microNote' with rough fibre grams. "+(preworkout.length?("Time carbohydrate around training. "+timingStr+" In 'carbNote', say what to eat before training referencing those times."):"In 'carbNote', explain carb timing generally and note that adding their training schedule unlocks exact meal times.")+" If their context shows an eating-related struggle or a hard time of day (late-night snacking, stress/boredom eating, alcohol, a risk window), address it directly in the plan — e.g. build in a genuinely satisfying planned snack for that window so they are not reaching for the vice on an empty stomach — and name it warmly in that meal's 'why' or in carbNote (like an older sibling who knows their fight). The person shops at these stores: "+shopsStr+". For EVERY shopping item, set 'shop' to exactly ONE of those store names — choose the store that is cheapest or most likely to stock it, so the list is organised store-by-store for one trip each. Use typical current prices at that store (estimates, to confirm in-store). Keep 'items' and 'why' SHORT. Return ONLY compact JSON, no prose: {\"meals\":[{\"name\":\"\",\"items\":\"\",\"cal\":0,\"pro\":0,\"carbs\":0,\"fat\":0,\"why\":\"\"}],\"microNote\":\"\",\"carbNote\":\"\",\"shopping\":[{\"item\":\"\",\"price\":0,\"shop\":\"\"}],\"total\":0,\"note\":\"\"}. Each \"why\" ties the meal to their goal. \"note\" says the science is general \u2014 do NOT write anything about prices being estimates, the app says that itself, with the button that fixes it.";
   const parsePlan = function(t){ try{
     let c=(t||'').replace(/```json|```/g,'').trim();
     c = c.slice(c.indexOf('{'), c.lastIndexOf('}')+1);
@@ -60435,7 +60476,7 @@ function renderHomeInsight(){
       const a = spiritualOnWinDays.reduce((x,y)=>x+y,0)/spiritualOnWinDays.length;
       const b = spiritualOther.reduce((x,y)=>x+y,0)/spiritualOther.length;
       if(a - b >= 1){
-        insights.push('On the days you won a fight, your spiritual check-in tended to be higher. Whatever you\u2019re doing on those days \u2014 prayer, scripture, showing up \u2014 it seems to be holding.');
+        insights.push('On the days you won a fight, your spiritual check-in tended to be higher. Whatever you\u2019re doing on those days \u2014 ' + faithNudgeWords().doing + ' \u2014 it seems to be holding.');
       }
     }
   }
@@ -60581,7 +60622,7 @@ function renderTodayForYou(){
       return;
     }
     if(eyebrowEl) eyebrowEl.textContent = 'This morning';
-    if(msgEl) msgEl.textContent = (first ? first + ', begin' : 'Begin') + ' the day before the day begins you — a word, your gratitude, your intention, a prayer. A few quiet minutes.';
+    if(msgEl) msgEl.textContent = (first ? first + ', begin' : 'Begin') + ' the day before the day begins you — a word, your gratitude, your intention, ' + faithNudgeWords().act + '. A few quiet minutes.';
     if(actEl){
       actEl.innerHTML =
         '<button class="btn primary" onclick="go(&apos;morning&apos;)" style="margin-bottom:8px">Begin your morning →</button>' +

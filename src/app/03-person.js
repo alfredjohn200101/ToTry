@@ -1496,7 +1496,7 @@ function buildCtx(){
   // the Sunday check-in, and buildCtx \u2014 318 lines, the biggest AI surface in the app, the one a
   // person actually talks to \u2014 builds its own context and calls neither. Third miss of the same
   // fix. It costs a metric person nothing: _unitsNote() returns '' unless they read lb or mi.
-  return brotherSys() + sharedWisdomNote() + (typeof _unitsNote==='function' ? _unitsNote() : '') + `You're their whole-life coach here as well as their brother — you have their REAL data right now, so use it.
+  return brotherSys() + sharedWisdomNote() + (typeof _unitsNote==='function' ? _unitsNote() : '') + `You're their whole-life coach here as well as their big sibling — you have their REAL data right now, so use it.
 
 WHO THEY ARE:
 ${userName} | Day ${getDayCount()} of their journey${habitsWeek}${identity?'\nIDENTITY (who they are becoming): "'+identity+'"':''}${season?'\nCURRENT SEASON: '+season:''}${why?'\nTHEIR WHY: "'+why+'"':''}
@@ -4376,6 +4376,26 @@ function faithAssent(){
   }catch(_){}
   return 'Noted';
 }
+// THE WORDS A NUDGE USES FOR THE PRACTICE ITSELF. Eight surfaces the multi-faith pass never reached
+// still spoke one tradition at everybody: the rough-morning card cited Lamentations and asked for
+// "one prayer", Home offered "a prayer" and "prayer, scripture, showing up", the vice plan's only
+// non-physical move was "Pray", and the progress check-in offered "Closer to God" — all to the
+// default person, who is secular. Kept OUTSIDE the registry on purpose: each tradition's slice of
+// it is hashed into the voice fingerprint, and these are screen words, not voice instructions. Faith on 'light'
+// reads as secular here, exactly as _faithLine() treats it. A tradition added to the registry
+// without a row here fails the gate rather than silently borrowing the secular words.
+function faithNudgeWords(){
+  let id = 'secular';
+  try{ if(!(typeof faithLevel === 'function' && faithLevel() === 'light')) id = curFaith().id; }catch(_){ id = 'secular'; }
+  const W = {
+    christianity: { id:'christianity', act:'a prayer', doing:'prayer, scripture, showing up', move:'Pray', area:'Closer to God', fresh:'New mercies this morning (Lamentations 3:23).' },
+    islam:        { id:'islam', act:'a du’a', doing:'prayer, the Qur’an, showing up', move:'Pray', area:'Closer to Allah', fresh:'Today is a new page.' },
+    hinduism:     { id:'hinduism', act:'a prayer', doing:'prayer, the Gita, showing up', move:'Pray', area:'Closer to the Divine', fresh:'Today is a new page.' },
+    buddhism:     { id:'buddhism', act:'a moment of stillness', doing:'sitting, the Dhammapada, showing up', move:'Sit', area:'Deeper in my practice', fresh:'Today is a new page.' },
+    secular:      { id:'secular', act:'a moment of stillness', doing:'stillness, reflection, showing up', move:'', area:'Living by what matters', fresh:'Today is a new page.' }
+  };
+  return W[id] || W.secular;
+}
 // Their own book, not the Bible tab. openReader() already serves the Qur'an, the Gita, the
 // Dhammapada and Meditations; Christianity's reader is the Bible tab itself.
 function openMyBook(){
@@ -4719,7 +4739,9 @@ function applyCoachVoiceCopy(){
         + 'as you go. Ask ' + (them ? them + ' ' : '') + 'anything.';
       return;
     }
-    el.textContent = who + ' read your whole story \u2014 your training, your fight, your money, your faith, '
+    // "your faith" to somebody who has none, or who dialled it down, is a claim about them that is not true.
+    el.textContent = who + ' read your whole story \u2014 your training, your fight, your money, '
+      + (faithNudgeWords().id === 'secular' ? '' : 'your faith, ')
       + 'what weighs on you. Not a search bar. Someone who knows you, and points you toward who you\u2019re '
       + 'becoming. Ask ' + (them ? them + ' ' : '') + 'anything.';
   }catch(_){}
@@ -7131,7 +7153,9 @@ function renderAdaptiveMorning(){
     // Rough day yesterday — encourage
     tagText = 'Yesterday — hard';
     headlineText = 'Yesterday was rough. Today is new.';
-    bodyText = (yEvening.release ? 'You wrote: "' + yEvening.release + '". ' : '') + 'You don\'t have to carry it forward. New mercies this morning (Lamentations 3:23). Start small today — one habit, one win, one prayer.';
+    // The scripture and "one prayer" are the Christian row of faithNudgeWords(), not every reader's.
+    const _nw = faithNudgeWords();
+    bodyText = (yEvening.release ? 'You wrote: "' + yEvening.release + '". ' : '') + 'You don\'t have to carry it forward. ' + _nw.fresh + ' Start small today — one habit, one win, one ' + _nw.act.replace(/^an? /, '') + '.';
   }
   else if(_yKnown && yHabitsTotal > 0 && yHabitsDone === 0){
     // Skipped everything yesterday

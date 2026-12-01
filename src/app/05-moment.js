@@ -1938,8 +1938,13 @@ function openVicePlan(i){
   if(typeof loadV==='function') loadV();
   const v=(typeof vices!=='undefined'&&vices[i])?vices[i]:null; if(!v) return;
   const plan=v.plan||{};
-  const MOVES=['Walk it off','Breathe','Message someone','Leave the room','Wait it out 20 min','Pray','Cold water'];
+  // The one non-physical move is the person's own practice, and a secular person is offered none
+  // rather than "Pray". A move somebody already SAVED stays on the sheet whatever their tradition is
+  // now, so a plan written before a change can still be seen and switched off.
+  const _mv=faithNudgeWords().move;
+  const MOVES=['Walk it off','Breathe','Message someone','Leave the room','Wait it out 20 min'].concat(_mv?[_mv]:[],['Cold water']);
   const chosen=new Set((plan.move?String(plan.move).split(' · '):[]).filter(Boolean));
+  chosen.forEach(mv=>{ if(MOVES.indexOf(mv)<0) MOVES.push(mv); });
   let mode=v.mode||'quit';
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:92vh;overflow-y:auto">'+
@@ -2204,7 +2209,7 @@ function _raffleCopy(kind){
 // lands in Supabase app_events (event='feedback') so it's queryable; raffle opt-in attaches their
 // sign-in email so winners can be contacted. See ANALYTICS-QUERIES.md for the raffle/feedback queries.
 function openProgressCheckin(){
-  const AREAS=['Clearer head','More disciplined','Better sleep','Stronger / fitter','Less of my vice','More at peace','More energy','Closer to God','More present with people'];
+  const AREAS=['Clearer head','More disciplined','Better sleep','Stronger / fitter','Less of my vice','More at peace','More energy',faithNudgeWords().area,'More present with people'];
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   const picked=new Set();
   // A sheet like every other: the title in the sheet-title role (it named the display face itself at

@@ -2,16 +2,27 @@
 let curMood='\u{1F610}';
 const PROMPTS=[
   'What was the hardest moment today and how did you handle it?','What did you choose well today, even if it was small?',
-  'What is one thing you want to do differently tomorrow?','How did your faith show up \u2014 or not \u2014 today?',
+  'What is one thing you want to do differently tomorrow?','{faith}',
   'What vice tried to take hold today and what happened?','What are you most grateful for right now?',
   'What does the person you\'re becoming look like today?','What fear are you still carrying that you need to let go?',
-  'Where did God show up today, even in something small?','What would you tell yourself from a month ago?',
+  '{divine}','What would you tell yourself from a month ago?',
   'What does winning actually look like for you today?','Who are you doing this for, really?',
   'What is the one thing you\'re avoiding that you know you need to face?','How did your body feel today and what does that tell you?',
   'What does discipline feel like right now \u2014 punishment or identity?','What is the difference between who you were and who you\'re becoming?',
   'What do you need to forgive yourself for today?','What would you do tomorrow if you weren\'t afraid?',
   'If someone watched your whole day on replay, what would they see?','What promise did you keep today, even a small one?',
 ];
+// Two of the twenty asked every reader about their faith and about God, two days in every twenty.
+// They are tokens now, so the rotation stays at twenty and each reader is asked in their own words —
+// a secular person, or anyone with faith dialled to light, gets a question that needs no belief.
+function _journalPrompt(day){
+  const p=PROMPTS[day%PROMPTS.length];
+  if(p!=='{faith}'&&p!=='{divine}') return p;
+  let id='secular', divine=null;
+  try{ id=faithNudgeWords().id; divine=(id!=='secular')?(curFaith().divine||null):null; }catch(_){ id='secular'; divine=null; }
+  if(p==='{faith}') return id==='secular'?'What did you stand for today, even quietly?':'How did your '+(divine?'faith':'practice')+' show up \u2014 or not \u2014 today?';
+  return divine?'Where did '+divine+' show up today, even in something small?':'What small good thing showed up today that you almost missed?';
+}
 function openJournal(){
   curMood='\u{1F610}';
   document.querySelectorAll('.mood-btn').forEach(b=>b.classList.remove('on'));
@@ -19,7 +30,7 @@ function openJournal(){
   document.getElementById('j-urges').value='';
   document.getElementById('j-wins').value='';
   const day=getDayCount();
-  document.getElementById('journal-prompt').textContent='Day '+day+' \u2014 '+PROMPTS[day%PROMPTS.length];
+  document.getElementById('journal-prompt').textContent='Day '+day+' \u2014 '+_journalPrompt(day);
   document.getElementById('journal-modal').classList.add('open');
 }
 

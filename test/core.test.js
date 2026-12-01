@@ -2479,6 +2479,169 @@ H.section('copy the faith pass never reached')
   H.ok(/one person learning to govern themselves/.test(code), 'and says it without assuming a sex');
 }
 
+// ══ THE NUDGES THE MULTI-FAITH PASS NEVER REACHED ═══════════════════════════════════════════
+// Measured at v674: eight surfaces still spoke one tradition at everybody, and every one met the
+// default person, who is secular — the rough-morning card cited Lamentations and asked for "one
+// prayer", Home offered "a prayer" and "prayer, scripture, showing up", the SOS subtitle promised
+// "scripture", the vice plan's only non-physical move was "Pray", the progress check-in offered
+// "Closer to God", two of twenty journal prompts asked about faith and about God, and onboarding's
+// identity chip said "Walks with God" on a step that comes BEFORE the faith step. The coach intro
+// told a secular person it had read "your faith", and two prompts called every reader a brother.
+// EXECUTED against the real registry: a stub of curFaith has nothing for the rule to exclude, so it
+// passes whether the secular row is clean or not.
+H.section('the nudges the multi-faith pass never reached speak each tradition');
+{
+  const RELIGIOUS = /\b(God|Allah|Divine|Lord|pray|prayer|scripture|faith|Qur|Gita|Dhammapada|du.a|Lamentations)\b/i;
+  const src = H.code(H.html);
+  const closeOf = (i, open, close) => {
+    let d = 0;
+    for (let k = i; k < src.length; k++) {
+      if (src[k] === open) d++;
+      else if (src[k] === close) { d--; if (d === 0) return k + 1; }
+    }
+    return -1;
+  };
+  const fStart = src.indexOf('const FAITHS = {');
+  H.ok(fStart > 0 && src.indexOf('const FAITHS = {', fStart + 1) < 0, 'the FAITHS registry was found by name, exactly once');
+  let REG = null;
+  try {
+    const o = src.indexOf('{', fStart);
+    REG = new Function('VS_CHRISTIANITY','VS_ISLAM','VS_HINDU','VS_BUDDHIST','VS_SECULAR',
+      'return ' + src.slice(o, closeOf(o, '{', '}')))([], [], [], [], []);
+  } catch (e) { REG = null; }
+  H.ok(!!REG && Object.keys(REG).length >= 5, 'and it executes — else nothing below was checked');
+
+  const pStart = src.indexOf('const PROMPTS=[');
+  H.ok(pStart > 0 && src.indexOf('const PROMPTS=[', pStart + 1) < 0, 'the journal PROMPTS were found by name, exactly once');
+  let PROMPTS = null;
+  try { const o = src.indexOf('[', pStart); PROMPTS = new Function('return ' + src.slice(o, closeOf(o, '[', ']')))(); } catch (e) { PROMPTS = null; }
+  H.ok(Array.isArray(PROMPTS) && PROMPTS.length === 20,
+    'and the rotation is still twenty long (got ' + (Array.isArray(PROMPTS) ? PROMPTS.length : 'NONE') + ')');
+
+  let TRAD = 'secular', LEVEL = 'full';
+  const el = { textContent: '' };
+  let L = null;
+  if (REG && Array.isArray(PROMPTS)) {
+    try {
+      L = H.load(['faithNudgeWords', 'curFaith', 'faithTradition', 'faithLevel', '_journalPrompt', 'applyCoachVoiceCopy'], {
+        ls: (k) => k === 'totry_faith_tradition' ? TRAD : (k === 'totry_faith_level' ? LEVEL : null),
+        FAITHS: REG, PROMPTS,
+        document: { getElementById: (id) => id === 'coach-intro-desc' ? el : null, querySelectorAll: () => [] },
+        userSex: () => null, getLifeState: () => null, daysInstalled: () => 99,
+      });
+    } catch (e) { L = null; }
+  }
+  H.ok(!!L, 'faithNudgeWords, _journalPrompt and applyCoachVoiceCopy were found by name and load');
+  const call = (fn, ...a) => { try { return L[fn](...a); } catch (e) { return null; } };
+  const vals = (w) => (w && typeof w === 'object') ? Object.keys(w).filter(k => k !== 'id').map(k => String(w[k])) : [];
+
+  if (L) {
+    const keys = Object.keys(REG);
+    // (a) ONE ROW PER TRADITION, and none of them borrows another's words.
+    const OWN = { christianity: /\bGod\b|Lamentations/, islam: /\bAllah\b|\bQur/, hinduism: /\bGita\b/, buddhism: /\bDhammapada\b/ };
+    keys.forEach((k) => {
+      TRAD = k; LEVEL = 'full';
+      const w = call('faithNudgeWords');
+      H.ok(!!w && w.id === k,
+        k + ' has its own row in faithNudgeWords — a tradition added later fails here until it does (got ' + JSON.stringify(w && w.id) + ')');
+      H.ok(!!w && ['act', 'doing', 'area', 'fresh'].every(f => typeof w[f] === 'string' && w[f].length > 3) && typeof w.move === 'string',
+        '  ...and carries every word a nudge asks it for');
+      const foreign = Object.entries(OWN).filter(([o, re]) => o !== k && vals(w).some(v => re.test(v))).map(([o]) => o);
+      H.ok(foreign.length === 0, '  ...and none of another tradition’s' + (foreign.length ? ' — carries ' + foreign.join(', ') : ''));
+      LEVEL = 'light';
+      const lw = call('faithNudgeWords');
+      const leak = vals(lw).filter(v => RELIGIOUS.test(v));
+      H.ok(!!lw && lw.id === 'secular' && leak.length === 0,
+        '  ...and faith dialled to light reads as secular for ' + k + (leak.length ? ' — leaks ' + JSON.stringify(leak) : ''));
+    });
+    TRAD = 'secular'; LEVEL = 'full';
+    const sw = call('faithNudgeWords');
+    const sLeak = vals(sw).filter(v => RELIGIOUS.test(v));
+    H.ok(!!sw && sw.id === 'secular' && sLeak.length === 0,
+      'the secular row carries no religious word' + (sLeak.length ? ' — ' + JSON.stringify(sLeak) : ''));
+    H.ok(!!sw && sw.move === '', 'and offers a secular person no practice move at all, rather than "Pray"');
+    TRAD = 'christianity'; LEVEL = 'full';
+    const cw = call('faithNudgeWords') || {};
+    H.ok(cw.move === 'Pray' && cw.area === 'Closer to God' && /Lamentations 3:23/.test(cw.fresh || '') && cw.act === 'a prayer',
+      'a Christian keeps every word the cards had: Pray, Closer to God, Lamentations 3:23, one prayer');
+
+    // (b) THE JOURNAL, every day of the rotation, every tradition, both faith levels.
+    const days = Array.from({ length: 20 }, (_, d) => d);
+    for (const k of keys) for (const lv of ['full', 'light']) {
+      TRAD = k; LEVEL = lv;
+      const out = days.map(d => call('_journalPrompt', d));
+      const bad = out.filter(p => typeof p !== 'string' || /[{}]/.test(p) || p.length < 10);
+      H.ok(bad.length === 0, 'every journal prompt is a real sentence for ' + k + '/' + lv + (bad.length ? ' — got ' + JSON.stringify(bad[0]) : ''));
+      if (k === 'secular' || lv === 'light') {
+        const leak = out.filter(p => typeof p === 'string' && RELIGIOUS.test(p));
+        H.ok(leak.length === 0, '  ...and none of the twenty asks ' + k + '/' + lv + ' about faith or God' + (leak.length ? ' — ' + JSON.stringify(leak[0]) : ''));
+      }
+    }
+    TRAD = 'christianity'; LEVEL = 'full';
+    const godDays = days.filter(d => /\bGod\b/.test(call('_journalPrompt', d) || ''));
+    H.ok(godDays.length >= 1, 'a Christian is still asked where God showed up');
+    H.ok(days.some(d => /your faith show up/.test(call('_journalPrompt', d) || '')), '  ...and how their faith showed up');
+    TRAD = 'islam';
+    H.ok(godDays.length >= 1 && /\bAllah\b/.test(call('_journalPrompt', godDays[0]) || ''),
+      'and a Muslim is asked the same question about Allah, on the same day');
+
+    // (c) THE COACH INTRO. "your faith" to somebody with none is a claim about them that is false.
+    TRAD = 'secular'; LEVEL = 'full'; el.textContent = '';
+    call('applyCoachVoiceCopy');
+    const secIntro = el.textContent;
+    TRAD = 'christianity'; el.textContent = '';
+    call('applyCoachVoiceCopy');
+    const chrIntro = el.textContent;
+    H.ok(/whole story/.test(secIntro) && !/faith/i.test(secIntro),
+      'the coach intro does not tell a secular person it has read their faith (' + JSON.stringify(secIntro.slice(0, 80)) + ')');
+    H.ok(/your faith, /.test(chrIntro), '  ...and still says so to somebody who has one');
+  }
+
+  // (d) THE SURFACES THAT CANNOT BE DRIVEN WITHOUT A DOM, read comment-stripped and found by name.
+  const body = (name) => { try { return H.code(H.extractFn(name)); } catch (e) { return ''; } };
+  const fv = body('fightVice');
+  H.ok(fv.length > 200 && !/breathing, scripture, win\/loss/.test(fv) && /faithNudgeWords\(\)/.test(fv),
+    'the SOS subtitle names the person’s own book, not "scripture" for everyone');
+  const hi = body('renderHomeInsight');
+  H.ok(hi.length > 200 && !/prayer, scripture, showing up/.test(hi) && /faithNudgeWords\(\)\.doing/.test(hi),
+    'the Home insight names the person’s own practice, not "prayer, scripture"');
+  const tf = body('renderTodayForYou');
+  H.ok(tf.length > 200 && !/your intention, a prayer/.test(tf) && /faithNudgeWords\(\)\.act/.test(tf),
+    'the morning nudge on Today offers the person’s own practice, not "a prayer"');
+  const vp = body('openVicePlan');
+  const movesDecl = (vp.match(/const MOVES\s*=\s*\[[^\]]*\]/) || [''])[0];
+  H.ok(vp.length > 200 && movesDecl.length > 20 && !/'Pray'/.test(movesDecl) && /faithNudgeWords\(\)\.move/.test(vp),
+    'the vice plan’s practice move comes from the person’s tradition, not a hardcoded "Pray"');
+  H.ok(/MOVES\.push\(mv\)/.test(vp), '  ...and a move somebody already saved stays on the sheet so it can be switched off');
+  const pc = body('openProgressCheckin');
+  H.ok(pc.length > 200 && !/Closer to God/.test(pc) && /faithNudgeWords\(\)\.area/.test(pc),
+    'the progress check-in offers the person’s own area, not "Closer to God"');
+  const am = body('renderAdaptiveMorning');
+  H.ok(am.length > 200 && !/Lamentations/.test(am) && /_nw\.fresh/.test(am) && /_nw\.act/.test(am),
+    'the rough-morning card cites scripture only from the Christian row');
+
+  // ONBOARDING: ob3 comes before ob-faith, so its suggestions are read with no tradition chosen.
+  const obi = src.indexOf('const OB_STEPS = [');
+  let OB = [];
+  try { const o = src.indexOf('[', obi); OB = new Function('return ' + src.slice(o, closeOf(o, '[', ']')))(); } catch (e) { OB = []; }
+  H.ok(OB.indexOf('ob3') >= 0 && OB.indexOf('ob3') < OB.indexOf('ob-faith'),
+    'calibration: the identity step really does come before the faith step (' + OB.join(',') + ')');
+  const shell = H.html.replace(/<!--[\s\S]*?-->/g, '');
+  const s3 = shell.indexOf('id="ob3"');
+  const ob3 = s3 > 0 ? shell.slice(s3, shell.indexOf('class="ob-actions"', s3)) : '';
+  H.ok((ob3.match(/fillIdentity\(/g) || []).length >= 5 && !RELIGIOUS.test(ob3),
+    'the identity suggestions shown before anyone picks a tradition carry no religious word' +
+    (RELIGIOUS.test(ob3) ? ' — ' + JSON.stringify((ob3.match(RELIGIOUS) || [''])[0]) : ''));
+
+  // TWO PROMPTS CALLED EVERY READER A BROTHER. sexNote already tells the model "never call her
+  // brother", so the coach prompt contradicted itself to every woman, and the fuel plan assumed male
+  // for anybody whose sex is not stated. \b keeps brotherSys( out of it.
+  const bc = body('buildCtx');
+  H.ok(bc.length > 200 && !/\bbrother\b/i.test(bc), 'the coach prompt does not call every reader a brother');
+  const fg = body('_fuelGenerate');
+  H.ok(fg.length > 200 && !/\bbrother\b/i.test(fg), 'nor does the fuel plan’s prompt');
+}
+
 H.section('numbers people are asked to act on have bounds, and settings say what they do')
 {
   const code = H.html
@@ -23032,7 +23195,10 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
     const document = { getElementById: (id) => (id === 'coach-intro-desc' ? el : null), querySelectorAll: () => [] };
     let err = '';
     try {
-      const K = H.load(['applyCoachVoiceCopy'], {
+      // faithNudgeWords decides whether "your faith" is claimed; without it the established copy
+      // throws into the function's own catch and reads as UNSET. Unloaded, curFaith is absent and it
+      // answers secular, which is what this fixture's person is.
+      const K = H.load(['applyCoachVoiceCopy', 'faithNudgeWords'], {
         document, userSex: () => sex || null, daysInstalled: () => inst,
         getLifeState: () => ({ activity: { daysQuiet: null, everActive: !!everActive } }),
       });
