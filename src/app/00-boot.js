@@ -892,6 +892,12 @@ function applyTextScale(){
     probe.remove();
     const ts = _textScaleFor(px, after !== before);
     document.documentElement.style.setProperty('--ts', String(ts));
+    // THE LAYOUT HALF. Bigger words do not fit a layout built at 17pt: the Feeling Door's two columns
+    // ellipsize a feeling one step up, and three full-screen overlays are centred with no scroll, so
+    // grown text is cut off at the top. One flag the stylesheet keys off (see "LARGE TYPE" in the
+    // shell). 1.05 is the first step above default; at 1 — every engine with no preference, and every
+    // suite here — the flag is never set and nothing moves.
+    try{ document.documentElement.toggleAttribute('data-type-large', ts > 1.05); }catch(_){ }
     return ts;
   }catch(_){ return 1; }
 }

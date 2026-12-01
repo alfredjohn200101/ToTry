@@ -532,7 +532,7 @@ function theRelease(opts){
   try{ const _rp=ov.querySelector('.rel-person'); if(_rp) _rp.onclick=function(){ ov.remove(); if(typeof releaseReachOut==='function') releaseReachOut(); }; }catch(_){}
   ov.querySelector('.rel-go').onclick=()=>{
     // No "what's next", no feed — a genuine end. A brief goodbye, then it clears itself and gets out of your way.
-    ov.innerHTML='<div class="rel-bye" style="font-family:var(--font-display);font-weight:700;font-size:var(--t-2xl);color:var(--tx);opacity:0;transition:opacity 0.7s ease">Go well.</div>';
+    ov.innerHTML='<div class="rel-bye" role="status" style="font-family:var(--font-display);font-weight:700;font-size:var(--t-2xl);color:var(--tx);opacity:0;transition:opacity 0.7s ease">Go well.</div>';
     const g=ov.querySelector('.rel-bye'); requestAnimationFrame(()=>{ g.style.opacity='0.9'; });
     setTimeout(()=>{ ov.style.opacity='0'; setTimeout(()=>ov.remove(),700); }, 1600);
     if(typeof haptic==='function') haptic('success');
@@ -1034,10 +1034,13 @@ function _startTwoMin(thing, round){
   const r = round || 1;
   const ov=document.createElement('div');
   ov.className='tm-overlay';
+  // Named for a screen reader by its own eyebrow. Set here rather than left to the dialog observer,
+  // which reads innerText — and the eyebrow is uppercased by CSS, so it would announce in capitals.
+  ov.setAttribute('aria-label', r>1?'Still with you':'Starting together');
   ov.style.cssText='position:fixed;inset:0;z-index:9500;background:radial-gradient(circle at 50% 40%,#141810,#09090c 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px';
   ov.innerHTML='<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:16px">'+(r>1?'Still with you':'Starting together')+'</div>'+
     '<div class="tm-clock stat-num" style="font-size:54px;color:var(--tx);margin-bottom:14px">2:00</div>'+
-    '<div class="tm-say" style="font-family:var(--font-serif);font-size:var(--t-base);font-style:italic;color:var(--tx2);line-height:1.6;max-width:320px;min-height:76px;margin-bottom:20px;transition:opacity 0.4s ease">I’m here. You don’t have to do it well — just do it while I’m sitting with you.</div>'+
+    '<div class="tm-say" aria-live="polite" style="font-family:var(--font-serif);font-size:var(--t-base);font-style:italic;color:var(--tx2);line-height:1.6;max-width:320px;min-height:76px;margin-bottom:20px;transition:opacity 0.4s ease">I’m here. You don’t have to do it well — just do it while I’m sitting with you.</div>'+
     '<button class="btn tm-done" style="max-width:220px">I’m going / done</button>';
   document.body.appendChild(ov);
 
@@ -1094,6 +1097,9 @@ function _twoMinCheckIn(ov, thing, round){
     '<button class="btn primary tm-fin">I’m going / done</button>';
   const old = ov.querySelector('.tm-done'); if(old) old.remove();
   ov.appendChild(btns);
+  // Removing the button that held focus drops it to <body>, outside the dialog. Put it back on the
+  // overlay; the polite .tm-say then reads the question. Never the clock, which would speak every second.
+  try{ if(!ov.contains(document.activeElement)) ov.focus({ preventScroll:true }); }catch(_){ }
   const again = ov.querySelector('.tm-again');
   if(again) again.onclick=function(){
     if(ov._cleanup) ov._cleanup();

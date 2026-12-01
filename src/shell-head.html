@@ -872,7 +872,7 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
 @keyframes breatheAnim{0%{transform:scale(1);opacity:0.5}50%{transform:scale(1.5);opacity:1}100%{transform:scale(1);opacity:0.5}}
 .sos-breathe-circle.on{animation:breatheAnim 4s ease-in-out infinite}
 .sos-q-box{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r);padding:26px 20px;text-align:center;margin-bottom:16px}
-.sos-q-text{font-family:var(--font-text);font-size:23px;color:var(--tx);line-height:1.5;font-style:italic}
+.sos-q-text{font-family:var(--font-text);font-size:calc(23px * var(--ts));color:var(--tx);line-height:1.5;font-style:italic}
 .sos-q-bar-wrap{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:8px}
 .sos-q-bar{height:4px;background:var(--go);border-radius:2px;width:100%;transition:width 30s linear}
 .sos-q-lbl{font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-align:center;letter-spacing:0.01em;text-transform:uppercase;margin-bottom:16px}
@@ -904,7 +904,7 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
 /* The verses a feeling finds. This was a gold-bordered box with a 100px quotation mark painted into its
    corner at 6% opacity — decoration standing in for hierarchy. A card, and the passage role inside it. */
 .bible-card{background:var(--bg2);border:0;border-radius:var(--r);padding:16px;margin-bottom:28px;display:none}
-.bible-verse{font-family:var(--font-serif);font-size:17px;line-height:1.5;color:var(--tx);margin-bottom:0}
+.bible-verse{font-family:var(--font-serif);font-size:var(--t-base);line-height:1.5;color:var(--tx);margin-bottom:0}
 .bible-ref{font-size:13px;letter-spacing:-.006em;color:var(--tx2);margin:6px 0 12px}
 .bible-reflect{font-size:15px;color:var(--tx2);line-height:1.45;margin-bottom:12px}
 .bible-actions{display:flex;gap:8px}
@@ -2098,7 +2098,7 @@ button.ios-row:active,a.ios-row:active,.ios-row[onclick]:active{background:var(-
 .comp-greeting{font-size:36px;font-weight:500;line-height:1.08;letter-spacing:0}
 .comp-meet-title{font-size:27px;font-weight:500;letter-spacing:0}
 .sos-vice-name{font-size:38px !important;font-weight:500 !important;letter-spacing:0 !important}
-.sos-phase-q{font-size:26px;font-weight:500;line-height:1.28;letter-spacing:0}
+.sos-phase-q{font-size:calc(26px * var(--ts));font-weight:500;line-height:1.28;letter-spacing:0}
 .modal h3{font-size:26px !important;font-weight:500 !important;letter-spacing:0 !important;line-height:1.15 !important}
 .ob-logo,.logo-main{font-weight:400 !important}
 
@@ -2980,11 +2980,11 @@ a.ios-row{text-decoration:none}
 .rd-v+.rd-v::before{content:'';position:absolute;top:0;left:0;right:0;height:.5px;background:var(--bd)}
 .rd-v-saved+.rd-v::before,.rd-v-saved::before{left:10px;right:10px}
 .rd-v:first-child{padding-top:4px}
-.rd-n{font-family:var(--font-rounded);font-size:13px;font-weight:600;color:var(--tx2);margin-bottom:4px;font-variant-numeric:tabular-nums}
-.rd-src{font-size:15px;line-height:1.5;letter-spacing:-0.004em;color:var(--tx2);margin-bottom:6px}
-.rd-src.ar{font-size:22px;line-height:1.9;color:var(--tx);text-align:right}
-.rd-src.pli{font-family:var(--font-serif);font-size:15px}
-.rd-src.dev{font-size:17px;line-height:1.7;color:var(--tx)}
+.rd-n{font-family:var(--font-rounded);font-size:var(--t-cap);font-weight:600;color:var(--tx2);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.rd-src{font-size:var(--t-sm);line-height:1.5;letter-spacing:-0.004em;color:var(--tx2);margin-bottom:6px}
+.rd-src.ar{font-size:var(--t-xl);line-height:1.9;color:var(--tx);text-align:right}
+.rd-src.pli{font-family:var(--font-serif);font-size:var(--t-sm)}
+.rd-src.dev{font-size:var(--t-base);line-height:1.7;color:var(--tx)}
 .card>.eyebrow+.rd-v,.card>.rd-chapter+.rd-v{padding-top:4px}
 .card>.rd-v:last-child{padding-bottom:0}
 .rd-chapter{margin:0 0 10px}
@@ -3196,8 +3196,8 @@ button.vr:active{opacity:.5}
 /* The question is the app speaking, so it keeps the ToTry face — left-aligned like every other title.
    Centred, it broke "What are you feeling, / Alfred?" around a lone name, over a centred sub that
    left "there." on a line of its own. */
-.feel-greeting{text-align:left;font-size:34px;line-height:1.1;margin:0}
-.feel-sub{text-align:left;font-size:17px;line-height:1.35;letter-spacing:-0.006em;color:var(--tx2);margin:6px 0 18px}
+.feel-greeting{text-align:left;font-size:var(--t-2xl);line-height:1.1;margin:0}
+.feel-sub{text-align:left;font-size:var(--t-base);line-height:1.35;letter-spacing:-0.006em;color:var(--tx2);margin:6px 0 18px}
 /* Two-line titles and captions break into even halves instead of leaving one word on a line of its own
    ("…take it from / there.", "frozen, staring at / it"). A widow is the smallest of the small-text tells. */
 .feel-greeting,.comp-greeting{text-wrap:balance}
@@ -3218,11 +3218,34 @@ button.vr:active{opacity:.5}
   padding:10px 12px 11px;border:0;border-radius:12px;background:var(--cell,var(--bg2));text-align:left;font-family:var(--font-text);min-height:44px}
 .feel-chip:active{transform:scale(.97);background:var(--bg4)}
 .feel-chip-emoji{font-size:19px;line-height:22px;text-align:center}
-.feel-chip-label{font-size:17px;font-weight:600;line-height:22px;letter-spacing:-0.006em;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feel-chip-label{font-size:var(--t-base);font-weight:600;line-height:calc(22px * var(--ts));letter-spacing:-0.006em;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* balance, not pretty: pretty only protects the LAST line, which is why "putting something / off" —
    a phrasal verb split across two lines — survived it. balance evens the two halves instead. */
-.feel-chip-sub{grid-column:2;font-size:15px;line-height:1.3;letter-spacing:-0.004em;color:var(--tx2);text-wrap:balance}
+.feel-chip-sub{grid-column:2;font-size:var(--t-sm);line-height:1.3;letter-spacing:-0.004em;color:var(--tx2);text-wrap:balance}
 .btn.feel-skip{margin-top:8px;align-self:stretch;padding:0}
+
+/* ── LARGE TYPE: WHAT GROWING TEXT DOES TO A LAYOUT BUILT AT 17PT ──────────────────────────────────
+   The crisis card, the conversation, scripture and the Feeling Door now read --ts, so somebody who has
+   turned iOS Text Size up gets bigger words on exactly the screens they meet when they feel something.
+   Three layouts were built to the default and would break under that — computed from their widths,
+   NOT yet driven at a large size in a browser or on a device:
+   · the Feeling Door's two columns leave a label 114.5–147px wide, and "Actually good" already sits
+     at ~123px at 17pt, so ONE STEP UP ellipsized the feeling a person is trying to name. One column,
+     wrapping, from the first step up. That gives up "all ten on one screen", but only for somebody
+     who chose larger text, and they expect to scroll; a clipped feeling is the worse failure.
+   · Release and the two-minute timer are full-screen, `justify-content:center` and have no scroll, so
+     text that outgrows the screen is cut off at the TOP, where nothing can reach it.
+   · the rosary's prayer area scrolls but is centred, which hides the top of a long prayer the same way.
+   data-type-large is set by applyTextScale() only when --ts is above 1.05, so Chromium and every gate
+   suite (which run at 1) never see any of this. */
+:root[data-type-large] .feel-grid{grid-template-columns:1fr}
+:root[data-type-large] .feel-chip-label{white-space:normal}
+:root[data-type-large] .totry-release-ov,:root[data-type-large] .tm-overlay{justify-content:flex-start !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch;
+  padding-top:calc(env(safe-area-inset-top,0px) + 30px) !important;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px) !important}
+:root[data-type-large] .rosary-body{justify-content:flex-start !important}
+/* The four full-screen overlays take focus as dialogs (26-share.js) so a screen reader lands inside
+   them. They are not controls, so they draw no ring — the same call as .msg.crisis-msg:focus. */
+.sos-overlay:focus,.totry-release-ov:focus,.tm-overlay:focus,#rosary-overlay:focus,.rosary-body:focus{outline:none}
 
 /* ── THE COMPANION ──────────────────────────────────────────────────────────────────────────────── */
 .companion-overlay{padding:22px 16px calc(var(--sb) + 14px) !important}
@@ -3268,7 +3291,7 @@ button.vr:active{opacity:.5}
    Three chats drew three bubbles: the coach's was a bordered rounded rectangle at 17px on a 1.65
    line-height with a hardcoded black on the tint, the PT's the same, and the Companion's a softer one
    at 16px. They are one component — the two iMessage bubbles, 17pt, tails toward the speaker. */
-.msg,.comp-msg{font-family:var(--font-text);font-size:17px;line-height:1.35;letter-spacing:-0.006em;font-weight:400;
+.msg,.comp-msg{font-family:var(--font-text);font-size:var(--t-base);line-height:1.35;letter-spacing:-0.006em;font-weight:400;
   max-width:80%;padding:8px 13px 9px !important;border:0 !important}
 .msg.coach,.comp-msg-them{background:var(--fill) !important;color:var(--tx) !important;border-radius:18px 18px 18px 4px !important}
 .msg.user,.comp-msg-me{background:var(--go-fill) !important;color:var(--on-tint) !important;border-radius:18px 18px 4px 18px !important;font-weight:400}
@@ -3322,21 +3345,22 @@ button.vr:active{opacity:.5}
 /* Focus is moved INTO the card so a screen reader lands on the numbers; the card is not a control,
    so it draws no ring (it was a blue outline round the whole card). */
 .msg.crisis-msg:focus{outline:none}
-.crisis-msg .card-title{font-size:22px}
-.crisis-msg .card-lede{margin-bottom:14px}
-.crisis-msg .eyebrow{margin:0 0 2px}
+.crisis-msg .card-title{font-size:var(--t-xl)}
+.crisis-msg .card-lede{margin-bottom:14px;font-size:var(--t-sm)}
+/* !important because the shared caps-label rule pins .eyebrow at 13px !important; the extra class wins it. */
+.crisis-msg .eyebrow{margin:0 0 2px;font-size:var(--t-cap) !important}
 .crisis-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;color:var(--tx);text-decoration:none}
 a.crisis-row{display:flex;margin:0;line-height:normal}
 a.crisis-row:active{opacity:.5}
 .crisis-row+.crisis-row{border-top:.5px solid var(--bd)}
 .crisis-who{flex:1;min-width:0}
-.crisis-name{display:block;font-size:17px;line-height:1.29;letter-spacing:-0.006em;color:var(--tx)}
-.crisis-where{display:block;font-size:15px;line-height:1.33;letter-spacing:-0.004em;color:var(--tx2);margin-top:1px}
-.crisis-num{flex:none;font-size:17px;font-weight:600;letter-spacing:-0.006em;color:var(--go);font-variant-numeric:tabular-nums;white-space:nowrap}
+.crisis-name{display:block;font-size:var(--t-base);line-height:1.29;letter-spacing:-0.006em;color:var(--tx)}
+.crisis-where{display:block;font-size:var(--t-sm);line-height:1.33;letter-spacing:-0.004em;color:var(--tx2);margin-top:1px}
+.crisis-num{flex:none;font-size:var(--t-base);font-weight:600;letter-spacing:-0.006em;color:var(--go);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* A row that names several numbers (000 · 911 · 999) cannot be one call, so each number is its own. */
 .crisis-nums{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px}
 a.crisis-num{display:inline-flex;align-items:center;min-height:44px;padding:0;margin:0;line-height:normal;text-decoration:none}
-.crisis-msg .card-foot{margin-top:6px}
+.crisis-msg .card-foot{margin-top:6px;font-size:var(--t-cap)}
 
 /* ── THE MOMENT SHEETS — where each feeling lands ───────────────────────────────────────────────────
    Every one was a centred card in the middle of the screen with a 28px bold serif title (a fake bold:
@@ -3418,9 +3442,9 @@ a.crisis-num{display:inline-flex;align-items:center;min-height:44px;padding:0;ma
 /* Scripture and the traditions' words: New York, upright, at reading size. They were set four ways —
    17px SF, 22px italic New York centred, 17px italic in a tinted box, 16px italic with a coloured
    rule down the left. The reference under a passage is a footnote, not a tint link to nowhere. */
-.passage{font-family:var(--font-serif);font-size:17px;line-height:1.47;letter-spacing:0;color:var(--tx);text-wrap:balance}
-.passage.lg{font-size:22px;line-height:1.36}
-.passage-ref{font-size:13px;line-height:1.38;letter-spacing:-.006em;color:var(--tx2);margin-top:8px}
+.passage{font-family:var(--font-serif);font-size:var(--t-base);line-height:1.47;letter-spacing:0;color:var(--tx);text-wrap:balance}
+.passage.lg{font-size:var(--t-xl);line-height:1.36}
+.passage-ref{font-size:var(--t-cap);line-height:1.38;letter-spacing:-.006em;color:var(--tx2);margin-top:8px}
 .card>.passage+.card-sub{margin-top:10px}
 
 /* SHARED THREADS: one grouped list, one cell per tradition, the person's own path first. */
@@ -3781,18 +3805,18 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
    between, and the whole number a 44pt target a shaking hand can land on. The ground is --crisis-bg
    — the red wash on dark, the opaque cell on light, for the contrast reason written at that token. */
 .crisis-card{background:var(--crisis-bg);border:0;border-radius:var(--r);padding:13px 16px;margin:0 0 28px}
-.crisis-card .crisis-title{display:flex;align-items:center;gap:8px;margin:0 0 3px;font-size:17px;font-weight:600;letter-spacing:-0.006em;line-height:1.3;color:var(--re)}
+.crisis-card .crisis-title{display:flex;align-items:center;gap:8px;margin:0 0 3px;font-size:var(--t-base);font-weight:600;letter-spacing:-0.006em;line-height:1.3;color:var(--re)}
 .crisis-card .crisis-title .ic{flex:none;width:18px;height:18px;stroke-width:2.2}
 .crisis-card .crisis-line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0;
-  font-size:17px;line-height:1.3;letter-spacing:-0.006em;color:var(--tx)}
+  font-size:var(--t-base);line-height:1.3;letter-spacing:-0.006em;color:var(--tx)}
 .crisis-card .crisis-line+.crisis-line{border-top:.5px solid var(--re-bd)}
 .crisis-name{flex:1 1 auto;min-width:0}
-.crisis-how{display:block;margin-top:1px;font-size:15px;letter-spacing:-0.004em;color:var(--tx2)}
+.crisis-how{display:block;margin-top:1px;font-size:var(--t-sm);letter-spacing:-0.004em;color:var(--tx2)}
 .crisis-card .crisis-line a{flex:none;display:flex;align-items:center;min-height:44px;margin:0;padding:0 0 0 14px;line-height:1.3;
   font-weight:500;color:var(--go);white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none}
 .crisis-card .crisis-line a.crisis-wide{flex:1 1 auto;gap:8px;padding:0;font-weight:400}
 .crisis-card .crisis-line a.crisis-wide .ic{flex:none;width:18px;height:18px}
-.crisis-note{font-size:13px;line-height:1.38;letter-spacing:-.006em;color:var(--tx2);margin-top:6px}
+.crisis-note{font-size:var(--t-cap);line-height:1.38;letter-spacing:-.006em;color:var(--tx2);margin-top:6px}
 
 /* The show-up heatmap. Its legend was 11px caps in the faintest grey, its axis labels in DM Mono, a
    face this app no longer ships. The legend is a footnote now; the chart text is San Francisco. */
@@ -7738,7 +7762,10 @@ Amen.</div></div>
   </div>
 </div>
 
-<div class="sos-overlay" id="sos-overlay">
+<!-- A DIALOG, NAMED BY ITS OWN FIRST LINE. It was an unnamed full-screen div: a VoiceOver user who
+     reached for SOS landed on nothing. The role is in the markup so it holds before the first open;
+     26-share.js moves focus in when .open is added and back out when it is removed. -->
+<div class="sos-overlay" id="sos-overlay" role="dialog" aria-modal="true" aria-label="Hold on. We’ve got you." tabindex="-1">
   <div class="sos-phase active" id="sos-p0">
     <div class="sos-phase-lbl">Hold on. We’ve got you.</div>
     <div class="sos-vice-name" id="sos-vice-name"></div>

@@ -518,7 +518,19 @@ function tellUser(title, body, opts){
     }catch(_){ }
     return 'Dialog';
   }
+  // THE FOUR FULL-SCREEN OVERLAYS ARE DIALOGS TOO. SOS, the Release, the two-minute timer and the
+  // rosary each cover the whole screen and are not .modal-bg, so this observer never saw them: no role,
+  // no name, no focus move, and the page behind stayed in the screen reader's reach. A VoiceOver user
+  // reaching for SOS landed on nothing. Breathing and the Feeling Door already dress themselves.
+  // ONE list, read by dress, scan, the attribute branch AND the Tab trap — four copies of it is how
+  // one of them would quietly be left behind.
+  const OVERLAYS = '#sos-overlay,.totry-release-ov,.tm-overlay,#rosary-overlay';
+  function isOverlay(el){ try{ return !!(el && el.nodeType === 1 && el.matches(OVERLAYS)); }catch(_){ return false; } }
+  // SOS is static and toggles .open; the other three exist only while they are showing.
+  function overlayOpen(el){ return el.id === 'sos-overlay' ? el.classList.contains('open') : true; }
   function dress(el){
+    // Before the role check, so an overlay that declares its own role still gets something to focus.
+    if(isOverlay(el) && !el.hasAttribute('tabindex')) el.setAttribute('tabindex','-1');
     if(!el || el.getAttribute('role')) return;
     // alertdialog is for the ones that interrupt to ask something — a screen reader treats it more
     // urgently. askConfirm's sheets are exactly that; everything else is a plain dialog.
@@ -535,7 +547,8 @@ function tellUser(title, body, opts){
     setTimeout(function(){
       if(!el.isConnected) return;
       if(el.contains(document.activeElement)) return;
-      const inner = el.querySelector('.modal') || el;
+      // An overlay IS the surface; there is no inner .modal to hand focus to.
+      const inner = isOverlay(el) ? el : (el.querySelector('.modal') || el);
       try{ inner.focus({ preventScroll:true }); }catch(_){ }
     }, 0);
   }
@@ -546,6 +559,7 @@ function tellUser(title, body, opts){
   function scan(root){
     if(!root || root.nodeType !== 1) return;
     if(root.classList && root.classList.contains('modal-bg')){ dress(root); if(root.classList.contains('open')) enter(root); }
+    if(isOverlay(root)){ dress(root); if(overlayOpen(root)) enter(root); }
     // :not([id]) is load-bearing, for the same reason it is at every other sweep in this file: a bare
     // .modal-bg selector also matches the three STATIC sheets the shell owns. Nothing here removes a
     // node, but the ban is on the pattern rather than the site — four fixes and a miss is how that
@@ -558,9 +572,11 @@ function tellUser(title, body, opts){
       const m = muts[i];
       if(m.type === 'attributes'){
         const t = m.target;
-        if(t.classList && t.classList.contains('modal-bg')){
+        const sheet = !!(t.classList && t.classList.contains('modal-bg'));
+        if(sheet || isOverlay(t)){
           dress(t);
-          if(t.classList.contains('open')) enter(t); else if(t.__a11yIn) leave(t);
+          const isOpen = sheet ? t.classList.contains('open') : overlayOpen(t);
+          if(isOpen) enter(t); else if(t.__a11yIn) leave(t);
         }
         continue;
       }
@@ -588,7 +604,10 @@ function tellUser(title, body, opts){
     // would move it a second time, landing the person somewhere neither handler intended. If someone
     // else has handled the key, it is not ours.
     if(e.defaultPrevented) return;
-    const open = document.querySelectorAll('.modal-bg.open');
+    // A closed SOS is still in the document, so the overlay list is filtered by overlayOpen().
+    const open = Array.prototype.filter.call(document.querySelectorAll('.modal-bg.open,' + OVERLAYS), function(el){
+      return el.classList.contains('modal-bg') || overlayOpen(el);
+    });
     if(!open.length) return;
     const sheet = open[open.length-1];
     if(!sheet.contains(document.activeElement)){ return; }

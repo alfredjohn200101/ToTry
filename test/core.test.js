@@ -20648,6 +20648,347 @@ H.section('the type scale can actually scale');
   });
 }
 
+// ── THE SCALE REACHED THE ROWS AND NOT THE PEOPLE WHO TURN TEXT UP ────────────────────────────────
+// v662 made the tokens scale and converted the six highest-REACH rules. The surfaces somebody meets
+// when they feel something were not among them, because a later px rule pinned each one over its
+// token: `.msg,.comp-msg{font-size:17px}` sat below `.msg{var(--t-base)}` and `.comp-msg{var(--t-md)}`,
+// so the coach, the PT and the Companion never moved; the crisis card's title, lede, foot, names and
+// NUMBERS were px; so were the Feeling Door, scripture and the SOS question. The person who raises
+// iOS Text Size is often reading through tears, in poor light, or with low vision — exactly who meets
+// a helpline number. Every conversion is the SAME value at --ts 1, so nothing a gate suite renders
+// moves; only a device with a preference does.
+//
+// THE LAST RULE IS THE ONE THAT WINS, which is the whole defect: a token in an earlier rule and a px
+// literal in a later one reads as "converted" to any check that asks whether the token is present.
+// So this asks the cascade's question — of every rule naming the selector, what does the LAST one
+// that declares the property say? — over every <style> block in the shell, @media rules included.
+H.section('the crisis card, the conversation, scripture and the Feeling Door scale with Dynamic Type');
+{
+  const head = require('fs').readFileSync(require('path').join(__dirname, '..', 'src/shell-head.html'), 'utf8');
+  let css = '';
+  head.replace(/<style[^>]*>([\s\S]*?)<\/style>/g, function (_m, c) { css += c + '\n'; return ''; });
+  // A CSS comment can hold a brace, and this file's comments quote the rules they replaced.
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = []; const rre = /([^{}]+)\{([^{}]*)\}/g; let rm;
+  while ((rm = rre.exec(css))) rules.push({ sels: rm[1].split(',').map(function (s) { return s.trim().replace(/\s+/g, ' '); }), body: rm[2] });
+  const lastDecl = function (sel, prop) {
+    let hit = null;
+    rules.forEach(function (r) {
+      if (r.sels.indexOf(sel) < 0) return;
+      const d = r.body.match(new RegExp('(?:^|;)\\s*' + prop + '\\s*:\\s*([^;]+)'));
+      if (d) hit = d[1].trim();
+    });
+    return hit;
+  };
+  const SCALES = /^(?:var\(--t-[a-z0-9]+\)|calc\([0-9.]+px \* var\(--ts\)\))(?: !important)?$/;
+
+  // CALIBRATION. The instrument must see the very override that caused this: `.msg` is declared
+  // twice and the LATER combined rule wins (line-height 1.35, not the earlier 1.65). And a rule this
+  // change deliberately leaves alone must still read as px, or SCALES is matching everything.
+  H.eq(lastDecl('.msg', 'line-height'), '1.35',
+    'calibration: the parser reads the LATER `.msg,.comp-msg` rule over the earlier `.msg` one');
+  H.ok(lastDecl('.feel-chip-emoji', 'font-size') === '19px' && !SCALES.test('19px'),
+    'calibration: an unconverted px rule (.feel-chip-emoji 19px) is found and does NOT read as scaling');
+  H.ok(SCALES.test(String(lastDecl('.btn', 'font-size'))),
+    'calibration: an already-converted rule (.btn) reads as scaling');
+
+  [
+    // the crisis card — every line on it, and above all the numbers
+    '.crisis-msg .card-title', '.crisis-msg .card-lede', '.crisis-msg .card-foot', '.crisis-msg .eyebrow',
+    '.crisis-name', '.crisis-where', '.crisis-num',
+    // the sign-in screen's crisis card
+    '.crisis-card .crisis-title', '.crisis-card .crisis-line', '.crisis-how', '.crisis-note',
+    // one bubble for the coach, the PT and the Companion
+    '.msg', '.comp-msg',
+    // scripture and the traditions' readers
+    '.passage', '.passage.lg', '.passage-ref', '.bible-verse', '.rd-n', '.rd-src', '.rd-src.ar', '.rd-src.pli', '.rd-src.dev',
+    // the Feeling Door
+    '.feel-greeting', '.feel-sub', '.feel-chip-label', '.feel-chip-sub',
+    // the SOS question
+    '.sos-phase-q', '.sos-q-text',
+  ].forEach(function (sel) {
+    const v = lastDecl(sel, 'font-size');
+    H.ok(v !== null, sel + ' declares a font-size somewhere (a renamed selector must update this list, not drop out of it)');
+    H.ok(v !== null && SCALES.test(v), sel + ' — the LAST rule declaring its font-size scales with --ts (' + v + ')');
+  });
+  // The shared caps label is pinned `13px !important`, so the card's eyebrow only wins with its own.
+  H.ok(/!important$/.test(String(lastDecl('.crisis-msg .eyebrow', 'font-size'))),
+    '.crisis-msg .eyebrow carries !important — `.eyebrow` is 13px !important and would otherwise pin it');
+  // A PX LINE-HEIGHT UNDER overflow:hidden CLIPS THE GLYPH. .feel-chip-label is nowrap + ellipsis, so a
+  // fixed 22px line under a 23.8px glyph at --ts 1.4 would cut the feeling's own word.
+  const lh = String(lastDecl('.feel-chip-label', 'line-height'));
+  H.ok(/^calc\(22px \* var\(--ts\)\)$/.test(lh), '.feel-chip-label line-height grows with the text, not a bare 22px (' + lh + ')');
+
+  // THE LAYOUT HALF, keyed off one flag.
+  H.eq(lastDecl(':root[data-type-large] .feel-grid', 'grid-template-columns'), '1fr',
+    'at large type the Feeling Door is one column — two ellipsize a feeling one step above default');
+  H.eq(lastDecl(':root[data-type-large] .feel-chip-label', 'white-space'), 'normal',
+    'and a feeling’s label wraps rather than ellipsizing');
+  ['.totry-release-ov', '.tm-overlay'].forEach(function (c) {
+    H.eq(lastDecl(':root[data-type-large] ' + c, 'overflow-y'), 'auto !important',
+      c + ' scrolls at large type (it is full-screen with no scroll, and grown text is cut off at the top)');
+    H.eq(lastDecl(':root[data-type-large] ' + c, 'justify-content'), 'flex-start !important',
+      c + ' stops centring at large type, so the overflow is BELOW, where a scroll can reach it');
+  });
+  H.eq(lastDecl(':root[data-type-large] .rosary-body', 'justify-content'), 'flex-start !important',
+    'the rosary’s prayer area stops centring at large type, so the top of a long prayer is reachable');
+
+  // THE FLAG IS SET BY THE SAME FUNCTION THAT SETS --ts, driven with a stub document.
+  const tsWorld = function () {
+    const st = { px: 17, applied: true, attrs: {}, props: {} };
+    const probe = { style: {}, setAttribute() {}, remove() {} };
+    const document = {
+      createElement() { probe.style = {}; return probe; },
+      body: { appendChild() {} },
+      documentElement: {
+        style: { setProperty(k, v) { st.props[k] = v; } },
+        toggleAttribute(n, f) { if (f) st.attrs[n] = ''; else delete st.attrs[n]; return !!f; },
+      },
+    };
+    const getComputedStyle = function (el) {
+      const on = st.applied && !!el.style.font;
+      return { fontFamily: on ? '-apple-system' : 'Outfit', fontSize: (on ? st.px : 16) + 'px' };
+    };
+    let L = null;
+    try { L = H.load(['applyTextScale', '_textScaleFor'], { document, getComputedStyle }); } catch (e) { L = null; }
+    return { st, L };
+  };
+  const TW = tsWorld();
+  H.ok(!!(TW.L && TW.L.applyTextScale), 'applyTextScale and _textScaleFor were found by name');
+  if (TW.L) {
+    const big = (px, applied) => { TW.st.px = px; TW.st.applied = applied !== false;
+      try { TW.L.applyTextScale(); } catch (e) { return 'threw'; } return 'data-type-large' in TW.st.attrs; };
+    H.eq(big(17), false, 'iOS default body size (17): no large-type layout');
+    H.eq(big(19), true, 'one step up (19 → --ts 1.118): the large-type layout is on');
+    H.ok(Math.abs(Number(TW.st.props['--ts']) - 19 / 17) < 0.001, 'and --ts was set in the same call (' + TW.st.props['--ts'] + ')');
+    H.eq(big(17), false, 'and back at the default it is turned OFF again, not left behind');
+    H.eq(big(53), true, 'an accessibility size (clamped to 1.4) is large type');
+    H.eq(big(23, false), false, 'Chromium (the shorthand never applies): never large type, so no suite sees a moved layout');
+    H.eq(big(13), false, 'headless WebKit’s 13px is refused as a preference, so not large type either');
+  }
+}
+
+// ── THE FOUR FULL-SCREEN OVERLAYS WERE NOT DIALOGS ─────────────────────────────────────────────────
+// The "SHEETS ARE DIALOGS" observer dressed every .modal-bg and nothing else, so SOS, the Release, the
+// two-minute timer and the rosary — each covering the whole screen — had no role, no name, no focus
+// move, and Tab walked into the page behind them. A VoiceOver user who reached for SOS landed on
+// nothing. EXECUTED: the real observer IIFE, extracted from the bundle and run against a small fake
+// DOM, a captured MutationObserver callback and a queued setTimeout. Nothing of it is reconstructed.
+H.section('SOS, the Release, the two-minute timer and the rosary are announced as dialogs and hold focus');
+{
+  const ANCHOR = '// ── SHEETS ARE DIALOGS';
+  const at = H.html.indexOf(ANCHOR);
+  H.ok(at >= 0 && H.html.indexOf(ANCHOR, at + 1) < 0, 'the dialog observer’s anchor is present exactly once');
+  let iife = '';
+  try {
+    const s0 = H.html.indexOf('(function(){', at);
+    let i = H.html.indexOf('{', s0), depth = 0;
+    for (; i < H.html.length; i++) { const c = H.html[i]; if (c === '{') depth++; else if (c === '}') { depth--; if (depth === 0) break; } }
+    if (s0 > at && H.html.slice(i + 1, i + 4) === ')()') iife = H.html.slice(s0, i + 1) + ')();';
+  } catch (e) { iife = ''; }
+  H.ok(iife.length > 2000, 'the observer IIFE was extracted whole, ending in `})();` (' + iife.length + ' chars)');
+
+  const world = function () {
+    const timers = []; let moCb = null;
+    const all = (root) => { const out = []; (function walk(n) { out.push(n); n.kids.forEach(walk); })(root); return out; };
+    const TOK = /([a-zA-Z][a-zA-Z0-9]*)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:not\(\[([\w-]+)(?:="([^"]*)")?\]\)/y;
+    // Compound selectors only (tag, #id, .class, [attr], [attr="v"], :not([attr…])). A descendant
+    // space or any other pseudo is unparsed and therefore matches nothing, never everything.
+    const simple = (e, s) => {
+      if (!s) return false; TOK.lastIndex = 0; let ok = true;
+      while (TOK.lastIndex < s.length) {
+        const t = TOK.exec(s); if (!t) return false;
+        if (t[1] && e.tagName !== t[1].toUpperCase()) ok = false;
+        if (t[2] && e.id !== t[2]) ok = false;
+        if (t[3] && !e.classList.contains(t[3])) ok = false;
+        if (t[4] && (!e.hasAttribute(t[4]) || (t[5] !== undefined && e.getAttribute(t[4]) !== t[5]))) ok = false;
+        if (t[6] && e.hasAttribute(t[6]) && (t[7] === undefined || e.getAttribute(t[6]) === t[7])) ok = false;
+      }
+      return ok;
+    };
+    const matches = (e, sel) => String(sel).split(',').some((s) => simple(e, s.trim()));
+    const doc = { activeElement: null, readyState: 'complete', _l: {},
+      addEventListener(t, f) { (this._l[t] = this._l[t] || []).push(f); },
+      getElementById(id) { return all(doc.body).find((e) => e.id === id) || null; },
+      querySelectorAll(sel) { return all(doc.body).filter((e) => e !== doc.body && matches(e, sel)); } };
+    const mk = function (o) {
+      o = o || {};
+      const cls = new Set(o.cls || []);
+      const e = { nodeType: 1, tagName: (o.tag || 'div').toUpperCase(), id: o.id || '', _a: {}, kids: [], parent: null,
+        innerText: o.text || '', textContent: o.text || '', offsetWidth: 10, offsetHeight: 10,
+        classList: { contains: (c) => cls.has(c), add: (c) => { cls.add(c); }, remove: (c) => { cls.delete(c); } },
+        get isConnected() { let n = this; while (n) { if (n === doc.body) return true; n = n.parent; } return false; },
+        get children() { return this.kids; },
+        getAttribute(n) { if (n === 'id') return this.id || null; return Object.prototype.hasOwnProperty.call(this._a, n) ? this._a[n] : null; },
+        setAttribute(n, v) { this._a[n] = String(v); },
+        hasAttribute(n) { return n === 'id' ? !!this.id : Object.prototype.hasOwnProperty.call(this._a, n); },
+        append(k) { k.parent = this; this.kids.push(k); return this; },
+        remove() { if (this.parent) { const p = this.parent; p.kids.splice(p.kids.indexOf(this), 1); this.parent = null; } },
+        contains(n) { while (n) { if (n === this) return true; n = n.parent; } return false; },
+        focus() { doc.activeElement = this; },
+        getClientRects() { return [1]; },
+        matches(sel) { return matches(this, sel); },
+        querySelector(sel) { return all(this).find((x) => x !== this && matches(x, sel)) || null; },
+        querySelectorAll(sel) { return all(this).filter((x) => x !== this && matches(x, sel)); },
+      };
+      Object.keys(o.attrs || {}).forEach((k) => { e._a[k] = String(o.attrs[k]); });
+      (o.kids || []).forEach((k) => e.append(k));
+      return e;
+    };
+    doc.body = mk({ tag: 'body' });
+    const flush = () => { let n = 0; while (timers.length && n++ < 50) timers.shift()(); };
+    const W = { doc, mk, flush, matches,
+      run() {
+        function MO(cb) { moCb = cb; }
+        MO.prototype.observe = function () {};
+        // eslint-disable-next-line no-new-func
+        new Function('document', 'MutationObserver', 'setTimeout', iife)(doc, MO, (f) => { timers.push(f); return timers.length; });
+      },
+      add(el) { doc.body.append(el); moCb([{ type: 'childList', addedNodes: [el], removedNodes: [] }]); flush(); },
+      del(el) { el.remove(); moCb([{ type: 'childList', addedNodes: [], removedNodes: [el] }]); flush(); },
+      cls(el, c, on) { el.classList[on ? 'add' : 'remove'](c); moCb([{ type: 'attributes', target: el }]); flush(); },
+      tab(shift) { const ev = { key: 'Tab', shiftKey: !!shift, defaultPrevented: false, prevented: false,
+        preventDefault() { this.prevented = true; } }; (doc._l.keydown || []).forEach((f) => f(ev)); return ev.prevented; },
+    };
+    return W;
+  };
+  const tryRun = (label, fn) => { try { fn(); } catch (e) { H.ok(false, label + ' threw: ' + (e && e.message)); } };
+
+  // SOS is built from the SHIPPED markup's own attributes, so the markup is under test too.
+  const sosTag = (H.html.match(/<div class="sos-overlay" id="sos-overlay"([^>]*)>/) || [])[1] || '';
+  const sosAttrs = {}; sosTag.replace(/([\w-]+)="([^"]*)"/g, (_m, k, v) => { sosAttrs[k] = v; return ''; });
+  H.eq(sosAttrs.role, 'dialog', 'the SOS overlay’s markup is a dialog before it is ever opened');
+  H.ok(!!sosAttrs['aria-label'] && sosAttrs['aria-modal'] === 'true', 'and it is modal and named by its own first line (' + sosAttrs['aria-label'] + ')');
+
+  const isDialog = (el, who) => {
+    H.eq(el.getAttribute('role'), 'dialog', who + ' has role=dialog');
+    H.eq(el.getAttribute('aria-modal'), 'true', who + ' is aria-modal, so the page behind is out of reach');
+    const lab = el.getAttribute('aria-label');
+    H.ok(!!lab && lab !== 'Dialog', who + ' is named by what it says, not "Dialog" (' + lab + ')');
+    H.eq(el.getAttribute('tabindex'), '-1', who + ' can take focus without joining the Tab order');
+  };
+
+  tryRun('the observer drive', () => {
+    if (!iife) return;
+    const W = world(), mk = W.mk;
+    const before = mk({ tag: 'button', text: 'Fight' });
+    const paydayFirst = mk({ tag: 'button', text: 'Got paid' }), paydayLast = mk({ tag: 'button', text: 'Not now' });
+    const payday = mk({ id: 'payday-modal', cls: ['modal-bg'], kids: [mk({ cls: ['modal'], kids: [mk({ tag: 'h3', text: 'Payday' }), paydayFirst, paydayLast] })] });
+    const sosBtn = mk({ tag: 'button', text: 'Alone at home' });
+    const sos = mk({ id: 'sos-overlay', cls: ['sos-overlay'], attrs: sosAttrs,
+      kids: [mk({ cls: ['sos-phase', 'active'], text: 'Hold on. We’ve got you.\nWhere are you right now?', kids: [sosBtn, mk({ tag: 'button', text: 'Close' })] })] });
+    // Static, in shell order: a sheet that sits BEFORE the SOS overlay, which is closed.
+    W.doc.body.append(before); W.doc.body.append(payday); W.doc.body.append(sos);
+    W.run();
+    before.focus();
+
+    // CALIBRATION: the fake DOM reproduces the sheet behaviour panels.js already holds in a browser.
+    const sheetBtn = mk({ tag: 'button', text: 'A' });
+    const sheet = mk({ cls: ['modal-bg', 'open'], kids: [mk({ cls: ['modal'], kids: [mk({ tag: 'h3', text: 'Which one is pulling?' }), sheetBtn] })] });
+    W.add(sheet);
+    H.ok(sheet.getAttribute('role') === 'dialog' && /pulling/.test(sheet.getAttribute('aria-label') || '') && sheet.contains(W.doc.activeElement),
+      'calibration: in this fake DOM a new .modal-bg is dressed, named from its heading and takes focus');
+    W.del(sheet);
+    H.ok(W.doc.activeElement === before, 'calibration: and closing it returns focus to where the person was');
+
+    // A CLOSED SOS MUST NOT CAPTURE THE TAB TRAP from a sheet that is genuinely open before it.
+    W.cls(payday, 'open', true);
+    paydayLast.focus();
+    W.tab(false);
+    H.ok(W.doc.activeElement === paydayFirst,
+      'Tab from the last control of an open sheet wraps to its first — a closed SOS later in the page does not take the trap');
+    W.cls(payday, 'open', false);
+    before.focus();
+
+    // SOS: static, toggled by .open.
+    W.cls(sos, 'open', true);
+    isDialog(sos, 'SOS');
+    H.ok(sos.contains(W.doc.activeElement), 'opening SOS moves focus into it');
+    W.cls(sos, 'open', false);
+    H.ok(W.doc.activeElement === before, 'closing SOS hands focus back to where the person was');
+
+    // The Release: named by its own first line, not given one.
+    const relGo = mk({ tag: 'button', cls: ['btn', 'primary', 'rel-go'], text: 'I’m putting it down' });
+    const relPerson = mk({ tag: 'button', cls: ['btn', 'rel-person'], text: '…or go message Sam' });
+    const rel = mk({ cls: ['totry-release-ov'], kids: [mk({ text: '🕊️' }), mk({ text: 'You came here instead.' }), relGo, relPerson] });
+    W.add(rel);
+    isDialog(rel, 'the Release');
+    H.eq(rel.getAttribute('aria-label'), 'You came here instead.', 'the Release is named by its own first sentence (the dove has no letters, so it is skipped)');
+    H.ok(rel.contains(W.doc.activeElement), 'the Release takes focus');
+    relPerson.focus();
+    const trapped = W.tab(false);
+    H.ok(trapped && W.doc.activeElement === relGo, 'Tab from the Release’s last control wraps to its first, instead of walking into the page behind');
+    W.del(rel);
+    H.ok(W.doc.activeElement === before, 'the Release clearing itself hands focus back');
+
+    // The two-minute timer and the rosary, labelled by the app before they render.
+    const tm = mk({ cls: ['tm-overlay'], attrs: { 'aria-label': 'Starting together' },
+      kids: [mk({ text: 'STARTING TOGETHER' }), mk({ cls: ['tm-clock'], text: '2:00' }), mk({ tag: 'button', cls: ['btn', 'tm-done'], text: 'I’m going / done' })] });
+    W.add(tm);
+    isDialog(tm, 'the two-minute timer');
+    H.ok(tm.contains(W.doc.activeElement), 'the two-minute timer takes focus');
+    W.del(tm);
+    H.ok(W.doc.activeElement === before, 'and gives it back when it ends');
+
+    const ros = mk({ id: 'rosary-overlay', attrs: { 'aria-label': 'The Rosary' },
+      kids: [mk({ text: 'THE SORROWFUL MYSTERIES' }), mk({ cls: ['rosary-body'], text: 'Hail Mary, full of grace' }), mk({ tag: 'button', text: 'Next' })] });
+    W.add(ros);
+    isDialog(ros, 'the rosary');
+    H.eq(ros.getAttribute('aria-label'), 'The Rosary', 'the rosary keeps the name the app gave it, not the step’s caption');
+    H.ok(ros.contains(W.doc.activeElement), 'the rosary takes focus');
+    W.del(ros);
+    H.ok(W.doc.activeElement === before, 'and gives it back when it is closed');
+
+    // NEGATIVE CONTROL: the overlay list is the four, not "everything appended to body".
+    const toast = mk({ cls: ['milestone-toast'], text: 'Saved' });
+    W.add(toast);
+    H.ok(toast.getAttribute('role') === null && W.doc.activeElement === before,
+      'a toast is not dressed and takes no focus — the observer did not just widen to every node');
+  });
+
+  // THE ROSARY KEEPS FOCUS INSIDE when a bead re-renders, and its prayer text scales.
+  tryRun('the rosary re-render', () => {
+    const doc = { activeElement: null };
+    const body = { focus() { doc.activeElement = body; } };
+    const nextBtn = {}; const outside = {};
+    const ov = { _h: '', contains(n) { return n === nextBtn || n === body; },
+      set innerHTML(v) { this._h = String(v); if (doc.activeElement === nextBtn) doc.activeElement = null; },
+      get innerHTML() { return this._h; },
+      querySelector(sel) { return (sel === '.rosary-body' && /class="rosary-body"/.test(this._h)) ? body : null; } };
+    doc.getElementById = (id) => (id === 'rosary-overlay' ? ov : null);
+    const step = (text) => ({ steps: [{ sec: 'The Sorrowful Mysteries', name: 'Hail Mary', text }], i: 0, set: { name: 'Sorrowful' } });
+    let R = null;
+    try { R = H.load(['_renderRosaryStep'], { document: doc, _rosary: step('Hail Mary, full of grace, the Lord is with thee.') }); } catch (e) { R = null; }
+    H.ok(!!(R && R._renderRosaryStep), '_renderRosaryStep was found by name');
+    if (!R) return;
+    doc.activeElement = nextBtn;
+    R._renderRosaryStep();
+    H.ok(doc.activeElement === body, 'tapping Next with focus inside lands focus on the new prayer, not on <body> outside the dialog');
+    doc.activeElement = outside;
+    R._renderRosaryStep();
+    H.ok(doc.activeElement === outside, 'and a render with focus elsewhere does not steal it');
+    H.ok(/font-size:calc\(23px \* var\(--ts\)\)/.test(ov._h) && !/font-size:23px/.test(ov._h),
+      'a short prayer is 23px × --ts, not a fixed 23px');
+    let R2 = null;
+    try { R2 = H.load(['_renderRosaryStep'], { document: doc, _rosary: step('x'.repeat(300)) }); R2._renderRosaryStep(); } catch (e) { R2 = null; }
+    H.ok(!!R2 && /font-size:calc\(19px \* var\(--ts\)\)/.test(ov._h) && !/font-size:19px/.test(ov._h),
+      'and a long one is 19px × --ts');
+  });
+
+  // The two live regions, anchored on their own tags.
+  let tmSrc = '', relSrc = '';
+  try { tmSrc = H.code(H.extractFn('_startTwoMin')); } catch (e) { tmSrc = ''; }
+  try { relSrc = H.code(H.extractFn('theRelease')); } catch (e) { relSrc = ''; }
+  H.ok(tmSrc.length > 1500 && relSrc.length > 1500, '_startTwoMin and theRelease were found by name');
+  const tagOf = (src, cls) => (src.match(new RegExp('<div class="' + cls + '[^"]*"[^>]*>')) || [''])[0];
+  H.ok(/aria-live="polite"/.test(tagOf(tmSrc, 'tm-say')), 'the two-minute timer’s spoken lines are a polite live region');
+  H.ok(!/aria-live/.test(tagOf(tmSrc, 'tm-clock')) && tagOf(tmSrc, 'tm-clock').length > 0,
+    'and the clock is NOT — a live clock would announce every second');
+  H.ok(/^;\s*ov\.setAttribute\('aria-label',/.test(tmSrc.split("ov.className='tm-overlay'")[1] || ''),
+    'the two-minute timer is named by the app (the observer would read its CSS-uppercased eyebrow)');
+  H.ok(/role="status"/.test(tagOf(relSrc, 'rel-bye')), 'the Release’s goodbye is a status, so "Go well." is heard when the button that held focus is gone');
+}
+
 // ── THE GATE WAS STILL WRITING TO PRODUCTION, AND NOTHING HELD THE FIX ─────────────────────────
 // v657 found that the gate had put 169 rows into the live `feedback` table and ~48k into
 // `app_events`, and blocked Supabase at the browser in test/no-production-writes.js. It wired that

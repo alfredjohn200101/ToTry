@@ -245,6 +245,9 @@ function openRosary(){
   }catch(_){}
   let ov = document.getElementById('rosary-overlay');
   if(!ov){ ov = document.createElement('div'); ov.id='rosary-overlay'; document.body.appendChild(ov); }
+  // Named before it renders: the dialog observer (26-share.js) would otherwise take the step's
+  // section caption as the name, and every step changes it.
+  ov.setAttribute('aria-label','The Rosary');
   ov.style.cssText='position:fixed;inset:0;z-index:9000;background:radial-gradient(120% 90% at 50% 0%, #16121f 0%, var(--bg) 70%);display:flex;flex-direction:column;overflow:hidden';
   _renderRosaryStep();
   if(typeof haptic==='function') haptic('light');
@@ -273,6 +276,9 @@ function _renderRosaryStep(){
   const ov=document.getElementById('rosary-overlay'); if(!ov||!_rosary) return;
   const s=_rosary.steps[_rosary.i]; const total=_rosary.steps.length; const pct=Math.round(((_rosary.i+1)/total)*100);
   const esc=function(t){ return String(t||'').replace(/</g,'&lt;'); };
+  // innerHTML below destroys the button that held focus, which drops it to <body> — outside the
+  // dialog, so a screen reader loses its place on every bead. Noted here, restored after.
+  let had=false; try{ had = ov.contains(document.activeElement); }catch(_){ }
   let bodyHtml;
   if(s.announce){
     const m=s.announce;
@@ -286,7 +292,7 @@ function _renderRosaryStep(){
     bodyHtml=
       '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:4px">'+esc(s.name)+'</div>'+
       (s.sub?'<div style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx3);margin-bottom:18px">'+esc(s.sub)+'</div>':'<div style="height:14px"></div>')+
-      '<div style="font-family:var(--font-serif);font-size:'+(s.text&&s.text.length>240?'19px':'23px')+';color:var(--tx);line-height:1.5;font-style:italic">'+esc(s.text)+'</div>';
+      '<div style="font-family:var(--font-serif);font-size:'+(s.text&&s.text.length>240?'calc(19px * var(--ts))':'calc(23px * var(--ts))')+';color:var(--tx);line-height:1.5;font-style:italic">'+esc(s.text)+'</div>';
   }
   ov.innerHTML=
     '<div style="padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px">'+
@@ -294,13 +300,16 @@ function _renderRosaryStep(){
       '<button onclick="closeRosary()" aria-label="Close" style="background:none;border:none;color:var(--tx3);font-size:var(--t-xl);cursor:pointer;line-height:1;flex:none;min-width:44px;min-height:44px;margin:-11px">×</button>'+
     '</div>'+
     '<div style="height:3px;background:rgba(255,255,255,0.06);margin:0 20px;border-radius:2px"><div style="height:100%;width:'+pct+'%;background:var(--go);border-radius:2px;transition:width .25s"></div></div>'+
-    '<div onclick="_rosaryGo(1)" style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:24px 26px;overflow-y:auto;cursor:pointer">'+
+    '<div class="rosary-body" tabindex="-1" onclick="_rosaryGo(1)" style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:24px 26px;overflow-y:auto;cursor:pointer">'+
       '<div style="max-width:34ch;margin:0 auto">'+bodyHtml+'</div>'+
     '</div>'+
     '<div style="padding:14px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;align-items:center;gap:12px">'+
       (_rosary.i>0?'<button onclick="_rosaryGo(-1)" style="flex:none;width:52px;height:52px;border-radius:50%;background:none;color:var(--tx2);font-size:var(--t-xl);cursor:pointer;background:var(--fill2)">‹</button>':'')+
       '<button onclick="_rosaryGo(1)" class="btn primary" style="flex:1;margin:0;padding:16px;font-size:var(--t-base)">'+(s.last?'Finish · Amen':(s.announce?'Begin the decade':'Next'))+'</button>'+
     '</div>';
+  // To the new prayer, not to the Next button: it is what a screen reader should read, and a
+  // focused button would draw a ring for somebody who only ever taps.
+  if(had){ try{ const b=ov.querySelector('.rosary-body'); if(b) b.focus({ preventScroll:true }); }catch(_){ } }
 }
 let _rosaryDone = false;      // set on completion so closeRosary() cannot re-arm the resume pointer
 function _finishRosary(){
@@ -317,12 +326,15 @@ function _finishRosary(){
   }catch(_){}
   const ov=document.getElementById('rosary-overlay'); if(!ov) return;
   const n=list.length;
+  let had=false; try{ had = ov.contains(document.activeElement); }catch(_){ }
   ov.innerHTML='<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px">'+
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:14px">Rosary complete</div>'+
     '<div style="font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);line-height:1.35;margin-bottom:16px;max-width:22ch">“Pray for us, O holy Mother of God.”</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:26px;max-width:30ch">You prayed the '+(_rosary?_rosary.set.name:'')+' Mysteries. That’s '+n+' '+(n===1?'rosary':'rosaries')+' walked with Our Lady.</div>'+
     '<button onclick="closeRosary()" class="btn primary" style="width:auto;padding:14px 30px">Rest in the peace of it</button>'+
   '</div>';
+  // Same as each bead: the Amen button that held focus has just been destroyed.
+  if(had){ try{ ov.focus({ preventScroll:true }); }catch(_){ } }
 }
 
 // Compact morning surface — one line, taps to the full page. Silent if nothing loaded.
