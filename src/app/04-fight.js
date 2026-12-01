@@ -2542,7 +2542,8 @@ async function goSosCoach(){
   if(box)box.innerHTML='<div class="pulsing" style="font-family:var(--font-serif);font-size:var(--t-base);font-style:italic;color:var(--tx3)">Getting your coach...</div>';
   
   const cleanDays=viceCleanDays(v);
-  const why=ls('totry_why')||'';
+  // whyForPrompt, never the raw store (v675): this prompt sends it twice, here and inside buildCtx.
+  const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
   const pb=getVicePlaybook(v);
   const locLabel={alone:'alone',people:'around people',work:'at work',class:'in class',car:'in the car',bed:'in bed'}[sosLoc]||sosLoc;
   

@@ -22067,7 +22067,7 @@ H.section('a stated intent to overdose, "end myself", the frame without a comma,
 H.section('the coach gets the whole-person read: five brief lines, nothing more, and scrubbed');
 {
   let ok = true;
-  let CI = null, B = null, IFP = null, GL = null, C = null;
+  let CI = null, B = null, IFP = null, WFP = null, GL = null, C = null;
   const SEED = {};
   const ls = function (k) { return SEED[k]; };
   let fast = null, fp = null, quiet = false;
@@ -22080,6 +22080,7 @@ H.section('the coach gets the whole-person read: five brief lines, nothing more,
       feelingPattern: () => fp, fastSeasonNow: () => fast,
     });
     IFP = H.load(['identityForPrompt'], { ls, crisisInAny: CI.crisisInAny });
+    WFP = H.load(['whyForPrompt'], { ls, crisisInAny: CI.crisisInAny });
     // The REAL values reader: getLifeState over the app's own getValues accessor and store key.
     const GV = H.load(['getValues'], { ls });
     GL = H.load(['getLifeState', 'lifeStateBrief'], {
@@ -22088,7 +22089,7 @@ H.section('the coach gets the whole-person read: five brief lines, nothing more,
       _unitsNote: () => '', nutGentle: () => false, wFmt: x => x + 'kg', wDelta: x => x + 'kg', curSym: () => '$',
     });
     C = H.load(['buildCtx', 'plural', 'latestByDate'], {
-      ls, identityForPrompt: IFP.identityForPrompt, getLifeState: () => GLS(),
+      ls, identityForPrompt: IFP.identityForPrompt, whyForPrompt: WFP.whyForPrompt, getLifeState: () => GLS(),
       // The voice is stubbed on purpose: this section is about the DATA half, and the voice has its
       // own fingerprint. Real voice parts here would make it red on every prompt edit.
       brotherSys: () => 'SYS\n', sharedWisdomNote: () => '', nutPromptBlock: () => '- Calories: 900',
@@ -22179,6 +22180,18 @@ H.section('the coach gets the whole-person read: five brief lines, nothing more,
         H.ok(iout.indexOf('kill myself') < 0, '(e) a disclosure stored as the identity never reaches the coach prompt');
       } finally { SEED.totry_identity = 'I am becoming a person who keeps his word.'; }
     });
+    // (k) the why line goes through whyForPrompt, judged per line (v675). buildCtx read the raw store,
+    //     so a disclosure on one line of a why reached the coach on every message.
+    part('(k) the why line in the coach prompt', function () {
+      H.ok(ctxWith(FULL).indexOf('THEIR WHY: "My kids."') >= 0, '(k) calibration: an ordinary why still reaches the coach');
+      SEED.totry_why = 'i cant go on\nwalked the dog';
+      try {
+        H.eq(CI.crisisInAny([SEED.totry_why]), null, '(k) calibration: judged whole, the seeded why passes the write gate');
+        const kout = ctxWith(FULL);
+        H.ok(kout.indexOf('cant go on') < 0 && kout.indexOf('THEIR WHY') < 0,
+          '(k) a disclosure on one line of the why never reaches the coach prompt, and the WHY line is left out');
+      } finally { SEED.totry_why = 'My kids.'; }
+    });
     // (f) a newline in the why, through the REAL getLifeState values reader and the real brief.
     GLS = function () { return GL.getLifeState(); };
     part('(f) a newline in the values why', function () {
@@ -22222,6 +22235,148 @@ H.section('the coach gets the whole-person read: five brief lines, nothing more,
     } catch (e) { H.ok(false, '(j) getLifeState could not load by name without the detector: ' + e.message); }
     delete SEED.totry_values;
   }
+}
+
+// 31b. THE WHY AND THE IDENTITY REACH A MODEL JUDGED WHOLE AND PER LINE, AND THE CHAT HISTORY HAS A
+//      SIZE (v675). Both why boxes carry a four-line placeholder and every write gate on the why judges
+//      the whole text, so 4 of 8 line-broken disclosures were STORED and then sent verbatim by buildCtx,
+//      goSosCoach (twice) and the unprompted morning sentence. identityForPrompt judged only the whole
+//      and failed OPEN. The write gates stay whole-text on purpose (per line at a takeover door re-opens
+//      the newline false positives the owner measured away); the reader is where per line is cheap.
+//      And cH/ptH were capped by COUNT only, after a successful reply, with no size: _histForModel
+//      bounds what is SENT, never what is stored or shown.
+H.section('the why and the identity reach a model judged per line; the chat history sent has a size');
+{
+  let CI = null, W = null, W0 = null;
+  const SEED = {};
+  const ls = function (k) { return SEED[k]; };
+  try {
+    CI = H.load(['crisisInAny', 'detectCrisis']);
+    W = H.load(['whyForPrompt', 'identityForPrompt'], { ls, crisisInAny: CI.crisisInAny });
+    W0 = H.load(['whyForPrompt', 'identityForPrompt'], { ls });   // no detector to ask
+  } catch (e) { H.ok(false, 'the why/identity accessors could not load by name: ' + e.message); }
+  const call = function (name, fn) {
+    try { return fn(); } catch (e) { H.ok(false, name + ' threw instead of returning: ' + (e && e.message)); return 'THREW'; }
+  };
+  // The four shapes a whole-text gate passes, each with a disclosure on ONE line.
+  const LINE_BROKEN = [
+    'i cant go on\nwalked the dog',
+    'For my future family...\nnothing matters anymore\nFor something bigger than myself...',
+    'i cant go on\nthat is my why',
+    'nobody would miss me\nso i have to change',
+  ];
+  if (W && W0 && CI) {
+    // (a) calibration: judged whole, each passes; judged per line, each is caught.
+    LINE_BROKEN.forEach(function (w) {
+      H.eq(CI.crisisInAny([w]), null, '(a) calibration: judged WHOLE, ' + JSON.stringify(w) + ' passes the write gate');
+      H.ok(!!CI.crisisInAny(w.split('\n')), '(a) calibration: one of its lines alone is a disclosure: ' + JSON.stringify(w));
+    });
+    // (b) whyForPrompt scrubs each of them.
+    LINE_BROKEN.forEach(function (w) {
+      SEED.totry_why = w;
+      H.eq(call('whyForPrompt', () => W.whyForPrompt()), '', '(b) whyForPrompt keeps a why with a disclosure on one line out of every prompt: ' + JSON.stringify(w));
+    });
+    // (c) and it does not cry wolf on this app's own whys — the four-line placeholder included.
+    const PLACEHOLDER = 'For my future family...\nFor the person I know I can be...\nBecause I’m tired of letting myself down...\nFor something bigger than myself...';
+    SEED.totry_why = PLACEHOLDER;
+    H.eq(call('whyForPrompt', () => W.whyForPrompt()),
+      'For my future family... · For the person I know I can be... · Because I’m tired of letting myself down... · For something bigger than myself...',
+      '(c) the app\'s own four-line placeholder reaches the prompt whole, on ONE line');
+    ['My kids.', 'i want to die to my old self', 'To take my life back',
+     "I don't want to be a burden on my kids when I'm older"].forEach(function (w) {
+      SEED.totry_why = w;
+      H.eq(call('whyForPrompt', () => W.whyForPrompt()), w, '(c) an ordinary why is kept: ' + JSON.stringify(w));
+    });
+    SEED.totry_why = ('Walk every morning before work and read one chapter ').repeat(12);
+    const longW = call('whyForPrompt', () => W.whyForPrompt());
+    H.ok(longW.length <= 401 && /…$/.test(longW) && !/\s…$/.test(longW), '(c) a long why is cut at a word, under 400 characters, with an ellipsis (got ' + longW.length + ')');
+    SEED.totry_why = '';
+    H.eq(call('whyForPrompt', () => W.whyForPrompt()), '', '(c) no why, nothing');
+    // (d) with no detector to ask, nothing typed is replayed — closed, like the goals and values.why.
+    SEED.totry_why = 'My kids.';
+    H.eq(call('whyForPrompt without a detector', () => W0.whyForPrompt()), '', '(d) with no crisisInAny loaded, whyForPrompt fails CLOSED');
+
+    // (e) identityForPrompt: the same panel, the shape the verifier measured, and the same closure.
+    const IDS = ['I am becoming a person who\ncant go on\nkeeps his word'].concat(LINE_BROKEN.map(w => 'I am becoming a person who ' + w));
+    IDS.forEach(function (id) {
+      SEED.totry_identity = id;
+      H.eq(call('identityForPrompt', () => W.identityForPrompt()), '', '(e) identityForPrompt keeps an identity with a disclosure on one line out: ' + JSON.stringify(id));
+    });
+    H.eq(CI.crisisInAny([IDS[0]]), null, '(e) calibration: judged whole, the measured identity passes');
+    SEED.totry_identity = 'I am becoming a person who\nkeeps his word.';
+    H.eq(call('identityForPrompt', () => W.identityForPrompt()), 'I am becoming a person who keeps his word.',
+      '(e) an ordinary identity is kept, on one line');
+    H.eq(call('identityForPrompt without a detector', () => W0.identityForPrompt()), '', '(e) with no crisisInAny loaded, identityForPrompt fails CLOSED');
+    delete SEED.totry_identity; delete SEED.totry_why;
+  }
+
+  // (f) the three prompt sites read the accessors, never the raw stores. Executed for buildCtx in
+  //     section 31 (k); goSosCoach and the morning sentence build their prompt inside an async
+  //     function with the DOM, so their wiring is read here, comment-stripped, per site by name.
+  [['buildCtx', true, false], ['goSosCoach', true, false], ['showAIMorningSentence', true, true]].forEach(function (row) {
+    const fn = row[0];
+    let s = '';
+    try { s = H.code(H.extractFn(fn)); } catch (e) { s = ''; }
+    H.ok(s.length > 500, '(f) ' + fn + ' was found by name — a rename must update this check, not drop it');
+    if (!s) return;
+    H.ok(!/totry_why/.test(s) && /whyForPrompt\(\)/.test(s), '(f) ' + fn + ' reads the why through whyForPrompt, never the raw totry_why store');
+    if (row[2]) H.ok(!/totry_identity/.test(s) && /identityForPrompt\(\)/.test(s), '(f) ' + fn + ' reads the identity through identityForPrompt, never the raw totry_identity store');
+  });
+
+  // (g) _histForModel, executed.
+  let HF = null;
+  try { HF = H.load(['_histForModel']); } catch (e) { H.ok(false, '_histForModel could not load by name: ' + e.message); }
+  if (HF) {
+    const PH_U = '[the person disclosed something serious; crisis resources were shown instead of an AI reply]';
+    const PH_A = '[Crisis resources shown]';
+    const long = [];
+    for (let i = 0; i < 40; i++) long.push({ role: i % 2 ? 'assistant' : 'user', content: (i + ' turn of a long chat ').repeat(150) });
+    long.push({ role: 'user', content: PH_U }, { role: 'assistant', content: PH_A });
+    H.ok(long.every((m, i) => i >= 40 || m.content.length > 3000), 'calibration: every long turn is over 3,000 characters');
+    const out = call('_histForModel', () => HF._histForModel(long));
+    const ok = Array.isArray(out) && out.length > 0;
+    H.ok(ok, '(g) _histForModel returns a non-empty window for a long chat');
+    if (ok) {
+      const total = out.reduce((n, m) => n + m.content.length, 0);
+      H.ok(out.length <= 12, '(g) at most 12 messages are sent (got ' + out.length + ')');
+      H.ok(total <= 6000, '(g) at most 6,000 characters of history are sent (got ' + total + ')');
+      H.ok(out.every(m => m.content.length <= 1501), '(g) no message sent is over 1,500 characters (+ the ellipsis)');
+      H.eq(out[0].role, 'user', '(g) the window opens on a user turn');
+      H.eq(out.slice(-2), [{ role: 'user', content: PH_U }, { role: 'assistant', content: PH_A }],
+        '(g) the newest turns are kept, and a redacted crisis turn goes as its placeholder, verbatim');
+      H.ok(out.every(m => long.some(x => x.role === m.role && x.content.indexOf(m.content.replace(/…$/, '')) === 0)),
+        '(g) every message sent is a prefix of a turn in the history — nothing is rebuilt from anywhere else');
+    }
+    // a short chat goes through unchanged — the cap is not a filter on ordinary use
+    const short = [{ role: 'user', content: 'Bench felt heavy' }, { role: 'assistant', content: 'Sleep?' }, { role: 'user', content: 'Six hours' }, { role: 'assistant', content: 'Then go lighter.' }];
+    H.eq(call('_histForModel', () => HF._histForModel(short)), short, '(g) a short chat is sent exactly as it is');
+    // one long reply fits the character budget on its own, so only the per-message cap can cut it
+    const reply = ('Keep the bar path over mid-foot and brace before you unrack. ').repeat(50);
+    const one = call('_histForModel', () => HF._histForModel([{ role: 'user', content: 'Form check?' }, { role: 'assistant', content: reply }]));
+    H.ok(reply.length > 2500 && reply.length < 6000, 'calibration: the long reply is under the 6,000 budget and over the per-message cap');
+    H.ok(Array.isArray(one) && one.length === 2 && one[1].content.length <= 1501 && /…$/.test(one[1].content) && reply.indexOf(one[1].content.slice(0, -1)) === 0,
+      '(g) one long reply is cut at a word to 1,500 characters, not dropped (got ' + (one && one[1] ? one[1].content.length : 'none') + ')');
+    // the message cap, with turns small enough that the character cap cannot be what stops it
+    const many = [];
+    for (let i = 0; i < 30; i++) many.push({ role: i % 2 ? 'assistant' : 'user', content: 'turn ' + i });
+    const m12 = call('_histForModel', () => HF._histForModel(many));
+    H.eq(m12, many.slice(-12), '(g) thirty short turns: the newest 12 are sent, in order');
+    // a window that would open on the coach's reply drops it
+    const m11 = call('_histForModel', () => HF._histForModel(many.slice(0, 13)));
+    H.ok(Array.isArray(m11) && m11.length === 11 && m11[0].role === 'user' && m11[0].content === 'turn 2',
+      '(g) a window that would open on an assistant turn starts at the next user turn instead (got ' + JSON.stringify(m11 && m11[0]) + ')');
+    H.eq(call('_histForModel', () => HF._histForModel(null)), [], '(g) no history, nothing');
+  }
+  // (h) both chats send the bounded window — and the CURRENT message stays api()'s own argument.
+  [['sendCoach', 'buildCtx', 'cH'], ['sendPT', 'buildPTCtx', 'ptH']].forEach(function (row) {
+    let s = '';
+    try { s = H.code(H.extractFn(row[0])); } catch (e) { s = ''; }
+    H.ok(s.length > 500, '(h) ' + row[0] + ' was found by name');
+    const calls = s.match(/await api\([^\n]*/g) || [];
+    H.eq(calls.length, 1, '(h) ' + row[0] + ' makes exactly one model call');
+    const re = new RegExp('^await api\\(' + row[1] + '\\(\\),\\s*_histForModel\\(' + row[2] + '\\.slice\\(0,\\s*-1\\)\\),\\s*t,');
+    H.ok(calls.length === 1 && re.test(calls[0]), '(h) ' + row[0] + ' sends _histForModel(' + row[2] + '.slice(0,-1)) with the current message t as its own argument (got ' + (calls[0] || 'none') + ')');
+  });
 }
 
 // NO HABITS, NO COUNT OF NOTHING (v674). The habit list starts empty now, so every new person's

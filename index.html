@@ -13488,7 +13488,8 @@ function buildCtx(){
   // nothing. Fails closed: no accessor, no identity line.
   const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';
   const season=ls('totry_season')||'';
-  const why=ls('totry_why')||'';
+  // whyForPrompt, never the raw store (v675): judged whole AND per line, one line out. Fails closed.
+  const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
   // THE COACH NEVER GOT THE WHOLE-PERSON READ (v674). buildCtx builds its own context and read none
   // of getLifeState, so the one voice a person types to at 11pm did not know a fast is sacred, that a
   // luteal week is physiology, what they said matters most, that they give (or that their giving is
@@ -14201,6 +14202,31 @@ async function maybeUpdateCoachMemory(){
   }catch(_){ }
 }
 function persistCoachHistory(){ try{ ls('totry_coach_history', cH.slice(-20)); }catch(e){} syncCoachClear(); }
+// THE HISTORY HAD A COUNT AND NO SIZE (v675). Twenty turns, trimmed only after a SUCCESSFUL reply and
+// with no length bound, on top of a buildCtx of ~11k characters: twenty long turns go past Groq's
+// 8,000 tokens a request, so the second free link failed exactly when Gemini was rate-limited, and a
+// run of failed replies grew it past twenty. The newest turns are kept, inside 12 messages, 6,000
+// characters and 1,500 a message. The CURRENT message is api()'s own argument and is never touched.
+// It reads the HISTORY only, never #coach-msgs: the screen shows what somebody typed at the crisis
+// gate, while the history holds the placeholder, so nothing here can bring that sentence back.
+// maybeUpdateCoachMemory's slice(-12) is the precedent. The stored and on-screen histories are unchanged.
+function _histForModel(hist){
+  const MAX_MSGS = 12, MAX_CHARS = 6000, PER_MSG = 1500;
+  const src = Array.isArray(hist) ? hist : [], out = [];
+  let used = 0;
+  for(let i = src.length - 1; i >= 0 && out.length < MAX_MSGS; i--){
+    const m = src[i];
+    if(!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
+    let c = String(m.content || '');
+    if(c.length > PER_MSG) c = c.slice(0, PER_MSG).replace(/\s+\S*$/, '') + '…';
+    if(used + c.length > MAX_CHARS) break;
+    used += c.length;
+    out.unshift({ role: m.role, content: c });
+  }
+  // A window that opens on the coach's reply is a shape today's code never sends.
+  while(out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
 // "Clear history" only exists once there IS a history. It hangs off persistCoachHistory rather than
 // off the two or three call sites that change cH, so every path that adds, clears or restores the
 // conversation moves it — including clearCoachHistory itself, which persists an empty array and so
@@ -14283,7 +14309,7 @@ async function sendCoach(){
   // writes to localStorage. Someone who came in through "Something's pulling at me right now" and was
   // told "He's read your whole story — ask him anything" now gets an answer.
 
-  const r=await api(buildCtx(),cH.slice(0,-1),t,2600);
+  const r=await api(buildCtx(),_histForModel(cH.slice(0,-1)),t,2600);
   rmMsg(lid);
   if(r){
     // THE SAME NET THE COMPANION CARRIES. The keyword gate above stops the unmistakable sentence;
@@ -15528,7 +15554,7 @@ async function sendPT(){
   const lid=addMsg('pt-msgs','...','coach');
   let r=null;
   try{
-    r=await api(buildPTCtx(),ptH.slice(0,-1),t,2200);
+    r=await api(buildPTCtx(),_histForModel(ptH.slice(0,-1)),t,2200);
   }catch(e){
     r=null;
   }
@@ -21775,7 +21801,8 @@ async function goSosCoach(){
   if(box)box.innerHTML='<div class="pulsing" style="font-family:var(--font-serif);font-size:var(--t-base);font-style:italic;color:var(--tx3)">Getting your coach...</div>';
   
   const cleanDays=viceCleanDays(v);
-  const why=ls('totry_why')||'';
+  // whyForPrompt, never the raw store (v675): this prompt sends it twice, here and inside buildCtx.
+  const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
   const pb=getVicePlaybook(v);
   const locLabel={alone:'alone',people:'around people',work:'at work',class:'in class',car:'in the car',bed:'in bed'}[sosLoc]||sosLoc;
   
@@ -54120,8 +54147,9 @@ async function showAIMorningSentence(){
   card.style.display='block';
   textEl.innerHTML='<span class="pulsing">Reading your data, writing your sentence...</span>';
   
-  // Gather context
-  const identity=ls('totry_identity')||'';
+  // Gather context. The identity and the why go through their prompt accessors (v675), never the raw
+  // stores: this is an UNPROMPTED send on launch, and both are judged whole and per line there.
+  const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';
   const season=ls('totry_season')||'Building';
   // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
   // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the
@@ -54134,7 +54162,7 @@ async function showAIMorningSentence(){
   const total=vices.reduce((s,v)=>s+(v.total||0),0);
   const journal=safeJournal()[0];                       // never a flagged entry — see safeJournal()
   
-  const why=ls('totry_why')||'';
+  const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
   let context='Day '+dayCount+'. Season: '+season+'.';
   if(identity)context+=' Becoming: '+identity+'.';
   if(why)context+=' Their why: "'+why+'".';
@@ -63175,11 +63203,37 @@ function exportWorkouts(){
 // deliberately left alone — the person is on screen for those, and converting 25 call sites in one
 // pass is the blanket sweep this project fails builds over. If a display site ever starts feeding
 // something else, it gets this accessor then.
+// AND IT JUDGED ONLY THE WHOLE, AND FAILED OPEN (v675). The detector was measured over single
+// sentences, so a disclosure on one line followed by an ordinary one passes whole: "I am becoming a
+// person who\ncant go on\nkeeps his word" came back verbatim. Judged whole AND line by line now, and
+// with no detector to ask nothing is replayed — goalsForBrain's and values.why's shape. One line out,
+// because buildCtx quotes it inside a single line.
 function identityForPrompt(){
   try{
-    const id = ls('totry_identity') || '';
-    if(!id || typeof crisisInAny !== 'function') return id;
-    return crisisInAny([id]) ? '' : id;
+    const id = String(ls('totry_identity') || '').trim();
+    if(!id) return '';
+    const lines = id.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    if(typeof crisisInAny !== 'function' || crisisInAny([id].concat(lines))) return '';
+    return lines.join(' ').replace(/\s+/g, ' ');
+  }catch(_){ return ''; }
+}
+// THE WHY IS INVITED ON SEVERAL LINES, AND NOTHING THAT SENT IT JUDGED THE LINES (v675). Both of its
+// boxes carry a four-line placeholder, and every write gate on it judges the whole text — so measured,
+// 4 of 8 line-broken disclosures pass ("i cant go on\nwalked the dog"), and buildCtx, goSosCoach and
+// the morning sentence sent the store verbatim to a model. Judged whole AND per line here, fails
+// CLOSED, one line out, bounded. The write gates stay whole-text ON PURPOSE: per line at a takeover
+// door (onboarding's why is crisis door #18) re-opens the newline false positives the owner measured
+// away, while here a false match costs only that the why is not quoted. The display sites keep the raw
+// store, as identityForPrompt's do: the person is on screen there, and the edit box must show it.
+function whyForPrompt(){
+  try{
+    const t = String(ls('totry_why') || '').trim();
+    if(!t) return '';
+    const lines = t.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    if(typeof crisisInAny !== 'function' || crisisInAny([t].concat(lines))) return '';
+    let one = lines.join(' · ').replace(/\s+/g, ' ');
+    if(one.length > 400) one = one.slice(0, 400).replace(/\s+\S*$/, '') + '…';
+    return one;
   }catch(_){ return ''; }
 }
 function renderIdentity(){

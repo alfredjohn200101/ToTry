@@ -1445,7 +1445,8 @@ function buildCtx(){
   // nothing. Fails closed: no accessor, no identity line.
   const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';
   const season=ls('totry_season')||'';
-  const why=ls('totry_why')||'';
+  // whyForPrompt, never the raw store (v675): judged whole AND per line, one line out. Fails closed.
+  const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
   // THE COACH NEVER GOT THE WHOLE-PERSON READ (v674). buildCtx builds its own context and read none
   // of getLifeState, so the one voice a person types to at 11pm did not know a fast is sacred, that a
   // luteal week is physiology, what they said matters most, that they give (or that their giving is
@@ -2158,6 +2159,31 @@ async function maybeUpdateCoachMemory(){
   }catch(_){ }
 }
 function persistCoachHistory(){ try{ ls('totry_coach_history', cH.slice(-20)); }catch(e){} syncCoachClear(); }
+// THE HISTORY HAD A COUNT AND NO SIZE (v675). Twenty turns, trimmed only after a SUCCESSFUL reply and
+// with no length bound, on top of a buildCtx of ~11k characters: twenty long turns go past Groq's
+// 8,000 tokens a request, so the second free link failed exactly when Gemini was rate-limited, and a
+// run of failed replies grew it past twenty. The newest turns are kept, inside 12 messages, 6,000
+// characters and 1,500 a message. The CURRENT message is api()'s own argument and is never touched.
+// It reads the HISTORY only, never #coach-msgs: the screen shows what somebody typed at the crisis
+// gate, while the history holds the placeholder, so nothing here can bring that sentence back.
+// maybeUpdateCoachMemory's slice(-12) is the precedent. The stored and on-screen histories are unchanged.
+function _histForModel(hist){
+  const MAX_MSGS = 12, MAX_CHARS = 6000, PER_MSG = 1500;
+  const src = Array.isArray(hist) ? hist : [], out = [];
+  let used = 0;
+  for(let i = src.length - 1; i >= 0 && out.length < MAX_MSGS; i--){
+    const m = src[i];
+    if(!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
+    let c = String(m.content || '');
+    if(c.length > PER_MSG) c = c.slice(0, PER_MSG).replace(/\s+\S*$/, '') + '…';
+    if(used + c.length > MAX_CHARS) break;
+    used += c.length;
+    out.unshift({ role: m.role, content: c });
+  }
+  // A window that opens on the coach's reply is a shape today's code never sends.
+  while(out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
 // "Clear history" only exists once there IS a history. It hangs off persistCoachHistory rather than
 // off the two or three call sites that change cH, so every path that adds, clears or restores the
 // conversation moves it — including clearCoachHistory itself, which persists an empty array and so
@@ -2240,7 +2266,7 @@ async function sendCoach(){
   // writes to localStorage. Someone who came in through "Something's pulling at me right now" and was
   // told "He's read your whole story — ask him anything" now gets an answer.
 
-  const r=await api(buildCtx(),cH.slice(0,-1),t,2600);
+  const r=await api(buildCtx(),_histForModel(cH.slice(0,-1)),t,2600);
   rmMsg(lid);
   if(r){
     // THE SAME NET THE COMPANION CARRIES. The keyword gate above stops the unmistakable sentence;
@@ -3485,7 +3511,7 @@ async function sendPT(){
   const lid=addMsg('pt-msgs','...','coach');
   let r=null;
   try{
-    r=await api(buildPTCtx(),ptH.slice(0,-1),t,2200);
+    r=await api(buildPTCtx(),_histForModel(ptH.slice(0,-1)),t,2200);
   }catch(e){
     r=null;
   }

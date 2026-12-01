@@ -652,8 +652,9 @@ async function showAIMorningSentence(){
   card.style.display='block';
   textEl.innerHTML='<span class="pulsing">Reading your data, writing your sentence...</span>';
   
-  // Gather context
-  const identity=ls('totry_identity')||'';
+  // Gather context. The identity and the why go through their prompt accessors (v675), never the raw
+  // stores: this is an UNPROMPTED send on launch, and both are judged whole and per line there.
+  const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';
   const season=ls('totry_season')||'Building';
   // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
   // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the
@@ -666,7 +667,7 @@ async function showAIMorningSentence(){
   const total=vices.reduce((s,v)=>s+(v.total||0),0);
   const journal=safeJournal()[0];                       // never a flagged entry — see safeJournal()
   
-  const why=ls('totry_why')||'';
+  const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
   let context='Day '+dayCount+'. Season: '+season+'.';
   if(identity)context+=' Becoming: '+identity+'.';
   if(why)context+=' Their why: "'+why+'".';

@@ -13,11 +13,37 @@
 // deliberately left alone — the person is on screen for those, and converting 25 call sites in one
 // pass is the blanket sweep this project fails builds over. If a display site ever starts feeding
 // something else, it gets this accessor then.
+// AND IT JUDGED ONLY THE WHOLE, AND FAILED OPEN (v675). The detector was measured over single
+// sentences, so a disclosure on one line followed by an ordinary one passes whole: "I am becoming a
+// person who\ncant go on\nkeeps his word" came back verbatim. Judged whole AND line by line now, and
+// with no detector to ask nothing is replayed — goalsForBrain's and values.why's shape. One line out,
+// because buildCtx quotes it inside a single line.
 function identityForPrompt(){
   try{
-    const id = ls('totry_identity') || '';
-    if(!id || typeof crisisInAny !== 'function') return id;
-    return crisisInAny([id]) ? '' : id;
+    const id = String(ls('totry_identity') || '').trim();
+    if(!id) return '';
+    const lines = id.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    if(typeof crisisInAny !== 'function' || crisisInAny([id].concat(lines))) return '';
+    return lines.join(' ').replace(/\s+/g, ' ');
+  }catch(_){ return ''; }
+}
+// THE WHY IS INVITED ON SEVERAL LINES, AND NOTHING THAT SENT IT JUDGED THE LINES (v675). Both of its
+// boxes carry a four-line placeholder, and every write gate on it judges the whole text — so measured,
+// 4 of 8 line-broken disclosures pass ("i cant go on\nwalked the dog"), and buildCtx, goSosCoach and
+// the morning sentence sent the store verbatim to a model. Judged whole AND per line here, fails
+// CLOSED, one line out, bounded. The write gates stay whole-text ON PURPOSE: per line at a takeover
+// door (onboarding's why is crisis door #18) re-opens the newline false positives the owner measured
+// away, while here a false match costs only that the why is not quoted. The display sites keep the raw
+// store, as identityForPrompt's do: the person is on screen there, and the edit box must show it.
+function whyForPrompt(){
+  try{
+    const t = String(ls('totry_why') || '').trim();
+    if(!t) return '';
+    const lines = t.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    if(typeof crisisInAny !== 'function' || crisisInAny([t].concat(lines))) return '';
+    let one = lines.join(' · ').replace(/\s+/g, ' ');
+    if(one.length > 400) one = one.slice(0, 400).replace(/\s+\S*$/, '') + '…';
+    return one;
   }catch(_){ return ''; }
 }
 function renderIdentity(){
