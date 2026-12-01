@@ -77,6 +77,11 @@ function initSettingsTab(){
         ? '<div class="card-title">You are here as a guest.</div><p class="card-body">Everything you have done is real and it is saved \u2014 but only in this browser, on this device. Clearing your browser data, or picking up another phone, loses it. Making an account keeps it and carries it with you.</p>'
         : '<div class="card-title">You\u2019re on the ToTry beta</div><p class="card-body">This is the web version \u2014 everything here is real and saved to your account.</p>';
     } }catch(_){}
+  // AND THE WAY OUT IT TALKS ABOUT. The card above says an account "keeps it and carries it with you",
+  // and enterAsGuest() tells every guest to "add an account any time" \u2014 but no row in Settings did it.
+  // Its own block, and NOT gated on native like the card is: the card is hidden in the App Store build
+  // because "beta" is a 3.1.1 problem there, and a guest's work is exactly as local on a phone.
+  try{ const kr=document.getElementById('settings-keep-row'); if(kr) kr.style.display=((typeof isGuest==='function') && isGuest()) ? '' : 'none'; }catch(_){}
   // Reflect the CURRENT faith level when Settings opens — it was only highlighted on click, so on
   // open neither option looked selected (that's the "faith level looks messed up"). Now it's clear.
   // The two faith pickers are pick-one lists: the choice in force carries .active, which shows its

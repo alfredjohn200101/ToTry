@@ -1041,6 +1041,8 @@ async function proceedAfterAuth(user){
   }catch(_){ }
   if(typeof renderTemplates === 'function') renderTemplates();
     document.getElementById('auth-container').style.display='none';
+    // "Not now" belongs to a guest's visit to this screen; once they are in an account it has no job.
+    try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display='none'; }catch(_){ }
     // isSetUpPerson(), not `restored` alone. `restored` is true only when a cloud pull returned rows —
     // so someone who came in through the guest door, used the Feeling Door, reached The Release and
     // tapped "Keep this →" to make an account was walked back through all twelve onboarding screens,

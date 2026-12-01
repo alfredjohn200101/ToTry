@@ -1168,6 +1168,7 @@ function enterAsGuest(){
     }
   }catch(_){}
   try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='none'; }catch(_){}
+  try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display='none'; }catch(_){}
   try{ const ob=document.getElementById('onboard'); if(ob){ ob.classList.remove('active'); ob.style.display='none'; } }catch(_){}
   try{ document.querySelectorAll('.app').forEach(function(a){ a.classList.add('app-ready'); }); }catch(_){}
   try{ if(typeof initApp==='function') initApp(); }catch(e){ console.warn('[guest] initApp:', e); }
@@ -1181,8 +1182,20 @@ function guestKeepThis(){
   try{ document.querySelectorAll('.totry-release-ov').forEach(function(o){ o.remove(); }); }catch(_){}
   try{ document.querySelectorAll('.breath-overlay').forEach(function(o){ o.remove(); }); }catch(_){}
   try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='flex'; }catch(_){}
+  // A WAY BACK. The sign-in screen covers the whole app (fixed, z-index 200), and the only way off it
+  // was the guest button — which runs enterAsGuest(), so initApp() a second time over a session that
+  // is already running, and then opens the Feeling Door on somebody who had only gone to Settings to
+  // make an account. Changing your mind is not a reason to be sent somewhere else.
+  try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display=''; }catch(_){}
   try{ if(typeof authShowStep==='function') authShowStep('email'); }catch(_){}
   try{ const i=document.getElementById('auth-email-input'); if(i) setTimeout(function(){ i.focus(); },120); }catch(_){}
+}
+// "Not now". Puts the screen away and nothing else: no initApp, no Feeling Door, no toast. Whatever was
+// under it — Settings, the tab they were on — is still there, because guestKeepThis never removed it.
+function guestKeepCancel(){
+  try{ const i=document.getElementById('auth-email-input'); if(i && document.activeElement===i) i.blur(); }catch(_){}
+  try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='none'; }catch(_){}
+  try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display='none'; }catch(_){}
 }
 
 // THE OFFLINE FLOOR — the app opens even when the cloud never arrives.
@@ -1290,7 +1303,31 @@ function _splashWatch(){
   }catch(_){ }
 }
 
+// THE SMALL DOOR. start.html — the page a reel's bio link points at — says "Open it now — no
+// account", and a link to ./ landed on "Welcome." and an email box: nothing at the root let a new
+// visitor in without finding the guest button themselves. `?door=open` asks for that button.
+// Read ONCE and taken out of the address bar straight away, in every branch, whoever this is:
+// sign-out, "Start fresh" and a service-worker update all reload the page, and a parameter left
+// in the URL would walk somebody who had just signed out back in as a guest instead of showing the
+// sign-in screen they expected. Only the "genuinely new, no session" branch below ever acts on it,
+// so it cannot step around a real account or a half-finished setup.
+let _doorAsked = null;
+function _takeDoorParam(){
+  if(_doorAsked !== null) return _doorAsked;
+  _doorAsked = false;
+  try{
+    const p = new URLSearchParams(location.search);
+    if(!p.has('door')) return _doorAsked;
+    _doorAsked = (p.get('door') === 'open');
+    p.delete('door');
+    const q = p.toString();
+    history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+  }catch(_){}
+  return _doorAsked;
+}
+
 async function checkAuthAndStart(){
+  try{ _takeDoorParam(); }catch(_){}
   try{ _splashWatch(); }catch(_){}
   // Wait for Supabase to be ready
   if(!sb){
@@ -1409,6 +1446,13 @@ async function checkAuthAndStart(){
       // network. If this phone already knows them, open their app.
       if(ls('totry_onboarded') || ls('totry_guest') || (ls('totry_identity') && ls('totry_name'))){
         bootWithoutCloud('no-session-offline');
+        return;
+      }
+      // Genuinely new here, no session — and they followed a link that said "no account". The guest
+      // button on the sign-in screen is what they asked for, so press it for them.
+      if(_takeDoorParam()){
+        enterAsGuest();
+        try{ _clearBootSplash(); }catch(_){}
         return;
       }
       // Genuinely new here, and no session: the sign-in screen is the right answer.

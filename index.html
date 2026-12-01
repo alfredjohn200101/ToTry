@@ -3979,6 +3979,8 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
   flex-direction:column;align-items:center;justify-content:flex-start;
   padding:max(24px, calc(var(--st) + 8px)) 20px max(24px, calc(var(--sb) + 16px))}
 .auth-brand{margin-top:auto;padding:8px 0 28px;text-align:center}
+/* Where a sheet's "Not now" sits: the leading edge, in the tint, the size of a tap. */
+#auth-not-now{align-self:flex-start;width:auto;padding-left:0;padding-right:16px}
 .auth-brand .logo-main{font-size:44px}
 .auth-brand .ob-by{margin:6px 0 0}
 .auth-step{width:100%;max-width:380px;margin-bottom:auto;text-align:center}
@@ -4096,6 +4098,10 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
      wordmark used to be absolutely positioned over the title it sat on. Everything it paints is in the
      FIRST RUN section of the stylesheet. -->
 <div class="auth-container" id="auth-container" style="display:none">
+  <!-- A WAY BACK, for a guest who opened this from inside the app (guestKeepThis shows it; nothing else
+       does, so a new visitor never sees it). Above the steps rather than inside one, because a person
+       can change their mind on the code step or the error step as easily as on the email step. -->
+  <button type="button" class="btn quiet" id="auth-not-now" style="display:none" onclick="guestKeepCancel()" aria-label="Not now, back to the app">Not now</button>
   <div class="auth-brand">
     <div class="logo-main">To<em>Try</em></div>
   </div>
@@ -7569,6 +7575,11 @@ Amen.</div></div>
         <div class="ios-header">Account</div>
         <div class="ios-list">
           <div class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Signed in as</span><span class="ios-row-sub" style="display:block" id="settings-email-display">Loading...</span></span></div>
+          <!-- A GUEST'S WAY IN, where anybody would look for it. enterAsGuest() tells every guest to "add
+               an account any time", and until this row the only place that was possible was the few
+               seconds the Release screen is up. Shown by initSettingsTab() for a guest only — on the web
+               AND in the App Store build, because a guest's work is just as local in both. -->
+          <button type="button" class="ios-row" id="settings-keep-row" style="display:none" onclick="guestKeepThis()"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Make an account</span><span class="ios-row-sub" style="display:block">Keeps what you&rsquo;ve done here, on any phone</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></button>
           <!-- Sync status (cloud-first). So a sync problem is always VISIBLE, never silent. -->
           <div class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Cloud sync</span><span class="ios-row-sub" style="display:block" id="sync-status-line">Checking…</span></span><button type="button" class="btn row-btn" onclick="syncNow()">Sync now</button></div>
         </div>
@@ -9037,6 +9048,8 @@ async function proceedAfterAuth(user){
   }catch(_){ }
   if(typeof renderTemplates === 'function') renderTemplates();
     document.getElementById('auth-container').style.display='none';
+    // "Not now" belongs to a guest's visit to this screen; once they are in an account it has no job.
+    try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display='none'; }catch(_){ }
     // isSetUpPerson(), not `restored` alone. `restored` is true only when a cloud pull returned rows —
     // so someone who came in through the guest door, used the Feeling Door, reached The Release and
     // tapped "Keep this →" to make an account was walked back through all twelve onboarding screens,
@@ -11732,6 +11745,7 @@ function enterAsGuest(){
     }
   }catch(_){}
   try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='none'; }catch(_){}
+  try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display='none'; }catch(_){}
   try{ const ob=document.getElementById('onboard'); if(ob){ ob.classList.remove('active'); ob.style.display='none'; } }catch(_){}
   try{ document.querySelectorAll('.app').forEach(function(a){ a.classList.add('app-ready'); }); }catch(_){}
   try{ if(typeof initApp==='function') initApp(); }catch(e){ console.warn('[guest] initApp:', e); }
@@ -11745,8 +11759,20 @@ function guestKeepThis(){
   try{ document.querySelectorAll('.totry-release-ov').forEach(function(o){ o.remove(); }); }catch(_){}
   try{ document.querySelectorAll('.breath-overlay').forEach(function(o){ o.remove(); }); }catch(_){}
   try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='flex'; }catch(_){}
+  // A WAY BACK. The sign-in screen covers the whole app (fixed, z-index 200), and the only way off it
+  // was the guest button — which runs enterAsGuest(), so initApp() a second time over a session that
+  // is already running, and then opens the Feeling Door on somebody who had only gone to Settings to
+  // make an account. Changing your mind is not a reason to be sent somewhere else.
+  try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display=''; }catch(_){}
   try{ if(typeof authShowStep==='function') authShowStep('email'); }catch(_){}
   try{ const i=document.getElementById('auth-email-input'); if(i) setTimeout(function(){ i.focus(); },120); }catch(_){}
+}
+// "Not now". Puts the screen away and nothing else: no initApp, no Feeling Door, no toast. Whatever was
+// under it — Settings, the tab they were on — is still there, because guestKeepThis never removed it.
+function guestKeepCancel(){
+  try{ const i=document.getElementById('auth-email-input'); if(i && document.activeElement===i) i.blur(); }catch(_){}
+  try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='none'; }catch(_){}
+  try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display='none'; }catch(_){}
 }
 
 // THE OFFLINE FLOOR — the app opens even when the cloud never arrives.
@@ -11854,7 +11880,31 @@ function _splashWatch(){
   }catch(_){ }
 }
 
+// THE SMALL DOOR. start.html — the page a reel's bio link points at — says "Open it now — no
+// account", and a link to ./ landed on "Welcome." and an email box: nothing at the root let a new
+// visitor in without finding the guest button themselves. `?door=open` asks for that button.
+// Read ONCE and taken out of the address bar straight away, in every branch, whoever this is:
+// sign-out, "Start fresh" and a service-worker update all reload the page, and a parameter left
+// in the URL would walk somebody who had just signed out back in as a guest instead of showing the
+// sign-in screen they expected. Only the "genuinely new, no session" branch below ever acts on it,
+// so it cannot step around a real account or a half-finished setup.
+let _doorAsked = null;
+function _takeDoorParam(){
+  if(_doorAsked !== null) return _doorAsked;
+  _doorAsked = false;
+  try{
+    const p = new URLSearchParams(location.search);
+    if(!p.has('door')) return _doorAsked;
+    _doorAsked = (p.get('door') === 'open');
+    p.delete('door');
+    const q = p.toString();
+    history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+  }catch(_){}
+  return _doorAsked;
+}
+
 async function checkAuthAndStart(){
+  try{ _takeDoorParam(); }catch(_){}
   try{ _splashWatch(); }catch(_){}
   // Wait for Supabase to be ready
   if(!sb){
@@ -11973,6 +12023,13 @@ async function checkAuthAndStart(){
       // network. If this phone already knows them, open their app.
       if(ls('totry_onboarded') || ls('totry_guest') || (ls('totry_identity') && ls('totry_name'))){
         bootWithoutCloud('no-session-offline');
+        return;
+      }
+      // Genuinely new here, no session — and they followed a link that said "no account". The guest
+      // button on the sign-in screen is what they asked for, so press it for them.
+      if(_takeDoorParam()){
+        enterAsGuest();
+        try{ _clearBootSplash(); }catch(_){}
         return;
       }
       // Genuinely new here, and no session: the sign-in screen is the right answer.
@@ -22763,9 +22820,13 @@ function theRelease(opts){
     })()+
     // A guest has now actually BEEN helped \u2014 the honest moment to offer an account, framed as keeping
     // what just happened. Sits UNDER the release button on purpose: putting the phone down still wins.
+    // The line under it said an account "lets me remember you next time" — but a guest coming back on
+    // this phone is already remembered (checkAuthAndStart's returning-guest branch). What an account
+    // actually adds is another phone, and surviving this one being cleared, so that is what it says.
+    // Not "now or never" either: Settings carries a "Make an account" row for a guest, any time.
     ((typeof isGuest==='function' && isGuest())
       ? '<button class="btn rel-keep" style="max-width:240px;margin:10px auto 0;background:transparent;color:var(--tx3);font-size:var(--t-sm);padding:10px;background:var(--fill2)">Keep this \u2192</button>'+
-        '<div style="font-size:var(--t-cap);color:var(--tx3);opacity:0.75;margin-top:8px;max-width:280px;line-height:1.5">An account keeps tonight \u2014 and lets me remember you next time.</div>'
+        '<div style="font-size:var(--t-cap);color:var(--tx3);opacity:0.75;margin-top:8px;max-width:280px;line-height:1.5">An account keeps tonight \u2014 on any phone, even if this one is cleared.</div>'
       : '')+
     countLine;
   document.body.appendChild(ov);
@@ -56021,6 +56082,11 @@ function initSettingsTab(){
         ? '<div class="card-title">You are here as a guest.</div><p class="card-body">Everything you have done is real and it is saved \u2014 but only in this browser, on this device. Clearing your browser data, or picking up another phone, loses it. Making an account keeps it and carries it with you.</p>'
         : '<div class="card-title">You\u2019re on the ToTry beta</div><p class="card-body">This is the web version \u2014 everything here is real and saved to your account.</p>';
     } }catch(_){}
+  // AND THE WAY OUT IT TALKS ABOUT. The card above says an account "keeps it and carries it with you",
+  // and enterAsGuest() tells every guest to "add an account any time" \u2014 but no row in Settings did it.
+  // Its own block, and NOT gated on native like the card is: the card is hidden in the App Store build
+  // because "beta" is a 3.1.1 problem there, and a guest's work is exactly as local on a phone.
+  try{ const kr=document.getElementById('settings-keep-row'); if(kr) kr.style.display=((typeof isGuest==='function') && isGuest()) ? '' : 'none'; }catch(_){}
   // Reflect the CURRENT faith level when Settings opens — it was only highlighted on click, so on
   // open neither option looked selected (that's the "faith level looks messed up"). Now it's clear.
   // The two faith pickers are pick-one lists: the choice in force carries .active, which shows its

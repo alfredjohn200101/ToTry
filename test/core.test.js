@@ -23860,4 +23860,289 @@ H.section('the Why tab’s people reach the reach-out engine, and a contact on e
     '(j) and the field itself says so, matching #yf-name');
 }
 
+// ── A REEL'S LANDING PAGE, AND A GUEST'S WAY IN AND BACK OUT ─────────────────────────────────────
+// Somebody who taps a reel's bio link met "Welcome." and an email box, with nothing saying what the
+// app is — and a link that said "no account" could not change that, because nothing at the root let
+// a new visitor in without finding the guest button themselves. Inside, enterAsGuest() told every
+// guest to "add an account any time", and the only place that was possible was the few seconds the
+// Release screen is up; once the sign-in screen was open, the only way off it was the guest button,
+// which runs initApp() a second time and opens the Feeling Door. Each half is EXECUTED here, with a
+// calibration beside it, because the parameter and the branch it lands in are behaviour, not text.
+H.section('start.html lets a reel visitor in with no account; a guest can make one from Settings, or say not now');
+{
+  const fs3 = require('fs'), path3 = require('path');
+  const root3 = path3.join(__dirname, '..');
+  // Bracket-match from a UNIQUE anchor; an ambiguous one returns '' so the calibration beside it fails
+  // rather than the check relocating onto a different array.
+  const bracketAfter = (src, anchor) => {
+    const a = src.indexOf(anchor);
+    if (a < 0 || src.indexOf(anchor, a + 1) >= 0) return '';
+    const open = src.indexOf('[', a);
+    if (open < 0) return '';
+    let d = 0;
+    for (let i = open; i < src.length; i++) {
+      const ch = src[i];
+      if (ch === '[') d++;
+      else if (ch === ']') { d--; if (!d) return src.slice(open, i + 1); }
+    }
+    return '';
+  };
+
+  // ── 1. the page ──────────────────────────────────────────────────────────────────────────────
+  let stRaw = '';
+  try { stRaw = fs3.readFileSync(path3.join(root3, 'start.html'), 'utf8'); } catch (e) { stRaw = ''; }
+  H.ok(stRaw.length > 2000, 'start.html exists at the repo root and was read (' + stRaw.length + ' bytes)');
+  // Comments stripped: the page's own header EXPLAINS the paths, the CORE and the door it uses.
+  const st = stRaw.replace(/<!--[\s\S]*?-->/g, '');
+  H.ok(stRaw.length < 16000, 'start.html itself stays small: no inlined image, no screenshot (' + stRaw.length + ' bytes)');
+  H.ok(!/(?:src|href)\s*=\s*["']\/(?!\/)/i.test(st) && !/url\(\s*['"]?\/(?!\/)/i.test(st),
+    'start.html has no ROOT-absolute path: it is served from /ToTry/, where one 404s while passing every local test');
+  H.ok(!/<script\b/i.test(st), 'start.html runs no script');
+  H.ok(!/fonts\.(?:googleapis|gstatic)\.com/i.test(st), 'and asks Google for nothing');
+  H.ok(!/<img\b/i.test(st), 'and carries no image');
+  // The faces are the APP'S OWN FILES, by the same path the app's @font-face rules use, so the tap
+  // through costs nothing more — and every one exists on disk.
+  const appFonts = new Set();
+  for (const m of H.html.matchAll(/@font-face\s*\{[^}]*\}/g)) {
+    for (const u of m[0].matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) appFonts.add(u[1].replace(/^\.\//, ''));
+  }
+  const pageFonts = [...st.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)].map(m => m[1].replace(/^\.\//, ''));
+  H.ok(appFonts.size >= 3 && pageFonts.length >= 3,
+    'start.html declares its fonts, and the bundle\'s own @font-face set was read (' + pageFonts.length + ' / ' + appFonts.size + ')');
+  H.eq(pageFonts.filter(f => !appFonts.has(f)).join(',') || 'none', 'none',
+    'every font start.html loads is one the app itself loads, by the same path');
+  H.eq(pageFonts.filter(f => !fs3.existsSync(path3.join(root3, f))).join(',') || 'none', 'none',
+    'and every one of them exists on disk');
+  // THE DOOR. The link that says "no account" must carry the parameter, and no bare link to the root
+  // may remain beside it: that one lands on the email box.
+  H.ok(/<a\b[^>]*\bhref="\.\/\?door=open"/.test(st), 'the way in is ./?door=open, which lands on the guest door, not the email box');
+  H.ok(!/\bhref="(?:\.\/|\.\/index\.html|index\.html)"/.test(st),
+    'and no bare link to the root sits beside it');
+  // WEB ONLY. Inside the App Store build a page that says "open it" is a dead end; and in CORE a
+  // first-time visitor gains nothing (no worker yet) while one missing file kills the whole install.
+  let wwwSrc = '';
+  try { wwwSrc = fs3.readFileSync(path3.join(root3, 'scripts', 'build-www.js'), 'utf8'); } catch (_) { wwwSrc = ''; }
+  const assets = H.code(bracketAfter(wwwSrc, 'const ASSETS'));
+  H.ok(/'support\.html'/.test(assets), 'calibration: build-www\'s ASSETS was bracket-matched (it lists support.html)');
+  H.ok(!/start\.html/.test(assets), 'start.html is NOT copied into the App Store build');
+  let swSrc = '';
+  try { swSrc = fs3.readFileSync(path3.join(root3, 'sw.js'), 'utf8'); } catch (_) { swSrc = ''; }
+  const core3 = H.code(bracketAfter(swSrc, 'const CORE'));
+  H.ok(/'\.\/support\.html'/.test(core3), 'calibration: sw.js CORE was bracket-matched (it lists support.html)');
+  H.ok(!/start\.html/.test(core3), 'and start.html is not precached');
+  // THE NUMBERS. A fourth hardcoded copy, so each must be one CRISIS_LINES verified, and the list must
+  // be the first screen's own: a list that cannot drift in its NUMBERS can still drift in its LENGTH,
+  // which is how 13YARN went missing from bridgeToRealHelp.
+  let CL = [];
+  try { CL = new Function('return ' + bracketAfter(H.html, 'const CRISIS_LINES = ['))(); } catch (_) { CL = []; }
+  const verified = new Set((Array.isArray(CL) ? CL : []).map(l => String(l.contact).replace(/\D/g, '')).filter(Boolean));
+  H.ok(verified.has('131114') && verified.size >= 6,
+    'calibration: CRISIS_LINES was bracket-matched and EXECUTED (' + verified.size + ' numbers)');
+  const tels = s => [...s.matchAll(/href="tel:([^"]+)"/g)].map(m => m[1].replace(/\D/g, ''));
+  const stTels = tels(st);
+  H.ok(stTels.length >= 1, 'start.html carries helplines (' + stTels.length + ')');
+  H.eq(stTels.filter(n => !verified.has(n)).join(',') || 'none', 'none',
+    'every number start.html dials is one CRISIS_LINES has verified');
+  const ae = H.html.indexOf('id="auth-email"'), ao = H.html.indexOf('id="auth-otp"');
+  const firstScreen = (ae > 0 && ao > ae) ? tels(H.html.slice(ae, ao)) : [];
+  H.ok(firstScreen.length >= 6, 'calibration: the first screen\'s helplines were read between its own step anchors (' + firstScreen.length + ')');
+  H.eq(stTels.join(','), firstScreen.join(','),
+    'and it is the SAME list as the app\'s first screen, in the same order');
+  H.ok(/href="https:\/\/findahelpline\.com"/.test(st), 'with findahelpline.com for everywhere else');
+
+  // ── 2. the door parameter ─────────────────────────────────────────────────────────────────────
+  const mkDoor = function (search, hash) {
+    const calls = [];
+    const location = { search: search, pathname: '/ToTry/', hash: hash || '' };
+    const history = { state: null, replaceState: (s, t, u) => { calls.push(u); } };
+    let D = null, err = '';
+    try { D = H.load(['_takeDoorParam'], { location, history, URLSearchParams, _doorAsked: null }); } catch (e) { err = e.message; }
+    return { D, err, calls };
+  };
+  const take = (d) => { try { return d.D._takeDoorParam(); } catch (e) { return 'threw ' + e.message; } };
+  const d1 = mkDoor('?door=open');
+  H.ok(!!d1.D && !d1.err, '_takeDoorParam loaded by name, a rename must update this check (' + d1.err + ')');
+  const r1 = d1.D ? take(d1) : 'n/a', r1b = d1.D ? take(d1) : 'n/a';
+  H.ok(r1 === true && r1b === true,
+    '?door=open asks for the guest door, and the answer is kept once the URL is cleaned (got ' + r1 + ', ' + r1b + ')');
+  H.eq(d1.calls, ['/ToTry/'], 'and the parameter leaves the address bar exactly once');
+  const d2 = mkDoor('?door=open&go=fight', '#x');
+  if (d2.D) take(d2);
+  H.eq(d2.calls, ['/ToTry/?go=fight#x'], 'only the door parameter is taken out; the rest of the link survives');
+  const d3 = mkDoor('?go=fight');
+  const r3 = d3.D ? take(d3) : 'n/a';
+  H.ok(r3 === false && d3.calls.length === 0, 'calibration: without it nothing is asked for and the URL is not touched');
+  const d4 = mkDoor('?door=wall');
+  const r4 = d4.D ? take(d4) : 'n/a';
+  H.ok(r4 === false && d4.calls.length === 1, 'any other value asks for nothing, and is still cleaned away');
+
+  // checkAuthAndStart, DRIVEN through every branch with the parameter present. Only the genuinely new
+  // visitor with no session may be turned into a guest; anybody this phone or this session knows must
+  // reach their own branch, and the parameter must leave the URL in every one of them, because a
+  // sign-out, "Start fresh" and a service-worker update all reload the page.
+  const mkBoot = function (opts) {
+    const store = {};
+    Object.keys(opts.store || {}).forEach(k => { store[k] = JSON.stringify(opts.store[k]); });
+    const ls = (k, v) => { if (v === undefined) return store[k] == null ? null : JSON.parse(store[k]); store[k] = JSON.stringify(v); };
+    const els = {};
+    const el = id => els[id] || (els[id] = { id, style: {}, value: '', classList: { add() {}, remove() {}, contains() { return false; } } });
+    const document = { getElementById: el, querySelectorAll: () => [], querySelector: () => null };
+    const seen = [], urls = [];
+    const location = { search: opts.search || '', pathname: '/ToTry/', hash: '' };
+    const history = { state: null, replaceState: (s, t, u) => { urls.push(u); } };
+    const session = opts.session ? { user: { id: 'u1', email: 'someone@example.com' } } : null;
+    const sb = { auth: { getSession: () => Promise.resolve({ data: { session } }) } };
+    const console3 = { error: function () { seen.push('ERROR ' + [].map.call(arguments, String).join(' ')); }, warn() {}, log() {} };
+    let B = null, err = '';
+    try {
+      B = H.load(['_takeDoorParam', 'checkAuthAndStart'], {
+        ls, document, location, history, sb, URLSearchParams, console: console3,
+        _doorAsked: null, _authTries: 0, currentUser: null, syncEnabled: false,
+        setTimeout: () => 0, _splashWatch: () => {}, _clearBootSplash: () => {},
+        enterAsGuest: () => { seen.push('guest'); },
+        bootWithoutCloud: (r) => { seen.push('offline:' + r); },
+        authShowStep: (s) => { seen.push('step:' + s); },
+        initApp: () => { seen.push('initApp'); },
+        startSyncLoop: () => {}, obDots: () => {},
+      });
+    } catch (e) { err = e.message; }
+    if (!B) return Promise.resolve({ seen, urls, auth: undefined, err: err || 'not loaded' });
+    return Promise.resolve().then(() => B.checkAuthAndStart()).then(
+      () => ({ seen, urls, auth: els['auth-container'] && els['auth-container'].style.display, err: '' }),
+      (e) => ({ seen, urls, auth: undefined, err: 'threw ' + (e && e.message) }));
+  };
+  H.defer(Promise.all([
+    mkBoot({ search: '?door=open' }),
+    mkBoot({}),
+    mkBoot({ search: '?door=open', store: { totry_onboarded: true } }),
+    mkBoot({ search: '?door=open', store: { totry_guest: true } }),
+    mkBoot({ search: '?door=open', session: true, store: { totry_onboarded: true } }),
+    mkBoot({ search: '?door=open', session: true }),
+  ]).then(function (R) {
+    const [a, b, c, d, e, f] = R;
+    const has = (r, s) => r.seen.indexOf(s) >= 0;
+    H.ok(R.every(r => !r.err && !r.seen.some(s => /^ERROR/.test(s))),
+      'checkAuthAndStart loaded by name and ran every case without falling into its catch (' +
+      R.map(r => r.err || r.seen.filter(s => /^ERROR/.test(s)).join('|') || 'ok').join(' / ') + ')');
+    H.ok(has(a, 'guest') && !has(a, 'step:email') && a.auth !== 'flex',
+      'a NEW visitor through ?door=open is let in as a guest, not shown the email box (got ' + a.seen.join(',') + ')');
+    H.ok(!has(b, 'guest') && has(b, 'step:email') && b.auth === 'flex',
+      'calibration: the same visitor with no parameter still gets the sign-in screen (got ' + b.seen.join(',') + ')');
+    H.ok(!has(c, 'guest') && has(c, 'offline:no-session-offline'),
+      'somebody this phone already knows is opened as themselves, never turned into a guest (got ' + c.seen.join(',') + ')');
+    H.ok(!has(d, 'guest') && has(d, 'initApp'),
+      'a returning guest goes through their own branch, not enterAsGuest again (got ' + d.seen.join(',') + ')');
+    H.ok(!has(e, 'guest') && has(e, 'initApp'),
+      'a signed-in person is not turned into a guest by the link (got ' + e.seen.join(',') + ')');
+    H.ok(!has(f, 'guest') && !has(f, 'initApp'),
+      'nor is somebody signed in partway through setup: they resume onboarding (got ' + f.seen.join(',') + ')');
+    H.ok([a, c, d, e, f].every(r => r.urls.length === 1 && r.urls[0] === '/ToTry/') && b.urls.length === 0,
+      'and in EVERY branch the parameter leaves the address bar, so no later reload acts on it (' +
+      R.map(r => JSON.stringify(r.urls)).join(' ') + ')');
+  }));
+
+  // ── 3. Settings carries the way in, for a guest, on the web AND on a phone ──────────────────────
+  let ist3 = '';
+  try { ist3 = H.code(H.extractFn('initSettingsTab')); } catch (_) { ist3 = ''; }
+  H.ok(ist3.length > 500, 'initSettingsTab was found by name (' + ist3.length + ' chars)');
+  const krLines = ist3.split('\n').filter(l => /settings-keep-row/.test(l));
+  H.ok(krLines.length === 1, 'exactly one statement decides whether the make-an-account row shows (' + krLines.length + ')');
+  // EXECUTE that statement, with every native predicate the bundle has answering TRUE: a row gated on
+  // native throws or hides here, and the guest case starts hidden so a statement that does nothing fails.
+  const runRow = (guest, start) => {
+    const row = { style: { display: start } };
+    const document = { getElementById: id => (id === 'settings-keep-row' ? row : null) };
+    try {
+      new Function('document', 'isGuest', 'Notify', 'isNativeApp', krLines[0] || '')(
+        document, () => guest, { isNative: () => true }, () => true);
+    } catch (e) { return 'threw ' + e.message; }
+    return row.style.display;
+  };
+  H.ok(krLines.length === 1 && runRow(true, 'none') === '', 'a guest sees the row, with the App Store build\'s own predicates all true');
+  H.ok(krLines.length === 1 && runRow(false, '') === 'none', 'and somebody with an account does not');
+  const rowM = H.html.match(/<button\b[^>]*\bid="settings-keep-row"[^>]*>/);
+  H.ok(!!rowM && /onclick="guestKeepThis\(\)"/.test(rowM[0]), 'the row is a button that opens the existing sign-in flow');
+  H.ok(!!rowM && /style="display:none"/.test(rowM[0]), 'and starts hidden, so it never flashes for somebody with an account');
+  const acctAt = H.html.indexOf('id="settings-email-display"'), rowAt = H.html.indexOf('id="settings-keep-row"');
+  const outAt = acctAt > 0 ? H.html.indexOf('onclick="signOut()"', acctAt) : -1;
+  H.ok(acctAt > 0 && rowAt > acctAt && outAt > rowAt, 'and it sits in Settings, Account, under "Signed in as", where anybody would look');
+
+  // ── 4. the way back off the sign-in screen ───────────────────────────────────────────────────
+  const nnM = H.html.match(/<button\b[^>]*\bid="auth-not-now"[^>]*>/);
+  H.ok(!!nnM && /onclick="guestKeepCancel\(\)"/.test(nnM[0]) && /style="display:none"/.test(nnM[0]),
+    '"Not now" is a hidden-by-default button wired to guestKeepCancel, so a new visitor never sees it');
+  const acAt = H.html.indexOf('id="auth-container"'), nnAt = H.html.indexOf('id="auth-not-now"');
+  H.ok(acAt > 0 && nnAt > acAt && ae > nnAt, 'and it sits outside every step, so it is there on the code and error steps too');
+  const mkEls = () => {
+    const els = {};
+    const el = id => els[id] || (els[id] = { id, style: {}, value: '', focus() {}, blur() {}, classList: { add() {}, remove() {} } });
+    return { els, el, disp: id => (els[id] ? els[id].style.display : undefined) };
+  };
+  const kE = mkEls(), kCalls = [];
+  let K = null, kErr = '';
+  try {
+    K = H.load(['guestKeepThis', 'guestKeepCancel'], {
+      document: { getElementById: kE.el, querySelectorAll: () => [], activeElement: null },
+      logEvent: () => {}, authShowStep: s => { kCalls.push('step:' + s); }, setTimeout: () => 0,
+      initApp: () => { kCalls.push('initApp'); }, openFeelingDoor: () => { kCalls.push('door'); }, enterAsGuest: () => { kCalls.push('guest'); },
+    });
+  } catch (e) { kErr = e.message; }
+  H.ok(!!K && !kErr, 'guestKeepThis and guestKeepCancel loaded by name (' + kErr + ')');
+  if (K) {
+    try { K.guestKeepThis(); } catch (e) { kErr = e.message; }
+    H.ok(!kErr && kE.disp('auth-container') === 'flex' && kE.disp('auth-not-now') === '',
+      'making an account from inside the app opens the sign-in screen WITH "Not now" on it (' + kErr + ')');
+    try { K.guestKeepCancel(); } catch (e) { kErr = e.message; }
+    H.ok(!kErr && kE.disp('auth-container') === 'none' && kE.disp('auth-not-now') === 'none',
+      '"Not now" puts the screen away, and itself with it (' + kErr + ')');
+    H.ok(kCalls.indexOf('initApp') < 0 && kCalls.indexOf('door') < 0 && kCalls.indexOf('guest') < 0,
+      'and does nothing else: no second initApp, no Feeling Door, whatever was underneath is still there (' + kCalls.join(',') + ')');
+  }
+  // The two other ways off that screen put "Not now" away too, so it cannot linger into a later visit.
+  const gE = mkEls();
+  gE.el('auth-not-now').style.display = '';
+  const gStore = {};
+  let gErr = '';
+  try {
+    const G = H.load(['enterAsGuest'], {
+      ls: (k2, v) => { if (v === undefined) return gStore[k2] == null ? null : JSON.parse(gStore[k2]); gStore[k2] = JSON.stringify(v); },
+      document: { getElementById: gE.el, querySelectorAll: () => [] }, logEvent: () => {}, showToast: () => {},
+      setTimeout: () => 0, initApp: () => {}, openFeelingDoor: () => {},
+    });
+    G.enterAsGuest();
+  } catch (e) { gErr = e.message; }
+  H.ok(!gErr && gE.disp('auth-not-now') === 'none', 'the guest button puts "Not now" away (' + gErr + ')');
+  const pE = mkEls();
+  pE.el('auth-not-now').style.display = '';
+  const pStore = { totry_guest: 'true' };
+  const pErrs = [];
+  let P = null;
+  try {
+    P = H.load(['proceedAfterAuth'], {
+      __authProceeded: false, currentUser: null, syncEnabled: false,
+      localStorage: { getItem: () => '1', setItem: () => {} },
+      ls: (k2) => (pStore[k2] == null ? null : JSON.parse(pStore[k2])),
+      document: { getElementById: pE.el, querySelector: () => pE.el('app') },
+      restoreFromCloud: async () => false, flushOutbox: async () => {}, repairJourneyStart: () => {}, logEvent: () => {},
+      renderTemplates: () => {}, initApp: async () => {}, go: () => {}, showToast: () => {}, obDots: () => {},
+      startSyncLoop: () => {}, haptic: () => {},
+      console: { error: function () { pErrs.push([].map.call(arguments, String).join(' ')); }, warn() {}, log() {} },
+    });
+  } catch (e) { pErrs.push(e.message); }
+  H.defer((P ? Promise.resolve().then(() => P.proceedAfterAuth({ id: 'u1', email: 'someone@example.com' })) : Promise.resolve())
+    .catch(e => { pErrs.push('threw ' + e.message); })
+    .then(() => {
+      H.ok(!!P && !pErrs.length && pE.disp('auth-not-now') === 'none',
+        'and so does signing in: once there is an account "Not now" has no job (' + pErrs.join(' | ') + ')');
+    }));
+
+  // ── 5. the Release says what an account actually adds ──────────────────────────────────────────
+  let rel3 = '';
+  try { rel3 = H.code(H.extractFn('theRelease')); } catch (_) { rel3 = ''; }
+  H.ok(/rel-keep/.test(rel3), 'theRelease was found by name and still offers a guest "Keep this"');
+  H.ok(!/remember you/i.test(rel3),
+    'and no longer says an account "lets me remember you", when a guest on this phone is already remembered');
+  H.ok(/(?:any|another|other) phone/.test(rel3), 'it names what an account adds: another phone');
+}
+
 H.report();

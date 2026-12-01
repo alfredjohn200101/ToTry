@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ToTry</title>
+<!-- THE PAGE A REEL POINTS AT. Somebody who has just watched a reel is curious, not mid-urge, and the
+     root is the app itself: its first screen is "Welcome." and an email box, with nothing saying what
+     ToTry is. This says it, in the app's own words and faces, and lets them straight in without an
+     account — the link carries ?door=open, which checkAuthAndStart() answers by pressing the guest
+     button for them. The root keeps serving the app: every installed home-screen icon and the service
+     worker depend on it.
+     WEB ONLY, ON PURPOSE. Not in scripts/build-www.js (inside the App Store build a page that says
+     "open it" is a dead end) and not in sw.js CORE (a first-time visitor has no service worker yet, so
+     precaching gives them nothing, and the network-first HTML branch already keeps it for anyone
+     returning). No script and no third-party request: the three font files are the same ones the app
+     asks for one tap later. Every path is RELATIVE — this is served from /ToTry/, and a root-absolute
+     path 404s there while passing every local test. -->
+<meta name="description" content="Something pulling at you right now? Start there. Training, food, money, the fight and faith in one place — so it counsels you, instead of just counting.">
+<link rel="canonical" href="https://alfredjohn200101.github.io/ToTry/start.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ToTry">
+<meta property="og:title" content="ToTry — the whole of you, in one place">
+<meta property="og:description" content="Something pulling at you right now? Start there. Training, food, money, the fight and faith in one place — so it counsels you, instead of just counting.">
+<meta property="og:url" content="https://alfredjohn200101.github.io/ToTry/start.html">
+<meta property="og:image" content="https://alfredjohn200101.github.io/ToTry/icon-512.png">
+<meta property="og:image:alt" content="The ToTry app icon">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- APP STORE: after approval add <meta name="apple-itunes-app" content="app-id=…"> -->
+<style>
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:400;font-display:swap;src:url('fonts/cormorant-garamond-italic.woff2') format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/cormorant-garamond.woff2') format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/cormorant-garamond.woff2') format('woff2')}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:300 700;font-display:swap;src:url('fonts/outfit.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  color-scheme:dark;
+  --bg:#000000;--bg2:#1C1C1E;--bd:rgba(84,84,88,0.65);
+  --tx:#FFFFFF;--tx2:rgba(235,235,245,0.72);--tx3:rgba(235,235,245,0.58);
+  --go:#409CFF;--go-fill:#0A6FE0;--on-tint:#FFFFFF;--brand:#C8A96E;
+  --serif:'Cormorant Garamond',ui-serif,Georgia,serif;
+  --sans:'Outfit',-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    color-scheme:light;
+    --bg:#F2F2F7;--bg2:#FFFFFF;--bd:rgba(60,60,67,0.29);
+    --tx:#000000;--tx2:rgba(60,60,67,0.82);--tx3:rgba(60,60,67,0.74);
+    --go:#0062CC;--go-fill:#0062CC;--brand:#8A6D35;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx2);font-family:var(--sans);font-size:17px;line-height:1.45;
+  letter-spacing:-0.006em;-webkit-font-smoothing:antialiased;font-synthesis:none}
+.wrap{max-width:640px;margin:0 auto;padding:max(40px, calc(env(safe-area-inset-top) + 24px)) 22px max(48px, calc(env(safe-area-inset-bottom) + 32px))}
+.mark{font-family:var(--serif);font-weight:400;font-size:40px;line-height:1;color:var(--tx);margin:0}
+.mark em{font-style:italic;color:var(--brand);margin-left:-0.095em}
+h1{font-family:var(--serif);font-weight:500;font-size:38px;line-height:1.08;letter-spacing:0;color:var(--tx);margin:36px 0 14px;text-wrap:balance}
+.lede{font-size:19px;line-height:1.4;color:var(--tx);margin:0 0 22px;text-wrap:pretty}
+.lines{list-style:none;margin:0 0 30px;padding:0}
+.lines li{padding:12px 0;border-top:0.5px solid var(--bd);text-wrap:pretty}
+.lines li:last-child{border-bottom:0.5px solid var(--bd)}
+.lines b{color:var(--tx);font-weight:600}
+.open{display:flex;align-items:center;justify-content:center;min-height:52px;padding:12px 18px;border-radius:12px;
+  background:var(--go-fill);color:var(--on-tint);font-weight:600;font-size:17px;text-decoration:none;text-align:center}
+.open:active{opacity:.6}
+.note{font-size:15px;color:var(--tx2);margin:12px 0 0;text-align:center;text-wrap:balance}
+.help{margin-top:48px}
+.help h2{font-size:15px;font-weight:400;color:var(--tx2);margin:0 0 10px;text-wrap:balance}
+.rows{list-style:none;margin:0;padding:0;background:var(--bg2);border-radius:12px;overflow:hidden}
+.rows li+li{border-top:0.5px solid var(--bd)}
+.rows a{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 16px;text-decoration:none;color:var(--tx)}
+.rows .who{flex:1;min-width:0}
+.rows .who span{display:block;font-size:13px;color:var(--tx2)}
+.rows .num{color:var(--go);font-variant-numeric:tabular-nums;white-space:nowrap}
+footer{margin-top:40px;font-size:13px;color:var(--tx3);text-align:center}
+footer a{color:var(--tx2);display:inline-block;padding:12px 6px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="mark">To<em>Try</em></p>
+  <h1>Meet yourself the moment you feel something.</h1>
+  <p class="lede">One home for your whole life &mdash; your body, your money, your faith, and the habits you&rsquo;re done with &mdash; so it can counsel you, instead of just counting.</p>
+  <ul class="lines">
+    <li><b>A presence, not another tracker.</b> Quiet by default, and there when something pulls at you.</li>
+    <li><b>Grace over shame.</b> A slip is feedback, not failure.</li>
+    <li><b>Your own path, or none.</b> Christianity, Islam, Hinduism, Buddhism, or simply secular &mdash; you choose, and you can change it.</li>
+  </ul>
+
+  <a class="open" href="./?door=open">Open it now &mdash; no account</a>
+  <p class="note">Free, no ads. No email to start. Make an account whenever you want, and what you&rsquo;ve done comes with you to any phone or browser.</p>
+
+  <!-- APP STORE BADGE: after approval -->
+
+  <!-- The same numbers, in the same order, as the app's own first screen — a test holds every tel: here
+       to CRISIS_LINES and to that screen, so this fourth copy cannot drift in its numbers or its length. -->
+  <section class="help" aria-labelledby="help-h">
+    <h2 id="help-h">If you need real help right now, you don&rsquo;t need an app:</h2>
+    <ul class="rows">
+      <li><a href="tel:131114"><span class="who">Lifeline<span>Australia</span></span><span class="num">13 11 14</span></a></li>
+      <li><a href="tel:1300224636"><span class="who">Beyond Blue<span>Australia</span></span><span class="num">1300 22 4636</span></a></li>
+      <li><a href="tel:1300659467"><span class="who">Suicide Call Back Service<span>Australia &middot; phone &amp; online chat</span></span><span class="num">1300 659 467</span></a></li>
+      <li><a href="tel:139276"><span class="who">13YARN<span>Aboriginal &amp; Torres Strait Islander</span></span><span class="num">13 92 76</span></a></li>
+      <li><a href="tel:988"><span class="who">988 Lifeline<span>US &amp; Canada</span></span><span class="num">988</span></a></li>
+      <li><a href="tel:116123"><span class="who">Samaritans<span>United Kingdom</span></span><span class="num">116 123</span></a></li>
+      <li><a href="https://findahelpline.com" target="_blank" rel="noopener"><span class="who">findahelpline.com<span>Anywhere in the world</span></span><span class="num">&#8594;</span></a></li>
+    </ul>
+  </section>
+
+  <footer>ToTry &middot; <a href="privacy.html">Privacy</a> &middot; <a href="support.html">Help</a></footer>
+</main>
+</body>
+</html>

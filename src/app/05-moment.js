@@ -521,9 +521,13 @@ function theRelease(opts){
     })()+
     // A guest has now actually BEEN helped \u2014 the honest moment to offer an account, framed as keeping
     // what just happened. Sits UNDER the release button on purpose: putting the phone down still wins.
+    // The line under it said an account "lets me remember you next time" — but a guest coming back on
+    // this phone is already remembered (checkAuthAndStart's returning-guest branch). What an account
+    // actually adds is another phone, and surviving this one being cleared, so that is what it says.
+    // Not "now or never" either: Settings carries a "Make an account" row for a guest, any time.
     ((typeof isGuest==='function' && isGuest())
       ? '<button class="btn rel-keep" style="max-width:240px;margin:10px auto 0;background:transparent;color:var(--tx3);font-size:var(--t-sm);padding:10px;background:var(--fill2)">Keep this \u2192</button>'+
-        '<div style="font-size:var(--t-cap);color:var(--tx3);opacity:0.75;margin-top:8px;max-width:280px;line-height:1.5">An account keeps tonight \u2014 and lets me remember you next time.</div>'
+        '<div style="font-size:var(--t-cap);color:var(--tx3);opacity:0.75;margin-top:8px;max-width:280px;line-height:1.5">An account keeps tonight \u2014 on any phone, even if this one is cleared.</div>'
       : '')+
     countLine;
   document.body.appendChild(ov);

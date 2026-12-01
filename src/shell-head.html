@@ -3979,6 +3979,8 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
   flex-direction:column;align-items:center;justify-content:flex-start;
   padding:max(24px, calc(var(--st) + 8px)) 20px max(24px, calc(var(--sb) + 16px))}
 .auth-brand{margin-top:auto;padding:8px 0 28px;text-align:center}
+/* Where a sheet's "Not now" sits: the leading edge, in the tint, the size of a tap. */
+#auth-not-now{align-self:flex-start;width:auto;padding-left:0;padding-right:16px}
 .auth-brand .logo-main{font-size:44px}
 .auth-brand .ob-by{margin:6px 0 0}
 .auth-step{width:100%;max-width:380px;margin-bottom:auto;text-align:center}
@@ -4096,6 +4098,10 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
      wordmark used to be absolutely positioned over the title it sat on. Everything it paints is in the
      FIRST RUN section of the stylesheet. -->
 <div class="auth-container" id="auth-container" style="display:none">
+  <!-- A WAY BACK, for a guest who opened this from inside the app (guestKeepThis shows it; nothing else
+       does, so a new visitor never sees it). Above the steps rather than inside one, because a person
+       can change their mind on the code step or the error step as easily as on the email step. -->
+  <button type="button" class="btn quiet" id="auth-not-now" style="display:none" onclick="guestKeepCancel()" aria-label="Not now, back to the app">Not now</button>
   <div class="auth-brand">
     <div class="logo-main">To<em>Try</em></div>
   </div>
@@ -7569,6 +7575,11 @@ Amen.</div></div>
         <div class="ios-header">Account</div>
         <div class="ios-list">
           <div class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Signed in as</span><span class="ios-row-sub" style="display:block" id="settings-email-display">Loading...</span></span></div>
+          <!-- A GUEST'S WAY IN, where anybody would look for it. enterAsGuest() tells every guest to "add
+               an account any time", and until this row the only place that was possible was the few
+               seconds the Release screen is up. Shown by initSettingsTab() for a guest only — on the web
+               AND in the App Store build, because a guest's work is just as local in both. -->
+          <button type="button" class="ios-row" id="settings-keep-row" style="display:none" onclick="guestKeepThis()"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Make an account</span><span class="ios-row-sub" style="display:block">Keeps what you&rsquo;ve done here, on any phone</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></button>
           <!-- Sync status (cloud-first). So a sync problem is always VISIBLE, never silent. -->
           <div class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Cloud sync</span><span class="ios-row-sub" style="display:block" id="sync-status-line">Checking…</span></span><button type="button" class="btn row-btn" onclick="syncNow()">Sync now</button></div>
         </div>
