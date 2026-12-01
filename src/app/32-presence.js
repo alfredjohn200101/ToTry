@@ -173,7 +173,8 @@ function computeProactiveNudge(){
   // appreciation-gap reframe (we under-estimate how welcome a lapsed check-in is). Grace, never guilt;
   // throttled to ~once / 3 days via a bucketed id; fully dismissible. Name is escaped (rendered as innerHTML).
   try{
-    const _few = (typeof getYourFew==='function') ? getYourFew() : [];
+    // reachPeople, not getYourFew: somebody named only on the Why tab is somebody you love too.
+    const _few = (typeof reachPeople==='function') ? reachPeople() : [];
     // Never fire if they've switched the reach-out off in Settings. And never for a muted person
     // (reachOutSuggestion already skips those) — the app must not nudge about someone who is gone.
     if(_few.length && ls('totry_partner')!==false && typeof reachOutSuggestion==='function'){

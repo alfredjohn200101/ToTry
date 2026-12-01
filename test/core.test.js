@@ -23647,4 +23647,217 @@ H.section('habits start empty, and the 60-day preview banner is gone');
     '(b) and on a newcomer’s day one it reaches for no banner and shows nothing of its own (asked ' + JSON.stringify(bn.asked) + ', shown ' + JSON.stringify(bn.shown) + ')');
 }
 
+// ── THE WHY TAB'S PEOPLE AND THE REACH-OUT ENGINE ARE ONE LIST WHEN READ ───────────────────────
+// WHAT WAS WRONG, measured on the real functions at HEAD before the change: "The people I'm doing
+// this for" on the Why tab writes totry_relationships and promises "The app gently nudges you to
+// reach out when too long passes", and NOTHING that nudges read it. With Mum named only there,
+// reachOutSuggestion() returned null — so the evening card stayed hidden, presence rule 2.5 never
+// fired, and the lonely Feeling Door path told somebody who had already named Mum to "Add the people
+// I carry". With Mum on both lists and "Connected" tapped yesterday, the engine read days=null.
+// And the other way: "I reached out" on the card left the Why row red and saying "Never".
+// Everything below EXECUTES the real functions over a fake store; the five gates and the privacy
+// boundary are asserted per function by name.
+H.section('the Why tab’s people reach the reach-out engine, and a contact on either surface counts on both');
+{
+  const iso = d => new Date(Date.now() - d * 86400000).toISOString();
+  const mk = function (init) {
+    const store = {}; Object.keys(init || {}).forEach(k => { store[k] = JSON.stringify(init[k]); });
+    const toasts = [];
+    const ls = (k, v) => { if (v === undefined) return store[k] == null ? null : JSON.parse(store[k]); store[k] = JSON.stringify(v); };
+    let L = null, err = '';
+    try {
+      L = H.load(['_escFew', 'getYourFew', 'saveYourFew', 'yourFewMuted', '_reachOutLog', '_personKey', '_relPeople',
+        'reachPeople', 'daysSinceReachOut', 'pickReachOutPerson', 'reachOutSuggestion', 'muteCurrentReachOut'], {
+        ls, getDayCount: () => 0, userSex: () => 'female', CALL_PROMPTS: ['Call {name}.'], _REACH_ACTIVITY: ['Walk with {name}.'],
+        showToast: (t) => { toasts.push(t); }, renderReachOutCard: () => {},
+      });
+    } catch (e) { err = e.message; }
+    const read = k => (store[k] == null ? null : JSON.parse(store[k]));
+    return { L, err, read, toasts };
+  };
+  const sug = function (E) { try { return E.L.reachOutSuggestion(); } catch (e) { return { threw: e.message }; } };
+
+  // (a) Somebody named ONLY on the Why tab is the person the engine names.
+  const a = mk({ totry_relationships: [{ id: 1, name: 'Mum', role: 'parent', lastContact: null }] });
+  H.ok(!!a.L && !a.err, 'the reach-out engine loaded by name — a rename must update this check (' + a.err + ')');
+  const as = a.L ? sug(a) : null;
+  H.ok(!!as && !!as.person && as.person.name === 'Mum' && as.days === null,
+    '(a) Mum named only on the Why tab is suggested, never contacted (got ' + JSON.stringify(as) + ')');
+  // Calibration: an empty store still suggests nobody, so the hit above is the union and not a default.
+  const empty = mk({});
+  H.ok(!!empty.L && sug(empty) === null, '(a) calibration: with nobody named anywhere there is no suggestion');
+
+  // (b) Your Few wins the dedupe — its mute and its note — whatever the capitals.
+  const b = mk({ totry_your_few: [{ name: 'dad', note: '', mute: true }], totry_relationships: [{ id: 2, name: 'Dad', lastContact: null }] });
+  H.ok(!!b.L && sug(b) === null,
+    '(b) "dad" held quietly in Your Few stays held when the Why tab names "Dad" — he never comes back through the other list');
+  const bCal = mk({ totry_relationships: [{ id: 2, name: 'Dad', lastContact: null }] });
+  const bcs = bCal.L ? sug(bCal) : null;
+  H.ok(!!bcs && !!bcs.person && bcs.person.name === 'Dad',
+    '(b) calibration: without the quiet Your Few row the same Why-tab Dad IS suggested, so the null above is the mute');
+
+  // (c) "Connected" on the Why row counts on the card, and Your Few's own row (with its note) is the one named.
+  const c = mk({ totry_your_few: [{ name: 'mum', note: 'ask about her knee' }], totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(1) }] });
+  const cs = c.L ? sug(c) : null;
+  H.ok(!!cs && !!cs.person && cs.days === 1,
+    '(c) Connected on the Why tab yesterday reads as 1 day on the card, not "it has been a while" (got ' + JSON.stringify(cs && cs.days) + ')');
+  H.ok(!!cs && !!cs.person && cs.person.note === 'ask about her knee' && !cs.person.fromWhy,
+    '(c) and the person named is Your Few’s own row, note and all — Your Few leads the dedupe');
+  // The later of the two contacts wins, in both orders.
+  const c2 = mk({ totry_reachouts: [{ name: 'Mum', ts: iso(3) }], totry_relationships: [{ id: 1, name: 'mum', lastContact: iso(1) }] });
+  const c3 = mk({ totry_reachouts: [{ name: 'MUM', ts: iso(1) }], totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(3) }] });
+  let d2 = 'threw', d3 = 'threw';
+  try { d2 = c2.L.daysSinceReachOut('Mum'); } catch (_) {}
+  try { d3 = c3.L.daysSinceReachOut('Mum'); } catch (_) {}
+  H.ok(d2 === 1 && d3 === 1, '(c) the LATER contact wins whichever surface logged it (got ' + d2 + ', ' + d3 + ')');
+
+  // (d) The reverse direction, on the real renderer: a reach-out logged on the card turns the Why row.
+  const renderRows = function (init) {
+    const store = {}; Object.keys(init || {}).forEach(k => { store[k] = JSON.stringify(init[k]); });
+    const ls = (k, v) => { if (v === undefined) return store[k] == null ? null : JSON.parse(store[k]); store[k] = JSON.stringify(v); };
+    const rows = [];
+    const list = { className: '', innerHTML: '', appendChild: (r) => { rows.push(r.innerHTML); } };
+    const document = { getElementById: (id) => (id === 'relationships-list' ? list : null), createElement: () => ({ className: '', innerHTML: '' }) };
+    let err = '';
+    try {
+      const R = H.load(['_escFew', '_reachOutLog', '_personKey', '_relPeople', 'daysSinceReachOut', 'renderRelationships'], { ls, document });
+      R.renderRelationships();
+    } catch (e) { err = e.message; }
+    return { rows, err };
+  };
+  const d = renderRows({ totry_reachouts: [{ name: 'Sarah', ts: iso(2) }], totry_relationships: [{ id: 2, name: 'Sarah', role: 'friend', lastContact: null }] });
+  H.ok(!d.err && d.rows.length === 1, '(d) renderRelationships loaded and rendered one row (' + d.err + ')');
+  H.ok(d.rows.length === 1 && /2 days ago/.test(d.rows[0]) && !/Never/.test(d.rows[0]) && /due-ok/.test(d.rows[0]),
+    '(d) "I reached out" to Sarah on the card two days ago shows on her Why row as 2 days ago, not red "Never" (got ' + JSON.stringify(d.rows[0]) + ')');
+  const dCal = renderRows({ totry_relationships: [{ id: 2, name: 'Sarah', role: 'friend', lastContact: null }] });
+  H.ok(dCal.rows.length === 1 && /Never/.test(dCal.rows[0]) && /due-late/.test(dCal.rows[0]),
+    '(d) calibration: with nothing logged anywhere the same row still says Never, in red');
+  const dOrd = renderRows({ totry_reachouts: [{ name: 'Ann', ts: iso(1) }],
+    totry_relationships: [{ id: 1, name: 'Ann', role: 'friend', lastContact: null }, { id: 2, name: 'Bo', role: 'friend', lastContact: iso(9) }, { id: 3, name: 'Cy', role: 'friend', lastContact: null }] });
+  const ordNames = dOrd.rows.map(r => (r.match(/ios-row-title[^>]*>([^<]*)</) || [])[1]);
+  H.eq(ordNames, ['Cy', 'Bo', 'Ann'], '(d) the Why list still leads with the longest since: never first, then the oldest contact, card-logged contacts included');
+
+  // (e) Junk rows are skipped, and a name a plain {} already "has" is still a person.
+  const e = mk({ totry_your_few: [null, { name: '' }, 7], totry_relationships: [null, {}, { name: '   ' }, 'x', 5] });
+  let eLen = -1; try { eLen = e.L.reachPeople().length; } catch (_) {}
+  H.ok(eLen === 0 && sug(e) === null, '(e) junk rows on either list make nobody to suggest (got ' + eLen + ')');
+  const e2 = mk({ totry_relationships: [{ id: 1, name: 'Constructor', lastContact: null }] });
+  let e2Len = -1; try { e2Len = e2.L.reachPeople().length; } catch (_) {}
+  H.ok(e2Len === 1, '(e) the dedupe map has no prototype — a person named "Constructor" is not mistaken for already-seen (got ' + e2Len + ')');
+
+  // (f) "Not this one" on a Why-only person holds them quietly in Your Few, where the bell can undo it.
+  const f = mk({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: null }] });
+  try { f.L.muteCurrentReachOut(); } catch (err) { f.toasts.push('threw ' + err.message); }
+  const fFew = f.read('totry_your_few') || [];
+  H.ok(fFew.length === 1 && fFew[0].name === 'Mum' && fFew[0].mute === true,
+    '(f) Not this one on a Why-only Mum leaves Your Few holding her quietly (got ' + JSON.stringify(fFew) + ')');
+  H.ok(sug(f) === null && f.toasts.indexOf('Held quietly') >= 0,
+    '(f) and she is not suggested again — the toast that says "Held quietly" is now true (' + JSON.stringify(f.toasts) + ')');
+  const twelve = []; const fresh = [];
+  for (let i = 0; i < 12; i++) { twelve.push({ name: 'P' + i, note: '' }); fresh.push({ name: 'P' + i, ts: iso(0) }); }
+  const ff = mk({ totry_your_few: twelve, totry_reachouts: fresh, totry_relationships: [{ id: 1, name: 'Mum', lastContact: null }] });
+  const ffs = ff.L ? sug(ff) : null;
+  H.ok(!!ffs && !!ffs.person && ffs.person.name === 'Mum', '(f) calibration: with a full Your Few the never-contacted Why-tab Mum is the one suggested');
+  try { ff.L.muteCurrentReachOut(); } catch (err) { ff.toasts.push('threw ' + err.message); }
+  const ffFew = ff.read('totry_your_few') || [];
+  H.ok(ffFew.length === 12 && ff.toasts.indexOf('Your few is full') >= 0 && ff.toasts.indexOf('Held quietly') < 0,
+    '(f) and with Your Few full nothing is dropped and the toast does not claim she is held (' + JSON.stringify(ff.toasts) + ')');
+
+  // (g) Every reader of the two lists, by name. This is a census, not a grep: each call to a reader is
+  // mapped to the named function that encloses it, so a gate reverted to getYourFew() fails naming
+  // itself, and a NEW reader anywhere — a helper the brief calls included — is a decision, not a leak.
+  const code = H.code(H.html);
+  const fns = []; { const fr = /function\s+([A-Za-z_$][\w$]*)\s*\(/g; let m; while ((m = fr.exec(code))) fns.push({ name: m[1], at: m.index }); }
+  const encl = function (i) {
+    for (let j = fns.length - 1; j >= 0; j--) {
+      const fn = fns[j]; if (fn.at > i) continue;
+      const open = code.indexOf('{', fn.at); let dd = 0, end = open;
+      for (; end < code.length; end++) { const ch = code[end]; if (ch === '{') dd++; else if (ch === '}') { dd--; if (dd === 0) break; } }
+      if (i < end) return fn.name;
+    }
+    return '(top level)';
+  };
+  const census = {};
+  { const rr = /(?<!function\s)\b(reachPeople|getYourFew|_relPeople|_reachOutLog|reachOutSuggestion|pickReachOutPerson|daysSinceReachOut)\s*\(/g; let m;
+    while ((m = rr.exec(code))) { const k = encl(m.index); (census[k] = census[k] || []); if (census[k].indexOf(m[1]) < 0) census[k].push(m[1]); } }
+  const GATES = ['pickReachOutPerson', 'renderReachOutCard', 'initEveningTab', 'closeYourFew', 'computeProactiveNudge'];
+  GATES.forEach(function (g) {
+    const got = census[g] || [];
+    H.ok(got.indexOf('reachPeople') >= 0 && got.indexOf('getYourFew') < 0,
+      '(g) ' + g + ' decides who there is to reach from reachPeople(), not getYourFew() (reads ' + JSON.stringify(got) + ')');
+  });
+  const READERS = ['reachPeople', 'daysSinceReachOut', 'pickReachOutPerson', 'reachOutSuggestion', 'renderReachOutCard', 'initEveningTab',
+    'closeYourFew', 'computeProactiveNudge', 'openYourFew', 'toggleFewMute', 'muteCurrentReachOut', 'logReachOut', 'logReachOutCurrent', '_yfAdd',
+    '_yfRemove', '_yfNote', 'renderRelationships', 'renderTGT', 'openBlessing', 'theRelease', 'releaseReachOut', '_reachOneNow'];
+  const extra = Object.keys(census).filter(k => READERS.indexOf(k) < 0);
+  const missing = READERS.filter(k => !census[k]);
+  H.ok(extra.length === 0,
+    '(g) nothing outside the named surfaces reads the people a person carries — a new reader is a decision (new: ' + JSON.stringify(extra) + ')');
+  H.ok(missing.length === 0, '(g) calibration: the census found every named reader, so an empty "new" list is real (missing: ' + JSON.stringify(missing) + ')');
+
+  // (h) NO NAMES TO A MODEL. getLifeState() is what every AI surface reads and lifeStateBrief() is the
+  // text it sends; neither may reach either list. These are third parties who never agreed to be sent
+  // to a model provider, and both privacy copies enumerate the daily context without them.
+  let gls = '', lsb = '';
+  try { gls = H.code(H.extractFn('getLifeState')); } catch (_) { gls = ''; }
+  try { lsb = H.code(H.extractFn('lifeStateBrief')); } catch (_) { lsb = ''; }
+  H.ok(gls.length > 2000 && lsb.length > 2000, '(h) getLifeState and lifeStateBrief were found by name — a rename must update this check');
+  const PEOPLE = /\b(?:reachPeople|getYourFew|_relPeople|_reachOutLog|reachOutSuggestion|pickReachOutPerson|daysSinceReachOut|yourFewMuted)\b|totry_(?:relationships|your_few|reachouts)/;
+  H.ok(PEOPLE.test(H.code(H.extractFn('pickReachOutPerson'))), '(h) calibration: the same pattern DOES find a people reader where one is');
+  H.ok(!PEOPLE.test(gls), '(h) getLifeState() reads neither people list — no names in the state every AI surface reads');
+  H.ok(!PEOPLE.test(lsb), '(h) lifeStateBrief() reads neither people list — no names in the text a model is sent');
+  H.ok(['getLifeState', 'lifeStateBrief'].every(k => !census[k]), '(h) and the census agrees: neither is a reader');
+
+  // (i) The Your Few sheet the card links to does not say "No one yet" straight after the card named somebody.
+  // openYourFew could not be loaded here at all until its own comment stopped quoting a lone `{` — the
+  // harness's brace matcher does not skip comments, so the extract came back unbalanced.
+  const sheet = function (init) {
+    const store = {}; Object.keys(init || {}).forEach(k => { store[k] = JSON.stringify(init[k]); });
+    const ls = (k, v) => { if (v === undefined) return store[k] == null ? null : JSON.parse(store[k]); store[k] = JSON.stringify(v); };
+    const appended = [];
+    const mkEl = () => ({ className: '', id: '', innerHTML: '', style: {}, addEventListener() {}, querySelector() { return null; } });
+    const document = { createElement: mkEl, addEventListener() {}, getElementById: () => null, body: { appendChild: (el) => { appended.push(el); } } };
+    let err = '';
+    try {
+      const S = H.load(['_escFew', 'getYourFew', 'yourFewMuted', '_reachOutLog', '_personKey', '_relPeople', 'reachPeople', 'daysSinceReachOut', 'openYourFew'],
+        { ls, document, svgIcon: () => '', setTimeout: () => 0, closeYourFew: () => {} });
+      S.openYourFew();
+    } catch (e) { err = e.message; }
+    return { html: appended.length ? String(appended[0].innerHTML) : '', err };
+  };
+  const s1 = sheet({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: null }, { id: 2, name: '<b>Jo</b>', lastContact: null }] });
+  H.ok(!s1.err && /From your Why tab: Mum, &lt;b&gt;Jo&lt;\/b&gt;\./.test(s1.html) && !/No one yet/.test(s1.html),
+    '(i) with Mum and Jo only on the Why tab the sheet names them, escaped, and does not say "No one yet" (' + s1.err + ')');
+  const s2 = sheet({});
+  H.ok(!s2.err && /No one yet/.test(s2.html) && !/From your Why tab/.test(s2.html), '(i) calibration: with nobody anywhere it still says "No one yet"');
+  const s3 = sheet({ totry_your_few: [{ name: 'Mum', note: '' }], totry_relationships: [{ id: 1, name: 'mum', lastContact: null }] });
+  H.ok(!s3.err && !/From your Why tab/.test(s3.html) && !/No one yet/.test(s3.html),
+    '(i) and somebody on both lists is a row in the sheet, not named twice');
+
+  // (j) The Why tab's own add: the same person whatever the capitals, and a name is a label of 40, like
+  // Your Few's — it is said back on the evening card, the Release and the lonely path now.
+  const addRel = function (init, typed) {
+    const store = {}; Object.keys(init || {}).forEach(k => { store[k] = JSON.stringify(init[k]); });
+    const ls = (k, v) => { if (v === undefined) return store[k] == null ? null : JSON.parse(store[k]); store[k] = JSON.stringify(v); };
+    const toasts = [];
+    const els = { 'rel-name': { value: typed }, 'rel-role': { value: 'parent' } };
+    const document = { getElementById: (id) => els[id] || null };
+    let err = '';
+    try {
+      const A = H.load(['_personKey', 'addRelationship'], { ls, document, showToast: (t) => { toasts.push(t); }, renderRelationships: () => {} });
+      A.addRelationship();
+    } catch (e) { err = e.message; }
+    return { rel: store.totry_relationships == null ? null : JSON.parse(store.totry_relationships), toasts, err };
+  };
+  const j1 = addRel({ totry_relationships: [{ id: 1, name: 'Mum', role: 'parent', lastContact: null }] }, '  mum ');
+  H.ok(!j1.err && j1.rel.length === 1 && j1.toasts.indexOf('Already added') >= 0,
+    '(j) adding "mum" when the Why tab already has "Mum" is the same person, not a second row (' + j1.err + ' ' + JSON.stringify(j1.rel) + ')');
+  const j2 = addRel({}, 'x'.repeat(60));
+  H.ok(!j2.err && Array.isArray(j2.rel) && j2.rel.length === 1 && j2.rel[0].name.length === 40,
+    '(j) a Why-tab name is stored at 40 characters at most (got ' + (j2.rel && j2.rel[0] && j2.rel[0].name.length) + ')');
+  // \s, not \b: a word boundary sits between '-' and 'm', so \b let data-maxlength="40" pass (fault-injected).
+  H.ok(/<input type="text" id="rel-name"[^>]*\smaxlength="40"/.test(H.html),
+    '(j) and the field itself says so, matching #yf-name');
+}
+
 H.report();

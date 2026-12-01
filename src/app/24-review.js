@@ -658,11 +658,14 @@ function updateSynthesisCount(){
 // PASS 4: RELATIONSHIPS LAYER
 // ═══════════════════════════════════════════════════
 function addRelationship(){
-  const name=document.getElementById('rel-name')?.value.trim();
+  // Bounded at 40 like Your Few's own name field: this name is now said back on the evening card, the
+  // Release and the lonely Feeling Door path, so it is a label, never a paragraph.
+  const name=(document.getElementById('rel-name')?.value.trim()||'').slice(0,40).trim();
   const role=document.getElementById('rel-role')?.value;
   if(!name)return;
   const people=ls('totry_relationships')||[];
-  if(people.find(p=>p.name===name)){
+  // Same person, whatever the capitals: the reach-out engine already reads "mum" and "Mum" as one.
+  if(people.find(p=>p && _personKey(p.name)===_personKey(name))){
     showToast('Already added',name+' is in your list.');
     return;
   }
@@ -722,20 +725,19 @@ function renderRelationships(){
     list.innerHTML='<p class="card-note">No one added yet.</p>';
     return;
   }
-  // Sort: those without recent contact first
-  const sorted=[...people].sort((a,b)=>{
-    if(!a.lastContact)return -1;
-    if(!b.lastContact)return 1;
-    return new Date(a.lastContact)-new Date(b.lastContact);
-  });
+  // The last contact is the reach-out engine's own answer, so "I reached out" on the evening card counts
+  // here too — the row used to read only its own Connected tap, and stayed red saying "Never" for a call
+  // the person had already logged. The longest since first; never contacted at all leads.
+  const _days=p=>{ try{ return daysSinceReachOut(p && p.name); }catch(_){ return null; } };
+  const sorted=people.map(p=>({p, d:_days(p)}))
+    .sort((a,b)=>(b.d==null?1e9:b.d)-(a.d==null?1e9:a.d));
   list.innerHTML='';
   list.className='ios-list in-card';
-  sorted.forEach(p=>{
+  sorted.forEach(({p, d:days})=>{
     let timeAgo='Never';
     let nudge='';
-    if(p.lastContact){
-      const days=Math.floor((Date.now()-new Date(p.lastContact))/86400000);
-      if(days===0)timeAgo='Today';
+    if(days!=null){
+      if(days<=0)timeAgo='Today';
       else if(days===1)timeAgo='Yesterday';
       else if(days<7)timeAgo=days+' days ago';
       else if(days<30)timeAgo=Math.floor(days/7)+' weeks ago';

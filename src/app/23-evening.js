@@ -1213,7 +1213,7 @@ function initEveningTab(){
   // Respect an EXPLICIT off (Settings → Someone you love). Having people in your few must never
   // silently override a choice the person deliberately made.
   const _pref = ls('totry_partner');
-  const _fewOn = (_pref === false) ? false : (_pref || (typeof getYourFew==='function' && getYourFew().length>0));
+  const _fewOn = (_pref === false) ? false : (_pref || (typeof reachPeople==='function' && reachPeople().length>0));
   if(_fewOn && ps){
     ps.style.display='block';const day=getDayCount();
     if(typeof renderReachOutCard==='function'){ renderReachOutCard(); }
@@ -1242,6 +1242,25 @@ function initEveningTab(){
 // (shoulder-to-shoulder activity framing for men), and lets you log the reach-out as the win it is.
 function _escFew(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function getYourFew(){ try{ const a=ls('totry_your_few'); return Array.isArray(a)?a:[]; }catch(_){ return []; } }
+// THE WHY TAB'S PEOPLE NEVER REACHED ANYTHING THAT NUDGES. "The people I'm doing this for" on the Why
+// tab writes totry_relationships and promises "The app gently nudges you to reach out when too long
+// passes" — and its only reader was its own list. Every nudge read Your Few alone, so somebody who had
+// named Mum there got no evening card, no presence nudge, and on the lonely Feeling Door path was told
+// to "Add the people I carry". And the two logs never met: "Connected" on the Why row did not count on
+// the card, and "I reached out" on the card left the Why row red and saying "Never".
+// So the lists are joined when they are READ, deduped by name, and nothing is written back — no sync or
+// merge rule moves. Neither list reaches getLifeState() or the brief: these are other people's names.
+function _personKey(n){ return String(n==null?'':n).trim().toLowerCase().slice(0,40); }
+function _relPeople(){ try{ const r=ls('totry_relationships'); return Array.isArray(r)?r:[]; }catch(_){ return []; } }
+// Your Few FIRST, so its note and its mute win: someone held quietly must never come back through the
+// other list. A null-prototype map, because a plain {} already "has" a name like "constructor".
+function reachPeople(){
+  const out=[], seen=Object.create(null);
+  getYourFew().forEach(function(p){ const k=p?_personKey(p.name):''; if(!k||seen[k]) return; seen[k]=1; out.push(p); });
+  _relPeople().forEach(function(r){ const k=r?_personKey(r.name):''; if(!k||seen[k]) return; seen[k]=1;
+    out.push({ name:String(r.name).trim().slice(0,40), note:'', fromWhy:true }); });
+  return out;
+}
 function saveYourFew(a){
   try{
     ls('totry_your_few', (a||[]).slice(0,12));
@@ -1266,16 +1285,29 @@ function toggleFewMute(idx){
 }
 function muteCurrentReachOut(){
   const s=(typeof reachOutSuggestion==='function')?reachOutSuggestion():null; if(!s||!s.person) return;
-  const few=getYourFew(); const i=few.findIndex(function(p){ return p&&p.name===s.person.name; });
+  const k=_personKey(s.person.name);
+  const few=getYourFew(); const i=few.findIndex(function(p){ return p&&_personKey(p.name)===k; });
   if(i>=0){ few[i].mute=true; saveYourFew(few); }
+  else {
+    // Somebody from the Why tab. That list has no quiet setting, so they are held here, where the bell
+    // can undo it — without this the toast said "Held quietly" and the same name came straight back.
+    if(few.length>=12){ try{ showToast('Your few is full','Make room in Your few and I’ll hold them quietly there.'); }catch(_){} return; }
+    few.push({ name:String(s.person.name).trim().slice(0,40), note:'', mute:true }); saveYourFew(few);
+  }
   try{ showToast('Held quietly','They stay part of your why — I won’t nudge you about them.'); }catch(_){}
   try{ renderReachOutCard(); }catch(_){}
 }
 function _reachOutLog(){ try{ const a=ls('totry_reachouts'); return Array.isArray(a)?a:[]; }catch(_){ return []; } }
+// "I reached out" on the card and "Connected" on the Why row are the same act, so either one counts,
+// on both surfaces, and the later of the two wins. Matched by name the way reachPeople() dedupes.
 function daysSinceReachOut(name){
-  const rs=_reachOutLog().filter(function(r){return r&&r.name===name&&r.ts;});
-  if(!rs.length) return null;
-  const last=Math.max.apply(null, rs.map(function(r){return new Date(r.ts).getTime();}));
+  const k=_personKey(name); if(!k) return null;
+  const ts=[];
+  _reachOutLog().forEach(function(r){ if(r && r.ts && _personKey(r.name)===k) ts.push(new Date(r.ts).getTime()); });
+  _relPeople().forEach(function(r){ if(r && r.lastContact && _personKey(r.name)===k) ts.push(new Date(r.lastContact).getTime()); });
+  const ok=ts.filter(function(t){ return isFinite(t); });
+  if(!ok.length) return null;
+  const last=Math.max.apply(null, ok);
   return Math.floor((Date.now()-last)/86400000);
 }
 function logReachOut(name){
@@ -1286,7 +1318,7 @@ function logReachOut(name){
 }
 function logReachOutCurrent(){ const s=reachOutSuggestion(); if(s&&s.person) logReachOut(s.person.name); }
 function pickReachOutPerson(){
-  const few=getYourFew().filter(function(p){ return p && !yourFewMuted(p); });
+  const few=reachPeople().filter(function(p){ return p && !yourFewMuted(p); });
   if(!few.length) return null;
   // Longest since you reached out wins; never-contacted ranks first (the biggest gap). Ties break by
   // the person added LONGEST ago rather than always naming whoever happens to sit first in the list.
@@ -1336,7 +1368,7 @@ function reachFillName(prompt, nameHtml){
 }
 function renderReachOutCard(){
   const cp=document.getElementById('call-prompt'); if(!cp) return;
-  const few=getYourFew();
+  const few=reachPeople();
   // The card's own roles: its sentence at body size, the reframe as the supporting line (it was italic
   // in the faintest grey), the days as a footnote (it was 12px), and two rows of two buttons instead of
   // four hand-sized ones wrapping wherever they happened to.
@@ -1372,7 +1404,7 @@ function renderReachOutCard(){
 }
 function openYourFew(){
   const few=getYourFew();
-  // THE LIST WAS ALWAYS EMPTY. This read `few.map(function(p,i){ return` with the row's markup starting
+  // THE LIST WAS ALWAYS EMPTY. This read `few.map(function(p,i)`, an opening brace and a bare `return`, with the row's markup starting
   // on the NEXT line — and a newline after `return` is a complete statement, so every row returned
   // undefined and join('') turned the lot into an empty string. The sheet that exists to hold the
   // people you carry showed their names nowhere: no note could be written, nobody could be held
@@ -1396,12 +1428,20 @@ function openYourFew(){
       '</span>'+
       '<button class="few-mute'+(muted?' on':'')+'" title="Carry them without reminders" aria-label="'+(muted?'Turn reminders back on for ':'Carry without reminders: ')+_escFew(p.name)+'" aria-pressed="'+(muted?'true':'false')+'" onclick="toggleFewMute('+i+')">'+svgIcon(muted?'belloff':'bell',20)+'</button>'+
       '<button class="btn row-btn" onclick="_yfRemove('+i+')">Remove</button>'+
-    '</div>'; }).join('') : '<div class="ios-row"><span class="ios-row-body"><span class="ios-row-sub" style="display:block">No one yet. Add the people you carry.</span></span></div>';
+    '</div>'; }).join('') : '';
+  // The card links here, so the sheet must not say "No one yet" straight after the card named somebody
+  // from the Why tab. Those people are named, not listed as rows: their list has no note and no bell.
+  const _why = reachPeople().filter(function(p){ return p && p.fromWhy; });
+  const whyLine = _why.length
+    ? '<div class="ios-row"><span class="ios-row-body"><span class="ios-row-sub" style="display:block">From your Why tab: '+
+        _why.map(function(p){ return _escFew(p.name); }).join(', ')+'. I keep them in mind too.</span></span></div>'
+    : '';
+  const emptyLine = (!rows && !whyLine) ? '<div class="ios-row"><span class="ios-row-body"><span class="ios-row-sub" style="display:block">No one yet. Add the people you carry.</span></span></div>' : '';
   const m=document.createElement('div'); m.className='modal-bg open'; m.id='yourfew-modal';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
     '<h3>Your few</h3>'+
     '<p class="modal-sub">The people you carry — a partner, a parent, a friend, anyone. Private to you. The app helps you stay close to them; it never nags, never scores. Tap '+svgIcon('bell',15)+' for someone you want to carry <em>without</em> reminders — someone you’ve lost, or who it isn’t right to contact. They stay part of your why.</p>'+
-    '<div id="yf-list" class="ios-list">'+rows+'</div>'+
+    '<div id="yf-list" class="ios-list">'+rows+whyLine+emptyLine+'</div>'+
     '<div class="ios-list few-add">'+
       '<div class="ios-row"><input type="text" id="yf-name" class="list-field" placeholder="Name" maxlength="40"><button class="btn row-btn" onclick="_yfAdd()">Add</button></div>'+
     '</div>'+
@@ -1446,7 +1486,7 @@ function closeYourFew(){
   const m=document.getElementById('yourfew-modal');
   if(m){ try{ if(m._yfEsc) document.removeEventListener('keydown', m._yfEsc); }catch(_){} m.remove(); }
   try{ renderReachOutCard(); }catch(_){}
-  try{ const ps=document.getElementById('partner-section'); const pref=ls('totry_partner'); if(ps && pref!==false && (pref||getYourFew().length)) ps.style.display='block'; }catch(_){}
+  try{ const ps=document.getElementById('partner-section'); const pref=ls('totry_partner'); if(ps && pref!==false && (pref||reachPeople().length)) ps.style.display='block'; }catch(_){}
 }
 
 // ── WEEKLY REVIEW ─────────────────────────────────────────────
