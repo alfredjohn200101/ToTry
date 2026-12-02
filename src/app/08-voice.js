@@ -415,27 +415,15 @@ function brotherSys(extra){
   return out + (extra || '');
 }
 
-// The companion speaks. opening=true generates the first meeting line.
-async function _companionSay(userText, opening){
-  const conv = document.getElementById('comp-conversation');
-  const typing = document.getElementById('comp-typing');
-  if(userText){
-    _compHistory.push({ role:'user', content:userText });
-    if(conv){ const m=document.createElement('div'); m.className='comp-msg comp-msg-me'; m.textContent=userText; conv.appendChild(m); conv.scrollTop=conv.scrollHeight; }
-  }
-  if(typing) typing.style.display='flex';
-  const name = ls('totry_name') || 'friend';
-  const s = _compStruggle || {};
-  // Pull any freshly-researched protocol if it landed since we started.
-  let spine = s.spine;
-  if(s.type === 'general'){
-    const cached = _getCompanionProtocols(); const key = (s.name||'').toLowerCase().trim().slice(0,40);
-    if(cached[key] && cached[key].spine) spine = cached[key].spine;
-  }
-  // brotherSys() already appends faithVoiceNote() — this explicit one was correct before v469 introduced
-  // the assembler and became a duplicate after it, so the 2am prompt carried the tradition guidance twice.
-  const sys = brotherSys()
-    + sharedWisdomNote()
+// THE COMPANION'S OWN WORDS, LIFTED OUT SO THEY ARE WRITTEN ONCE (v676). The cloud prompt is
+// brotherSys() + sharedWisdomNote() + this, exactly as it was assembled inline before: the lines below
+// were MOVED, not rewritten, so that prompt is byte-identical by construction (and measured so over
+// every branch before this landed). The phone's prompt is brotherSys() + this, with no wisdom note:
+// the note's own "if they are in acute distress, drop it" applies only to the wisdom lines, so it goes
+// with them, while every rule of the companion's own stays, its line about helplines included. One
+// function, so the two prompts cannot drift apart in what the companion is told about the person.
+function _companionSysTail(name, s, spine, opening){
+  return ''
     + "RIGHT NOW you're with them in a tempted or struggling moment — this is the 2am door, their hardest moment. Be present, short, real. "
     + "The person is "+name+". They're facing: \""+(s.name||'something hard')+"\". "
     + (function(){ try{ const rd=(typeof computeReadiness==='function')?computeReadiness():null; if(rd && rd.sleep!=null && rd.sleep<=4){ return "IMPORTANT CONTEXT: they slept poorly recently — low sleep makes urges feel much stronger and willpower thinner. If it fits, gently name this so they know the pull feeling strong tonight is partly exhaustion, NOT weakness or failure in them. "; } return ''; }catch(_){ return ''; } })()
@@ -510,6 +498,31 @@ async function _companionSay(userText, opening){
     + (opening === true ? "OPEN the conversation: greet them gently by acknowledging they reached for help in this moment (that itself is strength), and ask one soft question or offer one small thing to do right now. 2-3 sentences."
       : opening === 'deepen' ? "You have ALREADY spoken your first words to them (the assistant message in the history). Do NOT greet again or repeat yourself. Continue naturally from what you already said — deepen the moment with one soft question or one small concrete next step. 1-3 sentences."
       : "Continue - respond to what they just said.");
+}
+
+// The companion speaks. opening=true generates the first meeting line.
+async function _companionSay(userText, opening){
+  const conv = document.getElementById('comp-conversation');
+  const typing = document.getElementById('comp-typing');
+  if(userText){
+    _compHistory.push({ role:'user', content:userText });
+    if(conv){ const m=document.createElement('div'); m.className='comp-msg comp-msg-me'; m.textContent=userText; conv.appendChild(m); conv.scrollTop=conv.scrollHeight; }
+  }
+  if(typing) typing.style.display='flex';
+  const name = ls('totry_name') || 'friend';
+  const s = _compStruggle || {};
+  // Pull any freshly-researched protocol if it landed since we started.
+  let spine = s.spine;
+  if(s.type === 'general'){
+    const cached = _getCompanionProtocols(); const key = (s.name||'').toLowerCase().trim().slice(0,40);
+    if(cached[key] && cached[key].spine) spine = cached[key].spine;
+  }
+  // brotherSys() already appends faithVoiceNote() — this explicit one was correct before v469 introduced
+  // the assembler and became a duplicate after it, so the 2am prompt carried the tradition guidance twice.
+  const _tail = _companionSysTail(name, s, spine, opening);
+  const sys = brotherSys()
+    + sharedWisdomNote()
+    + _tail;
   let reply = '';
   const offline = (typeof navigator!=='undefined' && navigator.onLine === false);
   if(offline){

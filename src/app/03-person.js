@@ -1559,6 +1559,67 @@ Speak like a trusted friend and mentor who knows their whole situation — direc
 Match the depth of your reply to what they're asking. A quick check-in deserves a few warm, focused sentences. But when they're wrestling with something real — a craving, a setback, a hard decision, a question about who they're becoming — give them a substantial, thoughtful answer: name what's really going on, draw on their actual situation, offer a concrete next step or two, and where it fits naturally, ground it in their tradition’s teaching or a solid principle (per the faith context). Don't pad, don't ramble, and always finish your thought completely — but don't artificially cut yourself short either. Be the kind of voice anyone would actually want in their corner at 11pm. You are not a chatbot. You are their coach.`;
 }
 
+// THE COACH'S PROMPT ON THE PHONE ITSELF (v676). buildCtx above is ~11,000 characters and asks the cloud
+// for a 2,600-token reply; no version of that fits beside it in the phone's 4,096-token window. This is
+// the same person in fewer words, and what it leaves out was CHOSEN, never trimmed off the end:
+//   KEPT WHOLE: brotherSys() - the voice, the sex note, the faith note and safetyNote() with every
+//     CRISIS_LINES contact and the stacking rule. onDeviceFit never cuts a system prompt, because
+//     safetyNote is its tail, so the only place room can be made is here, and never in that half.
+//   KEPT: who they are (the name, the day, the identity and the why through their scrubbing accessors),
+//     the whole getLifeState().brief - which already carries the fight, training, nutrition, sleep,
+//     readiness, money with its verified helpline and the sex line, and when present the fast, giving,
+//     cycle, values, pattern and goals lines buildCtx copies out of it word for word - and the coach's
+//     memory, capped at 600 characters.
+//   LEFT OUT: the wisdom note, the per-habit list and water, training notes, effort ratings, 1RMs,
+//     untrained muscle groups, sacraments and prayer counts, Strava, step and sleep goals, check-in
+//     scores, the journal, and buildCtx's two long how-to-coach paragraphs.
+// Two things the map's first draft did not do, each because buildCtx proves it: the numbers-off promise
+// is said whether or not the brief has a nutrition line (buildCtx says it unconditionally, and the brief
+// says it only when food was logged this week), and the units note is not said twice (the brief's first
+// line already IS _unitsNote(), and a pounds-and-miles person would otherwise pay ~160 tokens of a
+// window this tight for a repeat). The identity is capped the way whyForPrompt caps the why, so one long
+// sentence cannot make every message too long for the phone.
+// MEASURED 2 Dec 2026, at chars/3 as onDeviceFit counts, beside the owner's 900-token reply and 64 of
+// framing in a 4,096 window: the seeded person is 7,563 characters (2,521 tokens), leaving 611 for the
+// message and history. A heavy person - a 1,600-character brief, the memory and identity caps reached,
+// the longest faith-and-sex cell - is ~9,160, leaving under 100: a short message still gets 900, a long
+// one steps down to 350. Pounds-and-miles with numbers off (a 1,936-character brief) always steps
+// down to 350, and is never skipped. test/core.test.js holds the heavy case to the window as a ratchet.
+function onDeviceCoachSys(){
+  let brief = '';
+  try{ brief = (typeof getLifeState === 'function') ? String(getLifeState().brief || '') : ''; }catch(_){ brief = ''; }
+  let name = 'this person', day = '';
+  try{ name = ls('totry_name') || 'this person'; }catch(_){ }
+  try{ day = (typeof getDayCount === 'function') ? String(getDayCount()) : ''; }catch(_){ day = ''; }
+  let id = '', why = '';
+  try{ id = (typeof identityForPrompt === 'function') ? identityForPrompt() : ''; }catch(_){ id = ''; }
+  if(id.length > 300) id = id.slice(0, 300).replace(/\s+\S*$/, '') + '…';
+  try{ why = (typeof whyForPrompt === 'function') ? whyForPrompt() : ''; }catch(_){ why = ''; }
+  let units = '';
+  try{
+    const u = (typeof _unitsNote === 'function') ? _unitsNote() : '';
+    if(u && brief.indexOf(u.replace(/^\n/, '')) < 0) units = u;
+  }catch(_){ units = ''; }
+  let mem = '';
+  try{
+    const m = ls('totry_coach_memory');
+    let t = (m && m.summary) ? String(m.summary).trim() : '';
+    if(t.length > 600) t = t.slice(0, 600).replace(/\s+\S*$/, '') + '…';
+    if(t) mem = '\nWHAT YOU HAVE BEEN WORKING ON TOGETHER (from past conversations): ' + t;
+  }catch(_){ mem = ''; }
+  let gentle = false;
+  try{ gentle = (typeof nutGentle === 'function') && !!nutGentle(); }catch(_){ gentle = false; }
+  return brotherSys() + units
+    + '\nRIGHT NOW you are their whole-life coach as well as their big sibling. You have their real data below — use it, and never say you lack access.'
+    + '\nWHO: ' + name + (day ? ' | day ' + day : '')
+    + (id ? '\nIDENTITY (who they are becoming): "' + id + '"' : '')
+    + (why ? '\nTHEIR WHY: "' + why + '"' : '')
+    + '\nTHE WHOLE PERSON (follow every instruction in these lines exactly):\n' + (brief || 'Not much logged yet.')
+    + mem
+    + '\nHOW: warm, direct and specific to their data; match the depth of your reply to what they ask; grace, not shame. Scripture only as the FAITH CONTEXT above allows. Always finish your thought.'
+    + (gentle ? ' Numbers are turned off for this person: never state a calorie count, a macro figure or a target.' : '');
+}
+
 
 // ─── OFFLINE GRACE ─────────────────────────────────────────────
 let isOnline = navigator.onLine;
