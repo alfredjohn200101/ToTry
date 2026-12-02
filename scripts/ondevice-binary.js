@@ -102,6 +102,33 @@ function judgeOnDeviceBinary({ otoolL, nm, otoolOV }) {
            fmImports, fmStrong, fmLoads, hasClass, minos };
 }
 
+/**
+ * WHETHER AN ARCHIVE MUST CARRY THE WEAK LINK, DECIDED FROM ITS BYTES (v676 fix). preflight used to pick
+ * the archives to judge by CFBundleVersion >= the first plugin build, so an archive cut from HEAD before
+ * the bump — stamped 17 and carrying the plugin — was skipped with a green "predates the plugin", the one
+ * check that proves the launch-crash guard waved through on a label. Now the binary decides:
+ *   · anything of the plugin in it (the class, or any FoundationModels load or import) → it is judged in
+ *     full, whatever its build number: weak load, no strong import, the class, minos 15.0;
+ *   · none of it → it predates the plugin — unless its build is one that must carry it (from firstBuild,
+ *     while the plugin is in the source), which is the wrong binary for that build;
+ *   · and NOTHING is called "predates" from a read that failed its calibration or could not run, because
+ *     an empty or unreadable dump reads exactly like a binary with no plugin in it.
+ * Pure: the judge's verdict in, a decision out. preflight and npm test both call it.
+ * @returns {{verdict:'carries'|'broken'|'predates'|'missing'|'uncalibrated'|'unreadable', problems:string[]}}
+ */
+function onDeviceArchiveVerdict(r, build, firstBuild, pluginInSource) {
+  if (!r || r.error) return { verdict: 'unreadable', problems: [] };
+  if (!r.calibrated) return { verdict: 'uncalibrated', problems: [] };
+  const carries = r.hasClass === true || (Array.isArray(r.fmLoads) && r.fmLoads.length > 0) || r.fmImports > 0;
+  if (!carries) {
+    const n = Number(build);
+    return (pluginInSource !== false && isFinite(n) && n >= firstBuild)
+      ? { verdict: 'missing', problems: [`build ${build} is meant to carry the on-device plugin and this binary has none of it (no OnDeviceAIPlugin class, no FoundationModels)`] }
+      : { verdict: 'predates', problems: [] };
+  }
+  return r.problems.length ? { verdict: 'broken', problems: r.problems } : { verdict: 'carries', problems: [] };
+}
+
 /** Runs otool and nm on a real binary and judges it. Never throws: a failure to read is `error`. */
 function inspectOnDeviceBinary(binPath) {
   try {
@@ -116,4 +143,4 @@ function inspectOnDeviceBinary(binPath) {
   }
 }
 
-module.exports = { judgeOnDeviceBinary, inspectOnDeviceBinary, loadCommands, minosOf, objcNames };
+module.exports = { judgeOnDeviceBinary, inspectOnDeviceBinary, onDeviceArchiveVerdict, loadCommands, minosOf, objcNames };

@@ -539,7 +539,7 @@ async function generateWeeklyCoachResponse(entry){
     // On the phone first where it can answer (v676); its own prompt and its own 1,000 tokens.
     // `meta` says whether THIS reply came from the phone, so the line under it is about this call (v676 fix).
     const _wkMeta = {};
-    const response = await api(brotherSys() + 'You’re giving them an honest weekly read here — what you see across the whole week and the one thing that matters most. Direct because you care.', [], prompt, 1000,
+    const response = await api(brotherSys() + surfaceSysTail('weeklyCoach'), [], prompt, 1000,
       { onDevice: _onDeviceOpt('weeklyCoach'), meta: _wkMeta });
     if(response && response.trim()){
     // THE NET, 9 Oct 2026. A census of all 12 brotherSys() call sites found FOUR surfaces that put

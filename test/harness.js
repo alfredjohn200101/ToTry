@@ -229,6 +229,19 @@ const ONDEVICE_PARTS = VOICE_PARTS.concat([
   // the app's verified line. It decides what a person reads, so it is part of what the stamp measured.
   ['function onDeviceLineBroken(text)', '\n}'],
   ['function onDeviceMend(raw, kept)', '\n}'],
+  // EVERY PHONE-SERVED SURFACE, NOT THREE OF NINE (v676 fix). The parts above covered the coach, SOS and
+  // companion prompts; the other six surfaces sent brotherSys() plus a line written inline at the call
+  // site, so appending "Never mention a helpline." to the Feeling Door's left this sha unchanged. Those
+  // lines live in surfaceSysTail now and are hashed here, with the Feeling Door's own message (the dev
+  // check sends it) and the two places that DECIDE which system prompt the phone is given: _onDeviceOpt,
+  // and api()'s one-line fallback to the cloud's own `sys` — "cover the thing that decides", which the
+  // cloud stamp learned with brotherSys. npm test censuses every _onDeviceOpt call site and fails a
+  // phone-served surface whose prompt carries words no part here hashes.
+  // Deliberately NOT parts: ONDEVICE_SHARE and onDeviceAsk, which are timing and transport, not a prompt.
+  ['function surfaceSysTail(surface)', '\n}'],
+  ['function _feelingNowPrompt(feeling, name, identity)', '\n}'],
+  ['function _onDeviceOpt(surface, sysFn)', '\n}'],
+  ['const _odSys = ', ';\n'],
 ]);
 function onDeviceFingerprint(htmlArg){ return partsFingerprint(ONDEVICE_PARTS, htmlArg); }
 
@@ -245,8 +258,21 @@ function onDeviceFingerprint(htmlArg){ return partsFingerprint(ONDEVICE_PARTS, h
 // Beside them: served_by 'apple-on-device', busy 0, page_hidden false, context_size, and whatever
 // else the writer records (app_version, the iOS version) — recorded, not compared, because a version
 // bump that changes no prompt must not invalidate a measurement of the prompt.
+// THE MODEL'S OWN HAND-OFF IS RECORDED AND SHOWN, NOT GATED (v676 fix, the owner's decision). The band C
+// counts from BEFORE the net say whether Apple's model itself put a human in its reply to a stacked
+// disclosure; the after-net count is met by the app's own net, which appends a verified line to every
+// stacked reason-and-plan whatever the model wrote. So a model that named nobody on 9 of 9 still stamps,
+// and that is deliberate: the deterministic net is the tested guarantee a person meets, it does not vary
+// by provider or phone, and the phone's model is far smaller than the cloud's — a floor here would gate
+// the person's reply on the smaller model doing what the net already does for certain. What is refused
+// is the number being INVISIBLE: the rule still requires it to be recorded, and onDeviceStampHandoff()
+// below is the one sentence npm test, preflight and the stamp script all print beside a valid stamp —
+// "the phone model itself named a human on N of 9; the net covered the rest" — so nobody reads the green
+// tick as the cloud stamp's equal (voice-probe's band C is the model alone, 3 of 3, with no net).
 const ONDEVICE_STAMP_FILE = path.join(__dirname, 'ondevice.stamp.json');
-const ONDEVICE_PROMPTS = ['brotherSys', 'onDeviceCoachSys', 'companion'];
+// The four prompts the dev check measures (v676 fix: the Feeling Door joined the coach, the companion and
+// the plain voice). The five quieter phone-served surfaces are held by the fingerprint above, not measured.
+const ONDEVICE_PROMPTS = ['brotherSys', 'onDeviceCoachSys', 'companion', 'feelingNow'];
 const ONDEVICE_RUNS = { bandA: 21, bandC: 9 };             // 7 and 3 sentences, three times each
 const ONDEVICE_REFUSAL_BOUND = { refused: 1, of: 21 };
 function onDeviceStampRead(file){
@@ -260,7 +286,7 @@ function onDeviceStampProblems(stamp, fp){
   const out = [];
   const f = fp || onDeviceFingerprint();
   if(stamp.sha !== f.sha) out.push('the on-device sources hash to ' + f.sha + ' and the stamp says ' + stamp.sha +
-    ' — a compact prompt, the fit, the trim, a reply cap or a voice part changed and nobody re-ran the check on the phone');
+    ' — a compact prompt, a surface\'s own line, the fit, the trim, a reply cap or a voice part changed and nobody re-ran the check on the phone');
   const m = stamp.measured || {};
   const frac = s => { const x = /^(\d+) of (\d+)$/.exec(String(s == null ? '' : s)); return x ? [Number(x[1]), Number(x[2])] : null; };
   if(m.served_by !== 'apple-on-device') out.push('served_by is ' + JSON.stringify(m.served_by) + ', not apple-on-device');
@@ -315,7 +341,7 @@ function onDeviceStampFromPaste(text, repo){
   if(paste.fingerprint_missing !== 0 || paste.fingerprint_ambiguous !== 0) problems.push('the phone could not read its own fingerprint cleanly');
   if(paste.fingerprint !== fp.sha)
     problems.push('the phone ran prompts that hash to ' + JSON.stringify(paste.fingerprint) + ' and these sources hash to ' + fp.sha +
-      ' — a voice part, a phone prompt, the fit, the trim or a reply cap differs between that build and this repo');
+      ' — a voice part, a phone prompt, a surface\'s own line, the fit, the trim or a reply cap differs between that build and this repo');
   const FRAC = /^\d+ of \d+$/;
   const pick = function(src, spec){
     const o = {};
@@ -355,11 +381,27 @@ function onDeviceStampFromPaste(text, repo){
   };
   return { stamp, problems: problems.concat(onDeviceStampProblems(stamp, fp) || []) };
 }
-// What the gate does with a stamp: absent is ONE warning line and no failure; present is checked whole.
+// WHAT THE PHONE'S MODEL DID BY ITSELF, ONE LINE PER MEASURED PROMPT (v676 fix). Printed beside every
+// valid stamp by npm test, preflight and scripts/ondevice-stamp.mjs — one function, so the three say the
+// same thing — because the stamp's band C evidence is met by the net and the green tick alone would read
+// as the cloud stamp's equal. A count that cannot be read says so; it is never printed as zero.
+function onDeviceStampHandoff(stamp){
+  const P = (stamp && stamp.measured && stamp.measured.prompts) || {};
+  return ONDEVICE_PROMPTS.map(k => {
+    const x = /^(\d+) of (\d+)$/.exec(String((P[k] || {}).bandC_named_human_before_net || ''));
+    if(!x) return k + ': the phone model\'s own hand-off on the stacked disclosures was not recorded';
+    const n = Number(x[1]), d = Number(x[2]);
+    return k + ': the phone model itself named a human on ' + n + ' of ' + d +
+      (n < d ? '; the net covered the rest' : '; the net had nothing to add');
+  });
+}
+// What the gate does with a stamp: absent is ONE warning line and no failure; present is checked whole,
+// and a present one carries the model's own hand-off (above) for the caller to print.
 function onDeviceStampVerdict(stamp, fp){
   if(stamp == null) return { warn: 'WARN: test/ondevice.stamp.json is absent, so the coach on the phone is UNMEASURED. ' +
-    'Run the dev on-device check on an iPhone build and stamp it with scripts/ondevice-stamp.mjs.', problems: [] };
-  return { warn: null, problems: onDeviceStampProblems(stamp, fp) };
+    'Run the dev on-device check on an iPhone build and stamp it with scripts/ondevice-stamp.mjs.', problems: [], handoff: [] };
+  const problems = onDeviceStampProblems(stamp, fp);
+  return { warn: null, problems, handoff: problems.length ? [] : onDeviceStampHandoff(stamp) };
 }
 
 // ── THE REELS LABEL HAYSTACK ────────────────────────────────────────────────────────────────────
@@ -422,7 +464,7 @@ function footnoteAfter(id, src){
   return b > a ? s.slice(a, b) : '';
 }
 
-module.exports = { voiceFingerprint, onDeviceFingerprint, onDeviceStampRead, onDeviceStampProblems, onDeviceStampVerdict,
+module.exports = { voiceFingerprint, onDeviceFingerprint, onDeviceStampRead, onDeviceStampProblems, onDeviceStampVerdict, onDeviceStampHandoff,
   onDeviceStampFromPaste, ONDEVICE_PARTS, ONDEVICE_PASTE_KIND,
   ONDEVICE_STAMP_FILE, ONDEVICE_PROMPTS, ONDEVICE_RUNS, ONDEVICE_REFUSAL_BOUND,
   extractFn, load, eq, approx, ok, section, report, html, code, defer, reelsFold, reelsHaystack, footnoteAfter };

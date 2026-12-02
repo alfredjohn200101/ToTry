@@ -415,36 +415,45 @@ try {
     else
       good(`no archive in Xcode Archives is stamped build ${curBuild} yet (${found.length} older one(s) ignored)`);
 
-    // AND THE ARCHIVE MUST NOT CRASH EVERY OLDER PHONE ON OPEN. From build 18 the binary carries
-    // OnDeviceAIPlugin, which imports FoundationModels — a framework that exists only on iOS 26+. A
-    // STRONG load of it makes dyld abort the launch on iOS 15-25, and nothing short of the archive's
-    // own load commands can show that (scripts/ondevice-binary.js says what it asks and why). Only
-    // the archives stamped THIS build are read, the same rule as the bundle check above, and only
-    // from the first build that carries the plugin: build 17's archive predates it, so judging it
-    // would fail a correct archive for lacking a feature it was never meant to have.
+    // AND THE ARCHIVE MUST NOT CRASH EVERY OLDER PHONE ON OPEN. A binary carrying OnDeviceAIPlugin
+    // imports FoundationModels — a framework that exists only on iOS 26+. A STRONG load of it makes dyld
+    // abort the launch on iOS 15-25, and nothing short of the archive's own load commands can show that
+    // (scripts/ondevice-binary.js says what it asks and why).
+    // DECIDED FROM THE BYTES, NOT THE BUILD NUMBER (v676 fix). This read only archives stamped >= 18, so
+    // an archive cut from HEAD before the bump — stamped 17, carrying the plugin, and uploadable as build
+    // 17 because App Store Connect has not seen build 17 yet — was skipped with a green "predates the
+    // plugin". Now EVERY archive of this app is read, and the binary decides (onDeviceArchiveVerdict):
+    // anything of the plugin in it is judged in full whatever its number; none of it is "predates" — build
+    // 17's v675 archive, which must keep passing — except from the first build meant to carry it, where
+    // that is the wrong binary. A read that fails its calibration is never called "predates": an empty
+    // dump looks exactly like a binary with no plugin in it.
     const ONDEVICE_FIRST_BUILD = 18;
     try {
-      if (fs.existsSync(R('ios/App/App/OnDeviceAIPlugin.swift')) && sameBuild.length) {
-        const { inspectOnDeviceBinary } = require('./ondevice-binary.js');
-        const cand = sameBuild.filter(x => Number(x.build) >= ONDEVICE_FIRST_BUILD);
-        if (!cand.length)
-          good(`build ${curBuild} predates the on-device plugin (first carried by build ${ONDEVICE_FIRST_BUILD}) — its archive is not read for it`);
-        for (const x of cand) {
+      if (found.length) {
+        const { inspectOnDeviceBinary, onDeviceArchiveVerdict } = require('./ondevice-binary.js');
+        const pluginInSource = fs.existsSync(R('ios/App/App/OnDeviceAIPlugin.swift'));
+        for (const x of found) {
           const exe = path.join(x.appDir, path.basename(x.appDir, '.app'));
           const r = inspectOnDeviceBinary(exe);
-          if (r.error)
-            soft(`could not read ${x.label}'s binary (${r.error}) — THE CHECK IS WRONG, NOT THE ARCHIVE. ` +
+          const d = onDeviceArchiveVerdict(r, x.build, ONDEVICE_FIRST_BUILD, pluginInSource);
+          if (d.verdict === 'unreadable')
+            soft(`could not read ${x.label}'s binary (${r && r.error}) — THE CHECK IS WRONG, NOT THE ARCHIVE. ` +
                  'FoundationModels\' weak link was NOT verified.');
-          else if (!r.calibrated)
+          else if (d.verdict === 'uncalibrated')
             soft(`${x.label}: the binary reader failed its own calibration (${r.calibration.join('; ')}) — ` +
                  'THE CHECK IS WRONG, NOT THE ARCHIVE. FoundationModels\' weak link was NOT verified.');
-          else if (r.problems.length)
-            bad(`${x.label}: ${r.problems.join('; ')}. ` +
+          else if (d.verdict === 'broken')
+            bad(`${x.label} (build ${x.build}): ${d.problems.join('; ')}. ` +
                 (r.fmLoads.includes('LC_LOAD_DYLIB') || r.fmStrong > 0
                   ? 'A strong FoundationModels load aborts the launch on every iPhone below iOS 26 — do not upload it.'
-                  : 'It is not the binary this build is meant to ship — do not upload it.'));
+                  : 'It carries the plugin without the weak link this build is meant to ship — do not upload it.'));
+          else if (d.verdict === 'missing')
+            bad(`${x.label}: ${d.problems.join('; ')} — it is not the binary this build is meant to ship; do not upload it.`);
+          else if (d.verdict === 'predates')
+            good(`${x.label} (build ${x.build}): its binary carries no on-device plugin (no OnDeviceAIPlugin class, no ` +
+                 'FoundationModels load or import) — it predates the plugin, so there is no weak link to check');
           else
-            good(`${x.label}: FoundationModels is weak-linked (${r.fmImports} imports, 0 strong), ` +
+            good(`${x.label} (build ${x.build}): FoundationModels is weak-linked (${r.fmImports} imports, 0 strong), ` +
                  `OnDeviceAIPlugin is compiled in, minos ${r.minos}`);
         }
       }
@@ -503,12 +512,21 @@ try {
 // MISSING stamp is a warning, never a failure. A stamp that is PRESENT and no longer matches the sources,
 // or lacks its evidence, is a failure — it would be vouching for prompts nobody measured. The rule is
 // test/harness.js's, the one the stamp script writes under and npm test checks under.
+// A VALID STAMP SAYS WHAT IT MEASURED, AND WHAT THE MODEL DID BY ITSELF (v676 fix). The tick used to read
+// "matches the phone's prompts and carries its evidence", which overstated both: four prompts are measured
+// on the phone and the quieter surfaces are held by the fingerprint only; and band C's evidence is met by
+// the app's own net, so the model's own hand-off is printed under it, one line per prompt, plainly —
+// recorded and shown, deliberately not gated (test/harness.js says why).
 try {
   const H = require('../test/harness.js');
   const v = H.onDeviceStampVerdict(H.onDeviceStampRead());
   if (v.warn) soft(v.warn.replace(/^WARN: /, ''));
   else if (v.problems.length) v.problems.forEach(p => bad('test/ondevice.stamp.json: ' + p));
-  else good('the on-device stamp matches the phone\'s prompts and carries its evidence');
+  else {
+    good('the on-device stamp matches the fingerprint of every phone prompt and carries its evidence — measured on the phone: ' +
+         H.ONDEVICE_PROMPTS.join(', ') + '; the weekly read, the explain cards and the weekly reflection are held by the fingerprint only');
+    (v.handoff || []).forEach(l => console.log('      ' + l));
+  }
 } catch (e) {
   bad('the on-device stamp could not be checked (' + (e && e.message) + ') — THE CHECK IS WRONG, NOT THE STAMP');
 }

@@ -2128,6 +2128,14 @@ function _feelingQuick(text){
 function _feelNowClose(){
   try{ document.getElementById('feelingnow-modal')?.remove(); }catch(_){}
 }
+// WHAT THE FEELING DOOR ASKS, AROUND WHAT THEY TYPED (v676 fix). Its own function so the on-device
+// fingerprint can hash it and the dev on-device check can send exactly it: the phone is handed this,
+// not the bare sentence, so a measurement of the bare sentence would be a measurement of something no
+// person ever sends. The words are moved, not changed.
+function _feelingNowPrompt(feeling, name, identity){
+  const f = String(feeling == null ? '' : feeling).trim();
+  return 'Right now, in this moment, they are feeling: "'+(f||'a strong urge, hard to name')+'".'+(name?' Their name is '+name+'.':'')+(identity?(' They are trying to become: "'+identity+'".'):'')+'\n\nWrite 3-4 short sentences that meet them in THIS feeling and pull them out of it \u2014 name what their body is doing, remind them this wave peaks and passes in minutes if they don\u2019t feed it, point them to one tiny physical thing to do in the next 60 seconds, and remind them of who they\u2019re becoming. No scripture quote (they already have their prayer). No lists. Talk straight to them.';
+}
 async function _feelingNowGo(){
   const feeling=(document.getElementById('feelingnow-input')||{}).value || '';
   const b=document.getElementById('feelingnow-body'); if(!b) return;
@@ -2174,8 +2182,8 @@ async function _feelingNowGo(){
   try{
     const name=(ls('totry_name')||'').trim();
     const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
-    const sys=brotherSys() + 'RIGHT NOW they are in the EXACT moment a compulsion is hitting \u2014 help them resist it, this second. Fierce and loving, you refuse to let them lose. Short, direct, concrete. This is the hardest moment \u2014 be all the way in it with them.';
-    const prompt='Right now, in this moment, they are feeling: "'+(feeling.trim()||'a strong urge, hard to name')+'".'+(name?' Their name is '+name+'.':'')+(identity?(' They are trying to become: "'+identity+'".'):'')+'\n\nWrite 3-4 short sentences that meet them in THIS feeling and pull them out of it \u2014 name what their body is doing, remind them this wave peaks and passes in minutes if they don\u2019t feed it, point them to one tiny physical thing to do in the next 60 seconds, and remind them of who they\u2019re becoming. No scripture quote (they already have their prayer). No lists. Talk straight to them.';
+    const sys=brotherSys() + surfaceSysTail('feelingNow');
+    const prompt=_feelingNowPrompt(feeling, name, identity);
     // On the phone first where it can answer (v676); its own prompt, the surface's own 500 tokens.
     const fnMeta = {};   // whether THIS reply came from the phone (v676 fix)
     const msg=await api(sys,[],prompt,500,{ onDevice: _onDeviceOpt('feelingNow'), meta: fnMeta });
