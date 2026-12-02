@@ -526,7 +526,7 @@ const AWKWARD = { totry_guest:true, totry_onboarded:true, totry_name:"Aisha O'Br
         ['totry_transactions',  [{ id:1, note:P(7), amount:12, category:'Food', date:iso.slice(0,10), ts:iso }]],
         ['totry_recent_foods',  [{ name:P(8), cal:100, pro:5, carb:10, fat:2, serving:'1' }]],
         ['totry_cal_events',    [{ id:1, title:P(9), type:'work', day:1, start:'09:00', end:'17:00', recurring:true, ts:iso }]],
-        ['totry_relationships', [{ id:1, name:P(10), role:'friend' }]],
+        ['totry_relationships', [{ id:1, name:P(10), role:'friend', lastContact:new Date(Date.now()-3*864e5).toISOString() }]],
         ['totry_assets',        [{ id:1, name:P(11), value:100 }]],
         ['totry_wins',          [{ id:1, ts:iso, date:'5 Sep', text:P(12) }]],
         ['totry_saved_meals',   [{ id:1, name:P(13), cal:400, pro:30, items:[] }]],

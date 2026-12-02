@@ -163,9 +163,11 @@ never the address, with rows older than yesterday deleted on each guest call. No
 attached to either. Only switching the coach off stops it. Both privacy copies now list it as the
 third thing that counts usage, and the analytics toast no longer says "You won't be counted at all".
 Two honest limits, left to the owner: the bucket is pseudonymous rather than anonymous (whoever holds
-the salt can enumerate IPv4 against it), and the two-day deletion runs only when a guest call arrives.
+the salt can enumerate IPv4 against it), and the two-day deletion used to run only when a guest call arrived — since 2 Dec 2026 an hourly
+job (`totry-guest-usage-cleanup`, measured live) drops every row before today, so nothing outlives ~25 hours.
 Whether the per-account count changes the Usage Data answer (it is keyed to the account, for
-App Functionality) is a decision to make deliberately, not one this note makes.
+App Functionality) is decision **C2** in `ASC-SUBMIT-PACK.md`, which recommends Linked = Yes — the
+per-account count predates v675, so the guest meter does not change that answer.
 
 > **Worth a decision before launch:** on-by-default analytics with a named third party is fine for the
 > App Store, but for a GDPR-region user the safer posture is opt-in, or at minimum a first-run mention.

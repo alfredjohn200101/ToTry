@@ -23408,6 +23408,11 @@ H.section('the usage list is not closed: the coach counts its requests, and the 
     'the guest code is a hash that includes the UTC day, so it changes every day');
   H.ok(/delete from public\.ai_guest_usage where day < current_date - 1/.test(mig),
     'and guest rows older than yesterday are deleted, which is the "two days" the copy states');
+  // That delete runs only when a guest call arrives, so on a quiet day it never runs and "deleted
+  // within two days" would quietly stop being true. The hourly job is what makes it true regardless.
+  // SQL comments stripped first: this file's own prose names the job, and a commented-out call must fail.
+  H.ok(/cron\.schedule\(\s*'totry-guest-usage-cleanup',\s*'[0-9]+ \* \* \* \*',\s*\$c\$delete from public\.ai_guest_usage where day < current_date\$c\$\)/.test(mig.replace(/--[^\n]*/g, '')),
+    'an HOURLY scheduled job deletes guest rows whether or not any guest calls — the "two days" does not depend on traffic');
 
   let pol = '';
   try { pol = H.code(H.extractFn('showPrivacyPolicy')); } catch (e) { pol = ''; }

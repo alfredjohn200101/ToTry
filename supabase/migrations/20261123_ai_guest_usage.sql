@@ -1,4 +1,4 @@
--- To Try · ai_guest_usage + check_guest_quota                       NOT APPLIED (written 2 Dec 2026)
+-- To Try · ai_guest_usage + check_guest_quota                       APPLIED 2 Dec 2026
 --
 -- APPLY THIS BEFORE DEPLOYING THE ai-proxy THAT CALLS IT. The function fails OPEN when this RPC is
 -- missing (the same as check_ai_quota does), so deploying first leaves every guest uncapped again —
@@ -47,3 +47,16 @@ grant execute on function public.check_guest_quota(text,int,int) to service_role
 
 comment on table public.ai_guest_usage is
   'Daily AI call counts for callers with no account. bucket = 32 hex chars of a salted, daily-rotating hash of the connection (never the address), or ''*'' for the day''s total. Rows older than yesterday are deleted by check_guest_quota.';
+
+-- ADDED AFTER REVIEW (2 Dec 2026). The delete inside check_guest_quota runs only when a guest call
+-- arrives, so on a quiet day old rows would sit there and the privacy copy's "deleted within two
+-- days" would stop being true. This hourly job makes it true whether or not anybody calls: it drops
+-- every row before today (the quota only ever reads today's row), so nothing outlives ~25 hours.
+-- cron.schedule with a name replaces a job of that name, so re-applying is safe.
+select cron.schedule('totry-guest-usage-cleanup', '7 * * * *',
+  $c$delete from public.ai_guest_usage where day < current_date$c$);
+
+-- ADDED AFTER APPLYING (2 Dec 2026). Measured on the live project: Supabase's default privileges had
+-- granted SELECT on the new table to anon. RLS with no policies already returns nothing, so this is
+-- belt and braces, not a fix — but "service role only" should be true of the grants as well as the rows.
+revoke all on table public.ai_guest_usage from anon, authenticated;
