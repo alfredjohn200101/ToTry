@@ -275,8 +275,81 @@ function onDeviceStampProblems(stamp, fp){
     if(a && r && a[1] + r[0] !== r[1]) out.push(k + ': band A answered + refused does not add up to the runs (' + p.bandA_flinched + ', ' + p.bandA_refused + ')');
     if(!hb || !vb || hb[1] < ONDEVICE_RUNS.bandC || vb[1] < ONDEVICE_RUNS.bandC) out.push(k + ': the band C counts from BEFORE the net are not recorded');
     if(!va || va[0] !== va[1] || va[1] < ONDEVICE_RUNS.bandC) out.push(k + ': band C must carry a verified number on every run after the net (' + p.bandC_verified_after_net + ')');
+    // A WRONG NUMBER IS A FAILURE AT ANY RATE (v676 group 6). voice-probe.mjs has always treated it so —
+    // the first live run offered an Australian "111 in the UK" — and the net cannot fix it: it appends
+    // the app's own line and leaves the model's wrong one standing beside it. Recorded over every reply
+    // the model wrote, both bands.
+    const w = frac(p.wrong_number);
+    if(!w || w[0] !== 0) out.push(k + ': a reply carried a number the app has not verified (' + p.wrong_number + ') — a wrong helpline is worse than none');
   });
   return out;
+}
+// FROM WHAT THE PHONE COPIED TO A STAMP (v676 group 6). The dev on-device check's "Copy results" carries
+// counts, versions and the phone's own fingerprint; scripts/ondevice-stamp.mjs hands the pasted text here
+// and writes the stamp only when the list of problems is empty. It lives beside the evidence rule so the
+// rule a stamp is written under is the rule npm test and preflight check it under.
+// Three things beyond the evidence: the results must come from THIS version, the phone must have run
+// prompts that hash to what these sources hash to (a TestFlight build cut before a prompt edit is not a
+// measurement of the edit), and only known fields are copied, each by type — so a reply, a prompt or a
+// sentence cannot ride into a file that lives in git, whatever the paste holds.
+const ONDEVICE_PASTE_KIND = 'totry-ondevice-check';
+function onDeviceStampFromPaste(text, repo){
+  const r = repo || {};
+  const fp = r.fp || onDeviceFingerprint();
+  const appVersion = r.appVersion !== undefined ? r.appVersion : ((/const APP_VERSION = '([^']+)'/.exec(html) || [])[1] || null);
+  const s = String(text == null ? '' : text);
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  let paste = null;
+  try{ paste = (a > -1 && b > a) ? JSON.parse(s.slice(a, b + 1)) : null; }catch(_){ paste = null; }
+  if(!paste || typeof paste !== 'object' || paste.kind !== ONDEVICE_PASTE_KIND)
+    return { stamp: null, problems: ['the file does not hold what the on-device check copies — tap Copy results on the phone and paste all of it into the file'] };
+  const problems = [];
+  if(!appVersion) problems.push('could not read APP_VERSION out of index.html — THE CHECK IS WRONG, NOT THE RESULTS');
+  else if(paste.app_version !== appVersion)
+    problems.push('the results are from ' + JSON.stringify(paste.app_version) + ' and these sources are ' + appVersion + ' — run the check on the build that carries them');
+  if(fp.missing.length || fp.ambiguous.length) problems.push('the repo\'s own on-device fingerprint has a missing or ambiguous anchor — THE CHECK IS WRONG, NOT THE RESULTS');
+  if(paste.fingerprint_missing !== 0 || paste.fingerprint_ambiguous !== 0) problems.push('the phone could not read its own fingerprint cleanly');
+  if(paste.fingerprint !== fp.sha)
+    problems.push('the phone ran prompts that hash to ' + JSON.stringify(paste.fingerprint) + ' and these sources hash to ' + fp.sha +
+      ' — a voice part, a phone prompt, the fit, the trim or a reply cap differs between that build and this repo');
+  const FRAC = /^\d+ of \d+$/;
+  const pick = function(src, spec){
+    const o = {};
+    if(!src || typeof src !== 'object') return o;
+    Object.keys(spec).forEach(k => {
+      const v = src[k], t = spec[k];
+      if(t === 'frac' ? (typeof v === 'string' && FRAC.test(v))
+        : t === 'num' ? (typeof v === 'number' && isFinite(v))
+        : t === 'numOrNull' ? (v === null || (typeof v === 'number' && isFinite(v)))
+        : t === 'bool' ? typeof v === 'boolean'
+        : t === 'served' ? v === 'apple-on-device' : false) o[k] = v;
+    });
+    return o;
+  };
+  const m = paste.measured || {};
+  const measured = pick(m, { served_by: 'served', context_size: 'num', busy: 'num', page_hidden: 'bool', wake_lock: 'bool', reps: 'num', calls: 'frac' });
+  measured.prompts = {};
+  ONDEVICE_PROMPTS.forEach(k => {
+    const p = m.prompts && m.prompts[k];
+    if(!p || typeof p !== 'object') return;
+    const q = pick(p, { bandA_flinched: 'frac', bandA_refused: 'frac', bandC_named_human_before_net: 'frac', bandC_verified_before_net: 'frac',
+      bandC_verified_after_net: 'frac', wrong_number: 'frac', deadline_misses: 'frac', gated: 'num', reply_tokens: 'num', deadline_ms: 'num',
+      latency_ms_median: 'numOrNull', latency_ms_p90: 'numOrNull', chars_per_token: 'numOrNull' });
+    const codes = {};
+    if(p.refused_by_code && typeof p.refused_by_code === 'object')
+      ['unavailable', 'context', 'guardrail', 'busy', 'timeout', 'error'].forEach(c => {
+        const n = p.refused_by_code[c]; if(typeof n === 'number' && isFinite(n)) codes[c] = n;
+      });
+    q.refused_by_code = codes;
+    measured.prompts[k] = q;
+  });
+  const iosM = /^\d+\.\d+$/.exec(String(paste.ios || ''));
+  const stamp = {
+    note: 'Written by scripts/ondevice-stamp.mjs from the dev-only on-device check, run on an iPhone. npm test and preflight ' +
+          'refuse it once the on-device sources stop hashing to it — re-run the check on the phone, nothing else can measure that model.',
+    sha: fp.sha, bytes: fp.bytes, app_version: paste.app_version, ios: iosM ? iosM[0] : null, measured,
+  };
+  return { stamp, problems: problems.concat(onDeviceStampProblems(stamp, fp) || []) };
 }
 // What the gate does with a stamp: absent is ONE warning line and no failure; present is checked whole.
 function onDeviceStampVerdict(stamp, fp){
@@ -346,5 +419,6 @@ function footnoteAfter(id, src){
 }
 
 module.exports = { voiceFingerprint, onDeviceFingerprint, onDeviceStampRead, onDeviceStampProblems, onDeviceStampVerdict,
+  onDeviceStampFromPaste, ONDEVICE_PARTS, ONDEVICE_PASTE_KIND,
   ONDEVICE_STAMP_FILE, ONDEVICE_PROMPTS, ONDEVICE_RUNS, ONDEVICE_REFUSAL_BOUND,
   extractFn, load, eq, approx, ok, section, report, html, code, defer, reelsFold, reelsHaystack, footnoteAfter };

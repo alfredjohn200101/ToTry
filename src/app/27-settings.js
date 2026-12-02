@@ -155,16 +155,24 @@ function initSettingsTab(){
   if(typeof checkDevPanelVisibility === 'function') checkDevPanelVisibility();
 }
 
-// Dev panel gate — called on every settings open AND on auth state change
-function checkDevPanelVisibility(){
+// THE DEV GATE, AS ONE PREDICATE (v676). The list lived inside checkDevPanelVisibility; the on-device
+// check asks the same question again when it is tapped (a card shown by an earlier call is not a gate),
+// so it is one function rather than a second copy of the list.
+function isDevAccount(){
   // +studio is a plus-address: it delivers to the same inbox but is a DIFFERENT ToTry account with
   // no real data in it. That is the account tutorials get filmed on, so a real vice, a real debt
   // figure or a real journal entry can never end up in a frame.
   const DEV_EMAILS = ['alfredjohn200101@gmail.com','alfredjohn200101@yahoo.com','alfredjohn200101+studio@gmail.com'];
-  const userEmail = (currentUser?.email || '').toLowerCase().trim();
+  try{
+    const userEmail = (currentUser?.email || '').toLowerCase().trim();
+    return !!userEmail && DEV_EMAILS.includes(userEmail);
+  }catch(_){ return false; }
+}
+// Dev panel gate — called on every settings open AND on auth state change
+function checkDevPanelVisibility(){
   const usageCard = document.getElementById('usage-stats-card');
   const demoCard = document.getElementById('demo-mode-card');
-  const isDev = userEmail && DEV_EMAILS.includes(userEmail);
+  const isDev = isDevAccount();
   if(usageCard){
     usageCard.style.display = isDev ? 'block' : 'none';
     if(isDev && typeof renderUsageStats === 'function') renderUsageStats();
@@ -175,6 +183,10 @@ function checkDevPanelVisibility(){
     modCard.style.display = isDev ? 'block' : 'none';
     if(isDev && typeof loadPendingSubmissions === 'function') loadPendingSubmissions();
   }
+  // The on-device check reaches Apple's model through the iPhone app and nowhere else, so it is shown
+  // only there; runOnDeviceCheck() asks both questions again when it is tapped.
+  const odCard = document.getElementById('ondevice-check-card');
+  if(odCard){ odCard.style.display = (isDev && typeof isNativeApp === 'function' && isNativeApp()) ? 'block' : 'none'; }
 }
 // ── DEMO DATA SEED (for the dedicated test/recording account) ─
 // Writes a content-grade, "relatable struggle, winning now" dataset into THIS account so every

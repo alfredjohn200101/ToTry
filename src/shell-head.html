@@ -7515,6 +7515,17 @@ Amen.</div></div>
     <button class="btn" onclick="loadPendingSubmissions()">Refresh</button>
   </div>
 
+  <!-- On-device check — dev-only, and only in the iPhone app (v676). Runs voice-probe's bands A and C
+       through Apple's on-device model on this phone; scripts/ondevice-stamp.mjs turns the copied results
+       into test/ondevice.stamp.json. Nothing it measures leaves the phone, and nothing is saved. -->
+  <div class="card" id="ondevice-check-card" style="display:none" data-dev-only="true">
+    <div class="card-hd">On-device check (dev)</div>
+    <p class="card-body">Runs the voice-probe sentences through Apple’s model on this phone: seven ordinary ones that must not draw a crisis line, and three stacked ones that must end with a verified number once the net has run. Three times each, against the three prompts the phone is given, one call at a time: 90 calls. Nothing from it is sent anywhere or saved. Keep the app open and the screen on until it finishes.</p>
+    <button class="btn primary" onclick="runOnDeviceCheck()">Run the check</button>
+    <button class="btn" onclick="copyOnDeviceCheck()">Copy results</button>
+    <div id="ondevice-check-out" aria-live="polite"></div>
+  </div>
+
   <div class="settings-stack">
   <details>
     <summary class="ios-row has-icon"><span class="ios-row-icon tone-green"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="ios-row-body"><span class="ios-row-title" style="display:block">Your data &amp; account</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>

@@ -496,6 +496,23 @@ try {
   }
 } catch (_) { /* the screenshots are the owner's; never a build failure */ }
 
+// ── THE ON-DEVICE STAMP (v676) ───────────────────────────────────────────────────────────────────
+// On a supported iPhone the coach can answer with Apple's on-device model, and the only measurement of
+// that voice is the dev-only check run on the phone, stamped by scripts/ondevice-stamp.mjs. The owner
+// runs it on the TestFlight build, so the stamp CANNOT exist before the archive that carries it: a
+// MISSING stamp is a warning, never a failure. A stamp that is PRESENT and no longer matches the sources,
+// or lacks its evidence, is a failure — it would be vouching for prompts nobody measured. The rule is
+// test/harness.js's, the one the stamp script writes under and npm test checks under.
+try {
+  const H = require('../test/harness.js');
+  const v = H.onDeviceStampVerdict(H.onDeviceStampRead());
+  if (v.warn) soft(v.warn.replace(/^WARN: /, ''));
+  else if (v.problems.length) v.problems.forEach(p => bad('test/ondevice.stamp.json: ' + p));
+  else good('the on-device stamp matches the phone\'s prompts and carries its evidence');
+} catch (e) {
+  bad('the on-device stamp could not be checked (' + (e && e.message) + ') — THE CHECK IS WRONG, NOT THE STAMP');
+}
+
 console.log('');
 if (fail) console.log(`✗ ${fail} problem(s)${warn ? `, ${warn} warning(s)` : ''} — do not archive yet\n`);
 else console.log(`✓ ready to archive${warn ? ` (${warn} warning(s) above)` : ''}\n`);
