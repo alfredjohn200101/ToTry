@@ -32,7 +32,7 @@ globalThis.fetch = async (url, opts) => {
   let sentBody = null; try { sentBody = JSON.parse(opts.body); } catch (_) {}
   calls.push({ who, model, body: sentBody, url: u });
   const b = behaviour[who];
-  if (typeof b === 'function') return b(model);
+  if (typeof b === 'function') return b(model, opts);
   if (b === 'fail') return { ok: false, status: 500, json: async () => ({ error: { message: who + ' down' } }), text: async () => 'down' };
   if (who === 'quota') return { ok: true, json: async () => ({ allowed: true, used: 1, bonus_remaining: 0 }) };
   const shapes = {
@@ -158,8 +158,17 @@ globalThis.fetch = origFetch;
      'the refusal is a 429 the app already understands — error "rate_limited", needs_credits false (' +
      firstRefusal?.res.status + ' ' + firstRefusal?.res.body.error + ')');
   const _mine = String(firstRefusal?.res.body.message || '');
-  ok(/Signing in gives you your own allowance/.test(_mine) && /comes back within a day/.test(_mine) && /keeps working/.test(_mine),
-     'and it says what is true: it comes back within a day, the rest of the app works, signing in gives an allowance (' + _mine.slice(0, 60) + '…)');
+  ok(/within a day/.test(_mine) && /keeps working/.test(_mine) && /Making an account gives you your own allowance/.test(_mine),
+     'and it says what is true: it is back within a day, the rest of the app works, making an account gives an allowance (' + _mine.slice(0, 60) + '…)');
+  // THE BUCKET IS A WHOLE IPv4 ADDRESS, and a carrier's shared address, a campus or a café puts many
+  // people behind one, so this can be somebody's FIRST request (2 Dec 2026). It said "You've used
+  // today's coach" — a claim about what they did. It must not say they used it, and must say who else
+  // can be on the connection.
+  ok(!/\byou(?:'|’)?ve used\b|\byou used\b|\byou have used\b/i.test(_mine),
+     'the per-connection refusal never tells the person THEY used the coach up (' + _mine.slice(0, 60) + '…)');
+  ok(/this connection/.test(_mine) && /other people/.test(_mine) && /(Wi-Fi|network)/.test(_mine),
+     'and it says the allowance belongs to the connection, which can include other people on the same Wi-Fi or network');
+  ok(!/Signing in/.test(_mine), 'and it uses the app\'s own words for the way out — "Making an account", not "Signing in"');
   ok(firstRefusal && firstRefusal.providers === 0, 'a refused guest call reaches no model (' + firstRefusal?.providers + ' provider calls)');
   let other = await call(HI, from('198.51.100.9'));
   ok(other.status === 200 && other.body.text === 'from gemini',
@@ -173,8 +182,9 @@ globalThis.fetch = origFetch;
      'GUEST_DAILY_LIMIT_TOTAL bounds the day across six different connections — five served, the sixth refused (' +
      totals.map(x => x.status).join(',') + ')');
   ok(/as many people without an account as it can today/.test(String(totals[5].body.message)) &&
-     /Signing in gives you your own allowance/.test(String(totals[5].body.message)),
-     'and the sixth is told the coach is full for people without an account today, not that THEY used it up');
+     /Making an account gives you your own allowance/.test(String(totals[5].body.message)) &&
+     !/Signing in/.test(String(totals[5].body.message)),
+     'and the sixth is told the coach is full for people without an account today, not that THEY used it up — and "Making an account", not "Signing in"');
   ok(grpcs.every(x => x.body.p_per_bucket === 100 && x.body.p_total === 5),
      'the per-connection limit defaults to 100 and the env total is the one sent (' +
      JSON.stringify(grpcs[0]?.body && { p: grpcs[0].body.p_per_bucket, t: grpcs[0].body.p_total }) + ')');
@@ -457,13 +467,16 @@ ok(r.body.grounded === false,
   r = await call(WS);
   ok(r.body.grounded === true, 'a search entry point alone is evidence of a search too (' + r.body.grounded + ')');
 
-  reset(); behaviour.gemini = gem(undefined);
+  // OpenRouter is down for these two, so the Gemini answer is the one that comes back and its label is
+  // what is under test. Since 2 Dec 2026 an ungrounded Gemini answer is a soft miss and ":online" is
+  // asked before it is settled on — that has its own section below.
+  reset(); behaviour.gemini = gem(undefined); behaviour.openrouter = 'fail';
   r = await call(WS);
   ok(r.body.provider === 'gemini' && r.body.grounded === false,
      'a Gemini answer with NO groundingMetadata is NOT grounded — the model answered from memory, so the app labels it an estimate (' +
      r.body.grounded + ')');
 
-  reset(); behaviour.gemini = gem({ groundingChunks: [], webSearchQueries: [], searchEntryPoint: {} });
+  reset(); behaviour.gemini = gem({ groundingChunks: [], webSearchQueries: [], searchEntryPoint: {} }); behaviour.openrouter = 'fail';
   r = await call(WS);
   ok(r.body.provider === 'gemini' && r.body.grounded === false,
      'metadata that is present but EMPTY is not evidence either — no sources and no search (' + r.body.grounded + ')');
@@ -711,6 +724,9 @@ delete ENV.GROQ_MODEL;
 // text list leads with 3.x, so every lookup went to two models that cannot search before the one that
 // can — driven with 3.x refusing search, the review saw both named in `burned` on every request.
 // Search walks its own list now; text and vision keep theirs, which (b) above and here both hold.
+// AND 2.5-flash LEFT THE SEARCH LIST ON 2 DEC 2026, the day after Google removed it: driven with it
+// answering 404 and 3.x answering with no groundingMetadata, every lookup burned a round trip on the
+// removed id and came back ungrounded, with OpenRouter's ":online" never asked.
 {
   const geminiModels = () => calls.filter(c => c.who === 'gemini').map(c => c.model);
   const WS = { messages: [{ role: 'user', content: 'oat milk 1L nutrition' }], web_search: true };
@@ -720,24 +736,28 @@ delete ENV.GROQ_MODEL;
   r = await call(WS);
   const _ws = geminiModels();
   const _wsTools = calls.filter(c => c.who === 'gemini').map(c => JSON.stringify(c.body?.tools));
-  ok(_ws.length === 3 && _wsTools.every(t => t === '[{"google_search":{}}]'),
-     'calibration — a web_search request walked all three Gemini ids, each carrying google_search (' + _ws.length + ')');
-  ok(JSON.stringify(_ws) === JSON.stringify(['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']),
-     'a web_search request tries gemini-2.5-flash FIRST, the one id that can still search on a free key, then the 3.x ids (' + _ws.join(', ') + ')');
+  ok(_ws.length >= 2 && _wsTools.every(t => t === '[{"google_search":{}}]'),
+     'calibration — a web_search request walked the Gemini search list, each id carrying google_search (' + _ws.length + ')');
+  ok(!_ws.includes('gemini-2.5-flash'),
+     'a web_search request never asks gemini-2.5-flash, which Google removed on 1 Dec 2026 (' + _ws.join(', ') + ')');
+  ok(JSON.stringify(_ws) === JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.6-flash']),
+     'and it asks the two live ids, 3.5-flash-lite first (' + _ws.join(', ') + ')');
 
-  // (b) the review's ws.mjs case: any 3.x request carrying the search tool is refused; 2.5 grounds.
+  // (b) the review's handler-probe case: 2.5 would 404, 3.x answers with NO groundingMetadata (it
+  // cannot ground on a free key), and ":online" can. The lookup is grounded, by OpenRouter.
   reset();
-  behaviour.gemini = (model) => (String(model).startsWith('gemini-3'))
-    ? { ok: false, status: 429, json: async () => ({ error: { message: 'grounding not available on the free tier' } }), text: async () => '' }
-    : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'from gemini' }] }, finishReason: 'STOP',
-        groundingMetadata: { groundingChunks: [{ web: { uri: 'https://example.org/oat-milk' } }] } }] }) };
+  behaviour.gemini = (model) => (model === 'gemini-2.5-flash')
+    ? { ok: false, status: 404, json: async () => ({ error: { message: 'models/gemini-2.5-flash is not found' } }), text: async () => '' }
+    : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"price":3.5}' }] }, finishReason: 'STOP' }] }) };
   r = await call(WS);
-  ok(r.body.model === 'gemini-2.5-flash' && r.body.grounded === true && !r.body.burned && geminiModels().length === 1,
-     'so on a free key a lookup costs ONE request and is grounded, not two refused 3.x calls first (' +
-     r.body.model + ', burned ' + JSON.stringify(r.body.burned || []) + ', ' + geminiModels().length + ' Gemini request(s))');
-  const _ws25 = calls.find(c => c.who === 'gemini' && c.model === 'gemini-2.5-flash');
-  ok(JSON.stringify(_ws25?.body?.generationConfig?.thinkingConfig) === '{"thinkingBudget":0}',
-     'and 2.5 is sent the budget it accepts on the search path too, not a level (' + JSON.stringify(_ws25?.body?.generationConfig?.thinkingConfig) + ')');
+  ok(calls.some(c => c.who === 'gemini' && c.model === 'gemini-3.5-flash-lite'),
+     'calibration — Gemini was asked first and answered (' + geminiModels().join(', ') + ')');
+  ok(r.body.provider === 'openrouter' && /:online$/.test(String(r.body.model)) && r.body.grounded === true,
+     'after the 2.5 removal a lookup is grounded by OpenRouter ":online", not returned ungrounded from 3.5-flash-lite (' +
+     r.body.provider + ' ' + r.body.model + ' grounded ' + r.body.grounded + ')');
+  const _ws35 = calls.find(c => c.who === 'gemini' && c.model === 'gemini-3.5-flash-lite');
+  ok(JSON.stringify(_ws35?.body?.generationConfig?.thinkingConfig) === '{"thinkingLevel":"MINIMAL"}',
+     'and 3.5-flash-lite is sent the level it accepts on the search path, not a budget (' + JSON.stringify(_ws35?.body?.generationConfig?.thinkingConfig) + ')');
 
   // (c) a non-search request is untouched: same three ids, 3.x first.
   reset(); behaviour.gemini = 'fail';
@@ -748,8 +768,91 @@ delete ENV.GROQ_MODEL;
   // (d) a GEMINI_MODEL pin still leads a search request, and the search list follows it.
   reset({ GEMINI_MODEL: 'gemini-3.8-flash' }); behaviour.gemini = 'fail';
   r = await call(WS);
-  ok(JSON.stringify(geminiModels()) === JSON.stringify(['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']),
+  ok(JSON.stringify(geminiModels()) === JSON.stringify(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']),
      'a GEMINI_MODEL pin still leads a search request, with the search list behind it (' + geminiModels().join(', ') + ')');
+}
+
+// ── a search that did not search is a SOFT MISS, and the second look has a deadline (2 Dec 2026) ─
+// The chain returned the first text it got, so an ungrounded Gemini answer ended every web_search and
+// ":online" was never asked. It is now held, the remaining searchers get one look bounded by
+// SECOND_LOOK_BY_MS from arrival, and the chain settles on it — grounded:false — before asking a
+// provider that cannot search at all.
+{
+  const WS = { messages: [{ role: 'user', content: 'price of oats at coles' }], web_search: true };
+  const said = (txt, meta) => () => ({ ok: true, status: 200, json: async () => ({ candidates: [{
+    content: { parts: [{ text: txt }] }, finishReason: 'STOP', ...(meta ? { groundingMetadata: meta } : {}) }] }) });
+  const orModels = () => calls.filter(c => c.who === 'openrouter').map(c => c.model);
+  const refused402 = { ok: false, status: 402, json: async () => ({ error: { message: 'insufficient credits' } }), text: async () => '' };
+  const orPlain = (model) => /:online$/.test(model) ? refused402
+    : { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'from openrouter, plain' } }] }) };
+
+  // (1) Gemini from memory, ":online" grounds: the grounded answer wins and the soft miss is recorded.
+  reset(); behaviour.gemini = said('from gemini, memory');
+  r = await call(WS);
+  ok(r.body.provider === 'openrouter' && r.body.grounded === true && r.body.text === 'from openrouter',
+     'an ungrounded Gemini answer is a soft miss: ":online" is asked and its grounded answer returned (' + r.body.provider + ' ' + r.body.grounded + ')');
+  ok((r.body.attempts || []).some(a => a.provider === 'gemini' && a.ungrounded === true),
+     'and the soft miss is named in attempts, so an ungrounded searcher is visible rather than silent (' + JSON.stringify(r.body.attempts) + ')');
+
+  // (2) ":online" refused: settle on the HELD Gemini answer, labelled, without the plain model or a non-searcher.
+  reset(); behaviour.gemini = said('from gemini, memory'); behaviour.openrouter = orPlain;
+  r = await call(WS);
+  ok(r.status === 200 && r.body.provider === 'gemini' && r.body.text === 'from gemini, memory' && r.body.grounded === false,
+     'with ":online" refused the chain settles on the held Gemini answer and says grounded:false (' +
+     r.status + ' ' + r.body.provider + ' grounded ' + r.body.grounded + ')');
+  ok(JSON.stringify(orModels()) === JSON.stringify(['google/gemma-4-31b-it:free:online']),
+     'a second look asks only the ":online" model — the plain one would be a second answer from memory (' + orModels().join(', ') + ')');
+  ok(!calls.some(c => ['groq', 'mistral', 'cloudflare', 'anthropic'].includes(c.who)),
+     'and it settles before asking a provider that cannot search at all (' + calls.map(c => c.who).join(',') + ')');
+
+  // (3) evidence of a search ends the chain: no second look when Gemini DID ground.
+  reset(); behaviour.gemini = said('from gemini, searched', { groundingChunks: [{ web: { uri: 'https://example.org/oats' } }] });
+  r = await call(WS);
+  ok(r.body.provider === 'gemini' && r.body.grounded === true && orModels().length === 0,
+     'a grounded Gemini answer is returned at once, with no second look (' + orModels().length + ' OpenRouter calls)');
+
+  // (4) an ordinary request is never a soft miss.
+  reset(); behaviour.gemini = said('from gemini');
+  r = await call({ messages: [{ role: 'user', content: 'hi' }] });
+  ok(r.body.provider === 'gemini' && orModels().length === 0,
+     'an ordinary request returns the first answer, as before (' + r.body.provider + ', ' + orModels().length + ' OpenRouter calls)');
+
+  // (5)-(7) THE DEADLINE. The clock is skewed from inside the provider stub, so the handler sees time
+  // pass without the test waiting for it; a hung provider rejects only when its own abort fires.
+  const RealNow = Date.now; let skew = 0;
+  Date.now = () => RealNow.call(Date) + skew;
+  const hang = (_m, opts) => new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(new Error('aborted'))));
+  const after = (ms, txt) => () => { skew = ms; return said(txt)(); };
+  try {
+    // (5) 28s gone: under the 3s floor, so no second look is started at all.
+    skew = 0; reset(); behaviour.gemini = after(28000, 'from gemini, memory'); behaviour.openrouter = hang;
+    let t0 = RealNow.call(Date);
+    r = await call(WS);
+    ok(r.body.provider === 'gemini' && r.body.grounded === false && orModels().length === 0 && RealNow.call(Date) - t0 < 2000,
+       'with under 3s left before the deadline no second look is started, and the held answer comes straight back (' +
+       orModels().length + ' OpenRouter calls, ' + (RealNow.call(Date) - t0) + 'ms)');
+
+    // (6) 26.5s gone and ":online" hangs: it is cut off at the deadline, not at its own 35s ceiling.
+    skew = 0; reset(); behaviour.gemini = after(26500, 'from gemini, memory'); behaviour.openrouter = hang;
+    t0 = RealNow.call(Date);
+    r = await call(WS);
+    const _waited = RealNow.call(Date) - t0;
+    ok(orModels().length === 1, 'calibration — with 3.5s left the second look WAS started (' + orModels().length + ' OpenRouter call)');
+    ok(r.status === 200 && r.body.provider === 'gemini' && r.body.grounded === false && _waited < 6000,
+       'a hung second look is cut off at the deadline and the held answer is returned inside the app\'s own budget (' +
+       r.status + ' ' + r.body.provider + ', ' + _waited + 'ms)');
+
+    // (7) the same bound holds when GEMINI is the second look (prefer:openrouter, the probe path).
+    skew = 0; reset();
+    behaviour.openrouter = (model) => { if (!/:online$/.test(model)) skew = 26500; return orPlain(model); };
+    behaviour.gemini = hang;
+    t0 = RealNow.call(Date);
+    r = await call({ ...WS, prefer: 'openrouter' });
+    const _waitedG = RealNow.call(Date) - t0;
+    ok(r.status === 200 && r.body.provider === 'openrouter' && r.body.text === 'from openrouter, plain' && r.body.grounded === false && _waitedG < 6000,
+       'a Gemini second look is bounded by the same deadline, and the held answer says grounded:false (' +
+       r.body.provider + ', ' + _waitedG + 'ms, ' + calls.filter(c => c.who === 'gemini').length + ' Gemini call(s))');
+  } finally { Date.now = RealNow; }
 }
 
 // ── no candidate a vendor has SHUT DOWN is ever tried ───────────────────────────────────────────

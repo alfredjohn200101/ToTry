@@ -75,7 +75,14 @@ const MODELS = {
   // that can (`burned` named both). Until 2.5-flash shuts down on 1 Dec 2026 it is the only Gemini id
   // that grounds here; after that Google routes it to 3.5-flash-lite, and `grounded` (searchGrounded)
   // reports whatever actually happened rather than assuming. Text and vision keep the list above.
-  geminiSearch: ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"],
+  // 2.5-flash LEFT THIS LIST ON 2 DEC 2026, the day after its shutdown. Driven with it answering 404
+  // and 3.x answering with no groundingMetadata, every lookup spent a round trip on the removed id and
+  // came back ungrounded from 3.5-flash-lite, and because the chain kept the first text it got,
+  // OpenRouter's ":online" model — the one searcher left on a free key — was never asked. Asking for
+  // the removed id is either a 404 or a duplicate 3.5-flash-lite call; neither can search here. An
+  // ungrounded Gemini answer is now a SOFT MISS (see the handler), so the chain looks again before
+  // settling on it.
+  geminiSearch: ["gemini-3.5-flash-lite", "gemini-3.6-flash"],
   // Groq retires model IDs regularly and its model list needs an API key, so this cannot be verified
   // from outside. Several current candidates are listed; whichever answers first wins, and the
   // `attempts` array in the response names it, so the winner is observable without guessing.
@@ -156,6 +163,13 @@ function modelList(envName, key) {
   return [override, ...list.filter((m) => m !== override)];
 }
 
+// How long one attempt may take: the provider's own ceiling, or what is left before `deadline` when
+// the caller set one (a second look after a soft miss, see the handler). Zero or less means no time is
+// left, and the attempt is refused rather than started.
+function attemptMs(deadline, ceiling) {
+  return deadline ? Math.min(ceiling, deadline - Date.now()) : ceiling;
+}
+
 async function fetchWithTimeout(url, options, ms) {
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), ms || 20000);
@@ -216,16 +230,18 @@ function searchGrounded(cand) {
   return !!(sep && (sep.renderedContent || sep.sdkBlob));
 }
 
-async function callGemini({ system, messages, max_tokens, web_search }) {
+async function callGemini({ system, messages, max_tokens, web_search, deadline }) {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return { skip: true };
   const contents = messages.map((m) => ({
     role: m.role === "assistant" ? "model" : "user",
     parts: [{ text: m.content }],
   }));
-  // A search request walks geminiSearch (2.5-flash first, see MODELS); everything else is unchanged.
+  // A search request walks geminiSearch (see MODELS); everything else is unchanged.
   // GEMINI_MODEL still leads either list when it is set.
   return await tryModels(modelList("GEMINI_MODEL", web_search ? "geminiSearch" : "gemini"), async (model) => {
+    const ms = attemptMs(deadline, web_search ? 35000 : 20000);
+    if (ms <= 0) return { error: true, status: 504, body: { message: "no time left for a second look" } };
     const body = {
       contents,
       generationConfig: {
@@ -249,7 +265,7 @@ async function callGemini({ system, messages, max_tokens, web_search }) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
     const resp = await fetchWithTimeout(url, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    }, web_search ? 35000 : 20000);
+    }, ms);
     const data = await resp.json();
     if (!resp.ok) return { error: true, status: resp.status, body: data };
     const cand = data?.candidates?.[0];
@@ -281,15 +297,21 @@ async function callGroq({ system, messages, max_tokens }) {
   });
 }
 
-async function callOpenRouter({ system, messages, max_tokens, web_search }) {
+async function callOpenRouter({ system, messages, max_tokens, web_search, must_search, deadline }) {
   const key = Deno.env.get("OPENROUTER_API_KEY");
   if (!key) return { skip: true };
   const msgs = []; if (system) msgs.push({ role: "system", content: system }); msgs.push(...messages);
   // For web search, use an :online model (OpenRouter appends live web results).
-  const models = web_search
+  let models = web_search
     ? modelList("OPENROUTER_SEARCH_MODEL", "openrouterSearch")
     : modelList("OPENROUTER_MODEL", "openrouter");
+  // A SECOND LOOK asks only what can search. The plain model behind ":online" answers from memory, and
+  // the chain is already holding an answer from memory — asking it would spend the time left on a
+  // second copy of what it has.
+  if (must_search) models = models.filter((m) => /:online$/.test(String(m)));
   return await tryModels(models, async (model) => {
+    const ms = attemptMs(deadline, web_search ? 35000 : 20000);
+    if (ms <= 0) return { error: true, status: 504, body: { message: "no time left for a second look" } };
     const resp = await fetchWithTimeout("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -297,7 +319,7 @@ async function callOpenRouter({ system, messages, max_tokens, web_search }) {
         "HTTP-Referer": "https://alfredjohn200101.github.io/ToTry/", "X-Title": "To Try",
       },
       body: JSON.stringify({ model, messages: msgs, max_tokens: max_tokens || 1024, temperature: 0.7 }),
-    }, web_search ? 35000 : 20000);
+    }, ms);
     const data = await resp.json();
     if (!resp.ok) return { error: true, status: resp.status, body: data };
     const text = data?.choices?.[0]?.message?.content || "";
@@ -604,8 +626,13 @@ async function checkGuestLimit(req) {
 // What a refused guest reads. getAIErrorMessage() shows `message` as it is, so it must be TRUE: the
 // old copy promised credits nobody can buy and "midnight" for a reset that happens at 00:00 UTC, which
 // is mid-morning in Melbourne. "Within a day" is true wherever the person is.
-const GUEST_LIMIT_MINE = "You've used today's coach for people who haven't signed in. It comes back within a day, and everything else in the app keeps working. Signing in gives you your own allowance.";
-const GUEST_LIMIT_ALL = "The coach has answered as many people without an account as it can today. It comes back within a day, and everything else in the app keeps working. Signing in gives you your own allowance.";
+// NOT "You've used today's coach" (2 Dec 2026). The bucket is a whole IPv4 address, and a carrier's
+// shared address, a campus or a café puts many people behind one — so somebody arriving from a reel on
+// mobile data could meet this on their FIRST request, told they had done something they had not. It
+// names the connection, says plainly who else may be on it, and uses the app's own words for the way
+// out ("Make an account"), not "Signing in".
+const GUEST_LIMIT_MINE = "The coach has done what it can today for guests on this connection, which can include other people on the same Wi-Fi or network. It's back within a day, and everything else keeps working. Making an account gives you your own allowance.";
+const GUEST_LIMIT_ALL = "The coach has answered as many people without an account as it can today. It comes back within a day, and everything else in the app keeps working. Making an account gives you your own allowance.";
 
 async function checkRateLimit(userId) {
   if (Deno.env.get("RATE_LIMIT_DISABLED") === "true") return { allowed: true };
@@ -697,7 +724,17 @@ function extractErrorMsg(body) {
          body?.errors?.[0]?.message || JSON.stringify(body).slice(0, 300);
 }
 
+// A SECOND LOOK HAS A DEADLINE, counted from when the request arrived. The shortest timeout any
+// web_search caller in the app gives api() is 38 seconds, the rest 40-45; a second look that ran past
+// that would turn an answer the person would have had (from memory, and labelled so) into nothing at
+// all. So it must finish within 30 seconds of arrival, which leaves the network and the app's own
+// work inside the 38, and it is not started with under 3 seconds left — a search that cannot finish
+// only delays the answer already in hand.
+const SECOND_LOOK_BY_MS = 30000;
+const SECOND_LOOK_MIN_MS = 3000;
+
 Deno.serve(async (req) => {
+  const arrived = Date.now();
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -799,17 +836,37 @@ Deno.serve(async (req) => {
     if (body.prefer && order.includes(body.prefer)) order = [body.prefer, ...order.filter((p) => p !== body.prefer)];
 
     let bestTruncated = null;
+    // A SEARCH THAT DID NOT SEARCH IS A SOFT MISS, kept the way bestTruncated is kept (2 Dec 2026).
+    // The chain used to return the first text it got, so once Gemini on a free key could no longer
+    // ground, every web_search came back from memory and OpenRouter's ":online" model was never asked.
+    // Now an ungrounded answer from a SEARCHER is held, the remaining searchers get one bounded look
+    // (SECOND_LOOK_BY_MS), and the chain settles on the held answer — labelled grounded:false —
+    // before it would ask a provider that cannot search at all, which could only answer from memory
+    // too. The first held answer is the one returned: the order is the preference.
+    let bestUngrounded = null;
     const attempts = [];
     for (const name of order) {
       const fn = PROVIDERS[name];
       if (!fn) continue;
+      let args = { system, messages, max_tokens, web_search };
+      if (bestUngrounded) {
+        if (SEARCH_CAPABLE.indexOf(name) < 0) break;
+        const deadline = arrived + SECOND_LOOK_BY_MS;
+        if (deadline - Date.now() < SECOND_LOOK_MIN_MS) break;
+        args = { ...args, must_search: true, deadline };
+      }
       try {
-        const res = await fn({ system, messages, max_tokens, web_search });
+        const res = await fn(args);
         if (res.skip) { attempts.push({ provider: name, skipped: true }); continue; }
         if (res.text) {
           if (res.truncated && name !== order[order.length - 1]) {
             attempts.push({ provider: name, truncated: true });
             if (!bestTruncated || res.text.length > bestTruncated.text.length) bestTruncated = { text: res.text, provider: res.provider, model: res.model };
+            continue;
+          }
+          if (web_search && res.grounded !== true && SEARCH_CAPABLE.indexOf(name) > -1) {
+            attempts.push({ provider: name, ungrounded: true });
+            if (!bestUngrounded) bestUngrounded = { text: res.text, provider: res.provider, model: res.model, burned: res.burned };
             continue;
           }
           // grounded says whether the answer was actually LOOKED UP or composed from training data.
@@ -827,6 +884,9 @@ Deno.serve(async (req) => {
         attempts.push({ provider: name, exception: String(e?.message || e) });
       }
     }
+    // A whole answer from memory beats a fragment, and it says where it came from: not looked up.
+    if (bestUngrounded) return json({ text: bestUngrounded.text, provider: bestUngrounded.provider, model: bestUngrounded.model,
+                                      attempts, burned: bestUngrounded.burned, grounded: false });
     if (bestTruncated?.text) return json({ text: bestTruncated.text, provider: bestTruncated.provider, model: bestTruncated.model, attempts, note: "best available (truncated)" });
     return json({ error: "All AI providers unavailable", attempts }, 503);
   } catch (error) {
