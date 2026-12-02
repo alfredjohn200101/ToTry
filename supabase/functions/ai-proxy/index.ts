@@ -727,9 +727,19 @@ async function getUserId(req, body) {
 // JSON, the JWKS unreachable, a timeout, a signature that does not verify — is null, and null is a
 // guest. Nothing here falls back to the unverified `sub`, ever: that fallback IS the hole.
 const JWKS_REFETCH_MS = 5 * 60 * 1000;  // an unknown kid refetches the key set at most this often
-const JWKS_RETRY_MS = 30 * 1000;         // a key set that never loaded is retried no sooner than this
+// A key set that never loaded is retried no sooner than this. It was 30s, and review measured what
+// that cost: one failed fetch at a cold start metered every signed-in person on that isolate as a
+// GUEST for half a minute, spending the per-connection guest allowance a shared network relies on.
+// 5s still means an outage costs the auth server one request per five seconds per isolate, not one
+// per token.
+const JWKS_RETRY_MS = 5 * 1000;
+// A key set that DID load is refreshed once it is this old, even when every kid is known. Without it
+// a signing key the project REVOKED kept verifying new tokens for as long as the isolate stayed warm
+// (review measured 72 hours on one fetch), because the set was only ever refetched for an unknown kid.
+const JWKS_MAX_AGE_MS = 10 * 60 * 1000;
 const AUTH_TIMEOUT_MS = 3000;
 const MAX_TOKEN_LIFE_S = 7 * 24 * 3600;  // the longest access-token lifetime Supabase lets a project set
+const CLOCK_SKEW_S = 300;                // this function's clock may run behind the auth server's
 const VERIFIED_MAX = 500;
 // One key set per auth base, so a changed SUPABASE_URL can never be answered with another project's keys.
 let jwks = { base: null, keys: null, at: 0, inflight: null };
@@ -763,10 +773,18 @@ async function sha256hex(s) {
 function claimsOk(p, base) {
   const now = Date.now() / 1000;
   const exp = Number(p.exp);
-  if (!Number.isFinite(exp) || exp <= now || exp - now > MAX_TOKEN_LIFE_S) return false;
+  // The upper bound allows CLOCK_SKEW_S: a project at the 7-day maximum, served by an edge clock two
+  // seconds behind the auth server's, would otherwise read every fresh token as "too far out".
+  if (!Number.isFinite(exp) || exp <= now || exp - now > MAX_TOKEN_LIFE_S + CLOCK_SKEW_S) return false;
   if (p.nbf != null && !(Number(p.nbf) <= now + 60)) return false;
   if (typeof p.sub !== "string" || !p.sub) return false;
   if (p.role !== "authenticated") return false;          // not the anon key, not the service role
+  // An ANONYMOUS sign-in carries role "authenticated" too. This app never signs anybody in
+  // anonymously, so such a token can only come from somebody minting identities with the public key —
+  // each one a fresh per-account allowance, which is the hole this verifier exists to close, by a
+  // second door. Strictly `=== true`: every real token carries `is_anonymous: false`, and an older one
+  // carries no field at all.
+  if (p.is_anonymous === true) return false;
   if (p.iss != null && p.iss !== base + "/auth/v1") return false;
   return true;
 }
@@ -803,6 +821,10 @@ function loadJwks(base) {
 async function signingKey(base, kid) {
   if (typeof kid !== "string" || !kid) return null;
   if (jwks.base !== base) jwks = { base, keys: null, at: 0, inflight: null };
+  // A loaded set older than JWKS_MAX_AGE_MS is refreshed before it is trusted again, so a REVOKED key
+  // stops verifying new tokens within ten minutes. A refresh that fails keeps the set it had (see
+  // loadJwks) and is not retried for another JWKS_MAX_AGE_MS, so an outage does not stall every call.
+  if (jwks.keys && Date.now() - jwks.at >= JWKS_MAX_AGE_MS) await loadJwks(base);
   let entry = jwks.keys && jwks.keys.get(kid);
   if (!entry) {
     const wait = jwks.keys ? JWKS_REFETCH_MS : JWKS_RETRY_MS;

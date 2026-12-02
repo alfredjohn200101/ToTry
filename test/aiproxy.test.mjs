@@ -33,7 +33,7 @@ const sign = async (key, payload, header = {}) => {
 };
 // The claims Supabase puts in an access token, for an auth base (SUPABASE_URL) of `base`.
 const claims = (sub, base = 'http://db', o = {}) => ({
-  sub, role: 'authenticated', aud: 'authenticated', iss: base + '/auth/v1',
+  sub, role: 'authenticated', aud: 'authenticated', iss: base + '/auth/v1', is_anonymous: false,
   iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600, ...o });
 // What the stubbed auth server publishes and answers, per auth base. A base not named here publishes
 // KEY_A, so every existing section that sets SUPABASE_URL can be signed into with KEY_A.
@@ -217,6 +217,9 @@ globalThis.fetch = origFetch;
       ['NO exp, correctly signed', 'NOEXP-uuid', await sign(KEY_A, noExp)],
       ['another project\'s issuer, correctly signed', 'OTHER-uuid', await sign(KEY_A, claims('OTHER-uuid', 'https://evil.example'))],
       ['an exp 400 days out, correctly signed', 'FOREVER-uuid', await sign(KEY_A, claims('FOREVER-uuid', U, { exp: nowS() + 400 * 86400 }))],
+      ['an exp ten minutes past the 7-day maximum, correctly signed', 'PASTMAX-uuid', await sign(KEY_A, claims('PASTMAX-uuid', U, { exp: nowS() + 7 * 86400 + 600 }))],
+      ['not valid for another hour (nbf), correctly signed', 'EARLY-uuid', await sign(KEY_A, claims('EARLY-uuid', U, { nbf: nowS() + 3600 }))],
+      ['from an ANONYMOUS sign-in, correctly signed', 'ANONYMOUS-uuid', await sign(KEY_A, claims('ANONYMOUS-uuid', U, { is_anonymous: true }))],
       ['a truncated signature', 'ALICE-uuid', gh + '.' + gp + '.' + gs.slice(0, 40)],
       ['a signature that is not base64url', 'ALICE-uuid', gh + '.' + gp + '.!!!!'],
       ['garbage: not.a.jwt', 'not', 'not.a.jwt'],
@@ -230,6 +233,15 @@ globalThis.fetch = origFetch;
          'a token ' + what + ' is metered as a GUEST, its subject reaches no RPC, and the auth server is not asked ' +
          label(m) + (m.asked ? ', asked ' + m.asked : ''));
     }
+    // The other side of three of those bounds, so none of them can pass by refusing everybody.
+    m = await meter(await sign(KEY_A, claims('SOON-uuid', U, { nbf: nowS() + 30 })));
+    ok(asUser(m, 'SOON-uuid'), 'a token whose nbf is 30s ahead (the clocks disagree a little) is still metered as itself ' + label(m));
+    m = await meter(await sign(KEY_A, claims('MAXLIFE-uuid', U, { exp: nowS() + 7 * 86400 + 120 })));
+    ok(asUser(m, 'MAXLIFE-uuid'),
+       'a token at the 7-day maximum read by a clock two minutes behind the auth server is still metered as itself ' + label(m));
+    const plain = claims('NOFIELD-uuid'); delete plain.is_anonymous;
+    m = await meter(await sign(KEY_A, plain));
+    ok(asUser(m, 'NOFIELD-uuid'), 'a token with NO is_anonymous field (an older token) is still metered as itself ' + label(m));
 
     // 3. a LEGACY token (HS256, from before the key rotation) is asked of the auth server, whose word decides.
     const hs = (sub, o) => enc({ alg: 'HS256', typ: 'JWT' }) + '.' + enc(claims(sub, U, o)) + '.' + b64u(Buffer.from('a-signature-only-gotrue-can-check'));
@@ -259,9 +271,9 @@ globalThis.fetch = origFetch;
     m = await meter(await sign(KEY_A, claims('DOWN2-uuid', DOWN)), DOWN);
     ok(asGuest(m) && m.jwks === 0, 'a failed key set is not refetched on the very next request — an outage is not hammered (' + m.jwks + ' fetches)');
     JWKS_DOCS.set(DOWN, { keys: [KEY_A.jwk] });
-    skew = 31000;
+    skew = 5100;
     m = await meter(await sign(KEY_A, claims('BACK-uuid', DOWN)), DOWN);
-    ok(asUser(m, 'BACK-uuid') && m.jwks === 1, 'and once the JWKS answers again, half a minute later, signed-in people are metered as themselves ' + label(m));
+    ok(asUser(m, 'BACK-uuid') && m.jwks === 1, 'and once the JWKS answers again, five seconds later, signed-in people are metered as themselves ' + label(m));
     skew = 0;
     JWKS_DOCS.set(GONE, 'throw');
     m = await meter(await sign(KEY_A, claims('GONE-uuid', GONE)), GONE);
@@ -319,7 +331,57 @@ globalThis.fetch = origFetch;
            'the cache is BOUNDED: after 600 other tokens the first is verified again, and still metered as itself (' + (verifies - vb) + ')');
       } finally { subtle.verify = realVerify; }
     }
+
+    // 7. a REVOKED key stops verifying new tokens within ten minutes, even though its kid is known.
+    {
+      const base = 'http://revoke';
+      JWKS_DOCS.set(base, { keys: [KEY_A.jwk] });
+      m = await meter(await sign(KEY_A, claims('REV-0-uuid', base)), base);
+      ok(asUser(m, 'REV-0-uuid') && m.jwks === 1, 'calibration — the revoking project is signed into with one JWKS fetch ' + label(m));
+      JWKS_DOCS.set(base, { keys: [KEY_B.jwk] });                             // the project revokes kid-A
+      skew = 9 * 60 * 1000;
+      m = await meter(await sign(KEY_A, claims('REV-9-uuid', base)), base);
+      ok(asUser(m, 'REV-9-uuid') && m.jwks === 0,
+         'nine minutes on, the set is not yet refreshed — the window is bounded, not zero ' + label(m) + ', ' + m.jwks + ' fetches');
+      skew = 10 * 60 * 1000 + 1000;
+      m = await meter(await sign(KEY_A, claims('REV-10-uuid', base)), base);
+      ok(asGuest(m) && m.jwks === 1 && !m.raw.includes('REV-10-uuid'),
+         'ten minutes on, the set is refreshed and a NEW token from the revoked key is a GUEST ' + label(m) + ', ' + m.jwks + ' fetch');
+      m = await meter(await sign(KEY_B, claims('REV-B-uuid', base)), base);
+      ok(asUser(m, 'REV-B-uuid') && m.jwks === 0, 'and the key that replaced it verifies with no further fetch ' + label(m));
+      JWKS_DOCS.set(base, 'down');
+      skew = 21 * 60 * 1000;
+      m = await meter(await sign(KEY_B, claims('REV-DOWN-uuid', base)), base);
+      ok(asUser(m, 'REV-DOWN-uuid') && m.jwks === 1,
+         'a refresh that FAILS keeps the set it had — an outage at refresh time does not turn everybody into a guest ' + label(m));
+      m = await meter(await sign(KEY_B, claims('REV-DOWN2-uuid', base)), base);
+      ok(asUser(m, 'REV-DOWN2-uuid') && m.jwks === 0, 'and the failed refresh is not retried on the very next call (' + m.jwks + ' fetches)');
+      skew = 0;
+    }
   } finally { Date.now = RealNow; globalThis.fetch = origFetch; }
+}
+
+// ── THE CACHE IS KEYED BY A HASH, NEVER BY THE TOKEN (2 Dec 2026) ───────────────────────────────
+// Review found this had no assertion: `const cacheKey = token;` left all 177 checks green. The harm is
+// quiet — live session tokens sitting in function memory, where a heap dump would hold them. The Map
+// is internal to index.ts and not exported, so this reads the source with comments stripped (the
+// comment above the Map says "sha256(token)", which an unstripped read would find on broken code).
+{
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../supabase/functions/ai-proxy/index.ts', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?<!:)\/\/[^\n]*/g, '');
+  const assigns = src.match(/\bcacheKey\s*=[^=][^;]*;/g) || [];
+  const gets = src.match(/\bverified\.get\(([^)]*)\)/g) || [];
+  const sets = src.match(/\bverified\.set\(([^,)]*)/g) || [];
+  const remembers = (src.match(/\brememberVerified\(([^,)]*)/g) || []).filter(x => !/\(k$/.test(x));
+  ok(assigns.length === 1 && /^cacheKey\s*=\s*await sha256hex\(token\);$/.test(assigns[0]),
+     'the verified-token cache key is assigned exactly once, from sha256hex(token) (' + JSON.stringify(assigns) + ')');
+  ok(gets.length >= 1 && gets.every(g => g === 'verified.get(cacheKey)'),
+     'every cache READ is by that hash (' + JSON.stringify(gets) + ')');
+  ok(remembers.length >= 1 && remembers.every(r => r === 'rememberVerified(cacheKey'),
+     'every cache WRITE is handed that hash (' + JSON.stringify(remembers) + ')');
+  ok(sets.length === 1 && sets[0] === 'verified.set(k',
+     'and the one Map write is the bounded helper\'s, keyed by what it was handed (' + JSON.stringify(sets) + ')');
 }
 
 // ── A GUEST IS METERED, BY CONNECTION (2 Dec 2026) ──────────────────────────────────────────────
