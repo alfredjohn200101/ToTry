@@ -544,7 +544,7 @@ and none gates a feature.
 totrybyaj@gmail.com
 ```
 
-### Notes — 3790/4000, paste exactly this
+### Notes — 3901/4000, paste exactly this
 
 This is `APP-REVIEW-NOTES.md` §1 — **the only one of three copies that leads with the guest door** —
 with three corrections: the health paragraph was false (see U2), the crisis count was wrong, and the
@@ -562,9 +562,11 @@ The button is worded that way on purpose: the app is for people in a bad moment,
 
 If you would rather sign in, email totrybyaj@gmail.com and I will create an account and send you the code within the hour.
 
+Settings → Account has "Make an account", and "Delete account permanently", which removes the account and all of its server data.
+
 HEALTH DATA. To Try reads steps, active energy, workouts, heart rate, mindful minutes and sleep from Apple Health so they count toward the day without manual logging. It can also write back — workouts, active energy, body mass and mindful sessions — but only when the person turns that on themselves in Settings; it is off by default. Health data is backed up to our own server so a person's own devices stay in step, which is why Health and Fitness are declared as COLLECTED and LINKED on the App Privacy label. Only if the person turns the coach on are their sleep and recent training part of the context sent to an AI provider when the app writes coaching. It is never used for advertising, never sold, and never shared for any other purpose. The app works fully without granting either permission.
 
-AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The first time they tap a coach feature (for example the coach chat, or the meal camera in Nourish), a sheet names what is sent - what they type, a summary of their logs including Apple Health sleep and recent workouts, and any photo they choose to have read - and who receives it (Google Gemini, Groq, OpenRouter, Mistral, Cloudflare, Anthropic, and NVIDIA for photos, through our own server). It also says that, once on, the coach writes a morning sentence and a weekly read without being asked. "Not now" leaves the app fully usable. Permission can be withdrawn at any time in Settings -> Your data -> "Let the coach read my data"; with it off nothing reaches a model, and everything that is not a model call keeps working. The round button on Today opens the support screen, not the coach: it and SOS never ask for permission, and without it they answer with built-in steps.
+AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The first time they tap a coach feature (for example the coach chat, or the meal camera in Nourish), a sheet names what is sent - what they type, a summary of their logs including Apple Health sleep and recent workouts, and any photo they choose to have read - and who receives it (Google Gemini, Groq, OpenRouter, Mistral, Cloudflare and Anthropic, through our own server). It also says that, once on, the coach writes a morning sentence and a weekly read without being asked. "Not now" leaves the app fully usable. Permission can be withdrawn at any time in Settings -> Your data -> "Let the coach read my data"; with it off nothing reaches a model, and everything that is not a model call keeps working. The round button on Today opens the support screen, not the coach: it and SOS never ask for permission, and without it they answer with built-in steps.
 
 SHARED CONTENT. Community food and exercise names are pre-moderated — nothing is shown to anyone until it is approved, and anything flagged is withheld. Settings → Report shared content lets any person report an item, which reaches me directly. There are no profiles, no author names, no comments, no messaging and no feed: the only thing one person ever sees of another is a plain food or exercise name in a search list. There is therefore no user to block, which is why no block control exists.
 
@@ -577,15 +579,13 @@ MULTI-FAITH. At onboarding the user picks a path (Christianity, Islam, Hinduism,
 
 Three details that matter in that text:
 
-- **"and NVIDIA for photos" is left in ON PURPOSE, and it over-discloses by one.** It describes what
-  build 16's permission sheet says, and the reviewer will read that sheet. On 19 Nov 2026 the server
-  was changed to stop sending photos to NVIDIA (its API Trial terms forbid production use and
-  personal or health data): `supabase/functions/ai-proxy` has no NVIDIA link any more, and the next
-  build's sheet and both privacy policies no longer name it. **The server change reaches people only
-  once `ai-proxy` is deployed** — until then NVIDIA is still the last vision fallback, and this note is
-  exactly true. After the deploy, build 16's sheet names one provider the app no longer contacts,
-  which is the safe direction; do not edit this note to match the server while build 16 is the build
-  under review.
+- **NVIDIA is gone from the note, the sheet and the server, and all three were checked.** Build 17's
+  permission sheet names Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare and Anthropic
+  (`aiAskSheet()` in `03-person.js`), and `ai-proxy` v51 — deployed 2 Dec 2026 from the repo's
+  bytes, downloaded back and `cmp`-identical — has no NVIDIA link in any chain. Build 16's note named
+  NVIDIA on purpose because build 16's sheet did; that reason is gone.
+- **The account sentence is there because a reviewer checks 5.1.1(v) whenever an app CAN make an
+  account.** The guest path stays first; this only tells them where creation and deletion live.
 - **The button's rendered text uses a curly apostrophe (U+2019) and a real arrow (U+2192)** —
   `src/shell-head.html:4060` renders `&rsquo;` and `&#8594;`. The block above has them. The markdown
   in `APP-REVIEW-NOTES.md` uses a straight apostrophe; a reviewer searching for the literal string

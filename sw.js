@@ -1,6 +1,6 @@
 // To Try — Service Worker
 // Bump CACHE version with every new deploy to force update
-const CACHE = 'totry-v674-the-whole-person-reaches-the-voice'
+const CACHE = 'totry-v675-a-breath-never-takes-the-helpline-away'
 
 const CORE = [
   './',
