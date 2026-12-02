@@ -26986,11 +26986,28 @@ H.section('the copy says where the coach runs: a provider needs the yes, the pho
   run('the review note', function () {
     const pack = R('ASC-SUBMIT-PACK.md');
     H.ok(pack.length > 2000, 'copy (review note): ASC-SUBMIT-PACK.md was read');
-    const hi = pack.indexOf('### Notes — ');
-    const hdr = hi > -1 ? ((pack.slice(hi).match(/^### Notes — (\d+)\/4000/) || [])[1] || null) : null;
-    const a = hi > -1 ? pack.indexOf('```\n', hi) : -1, b = a > -1 ? pack.indexOf('\n```', a + 4) : -1;
-    const note = (a > -1 && b > a) ? pack.slice(a + 4, b) : '';
-    H.ok(pack.split('### Notes — ').length === 2 && note.length > 2000, 'copy (review note): the paste-ready note is found, once, under its heading');
+    // TWO NOTES, ONE PER BUILD (2 Dec 2026). Group 5 rewrote the single paste-ready note for v676 while
+    // the pack's own banner still said "UPLOAD BUILD 17" — so the note the owner was about to paste told
+    // App Review that no sheet appears on the coach chat, which is false for build 17 on every phone.
+    // Build 17's note is now its own section, frozen by hash with its IPA; the v676 note is labelled
+    // build 18. Each is found by its BUILD number, measured, and held to its own facts.
+    const noteFor = function (build) {
+      const re = new RegExp('^### Notes — BUILD ' + build + ' \\(v\\d+\\) — (\\d+)\\/4000', 'm');
+      const m = pack.match(re); if (!m) return { hdr: null, note: '' };
+      const hi = m.index, a = pack.indexOf('```\n', hi), b = a > -1 ? pack.indexOf('\n```', a + 4) : -1;
+      return { hdr: m[1], note: (a > -1 && b > a) ? pack.slice(a + 4, b) : '' };
+    };
+    H.ok((pack.match(/^### Notes — /gm) || []).length === 2, 'copy (review note): exactly two notes, one per build');
+    const n17 = noteFor(17), n18 = noteFor(18);
+    const sha = t => require('crypto').createHash('sha256').update(t).digest('hex').slice(0, 16);
+    H.ok(sha(n17.note) === '2af357b0772fb3ea',
+      'copy (review note): BUILD 17\'s note is byte-for-byte the one written for its IPA — it cannot drift to describe a later build (' + sha(n17.note) + ')');
+    H.ok(n17.note.length > 2000 && !/Apple Intelligence|on-device|Foundation Models/.test(n17.note),
+      'copy (review note): and it says nothing about the phone\'s own model, which build 17 does not have');
+    H.ok(n17.hdr !== null && parseInt(n17.hdr, 10) === Array.from(n17.note).length,
+      'copy (review note): build 17\'s heading states its MEASURED length (' + n17.hdr + ')');
+    const note = n18.note, hdr = n18.hdr;
+    H.ok(note.length > 2000, 'copy (review note): the BUILD 18 note is found under its heading');
     const n = Array.from(note).length;
     H.ok(n <= 4000, 'copy (review note): it fits App Review\'s 4000-character field (' + n + ')');
     H.ok(hdr !== null && parseInt(hdr, 10) === n, 'copy (review note): the heading states the MEASURED length — it says ' + hdr + ', measured ' + n);

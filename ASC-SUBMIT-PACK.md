@@ -2,6 +2,9 @@
 
 > ## ▶ 2 Dec 2026 — UPLOAD BUILD 17 (v675). BUILDS 15 AND 16 ARE RETIRED.
 >
+> **Review note: paste "Notes — BUILD 17 (v675)"**, not the BUILD 18 one under it. The build 18 note
+> describes the coach on the phone itself (v676), which build 17 does not have.
+>
 > **The IPA:** `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v675-build17.ipa` (sha256
 > `0ea78119e861…`; the same file is beside its archive in `Archives/2026-12-02/`). Verified out of
 > the IPA itself, never the archive: `Apple Distribution: Alfred John (L4BD53PLVF)`,
@@ -586,7 +589,46 @@ and none gates a feature.
 totrybyaj@gmail.com
 ```
 
-### Notes — 3972/4000, paste exactly this
+### Notes — BUILD 17 (v675) — 3901/4000, paste exactly this
+
+> **Paste THIS note while build 17 is the build you are submitting.** It is frozen with build 17's
+> IPA: it promises the permission sheet on the coach chat, which is what build 17 does on every phone.
+> The note under it describes v676 (the coach on the phone itself) and is FALSE for build 17 — on an
+> iOS 26 phone a reviewer would meet the sheet it says will not appear. A test pins this one's text
+> by hash, so it cannot drift to describe a later build.
+
+This is `APP-REVIEW-NOTES.md` §1 — **the only one of three copies that leads with the guest door** —
+with three corrections: the health paragraph was false (see U2), the crisis count was wrong, and the
+1.2 "block users" limb was unanswered. Markdown emphasis is stripped because ASC is a plain-text
+field. **Do not paste the copy in `APP-STORE-LISTING.md`** — it opens with "Please use a real inbox
+that can receive the code" and buries the no-account path in paragraph four, which is a 2.1
+round-trip waiting to happen on an app that has a working guest path.
+
+```
+You do not need an account to review this app.
+
+On the sign-in screen, tap the button reading "Something's pulling at me right now →". That is the no-account path: it opens the full app immediately, with everything saved on the device. Sign-in exists only to sync between devices, and it is a one-time code emailed to the address you enter — so an account would not help you here.
+
+The button is worded that way on purpose: the app is for people in a bad moment, and "continue as guest" is not the sentence they need to read first.
+
+If you would rather sign in, email totrybyaj@gmail.com and I will create an account and send you the code within the hour.
+
+Settings → Account has "Make an account", and "Delete account permanently", which removes the account and all of its server data.
+
+HEALTH DATA. To Try reads steps, active energy, workouts, heart rate, mindful minutes and sleep from Apple Health so they count toward the day without manual logging. It can also write back — workouts, active energy, body mass and mindful sessions — but only when the person turns that on themselves in Settings; it is off by default. Health data is backed up to our own server so a person's own devices stay in step, which is why Health and Fitness are declared as COLLECTED and LINKED on the App Privacy label. Only if the person turns the coach on are their sleep and recent training part of the context sent to an AI provider when the app writes coaching. It is never used for advertising, never sold, and never shared for any other purpose. The app works fully without granting either permission.
+
+AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The first time they tap a coach feature (for example the coach chat, or the meal camera in Nourish), a sheet names what is sent - what they type, a summary of their logs including Apple Health sleep and recent workouts, and any photo they choose to have read - and who receives it (Google Gemini, Groq, OpenRouter, Mistral, Cloudflare and Anthropic, through our own server). It also says that, once on, the coach writes a morning sentence and a weekly read without being asked. "Not now" leaves the app fully usable. Permission can be withdrawn at any time in Settings -> Your data -> "Let the coach read my data"; with it off nothing reaches a model, and everything that is not a model call keeps working. The round button on Today opens the support screen, not the coach: it and SOS never ask for permission, and without it they answer with built-in steps.
+
+SHARED CONTENT. Community food and exercise names are pre-moderated — nothing is shown to anyone until it is approved, and anything flagged is withheld. Settings → Report shared content lets any person report an item, which reaches me directly. There are no profiles, no author names, no comments, no messaging and no feed: the only thing one person ever sees of another is a plain food or exercise name in a search list. There is therefore no user to block, which is why no block control exists.
+
+CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (53 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
+
+STRAVA appears as invite-only by design — Strava's API caps our connected-athlete count, so most users see an honest explanation plus a manual-log alternative. This is intended, not an unfinished feature.
+
+MULTI-FAITH. At onboarding the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None) and the app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice. All of it is changeable in Settings → Faith & meaning.
+```
+
+### Notes — BUILD 18 (v676) — 3972/4000 — do NOT paste for build 17
 
 This is `APP-REVIEW-NOTES.md` §1 — **the only one of three copies that leads with the guest door** —
 with three corrections: the health paragraph was false (see U2), the crisis count was wrong, and the
