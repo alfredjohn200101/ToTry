@@ -30,6 +30,10 @@ class ViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BarcodeScannerPlugin())
         // The Face ID / passcode lock for the journal. Same reason.
         bridge?.registerPluginInstance(BiometricPlugin())
+        // Apple's on-device model, so a coach reply can be written on the phone itself (iOS 26+). Same
+        // reason again. It is registered on every phone: on an older one it answers "unavailable" and
+        // touches no FoundationModels symbol, because the class holds none.
+        bridge?.registerPluginInstance(OnDeviceAIPlugin())
     }
 
     // ── THE STATUS BAR ────────────────────────────────────────────────────────────────────────

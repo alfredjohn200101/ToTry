@@ -1635,6 +1635,210 @@ H.section('app lock — must never lock a person out of their own journal');
   H.ok(Number(_lockWin) <= 5000, 'and short enough that handing someone the phone does not bypass it');
 }
 
+H.section('the coach on the phone — OnDeviceAIPlugin is in the build, weak-linked, registered, and never loosens safety (v676)');
+{
+  // Apple's on-device model (FoundationModels, iOS 26+) behind a deployment target of iOS 15.0. Every
+  // failure here is SILENT on the phone that matters: a plugin missing from the Sources phase compiles
+  // nothing and the JS sees no plugin; an unregistered one is never discovered (the v415 shape); a
+  // strong link aborts the launch of every iPhone below iOS 26 (preflight reads the archive for that,
+  // through the judge tested at the end of this section); a loosened guardrail ships quietly.
+  // `in Sources` alone also matches the PBXBuildFile's own COMMENT, so the project file is read
+  // STRUCTURALLY: ids resolved, lists bracket-matched.
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..');
+  const rd = p => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch (_) { return ''; } };
+  const swRaw = rd('ios/App/App/OnDeviceAIPlugin.swift');
+  const vcRaw = rd('ios/App/App/ViewController.swift');
+  const pbx = rd('ios/App/App.xcodeproj/project.pbxproj');
+  H.ok(swRaw.length > 2000 && vcRaw.length > 500 && pbx.length > 5000,
+    'on-device: the plugin, ViewController and project.pbxproj were all read (calibration — an empty file passes every absence check below)');
+  const sw = H.code(swRaw);
+  const vc = H.code(vcRaw);
+
+  // From the first `open` at or after i to its match, skipping "…" strings (with \" escapes). '' when
+  // it never balances, so an unbalanced read fails the assertion that uses it instead of passing.
+  const span = (s, i, open, close) => {
+    const at = i < 0 ? -1 : s.indexOf(open, i);
+    if (at < 0) return '';
+    let depth = 0, inStr = false;
+    for (let k = at; k < s.length; k++) {
+      const c = s[k];
+      if (inStr) { if (c === '\\') k++; else if (c === '"') inStr = false; continue; }
+      if (c === '"') { inStr = true; continue; }
+      if (c === open) depth++;
+      else if (c === close && --depth === 0) return s.slice(at, k + 1);
+    }
+    return '';
+  };
+
+  // ── THE PROJECT FILE ──
+  const defs = [...pbx.matchAll(/^\t\t([0-9A-F]{24})(?: \/\*[^*]*\*\/)? = \{/gm)];
+  const objs = {};
+  const defCount = {};
+  for (const m of defs) { defCount[m[1]] = (defCount[m[1]] || 0) + 1; objs[m[1]] = span(pbx, m.index, '{', '}'); }
+  const ofIsa = isa => Object.keys(objs).filter(id => objs[id].includes('isa = ' + isa + ';'));
+  const list = (text, key) => {
+    const at = text.search(new RegExp('\\b' + key + ' = \\('));
+    return at < 0 ? [] : span(text, at, '(', ')').slice(1, -1).split(',')
+      .map(x => x.replace(/\/\*[^*]*\*\//g, '').trim().replace(/^"|"$/g, '')).filter(Boolean);
+  };
+
+  const fileRefs = ofIsa('PBXFileReference').filter(id => /\bpath = OnDeviceAIPlugin\.swift;/.test(objs[id]));
+  H.eq(fileRefs.length, 1, 'on-device: exactly one PBXFileReference has path = OnDeviceAIPlugin.swift');
+  const frId = fileRefs[0] || '(none)';
+  H.ok(/lastKnownFileType = sourcecode\.swift;/.test(objs[frId] || ''), 'on-device: and it is typed as Swift source');
+  const buildFiles = ofIsa('PBXBuildFile').filter(id => new RegExp('\\bfileRef = ' + frId + '\\b').test(objs[id]));
+  H.eq(buildFiles.length, 1, "on-device: exactly one PBXBuildFile's fileRef resolves to the plugin's file reference");
+  const bfId = buildFiles[0] || '(none)';
+  H.ok(defCount[frId] === 1 && defCount[bfId] === 1,
+    'on-device: both new object ids are defined exactly once in the project (an id reused by another object is a corrupt project)');
+
+  const appGroups = ofIsa('PBXGroup').filter(id => /\bpath = App;/.test(objs[id]));
+  H.eq(appGroups.length, 1, 'on-device: the App group is found (calibration for the membership check below)');
+  H.ok(appGroups.length === 1 && list(objs[appGroups[0]], 'children').includes(frId),
+    'on-device: OnDeviceAIPlugin.swift is a child of the App group');
+
+  const targets = ofIsa('PBXNativeTarget').filter(id => /\bname = App;/.test(objs[id]));
+  H.eq(targets.length, 1, 'on-device: the App native target is found');
+  const target = objs[targets[0]] || '';
+  const phases = list(target, 'buildPhases');
+  const sources = phases.filter(id => (objs[id] || '').includes('isa = PBXSourcesBuildPhase;'));
+  H.eq(sources.length, 1, "on-device: the App target has one Sources build phase");
+  H.ok(sources.length === 1 && list(objs[sources[0]], 'files').includes(bfId),
+    "on-device: the plugin's build file is inside the App target's bracket-matched Sources files list");
+
+  const cfgListId = (target.match(/\bbuildConfigurationList = ([0-9A-F]{24})\b/) || [])[1];
+  const cfgIds = list(objs[cfgListId] || '', 'buildConfigurations');
+  const cfgs = cfgIds.map(id => ({ name: ((objs[id] || '').match(/\bname = (\w+);/) || [])[1], text: objs[id] || '' }));
+  H.eq(cfgs.map(c => c.name).sort(), ['Debug', 'Release'], "on-device: the App target's configurations are Debug and Release");
+  for (const c of cfgs) {
+    const settings = span(c.text, c.text.indexOf('buildSettings = '), '{', '}');
+    let flags = list(settings, 'OTHER_LDFLAGS');
+    if (!flags.length) {                       // the single-string spelling is the same fact
+      const one = settings.match(/\bOTHER_LDFLAGS = "([^"]*)";/);
+      flags = one ? one[1].split(/\s+/).filter(Boolean) : [];
+    }
+    const wi = flags.indexOf('-weak_framework');
+    H.ok(wi >= 0 && flags[wi + 1] === 'FoundationModels' && flags.includes('$(inherited)'),
+      'on-device: the ' + c.name + ' configuration links FoundationModels weak (-weak_framework FoundationModels, keeping $(inherited)) — got ' + JSON.stringify(flags));
+    H.ok(/\bIPHONEOS_DEPLOYMENT_TARGET = 15\.0;/.test(settings),
+      'on-device: the ' + c.name + ' configuration keeps the iOS 15.0 deployment target (raising it is never the fix)');
+  }
+
+  // ── REACHABLE: jsName, the declared methods, registration ──
+  H.eq((sw.match(/\bjsName\s*=\s*"([A-Za-z]+)"/) || [])[1], 'OnDeviceAI', 'on-device: the plugin declares jsName "OnDeviceAI"');
+  H.ok(/@objc\(OnDeviceAIPlugin\)\s*public class OnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin\b/.test(sw),
+    'on-device: the class is exposed to the ObjC runtime as OnDeviceAIPlugin (what preflight reads in the archive)');
+  // From the `= [` after the name: the first `[` is the TYPE, `[CAPPluginMethod]`.
+  const declared = [...span(sw, sw.indexOf('= [', sw.indexOf('pluginMethods')), '[', ']').matchAll(/CAPPluginMethod\(name: "(\w+)"/g)].map(m => m[1]);
+  H.eq(declared.sort(), ['availability', 'respond'], 'on-device: it declares exactly availability and respond');
+  for (const m of declared)
+    H.ok(new RegExp('@objc func ' + m + '\\(_ call: CAPPluginCall\\)').test(sw),
+      'on-device: declared method ' + m + ' is implemented (a declared method with no body is a silent no-op)');
+  const didLoad = span(vc, vc.indexOf('func capacitorDidLoad('), '{', '}');
+  H.ok(/\bbridge\?\.registerPluginInstance\(OnDeviceAIPlugin\(\)\)/.test(didLoad),
+    'on-device: OnDeviceAIPlugin is registered by instance in capacitorDidLoad (an app-target plugin is never auto-discovered)');
+
+  // ── SAFETY: guardrails, the simulator, nothing logged, no error text in a rejection ──
+  const rails = [...sw.matchAll(/\bguardrails:\s*\.(\w+)/g)].map(m => m[1]);
+  H.ok(rails.length >= 1 && rails.every(r => r === 'default'),
+    'on-device: every model is made with guardrails: .default — got ' + JSON.stringify(rails));
+  H.ok(!/permissiveContentTransformations/.test(sw),
+    'on-device: permissiveContentTransformations is never used (it exists for rewriting the person\'s own text, never to loosen safety)');
+  for (const [m, must] of [['availability', /"simulator"/], ['respond', /\.reject\([^)]*"unavailable"\)/]]) {
+    const body = span(sw, sw.indexOf('@objc func ' + m + '('), '{', '}');
+    const first = body.slice(1).trim();
+    const simBranch = first.startsWith('#if targetEnvironment(simulator)')
+      ? first.slice(0, first.indexOf('#else') < 0 ? 0 : first.indexOf('#else')) : '';
+    H.ok(simBranch.length > 0 && must.test(simBranch) && !/SystemLanguageModel|LanguageModelSession|\brun\(/.test(simBranch),
+      'on-device: ' + m + '() opens with #if targetEnvironment(simulator) and answers unavailable there without touching the model (the simulator would run the Mac\'s own Apple Intelligence)');
+  }
+  H.ok(!/localizedDescription/.test(sw),
+    'on-device: OnDeviceAIPlugin.swift never passes localizedDescription (a model error\'s text can quote the input; the JS reads err.code only)');
+  H.ok(!/\b(?:print|debugPrint|NSLog|os_log|dump)\s*\(|\bLogger\s*\(/.test(sw),
+    'on-device: the plugin logs nothing — no print, NSLog, os_log or Logger (a log is a copy of the most private text in the app)');
+
+  // Every rejection is one of four known shapes, and every code it can carry is in the contract the JS
+  // reads. Counting the shapes against ALL `.reject(` sites makes a fifth shape — a raw message, an
+  // error's text — FAIL rather than be skipped.
+  const CODES = ['busy', 'context', 'error', 'guardrail', 'timeout', 'unavailable'];
+  const direct = [...sw.matchAll(/\bcall\.reject\(OnDeviceOnce\.word\("(\w+)"\), "(\w+)"\)/g)];
+  const viaOnce = [...sw.matchAll(/\bonce\.reject\("(\w+)"\)/g)];
+  const viaMap = (sw.match(/\bonce\.reject\(code\(for: e\)\)/g) || []).length;
+  const inOnce = (sw.match(/\bcall\.reject\(OnDeviceOnce\.word\(code\), code\)/g) || []).length;
+  const allSites = (sw.match(/\.reject\(/g) || []).length;
+  H.eq(direct.length + viaOnce.length + viaMap + inOnce, allSites,
+    'on-device: every .reject( in the plugin is a known shape carrying only a code (' + allSites + ' sites)');
+  const mapBody = span(sw, sw.indexOf('static func code(for'), '{', '}');
+  const codes = new Set([...direct.map(m => m[1]), ...direct.map(m => m[2]), ...viaOnce.map(m => m[1]),
+                         ...[...mapBody.matchAll(/return "(\w+)"/g)].map(m => m[1])]);
+  H.ok(direct.every(m => m[1] === m[2]), 'on-device: a direct rejection\'s message word and its code agree');
+  H.eq([...codes].sort(), CODES, 'on-device: the rejection codes are exactly unavailable | context | guardrail | busy | timeout | error');
+  const wordBody = span(sw, sw.indexOf('static func word('), '{', '}');
+  H.ok(wordBody.length > 5 && !/\b(?:error|e|prompt|system|text|description|call)\b/.test(wordBody.replace(/\bcode\b/g, '')),
+    'on-device: a rejection\'s message is built from the code alone');
+
+  // One fresh session per call, made inside run() — no session or transcript kept between calls.
+  const runBody = span(sw, sw.indexOf('static func run('), '{', '}');
+  H.ok((sw.match(/LanguageModelSession\(/g) || []).length === 1 && /LanguageModelSession\(/.test(runBody),
+    'on-device: exactly one LanguageModelSession is made, inside run() — a fresh session per call');
+  // The deadline and the reply race to settle; the settle-once guard answers whichever is first.
+  for (const fn of ['resolve', 'reject']) {
+    const b = span(sw, sw.search(new RegExp('\\bfunc ' + fn + '\\(_ (?:data|code)')), '{', '}');
+    H.ok(/^\{\s*guard claim\(\) else \{ return false \}/.test(b),
+      'on-device: OnDeviceOnce.' + fn + ' settles only if it is first (the deadline and a late reply can never both answer)');
+  }
+
+  // ── THE ARCHIVE JUDGE preflight runs, driven on fixtures in the exact `otool`/`nm` formats measured
+  // on build 17's archive and on the first Release build carrying the plugin (2 Dec 2026). ──
+  let J = null;
+  try { J = require(path.join(root, 'scripts/ondevice-binary.js')); } catch (e) { J = null; }
+  H.ok(!!(J && typeof J.judgeOnDeviceBinary === 'function'), 'on-device: scripts/ondevice-binary.js loads and exports the judge');
+  if (J && typeof J.judgeOnDeviceBinary === 'function') {
+    const lc = (cmd, name) => '          cmd ' + cmd + '\n      cmdsize 96\n         name ' + name + ' (offset 24)\n';
+    const FM = '/System/Library/Frameworks/FoundationModels.framework/FoundationModels';
+    const SP = '/usr/lib/swift/libswiftSpatial.dylib';
+    const bv = minos => 'Load command 11\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform 2\n    minos ' + minos + '\n      sdk 26.5\n';
+    const otoolL = ({ fm = 'LC_LOAD_WEAK_DYLIB', minos = '15.0', spatial = 'LC_LOAD_WEAK_DYLIB' } = {}) =>
+      bv(minos) + lc('LC_LOAD_DYLIB', '/System/Library/Frameworks/Foundation.framework/Foundation') +
+      (fm ? lc(fm, FM) : '') + lc(spatial, SP);
+    const imp = (sym, weak = true) => '                 (undefined) ' + (weak ? 'weak ' : '') + 'external ' + sym + ' (from FoundationModels)';
+    const nmGood = [imp('_$s16FoundationModels12InstructionsVMa'), imp('_$s16FoundationModels17GenerationOptionsVMa'),
+                    '                 (undefined) weak external __swift_FORCE_LOAD_$_swiftSpatial (from libswiftSpatial)'].join('\n');
+    const ov = (...names) => names.map(n => '        name           0x100051360 ' + n).join('\n');
+    const judge = o => { try { return J.judgeOnDeviceBinary(o); } catch (e) { return { problems: ['THREW ' + e.message], calibration: [] }; } };
+
+    const good = judge({ otoolL: otoolL(), nm: nmGood, otoolOV: ov('BiometricPlugin', 'OnDeviceAIPlugin') });
+    H.eq(good.problems, [], 'on-device judge: a weak-linked binary carrying the plugin at minos 15.0 passes');
+    H.ok(good.calibrated === true, 'on-device judge: and its calibration holds (libswiftSpatial weak, BiometricPlugin in the class list)');
+    const strong = judge({ otoolL: otoolL({ fm: 'LC_LOAD_DYLIB' }), nm: nmGood, otoolOV: ov('BiometricPlugin', 'OnDeviceAIPlugin') });
+    H.ok(strong.problems.some(p => /LC_LOAD_DYLIB/.test(p)), 'on-device judge: a STRONG FoundationModels load command fails');
+    const oneStrong = judge({ otoolL: otoolL(), nm: nmGood + '\n' + imp('_$s16FoundationModels20LanguageModelSessionCMa', false), otoolOV: ov('BiometricPlugin', 'OnDeviceAIPlugin') });
+    H.ok(oneStrong.problems.some(p => /1 FoundationModels symbol\(s\) imported non-weak/.test(p)), 'on-device judge: one non-weak FoundationModels import fails');
+    // Build 17's shape: no FoundationModels at all. "non-weak count == 0" alone PASSES this (measured).
+    const none = judge({ otoolL: otoolL({ fm: null }), nm: nmGood.split('\n').filter(l => !/FoundationModels/.test(l)).join('\n'), otoolOV: ov('BiometricPlugin') });
+    H.ok(none.problems.some(p => /no symbol is imported from FoundationModels/.test(p)) &&
+         none.problems.some(p => /0 load command/.test(p)) && none.problems.some(p => /OnDeviceAIPlugin class is not/.test(p)),
+      'on-device judge: a binary with no FoundationModels and no plugin (build 17\'s shape) fails three ways');
+    const minos16 = judge({ otoolL: otoolL({ minos: '16.0' }), nm: nmGood, otoolOV: ov('BiometricPlugin', 'OnDeviceAIPlugin') });
+    H.ok(minos16.problems.some(p => /minos is 16\.0/.test(p)), 'on-device judge: a raised deployment target fails');
+    const nmOnly = judge({ otoolL: otoolL(), nm: nmGood + '\n0000000100060da0 (__DATA,__objc_data) external _OBJC_CLASS_$_OnDeviceAIPlugin', otoolOV: ov('BiometricPlugin') });
+    H.eq(nmOnly.problems, [], 'on-device judge: an unstripped build product naming the class only in nm passes too');
+    const uncal = judge({ otoolL: otoolL({ spatial: 'LC_LOAD_DYLIB' }), nm: nmGood, otoolOV: ov('OnDeviceAIPlugin') });
+    H.ok(uncal.calibrated === false && uncal.calibration.length === 2,
+      'on-device judge: when its references fail to read as expected it reports itself uncalibrated rather than judging');
+  }
+  // preflight runs the judge on the archive stamped the current build, from build 18 on — build 17's
+  // archive predates the plugin and must not fail for lacking it — and a problem is a FAILURE.
+  const pf = H.code(rd('scripts/preflight.js'));
+  const pfBlock = pf.slice(pf.indexOf('const ONDEVICE_FIRST_BUILD'));
+  H.ok(/const ONDEVICE_FIRST_BUILD = 18;/.test(pf) && /sameBuild\.filter\(x => Number\(x\.build\) >= ONDEVICE_FIRST_BUILD\)/.test(pfBlock),
+    'on-device: preflight reads only archives stamped the current build, from build 18 on');
+  H.ok(/inspectOnDeviceBinary\(exe\)/.test(pfBlock) && /else if \(r\.problems\.length\)\s*bad\(/.test(pfBlock),
+    'on-device: preflight runs the judge on the archive binary and a problem fails the archive (bad, not a warning)');
+}
+
 H.section('loading the bar — plate maths');
 {
   // The last real gap against Hevy/Strong. Core math, so it gets real assertions: at the rack, a wrong

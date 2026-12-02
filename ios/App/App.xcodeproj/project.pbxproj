@@ -17,6 +17,7 @@
 		A1B2C3D408AA00AA00AA00A8 /* ShareFilePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D407AA00AA00AA00A7 /* ShareFilePlugin.swift */; };
 		A1B2C3D410AA00AA00AA00B0 /* BarcodeScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D409AA00AA00AA00A9 /* BarcodeScannerPlugin.swift */; };
 		A1B2C3D412AA00AA00AA00B2 /* BiometricPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D411AA00AA00AA00B1 /* BiometricPlugin.swift */; };
+		A1B2C3D414AA00AA00AA00B4 /* OnDeviceAIPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D413AA00AA00AA00B3 /* OnDeviceAIPlugin.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
@@ -38,6 +39,7 @@
 		A1B2C3D407AA00AA00AA00A7 /* ShareFilePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareFilePlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D409AA00AA00AA00A9 /* BarcodeScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScannerPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D411AA00AA00AA00B1 /* BiometricPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricPlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D413AA00AA00AA00B3 /* OnDeviceAIPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceAIPlugin.swift; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
@@ -86,6 +88,7 @@
 				A1B2C3D407AA00AA00AA00A7 /* ShareFilePlugin.swift */,
 				A1B2C3D409AA00AA00AA00A9 /* BarcodeScannerPlugin.swift */,
 				A1B2C3D411AA00AA00AA00B1 /* BiometricPlugin.swift */,
+				A1B2C3D413AA00AA00AA00B3 /* OnDeviceAIPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -186,6 +189,7 @@
 				A1B2C3D408AA00AA00AA00A8 /* ShareFilePlugin.swift in Sources */,
 				A1B2C3D410AA00AA00AA00B0 /* BarcodeScannerPlugin.swift in Sources */,
 				A1B2C3D412AA00AA00AA00B2 /* BiometricPlugin.swift in Sources */,
+				A1B2C3D414AA00AA00AA00B4 /* OnDeviceAIPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -350,6 +354,11 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-weak_framework",
+					FoundationModels,
+				);
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = app.totry;
 				PRODUCT_NAME = ToTry;
@@ -374,6 +383,11 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-weak_framework",
+					FoundationModels,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.totry;
 				PRODUCT_NAME = ToTry;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

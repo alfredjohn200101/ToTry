@@ -384,7 +384,7 @@ try {
         for (const app of fs.readdirSync(inner)) {
           const f = path.join(inner, app, 'public', 'index.html');
           if (!fs.existsSync(f)) continue;
-          found.push({ label: day + '/' + a, h: shaAbs(f), build: b ? b[1] : null });
+          found.push({ label: day + '/' + a, h: shaAbs(f), build: b ? b[1] : null, appDir: path.join(inner, app) });
         }
        } catch (_) { unreadable++; }
       }
@@ -414,6 +414,44 @@ try {
            'have been named.');
     else
       good(`no archive in Xcode Archives is stamped build ${curBuild} yet (${found.length} older one(s) ignored)`);
+
+    // AND THE ARCHIVE MUST NOT CRASH EVERY OLDER PHONE ON OPEN. From build 18 the binary carries
+    // OnDeviceAIPlugin, which imports FoundationModels — a framework that exists only on iOS 26+. A
+    // STRONG load of it makes dyld abort the launch on iOS 15-25, and nothing short of the archive's
+    // own load commands can show that (scripts/ondevice-binary.js says what it asks and why). Only
+    // the archives stamped THIS build are read, the same rule as the bundle check above, and only
+    // from the first build that carries the plugin: build 17's archive predates it, so judging it
+    // would fail a correct archive for lacking a feature it was never meant to have.
+    const ONDEVICE_FIRST_BUILD = 18;
+    try {
+      if (fs.existsSync(R('ios/App/App/OnDeviceAIPlugin.swift')) && sameBuild.length) {
+        const { inspectOnDeviceBinary } = require('./ondevice-binary.js');
+        const cand = sameBuild.filter(x => Number(x.build) >= ONDEVICE_FIRST_BUILD);
+        if (!cand.length)
+          good(`build ${curBuild} predates the on-device plugin (first carried by build ${ONDEVICE_FIRST_BUILD}) — its archive is not read for it`);
+        for (const x of cand) {
+          const exe = path.join(x.appDir, path.basename(x.appDir, '.app'));
+          const r = inspectOnDeviceBinary(exe);
+          if (r.error)
+            soft(`could not read ${x.label}'s binary (${r.error}) — THE CHECK IS WRONG, NOT THE ARCHIVE. ` +
+                 'FoundationModels\' weak link was NOT verified.');
+          else if (!r.calibrated)
+            soft(`${x.label}: the binary reader failed its own calibration (${r.calibration.join('; ')}) — ` +
+                 'THE CHECK IS WRONG, NOT THE ARCHIVE. FoundationModels\' weak link was NOT verified.');
+          else if (r.problems.length)
+            bad(`${x.label}: ${r.problems.join('; ')}. ` +
+                (r.fmLoads.includes('LC_LOAD_DYLIB') || r.fmStrong > 0
+                  ? 'A strong FoundationModels load aborts the launch on every iPhone below iOS 26 — do not upload it.'
+                  : 'It is not the binary this build is meant to ship — do not upload it.'));
+          else
+            good(`${x.label}: FoundationModels is weak-linked (${r.fmImports} imports, 0 strong), ` +
+                 `OnDeviceAIPlugin is compiled in, minos ${r.minos}`);
+        }
+      }
+    } catch (e) {
+      soft('the on-device archive check threw (' + String((e && e.message) || e).split('\n')[0] + ') — ' +
+           'THE CHECK IS WRONG, NOT THE ARCHIVE. FoundationModels\' weak link was NOT verified.');
+    }
 
     // And the .ipa beside a stale archive is stale with it — they are exported together.
     const staleStems = new Set(stale.map(x => x.label.replace(/\.xcarchive$/, '')));
