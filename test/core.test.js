@@ -24712,7 +24712,7 @@ H.section('the meal plan reaches the brain, and "live" means somebody looked the
   let FAST = null;
   let P = null;
   try {
-    P = H.load(['planState', '_planMealName', '_fuelMealSlot', '_fuelTotals', '_fuelPricesLive', 'dayKeyOf'], {
+    P = H.load(['planState', '_planMealName', '_dinnerInDiary', '_tonightFromPlan', '_fuelMealSlot', '_fuelTotals', '_fuelPricesLive', 'dayKeyOf'], {
       ls: k => (PSTORE[k] == null ? null : JSON.parse(JSON.stringify(PSTORE[k]))), fastSeasonNow: () => FAST,
     });
   } catch (e) { H.ok(false, '(c) planState and its helpers could not be loaded by name: ' + e.message); }
@@ -24764,6 +24764,67 @@ H.section('the meal plan reaches the brain, and "live" means somebody looked the
       H.eq(['Oats — 450 cal, 30g protein', 'Chicken wrap 450cal', 'Salmon (600 kcal) with greens', '2 eggs on toast', '1200 kJ', 'Protein oats']
         .map(P._planMealName), ['Oats', 'Chicken wrap', 'Salmon with greens', '2 eggs on toast', 'Meal', 'Protein oats'],
         '(c) figures leave a name and the dish stays — "2 eggs" is not a figure');
+    });
+    // The five shapes the v675 review drove past the scrub, each by its own name, plus the dish names
+    // a widened scrub could eat: a number that is part of the dish, a hyphenated grain, and "C4".
+    part('(c2) _planMealName: the shapes that got past it, and the names it must keep', function () {
+      const strip = [['600-calorie chicken bowl', 'chicken bowl'], ['Oats with 30 grams of protein', 'Oats'],
+                     ['Steak & veg 40P/30C/20F', 'Steak & veg'], ['Beef stir-fry (P 45 / C 60 / F 18)', 'Beef stir-fry'],
+                     ['Protein shake — 35g P', 'Protein shake'], ['Protein shake — P', 'Protein shake'],
+                     // one per rule, so no rule is only ever proven by its neighbour
+                     ['Steak 40p/30c/20f', 'Steak'], ['Wrap P45/C60/F18', 'Wrap'],
+                     ['Shake 35g P with oats', 'Shake with oats'], ['Grilled chicken P: 40g', 'Grilled chicken'],
+                     ['Wrap (P 45; C 60)', 'Wrap']];
+      strip.forEach(function (c) {
+        const got = P._planMealName(c[0]);
+        H.ok(got === c[1], '(c2) "' + c[0] + '" leaves only the dish (got "' + got + '")');
+      });
+      const keep = ['Eggs on toast', '2 eggs on toast', 'Chicken 65', '5-grain toast with eggs', 'C4 pre-workout', 'Mac and cheese', 'Fish with chips'];
+      keep.forEach(function (k) {
+        const got = P._planMealName(k);
+        H.ok(got === k, '(c2) an ordinary dish name is kept whole: "' + k + '" (got "' + got + '")');
+      });
+    });
+    // A dinner logged through search, a barcode or the camera, not the plan's own button. Every ts is
+    // built on TODAY's date with setHours, so the hour is the one under test whatever the clock says.
+    part('(c3) tonight\'s dinner, logged in the diary another way', function () {
+      const today = P.dayKeyOf();
+      const at = function (h, m) { const d = new Date(); d.setHours(h, m || 0, 0, 0); return d.toISOString(); };
+      const yd = new Date(); yd.setDate(yd.getDate() - 1); yd.setHours(18, 0, 0, 0);
+      const ydKey = P.dayKeyOf(yd);
+      const diary = function (rows, key) { const o = {}; o[key || today] = rows; return o; };
+      const run = function (log) {
+        PSTORE.totry_meal_plan = mkPlan(); FAST = null;
+        if (log === undefined) delete PSTORE.totry_nutlog; else PSTORE.totry_nutlog = log;
+        return P.planState();
+      };
+      const none = run(undefined);
+      H.ok(!!none && none.tonight.logged === false && P._tonightFromPlan(none, 18) === 'Salmon, rice & greens',
+        '(c3) calibration: with an empty diary the dinner is still offered at 18:00 (' + JSON.stringify(none && none.tonight) + ')');
+      const eve = run(diary([{ name: 'Takeaway pad thai', cal: 700, ts: at(17, 30) }]));
+      H.ok(eve.tonight.logged === true && P._tonightFromPlan(eve, 18) === null,
+        '(c3) anything logged today from 16:00 means dinner is seen to, and Today stops offering it (' + JSON.stringify(eve.tonight) + ')');
+      H.ok(eve.logged === 1 && eve.meals[3].logged === false,
+        '(c3) and it is not counted as eating FROM the plan (logged ' + eve.logged + ', meal ' + eve.meals[3].logged + ')');
+      const four = run(diary([{ name: 'Apple', ts: at(16, 0) }]));
+      H.ok(four.tonight.logged === true, '(c3) 16:00 itself counts');
+      const noon = run(diary([{ name: 'Chicken salad', ts: at(12, 0) }, { name: 'Banana', ts: at(15, 59) }]));
+      H.ok(noon.tonight.logged === false, '(c3) an unrelated lunch and a 15:59 snack do not stand in for dinner');
+      const named = run(diary([{ name: 'Salmon, rice and greens with lemon', ts: at(12, 30) }]));
+      H.ok(named.tonight.logged === true, '(c3) the planned dish logged at lunch counts by NAME, extra words and all (' + JSON.stringify(named.tonight) + ')');
+      const part2 = run(diary([{ name: 'Salmon and rice', ts: at(12, 30) }]));
+      H.ok(part2.tonight.logged === true, '(c3) two words of the dish logged at lunch count too ("Salmon and rice")');
+      const stray = run(diary([{ name: 'Chips', ts: yd.toISOString() }]));
+      H.ok(stray.tonight.logged === false, '(c3) a row filed under today but stamped 18:00 YESTERDAY is not tonight\'s dinner');
+      const legacy = run(diary([{ name: 'salmon rice greens' }]));
+      H.ok(legacy.tonight.logged === true, '(c3) a row with no timestamp still counts by name');
+      const rice = run(diary([{ name: 'Rice', ts: at(12, 0) }, { name: 'Greens', ts: at(13, 0) }]));
+      H.ok(rice.tonight.logged === false, '(c3) one word of the dish is not the dish ("Rice" at lunch is not "Salmon, rice & greens")');
+      const yest = run(diary([{ name: 'Salmon, rice & greens', ts: yd.toISOString() }], ydKey));
+      H.ok(yest.tonight.logged === false, '(c3) last night\'s dinner, under yesterday\'s key, is not tonight\'s');
+      const bad = run(diary('not a list'));
+      H.ok(!!bad && bad.tonight.logged === false, '(c3) a malformed diary day is no dinner, never a throw');
+      delete PSTORE.totry_nutlog;
     });
   }
 
@@ -24830,7 +24891,7 @@ H.section('the meal plan reaches the brain, and "live" means somebody looked the
     const SEED = { totry_meal_plan: mkPlan() };
     const lsS = k => (SEED[k] == null ? null : JSON.parse(JSON.stringify(SEED[k])));
     FAST = null;
-    const GL = H.load(['getLifeState', 'lifeStateBrief', 'planState', '_planMealName', '_fuelMealSlot', '_fuelTotals', '_fuelPricesLive'], {
+    const GL = H.load(['getLifeState', 'lifeStateBrief', 'planState', '_planMealName', '_dinnerInDiary', '_fuelMealSlot', '_fuelTotals', '_fuelPricesLive'], {
       ls: lsS, crisisInAny: () => null, getValues: () => null, valLabel: id => id,
       _unitsNote: () => '', nutGentle: () => false, wFmt: x => x + 'kg', wDelta: x => x + 'kg', curSym: () => '$',
       fastSeasonNow: () => FAST,

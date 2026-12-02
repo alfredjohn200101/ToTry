@@ -664,12 +664,62 @@ function _fuelPricesLive(plan){
 // A MEAL NAME WITH NO FIGURE IN IT. The planner is told not to put numbers in a name for somebody
 // who has them turned off, but a plan made before they turned them off can still read "Salmon and
 // rice (600 kcal)". The brain and Today only ever need the dish, so the figure goes for everyone.
+//
+// AND FIVE SHAPES GOT PAST IT (v675 review): "600-calorie chicken bowl" (a hyphen, and the singular),
+// "Oats with 30 grams of protein", "Steak & veg 40P/30C/20F", "Beef stir-fry (P 45 / C 60 / F 18)"
+// and "Protein shake — 35g P", which lost its figure and kept a stray " — P". One unit list now feeds
+// both figure passes so they cannot disagree, and macro groups go BEFORE the bare figures, so "35g P"
+// leaves whole. Joined groups are unambiguous in any case; a lone one is read only in capitals and,
+// letter first, only with a space or a colon after it, because "C4" is a pre-workout and not a figure.
 function _planMealName(n){
   let s = String(n == null ? '' : n);
-  s = s.replace(/\s*[(\[][^)\]]*\d\s*(?:k?cals?|calories|kj|g)\b[^)\]]*[)\]]/gi, '');
-  s = s.replace(/[~≈]?\d[\d,.]*\s*(?:k?cals?|calories|kj|g)\b(?:\s*(?:of\s+)?(?:protein|carbs?|fat))?/gi, '');
-  s = s.replace(/\s\s+/g, ' ').replace(/^[\s,;:·|—–-]+|[\s,;:·|—–-]+$/g, '').trim();
+  const _u = '(?:k?cals?|calories?|kilojoules?|kj|grams?|g)';
+  const _hy = '\\s*[-\u2010\u2011\u2013]?\\s*';
+  const _m = '\\d+(?:\\.\\d+)?\\s*g?';
+  s = s.replace(new RegExp('\\s*[(\\[][^)\\]]*\\d' + _hy + _u + '\\b[^)\\]]*[)\\]]', 'gi'), '');
+  s = s.replace(new RegExp('\\b' + _m + '\\s*[PCF](?:\\s*[/|,]\\s*' + _m + '\\s*[PCF])+\\b', 'gi'), '');
+  s = s.replace(new RegExp('\\b[PCF]\\s*:?\\s*' + _m + '(?:\\s*[/|,]\\s*[PCF]\\s*:?\\s*' + _m + ')+\\b', 'gi'), '');
+  s = s.replace(new RegExp('\\b' + _m + '\\s*[PCF]\\b', 'g'), '');
+  s = s.replace(new RegExp('\\b[PCF](?:\\s*:\\s*|\\s+)' + _m + '\\b', 'g'), '');
+  s = s.replace(new RegExp('[~≈]?\\d[\\d,.]*' + _hy + _u + '\\b(?:\\s*(?:of\\s+)?(?:protein|carbs?|fat))?', 'gi'), '');
+  s = s.replace(/\s*[(\[][\s\/|,;:·—–-]*[)\]]/g, '');          // a bracket the figures left empty
+  s = s.replace(/\s\s+/g, ' ').replace(/^[\s,;:·|—–-]+|[\s,;:·|—–-]+$/g, '');
+  s = s.replace(/\s[—–-]\s*[PCF]$/, '');                       // a dangling " — P"
+  s = s.replace(/\s+(?:with|and|plus|&|\+)$/i, '');             // "Oats with" once the figure has gone
+  s = s.replace(/^[\s,;:·|—–-]+|[\s,;:·|—–-]+$/g, '').trim();
   return (s || 'Meal').slice(0, 60);
+}
+
+// THE DINNER, LOGGED SOME OTHER WAY (v675 review). Only the plan's own Log buttons set ateOn, so
+// somebody who logged dinner through search, a barcode or the camera was still told at six o'clock
+// that tonight's planned dinner is waiting — about a meal already in their diary. Today's diary
+// answers it: anything logged from 16:00 means the evening meal has been seen to, whatever it was,
+// and a row naming the planned dish means it was eaten earlier in the day. A name match needs every
+// word of the planned dish, or two or more words of the logged one, so "Rice" at lunch does not
+// stand in for "Salmon and rice". It decides only whether Today offers the dinner; it never counts
+// as eating FROM the plan, so the brain's "eaten from it today" is untouched.
+function _dinnerInDiary(dish, day){
+  try{
+    const rows = (ls('totry_nutlog') || {})[day];
+    if(!Array.isArray(rows) || !rows.length) return false;
+    const FILL = ['a','an','and','the','with','of','on','in','plus','n','dinner','lunch','breakfast','meal','tonight'];
+    const words = function(x){
+      return String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9\u00c0-\u024f\s]/g, ' ')
+        .split(/\s+/).filter(function(w){ return w && FILL.indexOf(w) < 0; });
+    };
+    const has = function(big, small){ return small.every(function(w){ return big.indexOf(w) > -1; }); };
+    const want = words(dish);
+    return rows.some(function(e){
+      if(!e) return false;
+      if(e.ts){
+        const d = new Date(e.ts);
+        if(isFinite(d.getTime()) && dayKeyOf(d) === day && d.getHours() >= 16) return true;
+      }
+      const got = words(e.name);
+      if(!want.length || !got.length) return false;
+      return has(got, want) || (got.length >= 2 && has(want, got));
+    });
+  }catch(_){ return false; }
 }
 
 // THE PLAN, FOR THE BRAIN (v675). Only this module read totry_meal_plan, so the coach, the companion
@@ -687,6 +737,9 @@ function planState(){
                logged: !!(m && m.ateOn && m.ateOn === today) };
     });
     const dn = meals.filter(function(m){ return m.slot === 'dinner'; });
+    // A COPY, so a dinner logged another way changes what Today offers and not the count above.
+    let tonight = dn.length ? dn[dn.length - 1] : null;
+    if(tonight && !tonight.logged && _dinnerInDiary(tonight.name, today)) tonight = Object.assign({}, tonight, { logged: true });
     const t = _fuelTotals(plan);
     const gen = Number(plan.generatedAt);
     const age = (isFinite(gen) && gen > 0) ? Math.max(0, Math.floor((Date.now() - gen) / 86400000)) : null;
@@ -694,7 +747,7 @@ function planState(){
     let fasting = false;
     try{ fasting = !!(typeof fastSeasonNow === 'function' && fastSeasonNow()); }catch(_){ fasting = false; }
     return { meals: meals, logged: meals.filter(function(m){ return m.logged; }).length,
-             tonight: dn.length ? dn[dn.length - 1] : null,
+             tonight: tonight,
              cost: t.sum, complete: t.complete, live: _fuelPricesLive(plan),
              budget: (isFinite(bud) && bud > 0) ? bud : 0,
              ageDays: age, fresh: age !== null && age <= 7, fasting: fasting };
