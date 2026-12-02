@@ -13,7 +13,13 @@ function updatePartnerBtn(){
   try{ const mb=document.getElementById('metrics-toggle-btn'); if(mb) mb.checked = !((typeof metricsOff==='function') && metricsOff()); }catch(_){}
   // Same for the coach switch, and for the same reason. A row that renders ON over a stored OFF is
   // how somebody concludes the switch does nothing and stops trusting any of them.
-  try{ const ab=document.getElementById('ai-toggle-btn'); if(ab) ab.checked = !((typeof aiOff==='function') && aiOff()); }catch(_){}
+  // Since v676 the row is ON whenever a text feature can answer — a yes, or a phone that answers for
+  // itself — and its sub-line says which. One renderer, aiSwitchReflect(), so the switch's own handler
+  // and this boot-time read cannot draw it two ways.
+  try{
+    if(typeof aiSwitchReflect==='function') aiSwitchReflect();
+    else { const ab=document.getElementById('ai-toggle-btn'); if(ab) ab.checked = !((typeof aiOff==='function') && aiOff()); }
+  }catch(_){}
 }
 
 

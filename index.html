@@ -7537,7 +7537,7 @@ Amen.</div></div>
       <div class="ios-section">
         <div class="ios-header">What the coach can read</div>
         <div class="ios-list">
-          <label class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Let the coach read my data</span><span class="ios-row-sub" style="display:block">Needed by everything the coach writes for you</span></span><input type="checkbox" class="ios-switch" id="ai-toggle-btn" aria-label="Let the coach read my data" onclick="toggleAICoach()"></label>
+          <label class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Let the coach read my data</span><span class="ios-row-sub" id="ai-toggle-sub" style="display:block">Needed by everything the coach writes for you</span></span><input type="checkbox" class="ios-switch" id="ai-toggle-btn" aria-label="Let the coach read my data" onclick="toggleAICoach(this.checked)"></label>
         </div>
         <div class="ios-footnote">Off until you turn it on. On, it sends what it needs to answer you to an AI provider — including once on your first open of each day, to write your morning sentence, and again when it writes your weekly read. Off, nothing goes to a model at all. Everything else still works: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</div>
       </div>
@@ -13823,29 +13823,78 @@ function aiOff(){ return aiConsent() !== 'on'; }
 
 // The switch turns the coach OFF directly. It never turns it ON directly: on goes through the
 // invitation, because a switch that grants consent shows none of what 5.1.2(i) requires us to say.
-function toggleAICoach(){
-  if(aiOff()){
-    try{ const b=document.getElementById('ai-toggle-btn'); if(b) b.checked = false; }catch(_){}
+// IT ACTS ON WHAT THE PERSON TAPPED (v676), passed as this.checked. The row reads aiTextReady(), and
+// on a phone that can answer for itself that is ON for somebody never asked — so this is also the
+// one lever such a person has to turn the phone's model off, without first saying yes to six
+// providers. A handler that re-read stored state instead would turn a tap meant as ON into an OFF
+// whenever the row was drawn before the phone's first readiness answer. With no argument it acts on
+// the row as the app reads it now.
+function toggleAICoach(want){
+  const ready = (typeof aiTextReady === 'function') ? aiTextReady() : !aiOff();
+  if(typeof want !== 'boolean') want = !ready;
+  const row = function(v){
+    try{ const b=document.getElementById('ai-toggle-btn'); if(b) b.checked = v; }catch(_){}
+    try{ if(typeof aiSwitchReflect === 'function') aiSwitchReflect(); }catch(_){}
+  };
+  if(want){
+    // A yes already given needs no sheet. Otherwise the invitation decides, and until it does the row
+    // shows what is true now, not what the tap wished.
+    if(aiConsent() === 'on'){ row(true); return; }
+    row(ready);
     try{ aiAskSheet(); }catch(_){}
     return;
   }
   // Withdraw the permission FIRST: removeItem needs no space, so even on a full phone where the
-  // refusal below cannot be written, the coach is already off (no consent = nothing sent).
+  // refusal below cannot be written, no provider is asked (no consent = nothing sent).
   try{ localStorage.removeItem('totry_ai_consent'); }catch(_){}
   try{ localStorage.setItem('totry_ai_off', '1'); }catch(_){}
   // READ IT BACK. Claiming the switch took effect when it did not is the one lie this whole feature
   // exists to remove -- the person believes they declined and every send continues.
-  const off = aiOff();
-  if(!off){
+  if(aiConsent() === 'on'){
     try{ showToast('I could not save that',
       'This phone has no room left, so the switch did not change. Settings → Your data → Export, '
       + 'or clear some space, then try again. Nothing about what the coach sends has changed yet.'); }catch(_){}
-    try{ const b=document.getElementById('ai-toggle-btn'); if(b) b.checked = true; }catch(_){}
+    row(true);
+    return;
+  }
+  // AND READ THE REFUSAL BACK RAW (v676). aiOff() is already true for somebody never asked, so it cannot
+  // tell "the no was written" from "the no could not be written" — and since v676 a never-asked person on
+  // a phone with Apple Intelligence still has the phone's model answering. On a full phone the new key
+  // cannot be written, so the "no" is held in memory for this session (onDeviceConsented reads it) and
+  // the toast says exactly how long it lasts.
+  let kept = false;
+  try{ kept = localStorage.getItem('totry_ai_off') === '1'; }catch(_){ kept = false; }
+  if(!kept){
+    try{ if(typeof _onDeviceState === 'function') _onDeviceState().refused = true; }catch(_){}
+    try{ showToast('The coach is off for now',
+      'This phone has no room to remember that, so the coach is off until the app next closes. Nothing goes to a model now. Clear some space and switch it off again to make it stick.'); }catch(_){}
+    row(false);
     return;
   }
   try{ showToast('The coach is off',
     'Nothing goes to a model now — including the sentence that used to be written for you each morning. Your logs still sync to your own account the same as before; this switch is only about what a model is shown.'); }catch(_){}
-  try{ const b=document.getElementById('ai-toggle-btn'); if(b) b.checked = false; }catch(_){}
+  row(false);
+}
+// THE ROW, DRAWN FROM ONE PLACE (v676). ON whenever a text feature can answer — a yes, or nobody asked
+// and the phone can do it — and the line under it says which, because "Needed by everything the coach
+// writes for you" over a switch that is already on by itself would leave a person guessing what it is
+// they are switching.
+function aiSwitchSub(){
+  try{
+    const c = aiConsent();
+    const phone = (typeof onDeviceAllowed === 'function') && onDeviceAllowed();
+    if(phone && c === 'on') return 'On this phone first, then an AI provider when it can’t';
+    if(phone && c === 'unasked') return 'On this phone only — nothing goes to an AI provider';
+  }catch(_){}
+  return 'Needed by everything the coach writes for you';
+}
+function aiSwitchReflect(){
+  try{
+    const b = document.getElementById('ai-toggle-btn');
+    if(b) b.checked = (typeof aiTextReady === 'function') ? aiTextReady() : !aiOff();
+    const s = document.getElementById('ai-toggle-sub');
+    if(s) s.textContent = aiSwitchSub();
+  }catch(_){}
 }
 
 // WHAT A PERSON SEES WHEN THEY TAP AN AI FEATURE THEY THEMSELVES SWITCHED OFF. The nine direct model
@@ -13901,18 +13950,24 @@ function aiOffHtml(what){
 function aiAskSheet(what){
   if(document.getElementById('ai-ask-sheet')) return;
   const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  // ON A PHONE THAT CAN ANSWER FOR ITSELF (v676) the sheet says so first and offers a third answer,
+  // "Keep it on this phone", which records no yes. Only there: offered where the phone cannot answer,
+  // it would be a button that switches on nothing.
+  const phone = (typeof onDeviceReady === 'function') && onDeviceReady();
   const m = document.createElement('div');
   m.className = 'modal-bg open'; m.id = 'ai-ask-sheet';
   m.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ai-ask-title">'+
     '<div id="ai-ask-title" style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:600;color:var(--tx);margin-bottom:10px">Let the coach read your data?</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">'+
       (what ? '<p style="margin:0 0 10px">' + esc(what) + ' uses the coach.</p>' : '')+
+      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can run the coach itself, with Apple’s built-in model, and nothing goes to an AI provider for that. Saying yes lets it use a provider when the phone can’t: a photo, a web lookup, or something too long for the phone.</p>' : '')+
       '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money and any giving you have logged, your faith tradition and how strongly you want it reflected, a season of fasting if you are in one, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
       '<p style="margin:0 0 10px">A photo goes only when you choose to have one read: a meal, a form check, a package, or a workout, scale or recipe screenshot.</p>'+
       '<p style="margin:0 0 10px">It goes through ToTry\u2019s server to whichever provider answers first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare or Anthropic. Some of them, including Google\u2019s free tier, may keep what you send, have people review it, and use it to improve their models. It is never used for ads and never sold.</p>'+
       '<p style="margin:0 0 14px">Once it is on, the coach also writes you a sentence each morning and a weekly read without being asked. Settings \u2192 Your data switches all of it off.</p>'+
     '</div>'+
     '<button class="btn primary" onclick="aiAllow(this)">Turn on the coach</button>'+
+    (phone ? '<button class="btn" id="ai-keep-phone" style="margin-top:8px" onclick="aiKeepOnPhone(this)">Keep it on this phone</button>' : '')+
     '<button class="btn" style="margin-top:8px" onclick="closeModal(this)">Not now</button>'+
     '<button class="btn subtle" style="margin-top:4px" onclick="closeModal(this);if(typeof showPrivacyPolicy===\'function\')showPrivacyPolicy()">Read the privacy policy</button>'+
   '</div>';
@@ -13931,9 +13986,31 @@ function aiAllow(btn){
     return;
   }
   try{ if(window.__lastAIError && /^ai_(off|unasked)$/.test(window.__lastAIError.error || '')) window.__lastAIError = null; }catch(_){}
+  // A "no" held in memory for this session (a full phone, toggleAICoach) is lifted by a yes, or the
+  // phone would sit out every call of a person who just said yes to it and more.
+  try{ if(window.__onDeviceAI) window.__onDeviceAI.refused = false; }catch(_){}
   try{ if(btn && typeof closeModal === 'function') closeModal(btn); else { const s = document.getElementById('ai-ask-sheet'); if(s) s.remove(); } }catch(_){}
   try{ const b = document.getElementById('ai-toggle-btn'); if(b) b.checked = true; }catch(_){}
+  try{ if(typeof aiSwitchReflect === 'function') aiSwitchReflect(); }catch(_){}
   try{ showToast('The coach is on', 'Tap that again to go ahead. Settings → Your data turns it off.'); }catch(_){}
+}
+// "KEEP IT ON THIS PHONE" (v676), the sheet's third answer where the phone can answer for itself. It
+// lifts a refusal (stored, or held in memory for the session) and records NO yes, so a provider still
+// needs the sheet's own button. READ BACK through aiTextReady(), because a row that says ON over a
+// phone that cannot answer is the false switch v672 removed.
+function aiKeepOnPhone(btn){
+  try{ localStorage.removeItem('totry_ai_off'); }catch(_){}
+  try{ if(window.__onDeviceAI) window.__onDeviceAI.refused = false; }catch(_){}
+  const ok = (typeof aiTextReady === 'function') && aiTextReady();
+  try{ if(btn && typeof closeModal === 'function') closeModal(btn); else { const s = document.getElementById('ai-ask-sheet'); if(s) s.remove(); } }catch(_){}
+  try{ const b = document.getElementById('ai-toggle-btn'); if(b) b.checked = ok; }catch(_){}
+  try{ if(typeof aiSwitchReflect === 'function') aiSwitchReflect(); }catch(_){}
+  if(!ok){
+    try{ showToast('Not on yet', 'This phone can’t run the coach right now, so nothing goes to a model. Try again in a little while.'); }catch(_){}
+    return;
+  }
+  try{ if(window.__lastAIError && /^ai_(off|unasked)$/.test(window.__lastAIError.error || '')) window.__lastAIError = null; }catch(_){}
+  try{ showToast('The coach is on, on this phone', 'It answers with Apple’s built-in model, and nothing goes to an AI provider. A photo or a web lookup still asks you first.'); }catch(_){}
 }
 
 // ── THE COACH ON THE PHONE ITSELF (v676) ─────────────────────────────────────────────────────────
@@ -14033,6 +14110,20 @@ function aiTextReady(){
 function onDeviceReplyCaps(){
   return { coach: 900, sos: 600, companion: 500, feelingNow: 500, weeklyCoach: 1000,
            explainPlateau: 700, explainPatterns: 600, explainReadiness: 400, weeklyReflection: 550 };
+}
+// A SURFACE OPTS IN THROUGH THIS (v676): `opts.onDevice` for its own cap, and its phone prompt when it has
+// one. Built only when the phone could answer — a compact prompt nobody will send is work for nothing on
+// every PWA message — and a prompt builder that throws costs the person the phone, never the reply: the
+// call simply goes the way it went before v676. A surface not in onDeviceReplyCaps() cannot opt in.
+function _onDeviceOpt(surface, sysFn){
+  try{
+    if(typeof onDeviceAllowed !== 'function' || !onDeviceAllowed()) return null;
+    const n = onDeviceReplyCaps()[surface];
+    if(!(typeof n === 'number' && n > 0)) return null;
+    if(typeof sysFn !== 'function') return { maxTokens: n };
+    const s = sysFn();
+    return (typeof s === 'string' && s) ? { maxTokens: n, system: s } : null;
+  }catch(_){ return null; }
 }
 // DOES IT FIT THE PHONE'S WINDOW? Pure. chars/3 OVER-counts tokens on purpose, so a wrong guess skips
 // the phone rather than overflowing it (on iOS 26.4+ the plugin also counts exactly). The SYSTEM PROMPT
@@ -14727,7 +14818,11 @@ async function maybeUpdateCoachMemory(){
     if(mem.updated === today) return;
     if(!navigator.onLine || !sb || !currentUser) return;
     // Feed recent conversation + existing summary; ask for a tight evolving memory.
-    const recent = cH.slice(-12).map(m => (m.role==='user'?'Them: ':'Coach: ') + (m.content||'').slice(0,300)).join('\n');
+    // NEVER THE PHONE'S OWN TURNS (v676). A conversation the coach had on the phone, for somebody who had
+    // not said yes, carries od:true and syncs with the history; this summary goes to a provider, so those
+    // turns are left out of it exactly as api() leaves them out of a cloud body.
+    const recent = cH.filter(m => m && !m.od).slice(-12).map(m => (m.role==='user'?'Them: ':'Coach: ') + (m.content||'').slice(0,300)).join('\n');
+    if(!recent) return;
     const prompt = 'You keep a SHORT private memory of what this person and their coach have been working through, so the coach can be continuous across conversations. Here is the current memory and the latest conversation. Return an UPDATED memory: 3-5 short bullet-style lines (no markdown bullets, just newline-separated), capturing ongoing themes, what they\u2019re struggling with, what\u2019s helping, and any commitment they made. Keep it under 120 words. Be specific and warm, not clinical. Return ONLY the memory text.\n\nCURRENT MEMORY:\n' + (mem.summary || '(none yet)') + '\n\nLATEST CONVERSATION:\n' + recent;
     const updated = await api('You maintain a concise, caring memory of an ongoing coaching relationship.', [], prompt, 350, { quiet:true });
     if(updated && updated.trim()){
@@ -14815,25 +14910,35 @@ async function sendCoach(){
   }
   // NEVER ASKED: ask now, AFTER the crisis gate (a permission prompt may never outrank a disclosure),
   // and put their words back in the box so turning the coach on costs them nothing they typed.
-  if(typeof aiConsent==='function' && aiConsent()==='unasked'){
+  // UNLESS THE PHONE CAN ANSWER (v676): then nothing goes to a provider and no yes is needed, so the
+  // message goes on to api(), which keeps it on the phone. The line here is NETTED: somebody who stacked
+  // a reason and a plan used to read "I'm not on yet" and nothing else.
+  const _phoneOk = (typeof onDeviceAllowed==='function') && onDeviceAllowed();
+  if(typeof aiConsent==='function' && aiConsent()==='unasked' && !_phoneOk){
     el.value = t;
-    addMsg('coach-msgs','I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.','coach');
+    addMsg('coach-msgs',_netted(t,'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.'),'coach');
     if(typeof aiAskSheet==='function') aiAskSheet('Talking with the coach');
     return;
   }
+  // A TURN THE PHONE WROTE STAYS OFF A PROVIDER (v676). Without a yes the reply can only come from the
+  // phone, and the history syncs: a later yes, here or on another device, must not replay it. api() and
+  // maybeUpdateCoachMemory both drop od turns from anything bound for a provider.
+  const _od = !(typeof aiConsent==='function' && aiConsent()==='on');
   cH.push({role:'user',content:t});
-  
+  if(_od) cH[cH.length-1].od = true;
+
   const lid=addMsg('coach-msgs','...','coach');
-  
+
   // Diagnostic: check state before calling
-  if(!navigator.onLine){
+  // Neither of these stops a phone that can answer by itself (v676): it needs no connection and no server.
+  if(!navigator.onLine && !_phoneOk){
     rmMsg(lid);
     // THE NET BELONGS ON THE PATHS THAT NEVER REACH THE MODEL TOO. Somebody who stacked a reason
     // and a plan used to get this sentence and nothing else.
     addMsg('coach-msgs',_netted(t,'You\'re offline right now. Your coach needs a connection to think — I\'ll be here when you\'re back online.'),'coach');
     return;
   }
-  if(!sb){
+  if(!sb && !_phoneOk){
     rmMsg(lid);
     addMsg('coach-msgs',_netted(t,'Setting up... please try again in a few seconds.'),'coach');
     return;
@@ -14848,7 +14953,9 @@ async function sendCoach(){
   // writes to localStorage. Someone who came in through "Something's pulling at me right now" and was
   // told "He's read your whole story — ask him anything" now gets an answer.
 
-  const r=await api(buildCtx(),_histForModel(cH.slice(0,-1)),t,2600);
+  // ON THE PHONE FIRST WHERE IT CAN ANSWER (v676), with its compact prompt (onDeviceCoachSys keeps
+  // brotherSys() whole, safetyNote and every verified number included) and the owner's 900-token cap.
+  const r=await api(buildCtx(),_histForModel(cH.slice(0,-1)),t,2600,{ onDevice: _onDeviceOpt('coach', onDeviceCoachSys) });
   rmMsg(lid);
   if(r){
     // THE SAME NET THE COMPANION CARRIES. The keyword gate above stops the unmistakable sentence;
@@ -14861,15 +14968,27 @@ async function sendCoach(){
     try{ _r = _netted(t, _r); }catch(_){ }
     addMsg('coach-msgs',_r,'coach');
     cH.push({role:'assistant',content:_r});
+    if(_od || !(typeof aiConsent==='function' && aiConsent()==='on')) cH[cH.length-1].od = true;
     if(cH.length>20)cH=cH.slice(-20);
     persistCoachHistory();
     maybeUpdateCoachMemory();
   } else {
+    // TOO LONG FOR THE PHONE (v676): their words go back in the box, so a shorter try costs them nothing
+    // they typed — unless they have started a new message while waiting, which is never overwritten. The
+    // turn comes back out of the history with it, or a resend would sit beside it twice.
+    let _back = false;
+    try{
+      _back = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_too_long') && !String(el.value || '').trim();
+      if(_back){
+        el.value = t;
+        if(cH.length && cH[cH.length-1].role === 'user' && cH[cH.length-1].content === t) cH.pop();
+      }
+    }catch(_){ }
     const errMsg = (typeof getAIErrorMessage==='function' && getAIErrorMessage()) || 'The coach is unavailable for a moment.';
     // "While it's down" asserted a cause. The offer underneath is true either way: the journal
     // is there whether the coach failed or was switched off, so it stops naming a reason and
     // leaves errMsg above as the only thing that does.
-    addMsg('coach-msgs', _netted(t, errMsg + '\n\nYou can still get it out — tap to write it in your journal instead, and bring it to the coach later.'), 'coach');
+    addMsg('coach-msgs', _netted(t, errMsg + (_back ? '\n\nYour message is back in the box, if you want to shorten it.' : '') + '\n\nYou can still get it out — tap to write it in your journal instead, and bring it to the coach later.'), 'coach');
     const msgs = document.getElementById('coach-msgs');
     if(msgs){
       const btn = document.createElement('button');
@@ -21999,7 +22118,8 @@ async function _feelingNowGo(){
     const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
     const sys=brotherSys() + 'RIGHT NOW they are in the EXACT moment a compulsion is hitting \u2014 help them resist it, this second. Fierce and loving, you refuse to let them lose. Short, direct, concrete. This is the hardest moment \u2014 be all the way in it with them.';
     const prompt='Right now, in this moment, they are feeling: "'+(feeling.trim()||'a strong urge, hard to name')+'".'+(name?' Their name is '+name+'.':'')+(identity?(' They are trying to become: "'+identity+'".'):'')+'\n\nWrite 3-4 short sentences that meet them in THIS feeling and pull them out of it \u2014 name what their body is doing, remind them this wave peaks and passes in minutes if they don\u2019t feed it, point them to one tiny physical thing to do in the next 60 seconds, and remind them of who they\u2019re becoming. No scripture quote (they already have their prayer). No lists. Talk straight to them.';
-    const msg=await api(sys,[],prompt,500);
+    // On the phone first where it can answer (v676); its own prompt, the surface's own 500 tokens.
+    const msg=await api(sys,[],prompt,500,{ onDevice: _onDeviceOpt('feelingNow') });
     const box=document.getElementById('feelingnow-redirect');
     if(box && msg && msg.trim()){
       // THE NET, 9 Oct 2026. This is the app's MOST-invited disclosure surface and it was the one
@@ -22377,13 +22497,17 @@ async function goSosCoach(){
     'The proven tactic for this specific vice: '+pb.science+'\n\n'+
     'Speak directly to them in this exact moment like someone who loves them and believes they can win. 3-4 sentences. Be specific to THIS vice ('+pb.label+') and their situation ('+locLabel+') — use the tactic above, not generic advice. Acknowledge the urge is real without feeding it. Remind them who they are becoming. End with ONE concrete physical action for the next 5 minutes that fits this vice and being '+locLabel+'. No clichés.';
   
-  if(!navigator.onLine){
+  // The warm offline line stays for everybody the phone cannot answer for (v676). It is asked of the
+  // PHONE, not of the switch: somebody who switched the coach off, offline, keeps this line rather than
+  // the floor's "you switched it off" toast in the middle of an urge.
+  if(!navigator.onLine && !((typeof onDeviceAllowed==='function') && onDeviceAllowed())){
     if(box)box.textContent='You showed up by getting here — that already broke the spell. Stand up, move to a different room, drink a full glass of water slowly. The urge is a wave; it peaks and it passes. You have beaten this '+(v.w||0)+' times. You can beat it now.';
     return;
   }
   
   try{
-    const r=await api(buildCtx(),[],prompt,1400);
+    // On the phone first where it can answer (v676), with the coach's compact prompt and a 600-token cap.
+    const r=await api(buildCtx(),[],prompt,1400,{ onDevice: _onDeviceOpt('sos', onDeviceCoachSys) });
     if(box)box.textContent=r||'You showed up for yourself by asking for help. That matters more than you know. Take a breath, drink some water, move somewhere different. You already broke the moment by getting here.';
   }catch(e){
     if(box)box.textContent='You showed up by getting here. That matters. Breathe. Move somewhere different. Drink water slowly. This wave will pass — they always do.';
@@ -26349,7 +26473,9 @@ async function _companionSay(userText, opening){
     + sharedWisdomNote()
     + _tail;
   let reply = '';
-  const offline = (typeof navigator!=='undefined' && navigator.onLine === false);
+  // Offline is only a reason to skip the model where the phone cannot answer by itself (v676).
+  const offline = (typeof navigator!=='undefined' && navigator.onLine === false)
+    && !((typeof onDeviceAllowed==='function') && onDeviceAllowed());
   if(offline){
     // No network: don't make them stare at a spinner — the local guide carries the moment.
     await new Promise(r=>setTimeout(r, 650)); // a natural beat, like the sibling typing
@@ -26360,7 +26486,12 @@ async function _companionSay(userText, opening){
       // malformed for Anthropic's API and confusing for the rest of the chain, at the one conversation
       // that matters most: the 2am door. sendPT already does this correctly with ptH.slice(0,-1).
       const _hist = userText ? _compHistory.slice(0, -1) : _compHistory;
-      reply = await api(sys, _hist, opening === true ? 'Open the moment with me.' : opening === 'deepen' ? 'Continue the moment with me.' : (userText||'...'), 500, { timeout:20000, quiet: opening === true });
+      // ON THE PHONE FIRST WHERE IT CAN ANSWER (v676). Its prompt is brotherSys() + the same tail: the
+      // wisdom note goes with its own "drop it in acute distress", every rule of the companion's stays.
+      // A threshold opening is quiet, and api() never asks the phone for a quiet call from somebody who
+      // has not said yes — the sheet promises the unprompted ones only "once it is on".
+      reply = await api(sys, _hist, opening === true ? 'Open the moment with me.' : opening === 'deepen' ? 'Continue the moment with me.' : (userText||'...'), 500,
+        { timeout:20000, quiet: opening === true, onDevice: _onDeviceOpt('companion', function(){ return brotherSys() + _tail; }) });
     }catch(_){ reply = ''; }
   }
   if(typing) typing.style.display='none';
@@ -32850,7 +32981,9 @@ async function generateWeeklyCoachResponse(entry){
   const prompt = `You are this person\'s personal coach. Write a warm, honest, specific response to their weekly check-in. Notice patterns. Celebrate wins. Be direct about struggles without being harsh. End with ONE specific thing for them to focus on next week. 200-300 words. Use their name (${ls('totry_name')||'Friend'}) once. No corporate fluff.\n\n${context}`;
   
   try {
-    const response = await api(brotherSys() + 'You’re giving them an honest weekly read here — what you see across the whole week and the one thing that matters most. Direct because you care.', [], prompt, 1000);
+    // On the phone first where it can answer (v676); its own prompt and its own 1,000 tokens.
+    const response = await api(brotherSys() + 'You’re giving them an honest weekly read here — what you see across the whole week and the one thing that matters most. Direct because you care.', [], prompt, 1000,
+      { onDevice: _onDeviceOpt('weeklyCoach') });
     if(response && response.trim()){
     // THE NET, 9 Oct 2026. A census of all 12 brotherSys() call sites found FOUR surfaces that put
     // the person's own words in the prompt and showed a reply back, with no net on any of them.
@@ -32897,7 +33030,9 @@ async function generateWeeklyCoachResponse(entry){
       // typed into "what did you struggle with" reached nobody. _netNoteInto needs an element, and
       // this branch only has a toast, so the line goes in the toast itself.
       let _tail = ' Your week is logged — open it again in a bit and I will read it back.';
-      if(typeof aiOff==='function' && aiOff()) _tail = ' Your week is logged.';
+      // "Open it again and I will read it back" is a promise only where a text feature can answer: a yes,
+      // or a phone that answers for itself (v676). aiOff() is true for that phone, and would withhold it.
+      if(typeof aiTextReady==='function' ? !aiTextReady() : (typeof aiOff==='function' && aiOff())) _tail = ' Your week is logged.';
       // Through _netted(), not by calling _humanNetLine() directly: the helpers are what ask
       // _needsHumanNet, including its "the reply already names a human" half, and a pre-existing
       // invariant holds that nothing reaches past them. The fields are the same three the success
@@ -32919,7 +33054,7 @@ async function generateWeeklyCoachResponse(entry){
     }
   } catch(e){
     console.error('Coach response failed:', e);
-    showToast('Coach offline','Your check-in is saved.' + (((typeof aiOff==='function') && aiOff()) ? '' : ' Coach response will retry later.'));
+    showToast('Coach offline','Your check-in is saved.' + ((typeof aiTextReady==='function' ? !aiTextReady() : ((typeof aiOff==='function') && aiOff())) ? '' : ' Coach response will retry later.'));
   }
 }
 // Recent weight entries with delete — weight was previously un-removable (a "trapped entry").
@@ -47394,7 +47529,7 @@ async function explainPlateau(){
     const ctx = (typeof _ptIntel==='function') ? _ptIntel() : '';
     const sys = (typeof brotherSys==='function'?brotherSys():'') + 'You are an encouraging, knowledgeable strength & nutrition coach. Diagnose plateaus from data, give 2-3 concrete, safe things to try. Concise, practical, never medical claims.';
     const prompt = 'This person seems to have hit a plateau: ' + p.detail + '\n\nTheir recent training data:' + ctx + '\n\nIn a short, encouraging paragraph plus 2-3 specific bullet actions, explain likely reasons and what to try next.';
-    const resp = await api(sys, [], prompt, 700);
+    const resp = await api(sys, [], prompt, 700, { onDevice: _onDeviceOpt('explainPlateau') });   // the phone first where it can (v676)
     if(box){
       box.style.display='block';
       box.innerHTML = (resp && resp.trim())
@@ -47459,7 +47594,7 @@ async function explainVicePatterns(){
     if(!p){ if(box){ box.style.display='block'; box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6">There\u2019s no clear pattern in your slips yet \u2014 and that\u2019s okay. Keep logging honestly; if a pattern emerges, I\u2019ll help you see it gently.</div>'; } return; }
     const sys = brotherSys() + 'RIGHT NOW you’re helping them look honestly at the PATTERN in their fight — the times, the triggers. Acknowledge the courage it takes to look at all. Read what you see and offer 2-3 gentle, practical, hopeful moves tied to it. Brief and warm — never shame, only grace and growth.';
     const prompt = 'A person fighting a vice has these patterns in when they slip: ' + p.patterns.join(' ') + ' (' + p.count + ' slips logged). Compassionately reflect this back and suggest 2-3 specific, doable strategies for those high-risk moments. Hopeful, never shaming.';
-    const resp = await api(sys, [], prompt, 600);
+    const resp = await api(sys, [], prompt, 600, { onDevice: _onDeviceOpt('explainPatterns') });   // the phone first where it can (v676)
     if(box){
       box.style.display='block';
       // detectVicePatterns() already found these on this device, before the model was asked. If the
@@ -47510,7 +47645,7 @@ async function explainReadiness(){
     // to an AI provider with the sharing toggle off.
     const _rAI = (typeof readinessForAI==='function') ? readinessForAI(r) : r;
     const prompt = 'Readiness today is ' + _rAI.score + '/100 (' + _rAI.level + '). Inputs: ' + (_rAI.sleep!=null?'sleep '+_rAI.sleep+'/10, ':'') + (_rAI.stress!=null?'stress '+_rAI.stress+'/10, ':'') + (_rAI.energy!=null?'energy '+_rAI.energy+'/10, ':'') + 'reasons: ' + (_rAI.reasons.join(', ')||'recent days') + '. Explain why it\u2019s here and 2 things that would raise it.';
-    const resp = await api(sys, [], prompt, 400);
+    const resp = await api(sys, [], prompt, 400, { onDevice: _onDeviceOpt('explainReadiness') });   // the phone first where it can (v676)
     if(body) body.innerHTML = '<div style="white-space:pre-wrap">'+(resp||r.advice).replace(/</g,'&lt;')+'</div>';
   }catch(e){ if(body) body.innerHTML = r.advice + '<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:8px">(Detailed explanation unavailable right now.)</div>'; }
 }
@@ -47607,7 +47742,9 @@ async function generateWeeklyReflection(){
   // card is skipped entirely, so "Reflect on my week" left a COMPLETELY EMPTY card on screen. Silence
   // reads as "there is nothing to say about you", which is the thing aiUnavailableHtml() was written
   // for two cards away.
-  if(typeof aiOff==='function' && aiOff()){
+  // Asked of aiTextReady(), not aiOff() (v676): a phone that answers for itself needs no yes, and aiOff()
+  // is true for exactly that person.
+  if(typeof aiTextReady==='function' ? !aiTextReady() : (typeof aiOff==='function' && aiOff())){
     if(box){ box.style.display='block'; box.innerHTML=(typeof aiOffHtml==='function')?aiOffHtml('Reflecting on your week'):''; }
     else if(typeof aiOffNotice==='function'){ aiOffNotice('Reflecting on your week'); }
     return;
@@ -47623,19 +47760,33 @@ async function generateWeeklyReflection(){
     const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = brotherSys() + 'RIGHT NOW you\u2019re reflecting their WHOLE week back to them in one honest, encouraging paragraph (4-6 sentences) \u2014 connecting body, discipline, money and spirit the way only someone who sees all of a person could. Specific, never generic. Name the effort, not just the outcomes. Then, on a new line, ask ONE real, specific question drawn from a genuine tension in their week (e.g. trained hard but slipped twice \u2014 "what was going on those nights?"). Invite honest reflection, never judgment. Format the question on its own line prefixed exactly with "Q: ".';
     const prompt = 'This week: ' + s.workouts + ' workouts, ' + s.nutDays + ' days food logged, ' + s.journalEntries + ' journal entries, ' + s.wins + ' urges resisted, ' + s.slips7 + ' slips, longest clean streak ' + s.longestStreak + ' days' + (s.reclaimed>0 ? (', '+curSym()+Math.round(s.reclaimed).toLocaleString()+' reclaimed from vices toward their freedom') : '') + '.' + (identity?' They are becoming: "'+identity+'".':'') + (rd?' Current readiness: '+rd.level+'.':'') + ' Training context:' + ctx + '\n\nWrite their weekly reflection as an older sibling who sees their whole life, then the one honest question.';
-    const resp = await api(sys, [], prompt, 550);
+    const resp = await api(sys, [], prompt, 550, { onDevice: _onDeviceOpt('weeklyReflection') });   // the phone first where it can (v676)
+    // Split the reflection from the "Q:" question so the question can become a tappable prompt
+    // into the companion/coach — the weekly check-in becomes a short conversation, not a monologue.
+    const raw = (resp||'');
+    const qMatch = raw.match(/\bQ:\s*(.+)$/s);
+    let reflection = qMatch ? raw.slice(0, qMatch.index).trim() : raw.trim();
+    // THE NET, 9 Oct 2026. The identity sentence is the one typed field in this prompt and the
+    // reflection is shown straight back to the person, so this is a reply and it carries the net.
+    // It goes into innerHTML at a text position, so the escaped variant. Asked BEFORE the reply is
+    // known to be empty (v676), so the one raw read the net is allowed serves both branches below.
+    try{ if(typeof _netted === 'function')
+      reflection = _netted(ls('totry_identity') || '', reflection.replace(/</g,'&lt;'), true); }catch(_){ reflection = reflection.replace(/</g,'&lt;'); }
+    // NO REPLY IS NOT A REFLECTION. An empty answer rendered a card with nothing in it and then stamped
+    // the week, and that stamp hides the card for up to seven days (renderWeeklyReflectionCard) — so a
+    // refusal on the phone, or a provider that failed, cost the person their weekly read until next week
+    // and showed them a blank in the meantime. Say why instead, keep the net's line, and stamp nothing.
+    if(!raw.trim()){
+      if(box){
+        box.style.display='block';
+        const line = reflection.replace(/^(?:<br>)+/, '');
+        box.innerHTML = ((typeof aiUnavailableHtml==='function') ? aiUnavailableHtml() : '') +
+          (line ? '<div role="alert" style="margin-top:12px;font-size:var(--t-sm);color:var(--tx2);line-height:1.65">' + line + '</div>' : '');
+      }
+      return;
+    }
     if(box){
       box.style.display='block';
-      // Split the reflection from the "Q:" question so the question can become a tappable prompt
-      // into the companion/coach — the weekly check-in becomes a short conversation, not a monologue.
-      const raw = (resp||'');
-      const qMatch = raw.match(/\bQ:\s*(.+)$/s);
-      let reflection = qMatch ? raw.slice(0, qMatch.index).trim() : raw.trim();
-      // THE NET, 9 Oct 2026. The identity sentence is the one typed field in this prompt and the
-      // reflection is shown straight back to the person, so this is a reply and it carries the net.
-      // It goes into innerHTML at a text position, so the escaped variant.
-      try{ if(typeof _netted === 'function')
-        reflection = _netted(ls('totry_identity') || '', reflection.replace(/</g,'&lt;'), true); }catch(_){ reflection = reflection.replace(/</g,'&lt;'); }
       // generateWeeklyContent above is deliberately NOT netted, and the reason is the output, not
       // the input: it builds a storyboard and a CAPTION the person publishes. A line reading
       // "please talk to someone tonight" belongs in a reply to them, never in content they post.
@@ -61847,7 +61998,13 @@ function updatePartnerBtn(){
   try{ const mb=document.getElementById('metrics-toggle-btn'); if(mb) mb.checked = !((typeof metricsOff==='function') && metricsOff()); }catch(_){}
   // Same for the coach switch, and for the same reason. A row that renders ON over a stored OFF is
   // how somebody concludes the switch does nothing and stops trusting any of them.
-  try{ const ab=document.getElementById('ai-toggle-btn'); if(ab) ab.checked = !((typeof aiOff==='function') && aiOff()); }catch(_){}
+  // Since v676 the row is ON whenever a text feature can answer — a yes, or a phone that answers for
+  // itself — and its sub-line says which. One renderer, aiSwitchReflect(), so the switch's own handler
+  // and this boot-time read cannot draw it two ways.
+  try{
+    if(typeof aiSwitchReflect==='function') aiSwitchReflect();
+    else { const ab=document.getElementById('ai-toggle-btn'); if(ab) ab.checked = !((typeof aiOff==='function') && aiOff()); }
+  }catch(_){}
 }
 
 

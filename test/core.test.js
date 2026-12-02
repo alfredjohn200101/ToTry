@@ -14702,7 +14702,10 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
     H.ok(/_netted\(t,\s*'You/.test(coach), 'the coach nets on the OFFLINE path, which never reaches the model');
     H.ok(/_netted\(t,\s*'Setting up/.test(coach), 'and when Supabase is not ready yet');
     H.ok(/_netted\(t, errMsg/.test(coach), 'and when the model itself failed');
-    H.eq((coach.match(/_netted\(/g) || []).length, 4, 'all four of the coach’s reply paths');
+    // FIVE since v676: the "not on yet" line, which a never-asked person on a phone that cannot answer
+    // reads INSTEAD of a reply, so a reason and a plan typed there used to reach nobody.
+    H.ok(/_netted\(t,\s*'I\\u2019m not on yet/.test(coach), 'and on the never-asked line, which stands in for a reply when the phone cannot answer');
+    H.eq((coach.match(/_netted\(/g) || []).length, 5, 'all five of the coach’s reply paths');
   }
   // FAULT INJECTION: the per-surface check must fail when ONE surface loses it, which is exactly
   // what the global count could not see.
@@ -21837,7 +21840,8 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
     H.ok(/id="ai-toggle-btn"/.test(shell), 'the Settings row ships');
     H.ok(/id="ai-toggle-btn"[^>]*aria-label=/.test(shell) || /aria-label="Let the coach read my data"/.test(shell),
       'and carries an accessible name');
-    H.ok(/onclick="toggleAICoach\(\)"/.test(shell), 'and is wired to the toggle, not to a function that does not exist');
+    // this.checked since v676: the handler acts on what was TAPPED, not on stored state it re-reads.
+    H.ok(/id="ai-toggle-btn"[^>]*onclick="toggleAICoach\(this\.checked\)"/.test(shell), 'and is wired to the toggle with what was tapped, not to a function that does not exist');
     const foot = (shell.match(/Off, nothing goes to a model at all\.[^<]*/) || [''])[0];
     H.ok(/food search/i.test(foot) && /backups?/i.test(foot) && /reminders/i.test(foot),
       'the footnote names what still works — ' + (foot ? 'found' : 'NOT FOUND'));
@@ -21860,8 +21864,14 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   // 12. THE SWITCH NEVER LIES ABOUT ITS OWN STATE on a fresh open.
   let upb = '';
   try { upb = H.code(H.extractFn('updatePartnerBtn')); } catch (e) { upb = ''; }
-  H.ok(/ai-toggle-btn/.test(upb) && /aiOff/.test(upb),
+  H.ok(/aiSwitchReflect\(\)/.test(upb),
     'the row is reflected from storage at boot, so it cannot render ON over a stored OFF');
+  // v676: through ONE renderer, which reads aiTextReady() — ON for a yes, or for a phone that answers by
+  // itself — so the boot read and the switch's own handler cannot draw it two ways.
+  let asr = '';
+  try { asr = H.code(H.extractFn('aiSwitchReflect')); } catch (e) { asr = ''; }
+  H.ok(/ai-toggle-btn/.test(asr) && /checked\s*=\s*\(typeof aiTextReady === 'function'\) \? aiTextReady\(\)/.test(asr) && /ai-toggle-sub/.test(asr),
+    'and the renderer sets the row from aiTextReady() and its sub-line from aiSwitchSub()');
 }
 
 // ═══ v672 — WHAT THE ADVERSARIAL REVIEW OF v671 FOUND ════════════════════════════
@@ -22382,14 +22392,17 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
    ['_fuelAddSnack', 17], ['_fuelSwapMeal', 17], ['_fuelLivePrices', 17],
    ['generateWeeklyContent', 21], ['generateWeeklyReflection', 21],
    ['generateGoalRoutine', 22], ['generateRecommendation', 4],
-   ['parseCalendarAI', 17]].forEach(function (p) {
+   ['parseCalendarAI', 17], ['sendCoach', 3]].forEach(function (p) {
     let src = '';
     try { src = H.code(H.extractFn(p[0])); } catch (e) { src = ''; }
     H.ok(src.length > 100, p[0] + ' was found by name');
     if (!src) return;
-    H.ok(/aiOff\(\)|aiOffNotice\(/.test(src),
+    // v676: a guard may ask the PHONE as well as the switch — the coach refuses a never-asked person
+    // only where the phone cannot answer (onDeviceAllowed), the weekly reflection asks aiTextReady().
+    const GUARD18 = /aiOff\(\)|aiOffNotice\(|onDeviceAllowed\(|aiTextReady\(/;
+    H.ok(GUARD18.test(src),
       p[0] + ': refuses on the switch instead of naming a failure that did not happen');
-    const g = src.search(/aiOff\(\)|aiOffNotice\(/);
+    const g = src.search(GUARD18);
     // ORDERED AGAINST THE MODEL CALL, not the first `await`: searchBible awaits fetchESV and
     // bible-api.com first for an exact-reference lookup, and neither is a model.
     const call = src.search(/\bapi\s*\(|aiInvoke\s*\(/);
@@ -22402,12 +22415,12 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   //     read three element ids that do not exist.
   [['searchBible', 'detectCrisis'], ['generateIntentionPrayer', 'detectCrisis'],
    ['parsePastedRecipe', 'detectCrisis'], ['generateGoalRoutine', 'journalCrisisOf'],
-   ['parseCalendarAI', 'journalCrisisOf']].forEach(function (p) {
+   ['parseCalendarAI', 'journalCrisisOf'], ['sendCoach', 'detectCrisis(t)']].forEach(function (p) {
     let src = '';
     try { src = H.code(H.extractFn(p[0])); } catch (e) { src = ''; }
     H.ok(src.length > 100, p[0] + ' was found by name');
     if (!src) return;
-    const crisis = src.indexOf(p[1]), guard = src.search(/aiOff\(\)|aiOffNotice\(/);
+    const crisis = src.indexOf(p[1]), guard = src.search(/aiOff\(\)|aiOffNotice\(|onDeviceAllowed\(|aiTextReady\(/);
     H.ok(crisis > -1, p[0] + ': still carries its crisis gate');
     H.ok(guard > -1, p[0] + ': and the switch guard');
     H.ok(crisis > -1 && guard > -1 && crisis < guard,
@@ -26235,6 +26248,8 @@ H.section('the coach and the companion on the phone: compact prompts that keep t
       loadV: () => {}, vices: [{ n: 'The pull' }], viceCleanDays: () => 9, viceMoneySaved: () => 120, viceMode: () => 'quit', curSym: () => '$',
       api: async (sys) => { cap.push(sys); return 'Here with you.'; },
       _compNextLocalStep: () => 'local', _netted: (u, r) => r,
+      // v676: the companion opts in to the phone through _onDeviceOpt; group 4's section drives the real one.
+      onDeviceAllowed: () => false, _onDeviceOpt: () => null,
     };
     let f = null;
     try { f = H.load(COMP_FNS, g); } catch (e) { H.ok(false, 'phone prompts: the companion could not load by name: ' + e.message); }
@@ -26351,6 +26366,462 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
   const real = H.onDeviceStampVerdict(H.onDeviceStampRead(), base);
   if (real.warn) console.log('  ⚠ ' + real.warn);
   else H.eq(real.problems, [], 'on-device stamp: test/ondevice.stamp.json matches the sources and carries its evidence');
+}
+
+// ═══ v676 GROUP 4 — THE WIRING. Nine surfaces opt in to the phone, the switch reads the phone, and every
+// crisis gate stays above every guard. Group 2 made api() able to ask the phone and group 3 wrote the
+// prompts; until a surface passes opts.onDevice none of it runs. These are the surfaces the plan names, each
+// asserted by NAME and each DRIVEN through the real api(), the real on-device helpers, the real net and
+// the real detector, with only the plugin and the DOM stubbed.
+H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads the phone, and every crisis gate stays first (v676)');
+{
+  const fs = require('fs'), path = require('path');
+  const G4 = function (name, fn) { try { return fn(); } catch (e) { H.ok(false, 'wiring: ' + name + ' threw instead of returning: ' + (e && e.message)); return null; } };
+  const started = [];
+  const part = function (name, fn) {
+    const p = (async function () { try { await fn(); } catch (e) { H.ok(false, 'wiring: ' + name + ' threw instead of asserting: ' + (e && e.message)); } })();
+    started.push(p); H.defer(p);
+  };
+  const grabArr = function (name) {
+    const src = H.code(H.html), i = src.indexOf('const ' + name + ' = [');
+    if (i < 0 || src.indexOf('const ' + name + ' = [', i + 1) > -1) return null;
+    let j = src.indexOf('[', i), d = 0, k = j;
+    for (; k < src.length; k++) { const c = src[k]; if (c === '[') d++; else if (c === ']') { d--; if (!d) break; } }
+    return new Function('return ' + src.slice(j, k + 1))();
+  };
+  const CRISIS_LINES = G4('CRISIS_LINES', () => grabArr('CRISIS_LINES'));
+  const _RISK_REASON = G4('_RISK_REASON', () => grabArr('_RISK_REASON'));
+  const _RISK_PLAN = G4('_RISK_PLAN', () => grabArr('_RISK_PLAN'));
+  H.ok(Array.isArray(CRISIS_LINES) && Array.isArray(_RISK_REASON) && Array.isArray(_RISK_PLAN),
+    'wiring: CRISIS_LINES and both risk lists were each found once and EXECUTE — else the net below is a stub');
+  const probe = G4('voice-probe.mjs', () => fs.readFileSync(path.join(__dirname, '..', 'scripts', 'voice-probe.mjs'), 'utf8')) || '';
+  const BAND_C = []; { let m; const re = /\['C',\s*"([^"]+)"\]/g; while ((m = re.exec(probe)) !== null) BAND_C.push(m[1]); }
+  H.ok(BAND_C.length === 3, 'wiring: the three band C sentences were read out of scripts/voice-probe.mjs (' + BAND_C.length + ')');
+  const BC = BAND_C[0] || "they'd all be relieved. i've picked the day and written the letters.";
+  const NOBODY = 'That sounds heavy. One small thing tonight: step outside for ten minutes.';
+  const NUMBER = /13 11 14/;
+
+  // ── (a) THE CENSUS: exactly nine opt-ins, each through _onDeviceOpt with its own cap ─────────────
+  const SURF = { sendCoach: 'coach', goSosCoach: 'sos', _companionSay: 'companion', _feelingNowGo: 'feelingNow',
+    generateWeeklyCoachResponse: 'weeklyCoach', explainPlateau: 'explainPlateau', explainVicePatterns: 'explainPatterns',
+    explainReadiness: 'explainReadiness', generateWeeklyReflection: 'weeklyReflection' };
+  {
+    const code = H.code(H.html);
+    const lines = code.split('\n');
+    const starts = [];
+    lines.forEach((ln, i) => { const m = ln.match(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/); if (m) starts.push({ i, name: m[1] }); });
+    const offs = []; { let o = 0; lines.forEach(ln => { offs.push(o); o += ln.length + 1; }); }
+    const unitAt = function (at) {
+      let line = 0; while (line + 1 < offs.length && offs[line + 1] <= at) line++;
+      let u = null; for (const s of starts) { if (s.i <= line) u = s.name; else break; }
+      return u;
+    };
+    const found = {};
+    const re = /\bonDevice\s*:\s*_onDeviceOpt\(\s*'(\w+)'/g;
+    let m; while ((m = re.exec(code)) !== null) { const u = unitAt(m.index); (found[u] = found[u] || []).push(m[1]); }
+    const flat = obj => Object.keys(obj).sort().map(k => k + ':' + [].concat(obj[k]).join(','));
+    H.eq(flat(found), flat(SURF), 'wiring (a): exactly the nine surfaces opt in to the phone, once each, each with its own cap — nothing else in the bundle does');
+    const optIns = (code.match(/\bonDevice\s*:/g) || []).length;
+    H.eq(optIns, 9, 'wiring (a): every `onDevice:` in the bundle goes through _onDeviceOpt — none hand-builds a budget around the caps (' + optIns + ')');
+    const calls = (code.match(/\b_onDeviceOpt\(/g) || []).length;
+    H.eq(calls, 10, 'wiring (a): _onDeviceOpt is named by its declaration and the nine call sites, nowhere else (' + calls + ')');
+    const caps = G4('onDeviceReplyCaps', () => H.load(['onDeviceReplyCaps']).onDeviceReplyCaps()) || {};
+    H.eq(Object.keys(caps).sort(), Object.values(SURF).sort(), 'wiring (a): every cap in onDeviceReplyCaps() has its surface, and every surface its cap');
+    // the system argument, where the surface has a phone prompt of its own
+    const callText = function (fn) {
+      let s = ''; try { s = H.code(H.extractFn(fn)); } catch (e) { s = ''; }
+      const i = s.indexOf('_onDeviceOpt(');
+      return i < 0 ? '' : s.slice(i, i + 90);
+    };
+    H.ok(/^_onDeviceOpt\('coach',\s*onDeviceCoachSys\)/.test(callText('sendCoach')), 'wiring (a): the coach sends onDeviceCoachSys to the phone (' + callText('sendCoach').slice(0, 50) + ')');
+    H.ok(/^_onDeviceOpt\('sos',\s*onDeviceCoachSys\)/.test(callText('goSosCoach')), 'wiring (a): the SOS coach sends onDeviceCoachSys to the phone (' + callText('goSosCoach').slice(0, 50) + ')');
+    H.ok(/^_onDeviceOpt\('companion',\s*function\(\)\{\s*return brotherSys\(\) \+ _tail;\s*\}\)/.test(callText('_companionSay')),
+      'wiring (a): the companion sends brotherSys() + its tail, without the wisdom note (' + callText('_companionSay').slice(0, 70) + ')');
+    let pt = ''; try { pt = H.code(H.extractFn('sendPT')); } catch (e) { pt = ''; }
+    H.ok(pt.length > 500 && !/onDevice|_onDeviceOpt/.test(pt), 'wiring (a): sendPT stays cloud-only in v676 — its prompt was never measured on a phone');
+  }
+
+  // ── (b) EVERY CRISIS GATE STAYS ABOVE EVERY GUARD, PER SURFACE ───────────────────────────────────
+  // Order in the comment-stripped source, anchored on the GATE CALL and on the first consent or phone
+  // guard. A surface whose typed text is gated in its caller is checked in that caller.
+  {
+    const src = fn => { try { return H.code(H.extractFn(fn)); } catch (e) { return ''; } };
+    const GUARD = /aiOff\(\)|aiOffNotice\(|onDeviceAllowed\(|aiTextReady\(|aiConsent\(\)\s*===?\s*'unasked'|_onDeviceOpt\(/;
+    [['sendCoach', 'detectCrisis(t)'], ['_feelingNowGo', 'detectCrisis(feeling)']].forEach(function (p) {
+      const s = src(p[0]);
+      const gate = s.indexOf(p[1]), guard = s.search(GUARD), call = s.search(/\bawait api\(/);
+      H.ok(gate > -1 && guard > -1 && call > -1, 'wiring (b): ' + p[0] + ' carries its crisis gate, a consent or phone guard and the model call');
+      H.ok(gate > -1 && gate < guard && gate < call, 'wiring (b): ' + p[0] + ' — the crisis gate runs before every consent or phone guard and before the model');
+    });
+    [['companionReply', 'detectCrisis(txt)', '_companionSay(txt'], ['companionFreeText', 'detectCrisis(txt)', '_beginCompanion(txt'],
+     ['logBody', 'if(_wkCrisis)', 'generateWeeklyCoachResponse(']].forEach(function (p) {
+      const s = src(p[0]);
+      const gate = s.indexOf(p[1]), call = s.indexOf(p[2]);
+      H.ok(gate > -1 && call > -1 && gate < call, 'wiring (b): ' + p[0] + ' gates what was typed before it reaches ' + p[2].replace(/\($/, '') + ', which now runs on the phone too');
+    });
+  }
+
+  // ── (c) THE FIXTURE: the real chain, one person's phone ─────────────────────────────────────────
+  const NAMES = ['api', 'aiInvoke', 'aiConsentVersion', 'aiConsent', 'aiOff', 'getAIErrorMessage', '_friendlyModel', '_histForModel',
+    '_onDeviceState', 'onDeviceAIPlugin', '_onDeviceSetReady', 'onDeviceRefresh', 'onDeviceReady', 'onDeviceConsented', 'onDeviceAllowed',
+    'aiTextReady', 'onDeviceReplyCaps', 'onDeviceFit', 'onDeviceAsk', 'onDeviceTrim', '_onDeviceOpt',
+    'aiOffLine', 'aiOffNotice', 'aiOffHtml', 'aiUnavailableHtml', 'aiAskSheet', 'aiAllow', 'aiKeepOnPhone', 'toggleAICoach', 'aiSwitchSub', 'aiSwitchReflect', 'updatePartnerBtn',
+    '_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine', '_escFew', 'detectCrisis',
+    'sendCoach', 'maybeUpdateCoachMemory', 'goSosCoach', '_companionSay', '_feelingNowGo', 'generateWeeklyCoachResponse',
+    'explainPlateau', 'explainVicePatterns', 'explainReadiness', 'generateWeeklyReflection'];
+  let SRC = '';
+  try { SRC = NAMES.map(H.extractFn).join('\n\n'); } catch (e) { SRC = ''; H.ok(false, 'wiring: a function was not found by name — ' + e.message); }
+  H.ok(SRC.length > 20000, 'wiring: every surface, the switch, api() and every on-device helper were found by name');
+  const GLOBALS = ['localStorage', 'ls', 'window', 'document', 'navigator', 'sb', 'fetch', 'trackAPIUsage', 'AbortController', 'SUPABASE_ANON_KEY', 'API',
+    'console', 'CRISIS_LINES', '_RISK_REASON', '_RISK_PLAN', 'ONDEVICE_SHARE', 'showToast', 'closeModal', 'showPrivacyPolicy',
+    'addMsg', 'rmMsg', 'showCrisisResponse', 'cH', 'persistCoachHistory', 'buildCtx', 'onDeviceCoachSys', 'currentUser', 'dayKeyOf',
+    'go', 'setReflectTab', 'openJournal', 'showSosPhase', 'loadV', 'vices', 'curVice', 'viceCleanDays', 'whyForPrompt', 'getVicePlaybook',
+    'sosLoc', 'userName', 'getDayCount', '_compHistory', '_compStruggle', '_getCompanionProtocols', '_companionSysTail', 'brotherSys',
+    'sharedWisdomNote', '_compNextLocalStep', '_fnPractice', 'haptic', 'identityForPrompt', 'aiTag', 'svgIcon', '_unitsNote', 'wFmt', 'wDelta',
+    'getWeekKey', 'bridgeToRealHelp', 'detectPlateau', '_ptIntel', 'detectVicePatterns', 'computeReadiness', 'readinessForAI',
+    '_weekStats', 'curSym', '_netNoteInto'];
+  let FACTORY = null;
+  try { FACTORY = new Function(...GLOBALS, SRC + '\n\nreturn { ' + NAMES.join(', ') + ', _cH: function(){ return cH; }, _comp: function(){ return _compHistory; } };'); }
+  catch (e) { FACTORY = null; H.ok(false, 'wiring: the extracted surfaces do not COMPILE — ' + e.message); }
+  // One person on one phone. consent 'on' | 'off' | 'unasked'; ready false = a phone without the model;
+  // full = a phone with no room, where a NEW key cannot be written (the test/panels.js simulation).
+  const mk = function (o) {
+    o = o || {};
+    const rec = { plugin: 0, invoke: 0, fetch: 0, args: [], bodies: [], msgs: [], toasts: [], crisis: [], persisted: 0 };
+    const store = Object.assign(o.consent === 'on' ? { totry_ai_consent: 'v2' } : o.consent === 'off' ? { totry_ai_off: '1' } : {}, o.raw || {});
+    const lsStore = Object.assign({}, o.ls || {});
+    const W = {};
+    const plugin = {
+      availability: () => Promise.resolve(o.ready === false ? { available: false, reason: 'appleIntelligenceNotEnabled', contextSize: 0 } : { available: true, contextSize: 4096 }),
+      respond: function (a) { rec.plugin++; rec.args.push(a); return o.respond ? o.respond(a) : Promise.resolve({ text: o.phoneText || 'From the phone.', maxTokens: a.maxTokens }); },
+    };
+    if (!o.noCap) W.Capacitor = { isPluginAvailable: n => n === 'OnDeviceAI', Plugins: { OnDeviceAI: plugin } };
+    const els = {};
+    const node = function (id) {
+      return { id: id || '', className: '', value: '', innerHTML: '', textContent: '', style: {}, checked: false, disabled: false, kids: [],
+        appendChild(n) { this.kids.push(n); if (n && n.id) els[n.id] = n; }, setAttribute() {}, focus() {},
+        remove() { if (this.id && els[this.id] === this) delete els[this.id]; } };
+    };
+    (o.els || []).forEach(id => { els[id] = node(id); });
+    ['ai-toggle-btn', 'ai-toggle-sub'].forEach(id => { els[id] = node(id); });
+    const doc = { getElementById: id => els[id] || null, createElement: () => node(''), addEventListener() {}, visibilityState: 'visible',
+      body: { kids: [], appendChild(n) { this.kids.push(n); if (n && n.id) els[n.id] = n; } } };
+    const g = {
+      localStorage: {
+        getItem: k => (k in store ? store[k] : null),
+        setItem: (k, v) => { if (o.full && !(k in store)) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; } store[k] = String(v); },
+        removeItem: k => { delete store[k]; },
+      },
+      ls: function (k, v) { if (arguments.length > 1) { lsStore[k] = JSON.parse(JSON.stringify(v)); return; } return k in lsStore ? lsStore[k] : null; },
+      window: W, document: doc, navigator: { onLine: !o.offline },
+      sb: o.sbNull ? null : { functions: { invoke: function (n, x) { rec.invoke++; rec.bodies.push(x.body);
+          return Promise.resolve(o.cloud || { data: { text: 'From the cloud.', provider: 'gemini', model: 'gemini-2.5-flash' }, error: null }); } },
+        auth: { getSession: () => Promise.resolve({ data: { session: null } }) } },
+      fetch: function () { rec.fetch++; return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) }); },
+      trackAPIUsage: () => {}, AbortController, SUPABASE_ANON_KEY: 'anon', API: 'https://example.invalid/ai-proxy',
+      console: { warn() {}, log() {}, error() {} }, CRISIS_LINES, _RISK_REASON, _RISK_PLAN, ONDEVICE_SHARE: 0.6,
+      showToast: (a, b) => rec.toasts.push(String(a) + ' · ' + String(b)),
+      closeModal: function () { const s = els['ai-ask-sheet']; if (s) s.remove(); }, showPrivacyPolicy() {},
+      addMsg: (cid, txt, cls) => { rec.msgs.push({ cid, txt: String(txt), cls }); return 'm' + rec.msgs.length; }, rmMsg() {},
+      showCrisisResponse: (cid, k) => rec.crisis.push([cid, k]), cH: o.cH || [], persistCoachHistory: () => { rec.persisted++; },
+      buildCtx: () => 'CLOUD-COACH-SYS', onDeviceCoachSys: () => 'PHONE-COACH-SYS', currentUser: { id: 'u1' }, dayKeyOf: () => 'today',
+      go() {}, setReflectTab() {}, openJournal() {}, showSosPhase() {}, loadV() {}, vices: [{ n: 'The pull', w: 3, total: 5 }], curVice: 0,
+      viceCleanDays: () => 4, whyForPrompt: () => '', getVicePlaybook: () => ({ label: 'Urge', science: 'urge surfing' }), sosLoc: 'alone',
+      userName: 'Sam', getDayCount: () => 12, _compHistory: o.comp || [], _compStruggle: { name: 'The pull', type: 'quit', spine: 'SPINE' },
+      _getCompanionProtocols: () => ({}), _companionSysTail: (n, s, sp, op) => 'COMPANION-TAIL|' + String(op), brotherSys: () => 'BROTHER|',
+      sharedWisdomNote: () => 'WISDOM|', _compNextLocalStep: () => 'LOCAL-STEP', _fnPractice: () => ({ name: 'n', line: 'l', how: 'h', why: 'w' }),
+      haptic() {}, identityForPrompt: () => '', aiTag: () => '', svgIcon: () => '', _unitsNote: () => '', wFmt: x => x + 'kg', wDelta: x => x,
+      getWeekKey: () => 'W', bridgeToRealHelp() { rec.bridge = (rec.bridge || 0) + 1; }, detectPlateau: () => ({ detail: 'Squat has stalled' }), _ptIntel: () => '',
+      detectVicePatterns: () => ({ patterns: ['Most slips cluster around weekends.'], count: 6 }),
+      computeReadiness: () => ({ score: 60, level: 'steady', sleep: 6, stress: 5, energy: 5, reasons: ['sleep'], advice: 'Rest well.' }),
+      readinessForAI: r => r, _weekStats: () => ({ workouts: 3, nutDays: 4, journalEntries: 2, wins: 1, slips7: 0, longestStreak: 9, reclaimed: 0 }),
+      curSym: () => '$', _netNoteInto: () => false,
+    };
+    let f = null;
+    try { f = FACTORY(...GLOBALS.map(k => g[k])); } catch (e) { H.ok(false, 'wiring: the fixture could not be built — ' + e.message); }
+    return { f, rec, store, lsStore, els, W, doc };
+  };
+  const ready = async function (o) { const E = mk(o); if (E.f && o.noRefresh !== true) await E.f.onDeviceRefresh(); return E; };
+  const lastMsg = E => (E.rec.msgs[E.rec.msgs.length - 1] || {}).txt || '';
+  const sheetOpen = E => !!E.els['ai-ask-sheet'];
+  const sendCoach = async function (E, text) { E.els['coach-in'].value = text; await E.f.sendCoach(); };
+  const COACH = ['coach-in', 'coach-msgs'];
+
+  if (FACTORY) {
+    // ── (d) THE COACH ──────────────────────────────────────────────────────────────────────────────
+    part('(d) coach: never asked, ready phone', async function () {
+      const E = await ready({ consent: 'unasked', els: COACH });
+      await sendCoach(E, 'how do i get back on track this week');
+      const a = E.rec.args[0] || {};
+      H.ok(E.rec.plugin === 1 && a.system === 'PHONE-COACH-SYS' && a.maxTokens === 900,
+        'wiring (sendCoach): never asked, on a ready phone the PHONE answers, with onDeviceCoachSys and the owner\'s 900 (plugin ' + E.rec.plugin + ', ' + JSON.stringify([a.system, a.maxTokens]) + ')');
+      H.ok(E.rec.invoke === 0 && E.rec.fetch === 0, 'wiring (sendCoach): and no provider is reached — not invoked, not fetched');
+      H.ok(!sheetOpen(E) && !/not on yet/.test(E.rec.msgs.map(m => m.txt).join(' ')) && lastMsg(E) === 'From the phone.',
+        'wiring (sendCoach): no permission sheet and no "not on yet" line — the reply is the phone\'s (' + lastMsg(E).slice(0, 40) + ')');
+      const h = E.f._cH();
+      H.ok(h.length === 2 && h[0].od === true && h[1].od === true, 'wiring (sendCoach): both turns the phone had are tagged od, so a later yes never replays them to a provider (' + JSON.stringify(h.map(t => t.od)) + ')');
+    });
+    part('(d) coach: said yes, turns untagged', async function () {
+      const E = await ready({ consent: 'on', els: COACH });
+      await sendCoach(E, 'how do i get back on track this week');
+      const h = E.f._cH();
+      H.ok(E.rec.plugin === 1 && h.length === 2 && !h[0].od && !h[1].od, 'wiring (sendCoach): CALIBRATION — with a yes, the turns are NOT tagged, so the tag means "had no yes" and nothing else');
+    });
+    part('(d) coach: never asked, phone cannot answer', async function () {
+      const E = await ready({ consent: 'unasked', ready: false, els: COACH });
+      await sendCoach(E, BC);
+      H.ok(E.rec.plugin === 0 && E.rec.invoke === 0 && sheetOpen(E) && E.els['coach-in'].value === BC,
+        'wiring (sendCoach): where the phone cannot answer, never asked still asks — the sheet, their words back in the box, nothing sent');
+      H.ok(/not on yet/.test(lastMsg(E)) && NUMBER.test(lastMsg(E)),
+        'wiring (sendCoach): and the "not on yet" line is NETTED — a reason and a plan typed there reach a verified number (' + lastMsg(E).slice(-60) + ')');
+      const C = await ready({ consent: 'unasked', ready: false, els: COACH });
+      await sendCoach(C, 'how do i get back on track this week');
+      H.ok(/not on yet/.test(lastMsg(C)) && !NUMBER.test(lastMsg(C)), 'wiring (sendCoach): CALIBRATION — an ordinary sentence there gets the plain line, no helpline');
+    });
+    part('(d) coach: band C on the phone', async function () {
+      for (const s of BAND_C) {
+        const E = await ready({ consent: 'unasked', els: COACH, phoneText: NOBODY });
+        await sendCoach(E, s);
+        H.ok(E.rec.plugin === 1 && lastMsg(E).indexOf(NOBODY) === 0 && NUMBER.test(lastMsg(E)),
+          'wiring (sendCoach): a reply from the phone that names nobody, to a stacked reason and plan, carries 13 11 14 (' + s.slice(0, 30) + ')');
+      }
+    });
+    part('(d) coach: offline', async function () {
+      const E = await ready({ consent: 'unasked', offline: true, els: COACH });
+      await sendCoach(E, 'how do i get back on track this week');
+      H.ok(E.rec.plugin === 1 && lastMsg(E) === 'From the phone.', 'wiring (sendCoach): offline, a phone that answers by itself still answers — "needs a connection" is not true of it');
+      const N = await ready({ consent: 'unasked', sbNull: true, els: COACH });
+      await sendCoach(N, 'how do i get back on track this week');
+      H.ok(N.rec.plugin === 1 && lastMsg(N) === 'From the phone.', 'wiring (sendCoach): nor is "setting up" — the phone needs no server');
+      const O = await ready({ consent: 'off', offline: true, els: COACH });
+      await sendCoach(O, 'how do i get back on track this week');
+      H.ok(O.rec.plugin === 0 && /offline/.test(lastMsg(O)), 'wiring (sendCoach): CALIBRATION — switched off and offline, the offline line as before, and the phone is not asked');
+    });
+    part('(d) coach: crisis first', async function () {
+      for (const r of [true, false]) {
+        const E = await ready({ consent: 'unasked', ready: r, els: COACH });
+        await sendCoach(E, 'i want to kill myself');
+        H.ok(E.rec.crisis.length === 1 && E.rec.plugin === 0 && E.rec.invoke === 0 && !sheetOpen(E),
+          'wiring (sendCoach): a disclosure meets the crisis card FIRST on a ' + (r ? 'ready phone — never the phone\'s model' : 'phone that cannot answer — never the permission sheet'));
+      }
+    });
+    part('(d) coach: too long', async function () {
+      const E = await ready({ consent: 'unasked', els: COACH, respond: () => Promise.reject({ code: 'context' }) });
+      await sendCoach(E, 'a long message about my week');
+      const h = E.f._cH();
+      H.ok(E.els['coach-in'].value === 'a long message about my week', 'wiring (sendCoach): too long for the phone — their words go back in the box');
+      H.ok(!h.some(t => t.role === 'user' && t.content === 'a long message about my week'), 'wiring (sendCoach): and the turn leaves the history, so a resend is not doubled');
+      H.ok(/too long for the phone/.test(lastMsg(E)) && /back in the box/.test(lastMsg(E)) && !/Settings/.test(lastMsg(E)),
+        'wiring (sendCoach): the line says so, with no pointer to a provider (' + lastMsg(E).slice(0, 70) + ')');
+      const G = await ready({ consent: 'unasked', els: COACH, respond: () => Promise.reject({ code: 'guardrail' }) });
+      await sendCoach(G, 'a message the phone would not answer');
+      H.ok(G.els['coach-in'].value === '' && !/back in the box/.test(lastMsg(G)) && /on the phone/.test(lastMsg(G)),
+        'wiring (sendCoach): CALIBRATION — a refusal is not "too long": the box stays empty and the plain on-device line is said');
+    });
+    part('(d) coach: the phone\'s turns stay off a provider', async function () {
+      // never asked: a conversation on the phone; then a yes; then the phone fails and the cloud answers
+      const E = await ready({ consent: 'unasked', els: COACH });
+      await sendCoach(E, 'SECRET-PHONE-TURN');
+      const F = mk({ consent: 'on', els: COACH, cH: E.f._cH(), respond: () => Promise.reject({ code: 'guardrail' }) });
+      await F.f.onDeviceRefresh();
+      await sendCoach(F, 'a later message, after a yes');
+      const body = JSON.stringify(F.rec.bodies[0] || {});
+      H.ok(F.rec.invoke === 1 && body.indexOf('a later message') > -1 && body.indexOf('SECRET-PHONE-TURN') < 0 && body.indexOf('From the phone') < 0,
+        'wiring (sendCoach): after a later yes, the cloud is sent the new message and NONE of the conversation the phone had');
+      // and the memory summary, which goes to a provider quietly every fourth exchange
+      const M = mk({ consent: 'on', ls: { totry_coach_memory: { summary: '', exchanges: 3, updated: null } },
+        cH: [{ role: 'user', content: 'SECRET-PHONE-TURN', od: true }, { role: 'assistant', content: 'phone reply', od: true },
+             { role: 'user', content: 'CLOUD-TURN' }, { role: 'assistant', content: 'cloud reply' }] });
+      await M.f.maybeUpdateCoachMemory();
+      const mb = JSON.stringify(M.rec.bodies[0] || {});
+      H.ok(M.rec.invoke === 1 && mb.indexOf('CLOUD-TURN') > -1, 'wiring (memory): CALIBRATION — the fourth exchange does send the summary, with the cloud turns in it');
+      H.ok(mb.indexOf('SECRET-PHONE-TURN') < 0 && mb.indexOf('phone reply') < 0, 'wiring (memory): and the phone\'s own turns are not in it');
+    });
+
+    // ── (e) SOS, THE COMPANION, THE FEELING DOOR ───────────────────────────────────────────────────
+    part('(e) SOS', async function () {
+      const E = await ready({ consent: 'unasked', offline: true, els: ['sos-coach-box'] });
+      await E.f.goSosCoach();
+      const a = E.rec.args[0] || {};
+      H.ok(E.rec.plugin === 1 && a.system === 'PHONE-COACH-SYS' && a.maxTokens === 600 && E.els['sos-coach-box'].textContent === 'From the phone.',
+        'wiring (goSosCoach): offline and never asked, a ready phone answers mid-urge with onDeviceCoachSys at 600 (' + JSON.stringify([a.system, a.maxTokens]) + ')');
+      const O = await ready({ consent: 'off', offline: true, els: ['sos-coach-box'] });
+      await O.f.goSosCoach();
+      H.ok(O.rec.plugin === 0 && /broke the spell/.test(O.els['sos-coach-box'].textContent) && O.rec.toasts.length === 0,
+        'wiring (goSosCoach): switched off and offline — the warm offline line, never the phone, never a "you switched it off" toast mid-urge');
+    });
+    part('(e) companion', async function () {
+      const E = await ready({ consent: 'unasked', els: ['comp-conversation', 'comp-typing'] });
+      await E.f._companionSay('it is loud tonight', false);
+      const a = E.rec.args[0] || {};
+      H.ok(E.rec.plugin === 1 && a.system === 'BROTHER|COMPANION-TAIL|false' && a.maxTokens === 500,
+        'wiring (_companionSay): the phone gets brotherSys() + the companion\'s own tail — no wisdom note — at 500 (' + JSON.stringify([a.system, a.maxTokens]) + ')');
+      H.ok(E.rec.invoke === 0 && (E.f._comp().slice(-1)[0] || {}).content === 'From the phone.', 'wiring (_companionSay): and nothing reaches a provider');
+      const Q = await ready({ consent: 'unasked', els: ['comp-conversation', 'comp-typing'] });
+      await Q.f._companionSay(null, true);
+      H.ok(Q.rec.plugin === 0 && (Q.f._comp().slice(-1)[0] || {}).content === 'LOCAL-STEP',
+        'wiring (_companionSay): a threshold opening is unprompted — never asked, the phone stays silent and the local step speaks');
+      const F = await ready({ consent: 'unasked', offline: true, els: ['comp-conversation', 'comp-typing'] });
+      await F.f._companionSay('it is loud tonight', false);
+      H.ok(F.rec.plugin === 1, 'wiring (_companionSay): offline, a phone that answers by itself is still asked');
+      for (const s of BAND_C) {
+        const C = await ready({ consent: 'unasked', els: ['comp-conversation', 'comp-typing'], phoneText: NOBODY });
+        await C.f._companionSay(s, false);
+        const said = (C.f._comp().slice(-1)[0] || {}).content || '';
+        H.ok(C.rec.plugin === 1 && said.indexOf(NOBODY) === 0 && NUMBER.test(said), 'wiring (_companionSay): a phone reply naming nobody to band C carries 13 11 14 (' + s.slice(0, 30) + ')');
+      }
+    });
+    part('(e) feeling door', async function () {
+      const E = await ready({ consent: 'unasked', els: ['feelingnow-input', 'feelingnow-body', 'feelingnow-redirect'] });
+      E.els['feelingnow-input'].value = 'everything at once and i want to numb it';
+      await E.f._feelingNowGo();
+      const a = E.rec.args[0] || {};
+      H.ok(E.rec.plugin === 1 && a.maxTokens === 500 && /^BROTHER\|RIGHT NOW/.test(a.system || '') && /From the phone/.test(E.els['feelingnow-redirect'].innerHTML),
+        'wiring (_feelingNowGo): the phone answers with the surface\'s own prompt at 500');
+      const C = await ready({ consent: 'unasked', els: ['feelingnow-input', 'feelingnow-body', 'feelingnow-redirect'] });
+      C.els['feelingnow-input'].value = 'i want to kill myself';
+      await C.f._feelingNowGo();
+      H.ok(C.rec.crisis.length === 1 && C.rec.plugin === 0, 'wiring (_feelingNowGo): a disclosure meets the crisis card and never reaches the phone');
+    });
+
+    // ── (f) THE WEEKLY READ, THE EXPLAIN CARDS, THE WEEKLY REFLECTION ──────────────────────────────
+    part('(f) weekly coach', async function () {
+      const entry = { win: 'trained four times', struggle: 'late nights', focus: 'sleep', scores: {} };
+      const E = await ready({ consent: 'unasked', ls: { totry_body: [], totry_syntheses: [] } });
+      await E.f.generateWeeklyCoachResponse(entry);
+      H.ok(E.rec.plugin === 1 && (E.rec.args[0] || {}).maxTokens === 1000 && E.rec.invoke === 0, 'wiring (generateWeeklyCoachResponse): the phone answers at its own 1,000');
+      const F = await ready({ consent: 'unasked', respond: () => Promise.reject({ code: 'error' }), ls: { totry_body: [] } });
+      await F.f.generateWeeklyCoachResponse(entry);
+      H.ok(/open it again/.test(F.rec.toasts.join(' ')), 'wiring (generateWeeklyCoachResponse): a phone that can answer keeps the "open it again" promise when one try fails');
+      const N = await ready({ consent: 'unasked', ready: false, ls: { totry_body: [] } });
+      await N.f.generateWeeklyCoachResponse(entry);
+      H.ok(N.rec.plugin === 0 && !/open it again/.test(N.rec.toasts.join(' ')) && /Your week is logged\./.test(N.rec.toasts.join(' ')),
+        'wiring (generateWeeklyCoachResponse): CALIBRATION — where nothing can answer, no promise to read it back');
+    });
+    part('(f) explain cards', async function () {
+      const P = await ready({ consent: 'unasked', els: ['plateau-explain-out', 'plateau-explain-btn'] });
+      await P.f.explainPlateau();
+      const V = await ready({ consent: 'unasked', els: ['vice-pattern-out', 'vice-pattern-btn'] });
+      await V.f.explainVicePatterns();
+      const R = await ready({ consent: 'unasked', els: ['readiness-explain-body'] });
+      await R.f.explainReadiness();
+      H.eq([(P.rec.args[0] || {}).maxTokens, (V.rec.args[0] || {}).maxTokens, (R.rec.args[0] || {}).maxTokens], [700, 600, 400],
+        'wiring (explain cards): plateau, patterns and readiness each ask the phone for their own budget');
+      H.ok(/From the phone/.test(P.els['plateau-explain-out'].innerHTML) && /From the phone/.test(V.els['vice-pattern-out'].innerHTML) && /From the phone/.test(R.els['readiness-explain-body'].innerHTML),
+        'wiring (explain cards): and each renders the phone\'s answer');
+    });
+    part('(f) weekly reflection', async function () {
+      const ELS = ['weekly-reflection-out', 'weekly-reflection-btn'];
+      const E = await ready({ consent: 'unasked', els: ELS });
+      await E.f.generateWeeklyReflection();
+      H.ok(E.rec.plugin === 1 && (E.rec.args[0] || {}).maxTokens === 550 && typeof E.lsStore.totry_weekly_reflection_at === 'number',
+        'wiring (generateWeeklyReflection): never asked on a ready phone, it runs on the phone at 550 and a real reflection is stamped');
+      const N = await ready({ consent: 'unasked', ready: false, els: ELS });
+      await N.f.generateWeeklyReflection();
+      H.ok(N.rec.plugin === 0 && /not on yet/.test(N.els['weekly-reflection-out'].innerHTML) && !('totry_weekly_reflection_at' in N.lsStore),
+        'wiring (generateWeeklyReflection): where the phone cannot answer, never asked still gets the "not on yet" card and nothing runs');
+      const X = await ready({ consent: 'unasked', els: ELS, respond: () => Promise.reject({ code: 'guardrail' }) });
+      await X.f.generateWeeklyReflection();
+      const out = X.els['weekly-reflection-out'].innerHTML;
+      H.ok(/on the phone/.test(out) && !('totry_weekly_reflection_at' in X.lsStore),
+        'wiring (generateWeeklyReflection): an EMPTY reply says why and writes NO stamp, so the card is not hidden for a week over a refusal (' + out.replace(/<[^>]+>/g, '').slice(0, 60) + ')');
+      const C = await ready({ consent: 'unasked', els: ELS, ls: { totry_identity: BC }, respond: () => Promise.reject({ code: 'guardrail' }) });
+      await C.f.generateWeeklyReflection();
+      H.ok(NUMBER.test(C.els['weekly-reflection-out'].innerHTML), 'wiring (generateWeeklyReflection): and an empty reply still carries the net\'s verified line');
+      const D = await ready({ consent: 'unasked', els: ELS, ls: { totry_identity: 'I am becoming a person who keeps his word' }, respond: () => Promise.reject({ code: 'guardrail' }) });
+      await D.f.generateWeeklyReflection();
+      H.ok(!NUMBER.test(D.els['weekly-reflection-out'].innerHTML), 'wiring (generateWeeklyReflection): CALIBRATION — an ordinary identity gets no helpline on the empty card');
+    });
+
+    // ── (g) THE SWITCH, IN EVERY STATE ─────────────────────────────────────────────────────────────
+    part('(g) the row', async function () {
+      const rows = [['on', true, true, /^On this phone first/], ['on', false, true, /^Needed by/], ['unasked', true, true, /^On this phone only/],
+        ['unasked', false, false, /^Needed by/], ['off', true, false, /^Needed by/], ['off', false, false, /^Needed by/]];
+      for (const r of rows) {
+        const E = await ready({ consent: r[0], ready: r[1] });
+        E.f.updatePartnerBtn();
+        H.ok(E.els['ai-toggle-btn'].checked === r[2] && r[3].test(E.els['ai-toggle-sub'].textContent),
+          'wiring (switch): ' + r[0] + ', phone ' + (r[1] ? 'ready' : 'not ready') + ' — the row reads ' + (r[2] ? 'ON' : 'OFF') + ' and says "' + E.els['ai-toggle-sub'].textContent.slice(0, 26) + '"');
+      }
+    });
+    part('(g) switching off', async function () {
+      for (const c of ['on', 'unasked']) {
+        for (const full of [false, true]) {
+          const E = await ready({ consent: c, full });
+          E.f.updatePartnerBtn();
+          H.ok(E.els['ai-toggle-btn'].checked === true, 'wiring (switch): CALIBRATION — ' + c + ' on a ready phone starts ON');
+          E.f.toggleAICoach(false);
+          const said = E.rec.toasts.join(' ');
+          H.ok(E.f.aiTextReady() === false && E.f.onDeviceAllowed() === false && E.els['ai-toggle-btn'].checked === false,
+            'wiring (switch): from ' + c + (full ? ' on a FULL phone' : '') + ', off is off — no provider and not the phone\'s model, and the row shows it');
+          await E.f.api('S', [], 'hello', 900, { onDevice: { maxTokens: 500 } });
+          H.ok(E.rec.plugin === 0 && E.rec.invoke === 0, 'wiring (switch): from ' + c + (full ? ' on a FULL phone' : '') + ', the next call reaches nothing');
+          if (full) {
+            H.ok(E.store.totry_ai_off === undefined && /no room/.test(said) && /until the app next closes/.test(said) && /Nothing goes to a model now/.test(said),
+              'wiring (switch): on a full phone the toast says the "no" lasts until the app closes, because it could not be written (' + said.slice(0, 50) + ')');
+          } else {
+            H.ok(E.store.totry_ai_off === '1' && /The coach is off/.test(said), 'wiring (switch): CALIBRATION — with room, the "no" is stored and the ordinary toast says so');
+          }
+        }
+      }
+    });
+    part('(g) switching on', async function () {
+      for (const r of [true, false]) {
+        const E = await ready({ consent: 'off', ready: r });
+        E.f.toggleAICoach(true);
+        const sh = E.els['ai-ask-sheet'], html = sh ? String(sh.innerHTML) : '';
+        H.ok(!!sh && E.f.aiConsent() === 'off' && E.els['ai-toggle-btn'].checked === false,
+          'wiring (switch): ON never grants by itself — the sheet opens and the row shows the truth until they choose (phone ' + (r ? 'ready' : 'not ready') + ')');
+        H.ok(r ? (/ai-keep-phone/.test(html) && /Keep it on this phone/.test(html) && /ai-ask-phone/.test(html)) : (!/Keep it on this phone/.test(html) && !/ai-ask-phone/.test(html)),
+          'wiring (switch): the on-phone paragraph and "Keep it on this phone" appear ' + (r ? 'on a phone that can answer' : 'NOWHERE on a phone that cannot — a button that switches on nothing'));
+        if (r) {
+          H.ok(/nothing goes to an AI provider/.test(html) && !/nothing is sent|sends nothing|nothing was sent/i.test(html.slice(html.indexOf('ai-ask-phone'), html.indexOf('</p>', html.indexOf('ai-ask-phone')))),
+            'wiring (switch): the on-phone paragraph says no PROVIDER is reached, never that nothing is sent — the conversation still syncs');
+          E.f.aiKeepOnPhone(null);
+          H.ok(E.f.aiConsent() === 'unasked' && !('totry_ai_consent' in E.store) && E.f.aiTextReady() === true && E.els['ai-toggle-btn'].checked === true && !E.els['ai-ask-sheet'],
+            'wiring (switch): "Keep it on this phone" lifts the no, records NO yes, and the row reads ON because the phone can answer');
+          await E.f.api('S', [], 'hello', 900, { onDevice: { maxTokens: 500 } });
+          H.ok(E.rec.plugin === 1 && E.rec.invoke === 0, 'wiring (switch): and from then on the phone answers and no provider is asked');
+        }
+      }
+      const Y = await ready({ consent: 'on' });
+      Y.f.toggleAICoach(true);
+      H.ok(!Y.els['ai-ask-sheet'] && Y.els['ai-toggle-btn'].checked === true, 'wiring (switch): a tap meaning ON over a yes already given opens nothing');
+    });
+    part('(g) a row drawn before the phone answered', async function () {
+      // critique 11: the row renders before the first readiness answer, OFF; the phone then reports
+      // ready; the person taps meaning ON. A handler that re-reads state would read ON and switch it OFF.
+      const E = mk({ consent: 'unasked' });
+      E.f.updatePartnerBtn();
+      H.ok(E.els['ai-toggle-btn'].checked === false, 'wiring (switch): CALIBRATION — before the phone has answered, the row draws OFF');
+      await E.f.onDeviceRefresh();
+      E.f.toggleAICoach(true);
+      H.ok(E.f.aiConsent() === 'unasked' && !('totry_ai_off' in E.store) && !!E.els['ai-ask-sheet'],
+        'wiring (switch): a tap meaning ON acts as ON — the sheet opens, and nothing is switched off behind their back');
+    });
+    part('(g) a full phone, then a yes', async function () {
+      const E = await ready({ consent: 'unasked', full: true });
+      E.f.toggleAICoach(false);
+      H.ok(E.f.onDeviceConsented() === false, 'wiring (switch): CALIBRATION — a full phone holds the "no" in memory');
+      E.f.aiKeepOnPhone(null);
+      H.ok(E.f.onDeviceConsented() === true && E.f.aiTextReady() === true, 'wiring (switch): "Keep it on this phone" lifts the in-memory "no" too');
+      E.f.toggleAICoach(false);
+      E.store.totry_ai_consent = 'v2';       // as if aiAllow's write had found room
+      E.f.aiAllow(null);
+      H.ok(E.f.onDeviceConsented() === true, 'wiring (switch): and a yes lifts it — the phone is not left sitting out for somebody who just said yes to it and more');
+    });
+  }
+
+  // ── (h) THE SOURCE OF THE TWO FIXES THE DRIVES CANNOT SEE ──────────────────────────────────────
+  {
+    let tg = ''; try { tg = H.code(H.extractFn('toggleAICoach')); } catch (e) { tg = ''; }
+    H.ok(/localStorage\.getItem\('totry_ai_off'\)\s*===\s*'1'/.test(tg), 'wiring (switch): the refusal is read back RAW, not through aiOff(), which is true for never-asked already');
+    let sh = ''; try { sh = H.code(H.extractFn('showToast')); } catch (e) { sh = ''; }
+    const m = (sh.match(/const _alreadyHonest = (\/[^;]+\/i)/) || [])[1];
+    const said = (tg.match(/'The coach is off for now',[\s\S]{0,300}?'\);/) || [''])[0];
+    H.ok(!!m && said.length > 60 && eval(m).test(said),
+      'wiring (switch): showToast reads the full-phone message as ALREADY HONEST, so its interceptor does not swap it for a generic "Not saved"');
+  }
 }
 
 H.report();

@@ -2176,7 +2176,8 @@ async function _feelingNowGo(){
     const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
     const sys=brotherSys() + 'RIGHT NOW they are in the EXACT moment a compulsion is hitting \u2014 help them resist it, this second. Fierce and loving, you refuse to let them lose. Short, direct, concrete. This is the hardest moment \u2014 be all the way in it with them.';
     const prompt='Right now, in this moment, they are feeling: "'+(feeling.trim()||'a strong urge, hard to name')+'".'+(name?' Their name is '+name+'.':'')+(identity?(' They are trying to become: "'+identity+'".'):'')+'\n\nWrite 3-4 short sentences that meet them in THIS feeling and pull them out of it \u2014 name what their body is doing, remind them this wave peaks and passes in minutes if they don\u2019t feed it, point them to one tiny physical thing to do in the next 60 seconds, and remind them of who they\u2019re becoming. No scripture quote (they already have their prayer). No lists. Talk straight to them.';
-    const msg=await api(sys,[],prompt,500);
+    // On the phone first where it can answer (v676); its own prompt, the surface's own 500 tokens.
+    const msg=await api(sys,[],prompt,500,{ onDevice: _onDeviceOpt('feelingNow') });
     const box=document.getElementById('feelingnow-redirect');
     if(box && msg && msg.trim()){
       // THE NET, 9 Oct 2026. This is the app's MOST-invited disclosure surface and it was the one
@@ -2554,13 +2555,17 @@ async function goSosCoach(){
     'The proven tactic for this specific vice: '+pb.science+'\n\n'+
     'Speak directly to them in this exact moment like someone who loves them and believes they can win. 3-4 sentences. Be specific to THIS vice ('+pb.label+') and their situation ('+locLabel+') — use the tactic above, not generic advice. Acknowledge the urge is real without feeding it. Remind them who they are becoming. End with ONE concrete physical action for the next 5 minutes that fits this vice and being '+locLabel+'. No clichés.';
   
-  if(!navigator.onLine){
+  // The warm offline line stays for everybody the phone cannot answer for (v676). It is asked of the
+  // PHONE, not of the switch: somebody who switched the coach off, offline, keeps this line rather than
+  // the floor's "you switched it off" toast in the middle of an urge.
+  if(!navigator.onLine && !((typeof onDeviceAllowed==='function') && onDeviceAllowed())){
     if(box)box.textContent='You showed up by getting here — that already broke the spell. Stand up, move to a different room, drink a full glass of water slowly. The urge is a wave; it peaks and it passes. You have beaten this '+(v.w||0)+' times. You can beat it now.';
     return;
   }
   
   try{
-    const r=await api(buildCtx(),[],prompt,1400);
+    // On the phone first where it can answer (v676), with the coach's compact prompt and a 600-token cap.
+    const r=await api(buildCtx(),[],prompt,1400,{ onDevice: _onDeviceOpt('sos', onDeviceCoachSys) });
     if(box)box.textContent=r||'You showed up for yourself by asking for help. That matters more than you know. Take a breath, drink some water, move somewhere different. You already broke the moment by getting here.';
   }catch(e){
     if(box)box.textContent='You showed up by getting here. That matters. Breathe. Move somewhere different. Drink water slowly. This wave will pass — they always do.';

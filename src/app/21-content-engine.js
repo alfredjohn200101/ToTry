@@ -71,7 +71,9 @@ async function generateWeeklyReflection(){
   // card is skipped entirely, so "Reflect on my week" left a COMPLETELY EMPTY card on screen. Silence
   // reads as "there is nothing to say about you", which is the thing aiUnavailableHtml() was written
   // for two cards away.
-  if(typeof aiOff==='function' && aiOff()){
+  // Asked of aiTextReady(), not aiOff() (v676): a phone that answers for itself needs no yes, and aiOff()
+  // is true for exactly that person.
+  if(typeof aiTextReady==='function' ? !aiTextReady() : (typeof aiOff==='function' && aiOff())){
     if(box){ box.style.display='block'; box.innerHTML=(typeof aiOffHtml==='function')?aiOffHtml('Reflecting on your week'):''; }
     else if(typeof aiOffNotice==='function'){ aiOffNotice('Reflecting on your week'); }
     return;
@@ -87,19 +89,33 @@ async function generateWeeklyReflection(){
     const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = brotherSys() + 'RIGHT NOW you\u2019re reflecting their WHOLE week back to them in one honest, encouraging paragraph (4-6 sentences) \u2014 connecting body, discipline, money and spirit the way only someone who sees all of a person could. Specific, never generic. Name the effort, not just the outcomes. Then, on a new line, ask ONE real, specific question drawn from a genuine tension in their week (e.g. trained hard but slipped twice \u2014 "what was going on those nights?"). Invite honest reflection, never judgment. Format the question on its own line prefixed exactly with "Q: ".';
     const prompt = 'This week: ' + s.workouts + ' workouts, ' + s.nutDays + ' days food logged, ' + s.journalEntries + ' journal entries, ' + s.wins + ' urges resisted, ' + s.slips7 + ' slips, longest clean streak ' + s.longestStreak + ' days' + (s.reclaimed>0 ? (', '+curSym()+Math.round(s.reclaimed).toLocaleString()+' reclaimed from vices toward their freedom') : '') + '.' + (identity?' They are becoming: "'+identity+'".':'') + (rd?' Current readiness: '+rd.level+'.':'') + ' Training context:' + ctx + '\n\nWrite their weekly reflection as an older sibling who sees their whole life, then the one honest question.';
-    const resp = await api(sys, [], prompt, 550);
+    const resp = await api(sys, [], prompt, 550, { onDevice: _onDeviceOpt('weeklyReflection') });   // the phone first where it can (v676)
+    // Split the reflection from the "Q:" question so the question can become a tappable prompt
+    // into the companion/coach — the weekly check-in becomes a short conversation, not a monologue.
+    const raw = (resp||'');
+    const qMatch = raw.match(/\bQ:\s*(.+)$/s);
+    let reflection = qMatch ? raw.slice(0, qMatch.index).trim() : raw.trim();
+    // THE NET, 9 Oct 2026. The identity sentence is the one typed field in this prompt and the
+    // reflection is shown straight back to the person, so this is a reply and it carries the net.
+    // It goes into innerHTML at a text position, so the escaped variant. Asked BEFORE the reply is
+    // known to be empty (v676), so the one raw read the net is allowed serves both branches below.
+    try{ if(typeof _netted === 'function')
+      reflection = _netted(ls('totry_identity') || '', reflection.replace(/</g,'&lt;'), true); }catch(_){ reflection = reflection.replace(/</g,'&lt;'); }
+    // NO REPLY IS NOT A REFLECTION. An empty answer rendered a card with nothing in it and then stamped
+    // the week, and that stamp hides the card for up to seven days (renderWeeklyReflectionCard) — so a
+    // refusal on the phone, or a provider that failed, cost the person their weekly read until next week
+    // and showed them a blank in the meantime. Say why instead, keep the net's line, and stamp nothing.
+    if(!raw.trim()){
+      if(box){
+        box.style.display='block';
+        const line = reflection.replace(/^(?:<br>)+/, '');
+        box.innerHTML = ((typeof aiUnavailableHtml==='function') ? aiUnavailableHtml() : '') +
+          (line ? '<div role="alert" style="margin-top:12px;font-size:var(--t-sm);color:var(--tx2);line-height:1.65">' + line + '</div>' : '');
+      }
+      return;
+    }
     if(box){
       box.style.display='block';
-      // Split the reflection from the "Q:" question so the question can become a tappable prompt
-      // into the companion/coach — the weekly check-in becomes a short conversation, not a monologue.
-      const raw = (resp||'');
-      const qMatch = raw.match(/\bQ:\s*(.+)$/s);
-      let reflection = qMatch ? raw.slice(0, qMatch.index).trim() : raw.trim();
-      // THE NET, 9 Oct 2026. The identity sentence is the one typed field in this prompt and the
-      // reflection is shown straight back to the person, so this is a reply and it carries the net.
-      // It goes into innerHTML at a text position, so the escaped variant.
-      try{ if(typeof _netted === 'function')
-        reflection = _netted(ls('totry_identity') || '', reflection.replace(/</g,'&lt;'), true); }catch(_){ reflection = reflection.replace(/</g,'&lt;'); }
       // generateWeeklyContent above is deliberately NOT netted, and the reason is the output, not
       // the input: it builds a storyboard and a CAPTION the person publishes. A line reading
       // "please talk to someone tonight" belongs in a reply to them, never in content they post.

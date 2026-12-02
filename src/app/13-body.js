@@ -536,7 +536,9 @@ async function generateWeeklyCoachResponse(entry){
   const prompt = `You are this person\'s personal coach. Write a warm, honest, specific response to their weekly check-in. Notice patterns. Celebrate wins. Be direct about struggles without being harsh. End with ONE specific thing for them to focus on next week. 200-300 words. Use their name (${ls('totry_name')||'Friend'}) once. No corporate fluff.\n\n${context}`;
   
   try {
-    const response = await api(brotherSys() + 'You’re giving them an honest weekly read here — what you see across the whole week and the one thing that matters most. Direct because you care.', [], prompt, 1000);
+    // On the phone first where it can answer (v676); its own prompt and its own 1,000 tokens.
+    const response = await api(brotherSys() + 'You’re giving them an honest weekly read here — what you see across the whole week and the one thing that matters most. Direct because you care.', [], prompt, 1000,
+      { onDevice: _onDeviceOpt('weeklyCoach') });
     if(response && response.trim()){
     // THE NET, 9 Oct 2026. A census of all 12 brotherSys() call sites found FOUR surfaces that put
     // the person's own words in the prompt and showed a reply back, with no net on any of them.
@@ -583,7 +585,9 @@ async function generateWeeklyCoachResponse(entry){
       // typed into "what did you struggle with" reached nobody. _netNoteInto needs an element, and
       // this branch only has a toast, so the line goes in the toast itself.
       let _tail = ' Your week is logged — open it again in a bit and I will read it back.';
-      if(typeof aiOff==='function' && aiOff()) _tail = ' Your week is logged.';
+      // "Open it again and I will read it back" is a promise only where a text feature can answer: a yes,
+      // or a phone that answers for itself (v676). aiOff() is true for that phone, and would withhold it.
+      if(typeof aiTextReady==='function' ? !aiTextReady() : (typeof aiOff==='function' && aiOff())) _tail = ' Your week is logged.';
       // Through _netted(), not by calling _humanNetLine() directly: the helpers are what ask
       // _needsHumanNet, including its "the reply already names a human" half, and a pre-existing
       // invariant holds that nothing reaches past them. The fields are the same three the success
@@ -605,7 +609,7 @@ async function generateWeeklyCoachResponse(entry){
     }
   } catch(e){
     console.error('Coach response failed:', e);
-    showToast('Coach offline','Your check-in is saved.' + (((typeof aiOff==='function') && aiOff()) ? '' : ' Coach response will retry later.'));
+    showToast('Coach offline','Your check-in is saved.' + ((typeof aiTextReady==='function' ? !aiTextReady() : ((typeof aiOff==='function') && aiOff())) ? '' : ' Coach response will retry later.'));
   }
 }
 // Recent weight entries with delete — weight was previously un-removable (a "trapped entry").

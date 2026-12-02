@@ -524,7 +524,9 @@ async function _companionSay(userText, opening){
     + sharedWisdomNote()
     + _tail;
   let reply = '';
-  const offline = (typeof navigator!=='undefined' && navigator.onLine === false);
+  // Offline is only a reason to skip the model where the phone cannot answer by itself (v676).
+  const offline = (typeof navigator!=='undefined' && navigator.onLine === false)
+    && !((typeof onDeviceAllowed==='function') && onDeviceAllowed());
   if(offline){
     // No network: don't make them stare at a spinner — the local guide carries the moment.
     await new Promise(r=>setTimeout(r, 650)); // a natural beat, like the sibling typing
@@ -535,7 +537,12 @@ async function _companionSay(userText, opening){
       // malformed for Anthropic's API and confusing for the rest of the chain, at the one conversation
       // that matters most: the 2am door. sendPT already does this correctly with ptH.slice(0,-1).
       const _hist = userText ? _compHistory.slice(0, -1) : _compHistory;
-      reply = await api(sys, _hist, opening === true ? 'Open the moment with me.' : opening === 'deepen' ? 'Continue the moment with me.' : (userText||'...'), 500, { timeout:20000, quiet: opening === true });
+      // ON THE PHONE FIRST WHERE IT CAN ANSWER (v676). Its prompt is brotherSys() + the same tail: the
+      // wisdom note goes with its own "drop it in acute distress", every rule of the companion's stays.
+      // A threshold opening is quiet, and api() never asks the phone for a quiet call from somebody who
+      // has not said yes — the sheet promises the unprompted ones only "once it is on".
+      reply = await api(sys, _hist, opening === true ? 'Open the moment with me.' : opening === 'deepen' ? 'Continue the moment with me.' : (userText||'...'), 500,
+        { timeout:20000, quiet: opening === true, onDevice: _onDeviceOpt('companion', function(){ return brotherSys() + _tail; }) });
     }catch(_){ reply = ''; }
   }
   if(typing) typing.style.display='none';

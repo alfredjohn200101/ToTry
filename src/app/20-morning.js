@@ -459,7 +459,7 @@ async function explainPlateau(){
     const ctx = (typeof _ptIntel==='function') ? _ptIntel() : '';
     const sys = (typeof brotherSys==='function'?brotherSys():'') + 'You are an encouraging, knowledgeable strength & nutrition coach. Diagnose plateaus from data, give 2-3 concrete, safe things to try. Concise, practical, never medical claims.';
     const prompt = 'This person seems to have hit a plateau: ' + p.detail + '\n\nTheir recent training data:' + ctx + '\n\nIn a short, encouraging paragraph plus 2-3 specific bullet actions, explain likely reasons and what to try next.';
-    const resp = await api(sys, [], prompt, 700);
+    const resp = await api(sys, [], prompt, 700, { onDevice: _onDeviceOpt('explainPlateau') });   // the phone first where it can (v676)
     if(box){
       box.style.display='block';
       box.innerHTML = (resp && resp.trim())
@@ -524,7 +524,7 @@ async function explainVicePatterns(){
     if(!p){ if(box){ box.style.display='block'; box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6">There\u2019s no clear pattern in your slips yet \u2014 and that\u2019s okay. Keep logging honestly; if a pattern emerges, I\u2019ll help you see it gently.</div>'; } return; }
     const sys = brotherSys() + 'RIGHT NOW you’re helping them look honestly at the PATTERN in their fight — the times, the triggers. Acknowledge the courage it takes to look at all. Read what you see and offer 2-3 gentle, practical, hopeful moves tied to it. Brief and warm — never shame, only grace and growth.';
     const prompt = 'A person fighting a vice has these patterns in when they slip: ' + p.patterns.join(' ') + ' (' + p.count + ' slips logged). Compassionately reflect this back and suggest 2-3 specific, doable strategies for those high-risk moments. Hopeful, never shaming.';
-    const resp = await api(sys, [], prompt, 600);
+    const resp = await api(sys, [], prompt, 600, { onDevice: _onDeviceOpt('explainPatterns') });   // the phone first where it can (v676)
     if(box){
       box.style.display='block';
       // detectVicePatterns() already found these on this device, before the model was asked. If the
@@ -575,7 +575,7 @@ async function explainReadiness(){
     // to an AI provider with the sharing toggle off.
     const _rAI = (typeof readinessForAI==='function') ? readinessForAI(r) : r;
     const prompt = 'Readiness today is ' + _rAI.score + '/100 (' + _rAI.level + '). Inputs: ' + (_rAI.sleep!=null?'sleep '+_rAI.sleep+'/10, ':'') + (_rAI.stress!=null?'stress '+_rAI.stress+'/10, ':'') + (_rAI.energy!=null?'energy '+_rAI.energy+'/10, ':'') + 'reasons: ' + (_rAI.reasons.join(', ')||'recent days') + '. Explain why it\u2019s here and 2 things that would raise it.';
-    const resp = await api(sys, [], prompt, 400);
+    const resp = await api(sys, [], prompt, 400, { onDevice: _onDeviceOpt('explainReadiness') });   // the phone first where it can (v676)
     if(body) body.innerHTML = '<div style="white-space:pre-wrap">'+(resp||r.advice).replace(/</g,'&lt;')+'</div>';
   }catch(e){ if(body) body.innerHTML = r.advice + '<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:8px">(Detailed explanation unavailable right now.)</div>'; }
 }
