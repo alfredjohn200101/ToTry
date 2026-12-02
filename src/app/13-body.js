@@ -482,31 +482,26 @@ function adjustCaloriesFromWeightTrend(){
   }
 }
 
-async function generateWeeklyCoachResponse(entry){
-  // Read identity, season, recent data. The identity through its accessor, never the raw store.
-  const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
-  const season = ls('totry_season')||'Building';
-  const dayCount = getDayCount();
-  // Flagged check-ins never become AI context — same rule as safeJournal(). logBody gates the moment and
-  // marks the record; this is the reader that would otherwise carry a disclosure into every later weekly
-  // read, and it is invoked with the entry object directly as well as reading the store.
-  const allEntries = (ls('totry_body')||[]).filter(function(e){ return e && !e.flagged; });
-  const last4 = allEntries.slice(0,4);
-  if(entry && entry.flagged) return;                 // never write a coach response onto a disclosure
-  
-  // Build context
-  // Its own context string, so lifeStateBrief()'s UNITS line never reached it.
+// WHAT THE WEEKLY READ ASKS, AROUND THE PERSON'S WEEK (v676 fix2). Its own function so the on-device
+// fingerprint can hash it: where the phone can answer it is handed exactly this message beside
+// brotherSys() + surfaceSysTail('weeklyCoach'), and written inline its instruction prose ("Be direct
+// about struggles", "do not assume a value for those") changed under a valid stamp. npm test refuses
+// generateWeeklyCoachResponse sending any other message. The words are moved, not changed: driven before
+// and after the lift, the message handed api() was byte-identical over 240 check-ins.
+// Its own context string, so lifeStateBrief()'s UNITS line never reached it.
+// NAME ONLY WHAT THEY ANSWERED (the scores below). A slider nobody moved reads null — that is the whole
+// point of the touched flag — and these six lines interpolated it regardless, so the weekly read was
+// told "Nutrition adherence: null/10" and the model either invented a meaning for it or repeated it
+// back. The same fix was made to the coach's check-in context at 03-person.js and not here, which is
+// this codebase's most repeated shape; clearing dataset.touched on reset made it more common, not
+// less. Saying which questions they left is more useful to the model than a fake number.
+// `prev` is the check-in before this one (the trend), or null when there is none.
+function _weeklyCoachPrompt(entry, prev, dayCount, season, identity, name){
   let context = `User: Day ${dayCount} of journey. Season: ${season}.` + (typeof _unitsNote==='function' ? _unitsNote() : '');
   if(identity) context += ` Identity: "${identity}".`;
   context += `\nThis week\'s check-in:`;
   if(entry.weight) context += `\n- Weight: ${wFmt(entry.weight)}`;
   if(entry.scores){
-    // NAME ONLY WHAT THEY ANSWERED. A slider nobody moved reads null — that is the whole point of the
-    // touched flag — and these six lines interpolated it regardless, so the weekly read was told
-    // "Nutrition adherence: null/10" and the model either invented a meaning for it or repeated it
-    // back. The same fix was made to the coach's check-in context at 03-person.js and not here, which
-    // is this codebase's most repeated shape; clearing dataset.touched on reset made it more common,
-    // not less. Saying which questions they left is more useful to the model than a fake number.
     const _asked = [['Training adherence', entry.scores.train], ['Nutrition adherence', entry.scores.nutrition],
                     ['Sleep', entry.scores.sleep], ['Stress', entry.scores.stress],
                     ['Energy', entry.scores.energy], ['Faith', entry.scores.faith]];
@@ -520,10 +515,7 @@ async function generateWeeklyCoachResponse(entry){
   if(entry.win) context += `\n- Biggest win: ${entry.win}`;
   if(entry.struggle) context += `\n- Biggest struggle: ${entry.struggle}`;
   if(entry.focus) context += `\n- Next week focus: ${entry.focus}`;
-  
-  // Compare to last entries for trend
-  if(last4.length > 1){
-    const prev = last4[1];
+  if(prev){
     if(prev?.scores){
       context += `\n\nLast week\'s scores for comparison: Train ${prev.scores.train}/Nutr ${prev.scores.nutrition}/Sleep ${prev.scores.sleep}/Stress ${prev.scores.stress}.`;
     }
@@ -532,9 +524,25 @@ async function generateWeeklyCoachResponse(entry){
       context += `\nWeight change since last check-in: ${wDelta(diff)}.`;
     }
   }
-  
-  const prompt = `You are this person\'s personal coach. Write a warm, honest, specific response to their weekly check-in. Notice patterns. Celebrate wins. Be direct about struggles without being harsh. End with ONE specific thing for them to focus on next week. 200-300 words. Use their name (${ls('totry_name')||'Friend'}) once. No corporate fluff.\n\n${context}`;
-  
+  return `You are this person\'s personal coach. Write a warm, honest, specific response to their weekly check-in. Notice patterns. Celebrate wins. Be direct about struggles without being harsh. End with ONE specific thing for them to focus on next week. 200-300 words. Use their name (${name||'Friend'}) once. No corporate fluff.\n\n${context}`;
+}
+async function generateWeeklyCoachResponse(entry){
+  // Read identity, season, recent data. The identity through its accessor, never the raw store.
+  const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
+  const season = ls('totry_season')||'Building';
+  const dayCount = getDayCount();
+  // Flagged check-ins never become AI context — same rule as safeJournal(). logBody gates the moment and
+  // marks the record; this is the reader that would otherwise carry a disclosure into every later weekly
+  // read, and it is invoked with the entry object directly as well as reading the store.
+  const allEntries = (ls('totry_body')||[]).filter(function(e){ return e && !e.flagged; });
+  const last4 = allEntries.slice(0,4);
+  if(entry && entry.flagged) return;                 // never write a coach response onto a disclosure
+
+  // The last check-in before this one, for the trend — the entry after this one in the filtered store.
+  const prev = last4.length > 1 ? last4[1] : null;
+  const name = ls('totry_name');
+  const prompt = _weeklyCoachPrompt(entry, prev, dayCount, season, identity, name);
+
   try {
     // On the phone first where it can answer (v676); its own prompt and its own 1,000 tokens.
     // `meta` says whether THIS reply came from the phone, so the line under it is about this call (v676 fix).

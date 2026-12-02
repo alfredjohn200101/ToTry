@@ -2539,6 +2539,22 @@ function goSosP3(){
     }
   }
 }
+// WHAT THE SOS COACH ASKS, AROUND THE PERSON'S OWN DATA (v676 fix2). Its own function for the reason
+// _feelingNowPrompt is: where the phone can answer, this is the MESSAGE it is handed beside
+// onDeviceCoachSys, and written inline in goSosCoach its instruction prose ("This is a live crisis
+// moment", "End with ONE concrete physical action") was in no fingerprint and never measured — an edit
+// to it left the on-device stamp valid. test/harness.js hashes it now, npm test refuses goSosCoach
+// sending any other message, and the dev on-device check sends exactly this at the SOS cap. The words
+// are moved, not changed: driven through the real goSosCoach before and after the lift, the message
+// it hands api() was byte-identical over 768 combinations of vice, clean days, why, place and name.
+function _sosCoachPrompt(name, v, pb, day, cleanDays, locLabel, why){
+  return name+' is in the middle of fighting the urge for "'+(v.n||'a vice')+'" (category: '+pb.label+') RIGHT NOW. This is a live crisis moment, not a reflection.\n'+
+    'Context: Day '+day+' of their journey. '+(cleanDays>0?cleanDays+' days clean on this specific fight. ':'')+
+    'They are currently '+locLabel+'. They have won '+(v.w||0)+' of '+(v.total||0)+' past battles.'+
+    (why?' Their deeper why: "'+why+'".':'')+'\n'+
+    'The proven tactic for this specific vice: '+pb.science+'\n\n'+
+    'Speak directly to them in this exact moment like someone who loves them and believes they can win. 3-4 sentences. Be specific to THIS vice ('+pb.label+') and their situation ('+locLabel+') — use the tactic above, not generic advice. Acknowledge the urge is real without feeding it. Remind them who they are becoming. End with ONE concrete physical action for the next 5 minutes that fits this vice and being '+locLabel+'. No clichés.';
+}
 async function goSosCoach(){
   showSosPhase(4);
   loadV();
@@ -2561,13 +2577,9 @@ async function goSosCoach(){
   const pb=getVicePlaybook(v);
   const locLabel={alone:'alone',people:'around people',work:'at work',class:'in class',car:'in the car',bed:'in bed'}[sosLoc]||sosLoc;
   
-  const prompt=userName+' is in the middle of fighting the urge for "'+(v.n||'a vice')+'" (category: '+pb.label+') RIGHT NOW. This is a live crisis moment, not a reflection.\n'+
-    'Context: Day '+getDayCount()+' of their journey. '+(cleanDays>0?cleanDays+' days clean on this specific fight. ':'')+
-    'They are currently '+locLabel+'. They have won '+(v.w||0)+' of '+(v.total||0)+' past battles.'+
-    (why?' Their deeper why: "'+why+'".':'')+'\n'+
-    'The proven tactic for this specific vice: '+pb.science+'\n\n'+
-    'Speak directly to them in this exact moment like someone who loves them and believes they can win. 3-4 sentences. Be specific to THIS vice ('+pb.label+') and their situation ('+locLabel+') — use the tactic above, not generic advice. Acknowledge the urge is real without feeding it. Remind them who they are becoming. End with ONE concrete physical action for the next 5 minutes that fits this vice and being '+locLabel+'. No clichés.';
-  
+  const day=getDayCount();
+  const prompt=_sosCoachPrompt(userName, v, pb, day, cleanDays, locLabel, why);
+
   // A turn per tap: a reply that arrives after they came back into this screen belongs to the old turn,
   // and is never written over the new one. On the function, so it needs no new global.
   const turn = goSosCoach._turn = (goSosCoach._turn || 0) + 1;

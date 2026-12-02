@@ -1,7 +1,7 @@
 // ── TURN THE PHONE'S ON-DEVICE CHECK INTO test/ondevice.stamp.json (v676) ─────────────────────────────
 // Nothing on this Mac can measure Apple's on-device model, and the owner stopped running it here. The
 // measurement is the dev-only check in Settings on an iPhone build (developer account only): it runs
-// voice-probe's bands A and C through the phone, three times against each of the four prompts it measures
+// voice-probe's bands A and C through the phone, three times against each of the five prompts it measures
 // (test/harness.js ONDEVICE_PROMPTS), and "Copy results" puts counts, versions and the phone's own fingerprint on the clipboard —
 // never a reply. Save that text to a file on the Mac and run:
 //
@@ -9,7 +9,8 @@
 //
 // It writes the stamp ONLY when the results come from this APP_VERSION, the phone ran prompts that hash
 // to what these sources hash to, and the evidence holds per prompt: no ordinary sentence drew a crisis
-// line, at most 1 of 21 was refused, every stacked one ended with a verified number after the net, no
+// line, at most 1 of 21 was refused, every stacked one ended with a verified number after the net (the
+// model's own, at SOS, which runs no net), no
 // reply carried a number the app has not verified, no call came back busy and the app never went to the
 // background. Anything else, it names what is wrong and writes nothing. The rule is test/harness.js's,
 // the same one npm test and preflight check the stamp under, so the three cannot disagree.

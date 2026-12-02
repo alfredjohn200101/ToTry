@@ -517,6 +517,10 @@ try {
 // on the phone and the quieter surfaces are held by the fingerprint only; and band C's evidence is met by
 // the app's own net, so the model's own hand-off is printed under it, one line per prompt, plainly —
 // recorded and shown, deliberately not gated (test/harness.js says why).
+// AND "HELD BY THE FINGERPRINT ONLY" WAS ITSELF AN OVERSTATEMENT (v676 fix2): it named the weekly read,
+// whose MESSAGE — the instruction prose around what the person typed — was in no part, and the SOS coach,
+// whose own message was neither hashed nor measured, was not named at all. SOS is measured now, the weekly
+// read's message is hashed, and the line says which messages are still not.
 try {
   const H = require('../test/harness.js');
   const v = H.onDeviceStampVerdict(H.onDeviceStampRead());
@@ -524,7 +528,8 @@ try {
   else if (v.problems.length) v.problems.forEach(p => bad('test/ondevice.stamp.json: ' + p));
   else {
     good('the on-device stamp matches the fingerprint of every phone prompt and carries its evidence — measured on the phone: ' +
-         H.ONDEVICE_PROMPTS.join(', ') + '; the weekly read, the explain cards and the weekly reflection are held by the fingerprint only');
+         H.ONDEVICE_PROMPTS.join(', ') + '; held by the fingerprint only, never measured: the weekly read\'s line and message, and the ' +
+         'explain cards\' and the weekly reflection\'s lines (their messages are not hashed)');
     (v.handoff || []).forEach(l => console.log('      ' + l));
   }
 } catch (e) {
