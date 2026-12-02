@@ -51,6 +51,8 @@ globalThis.fetch = async (url, opts) => {
     const doc = JWKS_DOCS.has(baseOf(u)) ? JWKS_DOCS.get(baseOf(u)) : { keys: [KEY_A.jwk] };
     if (doc === 'throw') throw new Error('auth unreachable');
     if (doc === 'down') return { ok: false, status: 503, json: async () => ({ message: 'down' }), text: async () => 'down' };
+    // Headers arrive, the body never does. fetchWithTimeout's timer is already cleared by then.
+    if (doc === 'stall') return new Response(new ReadableStream({ start() {} }), { status: 200 });
     return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(doc)), text: async () => '' };
   }
   if (u.includes('/auth/v1/user')) {
@@ -58,6 +60,7 @@ globalThis.fetch = async (url, opts) => {
     const tok = String(hdr.Authorization || hdr.authorization || '').replace(/^Bearer\s+/i, '');
     authUserCalls.push({ base: baseOf(u), token: tok, apikey: hdr.apikey });
     const id = AUTH_USERS.get(tok);
+    if (id === 'STALL') return new Response(new ReadableStream({ start() {} }), { status: 200 });
     return id ? { ok: true, status: 200, json: async () => ({ id, role: 'authenticated' }), text: async () => '' }
               : { ok: false, status: 403, json: async () => ({ code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' }), text: async () => '' };
   }
@@ -184,12 +187,19 @@ globalThis.fetch = origFetch;
     return { status: res.status, names: rp.map(x => x.name), sub: acct.length ? acct[0].body.p_user_id : null,
              asked: authUserCalls.length - a0, jwks: jwksFetches.length - j0, raw: rp.map(x => x.raw).join('|') };
   };
+  // A call that has not answered in `ms` is HUNG — a regression here would otherwise hang the suite.
+  const settled = (p, ms = 6000) => Promise.race([p, new Promise((r) => setTimeout(() => r({ status: 'HUNG', names: [], sub: null, raw: '', jwks: 0, asked: 0 }), ms))]);
   const asUser = (m, sub) => m.status === 200 && m.names.join(',') === 'check_ai_quota' && m.sub === sub;
   const asGuest = (m) => m.status === 200 && m.names.join(',') === 'check_guest_quota' && m.sub === null;
   const label = (m) => '(' + (m.names.join(',') || 'NO RPC AT ALL') + (m.sub ? ' as ' + m.sub : '') + ')';
   const nowS = () => Math.floor(Date.now() / 1000);
   const RealNow = Date.now; let skew = 0;
   Date.now = () => RealNow.call(Date) + skew;
+  // An unhandled rejection can end a Deno worker, taking every request on it with it. The stalled
+  // bodies below are REAL locked streams, so a cleanup that touches them (body.cancel() rejects on a
+  // locked stream) is counted here rather than passing silently.
+  const unhandled = []; const onUnhandled = (e) => unhandled.push(String(e && e.message || e));
+  process.on('unhandledRejection', onUnhandled);
   try {
     // 1. the real thing — the calibration every guest verdict below leans on.
     const good = await sign(KEY_A, claims('ALICE-uuid'));
@@ -280,6 +290,36 @@ globalThis.fetch = origFetch;
     ok(m.jwks === 1 && asGuest(m) && !m.raw.includes('GONE-uuid'),
        'with the JWKS unreachable (the fetch throws), a correctly signed token is metered as a GUEST, never unmetered ' +
        label(m) + ', ' + m.jwks + ' JWKS fetch');
+    m = await meter(await sign(KEY_A, claims('GONE2-uuid', GONE)), GONE);
+    ok(asGuest(m) && m.jwks === 0, 'a key set that THREW is not refetched on the very next request either (' + m.jwks + ' fetches)');
+    // A body that STALLS after its headers. Before jsonWithin() the load never settled, so every
+    // signed-in call on the isolate awaited it forever.
+    {
+      const STALL = 'http://jwks-stall';
+      JWKS_DOCS.set(STALL, 'stall');
+      const t0 = Date.now();
+      m = await settled(meter(await sign(KEY_A, claims('STALL-uuid', STALL)), STALL));
+      const waited = Date.now() - t0;
+      ok(m.status !== 'HUNG' && asGuest(m) && !m.raw.includes('STALL-uuid') && waited < 5000,
+         'a JWKS whose BODY stalls at a cold start is cut off and the call is metered as a GUEST, not hung (' + label(m) + ', ' + waited + 'ms)');
+      const t1 = Date.now();
+      m = await settled(meter(await sign(KEY_A, claims('STALL2-uuid', STALL)), STALL));
+      ok(m.status !== 'HUNG' && asGuest(m) && Date.now() - t1 < 1000,
+         'and the next call does not wait on the stalled load — it answers at once (' + label(m) + ', ' + (Date.now() - t1) + 'ms)');
+      JWKS_DOCS.set(STALL, { keys: [KEY_A.jwk] });
+      skew = 5100;
+      m = await settled(meter(await sign(KEY_A, claims('STALL3-uuid', STALL)), STALL));
+      ok(asUser(m, 'STALL3-uuid'), 'and once the JWKS answers, signed-in people are metered as themselves again ' + label(m));
+      skew = 0;
+    }
+    {
+      const hsStall = enc({ alg: 'HS256', typ: 'JWT' }) + '.' + enc(claims('HSSTALL-uuid', U)) + '.' + b64u(Buffer.from('stalls'));
+      AUTH_USERS.set(hsStall, 'STALL');
+      const t0 = Date.now();
+      m = await settled(meter(hsStall));
+      ok(m.status !== 'HUNG' && asGuest(m) && Date.now() - t0 < 5000 && !m.raw.includes('HSSTALL-uuid'),
+         'an auth server whose answer STALLS after its headers is cut off, and the legacy token is a GUEST (' + label(m) + ', ' + (Date.now() - t0) + 'ms)');
+    }
 
     // 5. a flood of unknown kids refetches the key set ONCE in five minutes — and that one refetch is real.
     {
@@ -356,9 +396,33 @@ globalThis.fetch = origFetch;
          'a refresh that FAILS keeps the set it had — an outage at refresh time does not turn everybody into a guest ' + label(m));
       m = await meter(await sign(KEY_B, claims('REV-DOWN2-uuid', base)), base);
       ok(asUser(m, 'REV-DOWN2-uuid') && m.jwks === 0, 'and the failed refresh is not retried on the very next call (' + m.jwks + ' fetches)');
+      // The likelier outage shape: the fetch THROWS (a timeout, an unreachable host), not a tidy 503.
+      JWKS_DOCS.set(base, 'throw');
+      skew = 32 * 60 * 1000;
+      m = await meter(await sign(KEY_B, claims('REV-THROW-uuid', base)), base);
+      ok(asUser(m, 'REV-THROW-uuid') && m.jwks === 1, 'a refresh that THROWS also keeps the set it had ' + label(m) + ', ' + m.jwks + ' fetch');
+      m = await meter(await sign(KEY_B, claims('REV-THROW2-uuid', base)), base);
+      ok(asUser(m, 'REV-THROW2-uuid') && m.jwks === 0, 'and a thrown refresh is not retried on the very next call either (' + m.jwks + ' fetches)');
+      // And a refresh whose body STALLS: before jsonWithin(), this one call hung and so did every later one.
+      JWKS_DOCS.set(base, 'stall');
+      skew = 43 * 60 * 1000;
+      const t0 = Date.now();
+      m = await settled(meter(await sign(KEY_B, claims('REV-STALL-uuid', base)), base));
+      ok(m.status !== 'HUNG' && asUser(m, 'REV-STALL-uuid') && Date.now() - t0 < 5000,
+         'a refresh whose body STALLS is cut off and the old set is kept ' + label(m) + ', ' + (Date.now() - t0) + 'ms');
+      JWKS_DOCS.set(base, { keys: [KEY_B.jwk] });
+      // Ten minutes after the stalled refresh the NEXT one is due. Before the fix it awaited the same
+      // stuck load and hung — the shape review reproduced as "it never recovers".
+      skew = 54 * 60 * 1000;
+      const t1 = Date.now();
+      m = await settled(meter(await sign(KEY_B, claims('REV-AFTER-uuid', base)), base));
+      ok(m.status !== 'HUNG' && asUser(m, 'REV-AFTER-uuid') && m.jwks === 1 && Date.now() - t1 < 1000,
+         'and the next refresh, ten minutes on, is a real fetch that answers promptly (' + label(m) + ', ' + m.jwks + ' fetch, ' + (Date.now() - t1) + 'ms)');
       skew = 0;
     }
-  } finally { Date.now = RealNow; globalThis.fetch = origFetch; }
+    await new Promise((r) => setTimeout(r, 50));
+    ok(unhandled.length === 0, 'no unhandled promise rejection anywhere in token verification, stalled bodies included (' + (unhandled.join(' | ') || 'none') + ')');
+  } finally { Date.now = RealNow; globalThis.fetch = origFetch; process.off('unhandledRejection', onUnhandled); }
 }
 
 // ── THE CACHE IS KEYED BY A HASH, NEVER BY THE TOKEN (2 Dec 2026) ───────────────────────────────
@@ -373,7 +437,7 @@ globalThis.fetch = origFetch;
   const assigns = src.match(/\bcacheKey\s*=[^=][^;]*;/g) || [];
   const gets = src.match(/\bverified\.get\(([^)]*)\)/g) || [];
   const sets = src.match(/\bverified\.set\(([^,)]*)/g) || [];
-  const remembers = (src.match(/\brememberVerified\(([^,)]*)/g) || []).filter(x => !/\(k$/.test(x));
+  const remembers = [...src.matchAll(/(function\s+)?\brememberVerified\(([^,)]*)/g)].filter(x => !x[1]).map(x => 'rememberVerified(' + x[2]);
   ok(assigns.length === 1 && /^cacheKey\s*=\s*await sha256hex\(token\);$/.test(assigns[0]),
      'the verified-token cache key is assigned exactly once, from sha256hex(token) (' + JSON.stringify(assigns) + ')');
   ok(gets.length >= 1 && gets.every(g => g === 'verified.get(cacheKey)'),
@@ -382,6 +446,53 @@ globalThis.fetch = origFetch;
      'every cache WRITE is handed that hash (' + JSON.stringify(remembers) + ')');
   ok(sets.length === 1 && sets[0] === 'verified.set(k',
      'and the one Map write is the bounded helper\'s, keyed by what it was handed (' + JSON.stringify(sets) + ')');
+}
+
+// ── …AND ASKED OF THE FUNCTION'S OWN MEMORY, NOT ONLY ITS SOURCE (2 Dec 2026) ───────────────────
+// Review found five edits that put raw tokens back into long-lived memory and kept the text check above
+// green — sha256hex simply returning its input among them. So a COPY of index.ts is loaded with every
+// module-level Map exposed, one signed token is driven through its real handler twice, and every key
+// and value is searched for the token and for its signature segment. Calibrated both ways: the search
+// must find a token planted in a Map, and the drive must actually have cached something.
+{
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const src = fs.readFileSync(new URL('../supabase/functions/ai-proxy/index.ts', import.meta.url), 'utf8');
+  const mapNames = [...src.matchAll(/^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*new Map\(/gm)].map(x => x[1]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiproxy-heap-'));
+  const copy = path.join(dir, 'index.ts');
+  fs.writeFileSync(copy, src + '\n;globalThis.__aiproxyHeap = { ' + mapNames.map(n => n + ': ' + n).join(', ') + ' };\n');
+  const realServe = globalThis.Deno.serve; let h2 = null;
+  globalThis.Deno.serve = (h) => { h2 = h; };
+  try { await import(pathToFileURL(copy).href); } finally { globalThis.Deno.serve = realServe; }
+  const heap = globalThis.__aiproxyHeap || {};
+  const holds = (maps, needles) => {
+    for (const [name, mp] of Object.entries(maps)) {
+      if (!(mp instanceof Map)) continue;
+      for (const [k, v] of mp) {
+        let vs = ''; try { vs = JSON.stringify(v) || ''; } catch (_) { vs = String(v); }
+        for (const n of needles) if (String(k).includes(n) || vs.includes(n)) return name;
+      }
+    }
+    return null;
+  };
+  reset({ SUPABASE_URL: 'http://heap', SUPABASE_SERVICE_ROLE_KEY: 'svc', SUPABASE_ANON_KEY: 'anon-key' });
+  const tok = await sign(KEY_A, claims('HEAP-uuid', 'http://heap'));
+  const needles = [tok, tok.split('.')[2]];
+  const size = () => Object.values(heap).reduce((n, mp) => n + (mp instanceof Map ? mp.size : 0), 0);
+  const before = size();
+  for (let i = 0; i < 2; i++) {
+    await h2(new Request('http://x/', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', authorization: 'Bearer ' + tok, 'x-forwarded-for': '203.0.113.61' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }) }));
+  }
+  ok(mapNames.length >= 1 && size() > before,
+     'calibration — a copy of the proxy loads with its module-level Maps exposed (' + mapNames.join(', ') + '), and the drive cached something in them (' + before + ' -> ' + size() + ')');
+  ok(holds({ planted: new Map([['x', { t: tok }]]) }, needles) === 'planted',
+     'calibration — the memory search finds a token planted in a Map');
+  const where = holds(heap, needles);
+  ok(where === null, 'after a signed call, no module-level Map holds the access token or its signature, as a key or inside a value (' + (where || 'none') + ')');
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
 }
 
 // ── A GUEST IS METERED, BY CONNECTION (2 Dec 2026) ──────────────────────────────────────────────

@@ -734,8 +734,11 @@ const JWKS_REFETCH_MS = 5 * 60 * 1000;  // an unknown kid refetches the key set 
 // per token.
 const JWKS_RETRY_MS = 5 * 1000;
 // A key set that DID load is refreshed once it is this old, even when every kid is known. Without it
-// a signing key the project REVOKED kept verifying new tokens for as long as the isolate stayed warm
-// (review measured 72 hours on one fetch), because the set was only ever refetched for an unknown kid.
+// a signing key the project REVOKED keeps verifying new tokens for as long as the isolate stays warm,
+// because the set is only ever refetched for an unknown kid. HONEST SCOPE: Supabase documents a worker
+// wall-clock limit of 150s (free) / 400s (paid), so on today's platform no isolate lives ten minutes and
+// the worker's own lifetime is the real bound — this line is a guard for the day that limit changes,
+// not a fix that does anything today. (Review measured 72 hours on one fetch in a simulated isolate.)
 const JWKS_MAX_AGE_MS = 10 * 60 * 1000;
 const AUTH_TIMEOUT_MS = 3000;
 const MAX_TOKEN_LIFE_S = 7 * 24 * 3600;  // the longest access-token lifetime Supabase lets a project set
@@ -789,6 +792,24 @@ function claimsOk(p, base) {
   return true;
 }
 
+// fetchWithTimeout() clears its timer once the HEADERS arrive, so the body read after it has no bound.
+// Review measured what that costs here: a JWKS response that stalls after its headers leaves
+// jwks.inflight pending forever, and every signed-in call on that isolate awaits it — it never
+// recovers, even after the JWKS is healthy again. The provider calls above share the same shape but
+// each one only holds its own request; this read is SHARED, so it is the one that must settle.
+// THE BODY IS NOT CANCELLED, on purpose: json() has already LOCKED the stream, so body.cancel()
+// returns a promise that rejects ("ReadableStream is locked") — measured — and an unhandled
+// rejection can take the whole worker down. Promise.race already handles json()'s own late outcome.
+async function jsonWithin(resp, ms) {
+  let tid;
+  try {
+    return await Promise.race([
+      resp.json(),
+      new Promise((_, reject) => { tid = setTimeout(() => reject(new Error("body timeout")), ms); }),
+    ]);
+  } finally { clearTimeout(tid); }
+}
+
 function loadJwks(base) {
   if (jwks.base !== base) jwks = { base, keys: null, at: 0, inflight: null };
   if (jwks.inflight) return jwks.inflight;
@@ -798,7 +819,7 @@ function loadJwks(base) {
     try {
       const resp = await fetchWithTimeout(`${base}/auth/v1/.well-known/jwks.json`, { method: "GET" }, AUTH_TIMEOUT_MS);
       if (!resp.ok) return;
-      const doc = await resp.json();
+      const doc = await jsonWithin(resp, AUTH_TIMEOUT_MS);
       if (!doc || !Array.isArray(doc.keys)) return;
       const keys = new Map();
       for (const k of doc.keys) {
@@ -858,7 +879,7 @@ async function askAuthServer(base, token) {
     method: "GET", headers: { apikey, Authorization: `Bearer ${token}` },
   }, AUTH_TIMEOUT_MS);
   if (resp.status !== 200) return null;
-  const u = await resp.json();
+  const u = await jsonWithin(resp, AUTH_TIMEOUT_MS);
   return u && typeof u.id === "string" && u.id ? u.id : null;
 }
 
