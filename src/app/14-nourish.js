@@ -6817,11 +6817,15 @@ function showEDSupport(){
     '<div class="modal-handle"></div>' +
     '<h3 style="margin-bottom:10px">Support that cares</h3>' +
     '<p style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">You reaching out is a real act of courage. These people are trained to help with food, body image, and eating struggles — with kindness, not judgment.</p>' +
-    '<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:10px">' +
-      '<div style="font-size:var(--t-base);color:var(--tx);margin-bottom:4px">Butterfly Foundation (Australia)</div>' +
-      '<div style="font-size:var(--t-hd);margin-top:2px"><a href="tel:1800334673" style="color:var(--go);text-decoration:none;border-bottom:1px solid var(--go-bd)">1800 33 4673</a></div>' +
-      '<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:4px">National ED helpline · phone, chat, email</div>' +
-    '</div>' +
+    // FROM ED_LINES (v676 fix2), the list the phone's half-number check reads, so the number dialled here
+    // is the number that check believes. A literal here is how the check came to call it broken.
+    ED_LINES.map(function(l){
+      return '<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:10px">' +
+        '<div style="font-size:var(--t-base);color:var(--tx);margin-bottom:4px">' + _esc(l.name) + ' (' + _esc(l.region) + ')</div>' +
+        '<div style="font-size:var(--t-hd);margin-top:2px"><a href="tel:' + String(l.contact).replace(/\s+/g, '') + '" style="color:var(--go);text-decoration:none;border-bottom:1px solid var(--go-bd)">' + _esc(l.contact) + '</a></div>' +
+        '<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:4px">' + _esc(l.detail) + '</div>' +
+      '</div>';
+    }).join('') +
     '<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:10px">' +
       '<div style="font-size:var(--t-base);color:var(--tx);margin-bottom:4px">Your GP / doctor</div>' +
       '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.5">A trusted first step — they can refer you to the right care privately.</div>' +

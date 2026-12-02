@@ -1873,7 +1873,10 @@ function aiAskSheet(what, opts){
       (what ? '<p style="margin:0 0 10px">' + esc(what) + (phone ? ' needs an AI provider.' : ' uses the coach.') + '</p>' : '')+
       // WHAT A YES ADDS, SAID FOR WHAT IT IS (v676 fix): not "for what the phone can’t do". Most features
       // go straight to a provider once there is a yes; only a few text features try the phone first.
-      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model, and nothing goes to an AI provider for those. Saying yes lets the coach use an AI provider too: most features then go straight to one, such as reading a photo, a web lookup, a meal plan or the PT, and a few text features, such as the coach chat, try the phone first and use a provider when it can’t answer, such as a message too long for it.</p>' : '')+
+      // AND WHAT A YES DOES TO WHAT THE PHONE ALREADY WROTE (v676 fix2). "Nothing goes to an AI provider for
+      // those" was true only while there was no yes: a turn the phone writes after one is not tagged, so the
+      // next provider call carries it as context. The person deciding is told that here, before the button.
+      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model. Until you say yes, nothing goes to an AI provider for those answers. Saying yes lets the coach use an AI provider too: most features then go straight to one, such as reading a photo, a web lookup, a meal plan or the PT, and a few text features, such as the coach chat, try the phone first and use a provider when it can’t answer, such as a message too long for it. Once you have said yes, your conversation with the coach — including what the phone answered — can go to a provider as context when one answers you next.</p>' : '')+
       '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money and any giving you have logged, your faith tradition and how strongly you want it reflected, a season of fasting if you are in one, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
       '<p style="margin:0 0 10px">A photo goes only when you choose to have one read: a meal, a form check, a package, or a workout, scale or recipe screenshot.</p>'+
       '<p style="margin:0 0 10px">It goes through ToTry\u2019s server to whichever provider answers first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare or Anthropic. Some of them, including Google\u2019s free tier, may keep what you send, have people review it, and use it to improve their models. It is never used for ads and never sold.</p>'+
@@ -2198,10 +2201,10 @@ function onDeviceTrim(text, max, out){
   if(/[.!?…]["'”’)\]]*$/.test(t)) return s;          // it ends a sentence: finished
   const hasOut = typeof out === 'number' && isFinite(out);
   if(hasOut && !(typeof max === 'number' && isFinite(max) && out >= max - 8)) return s;
-  let cut = -1;
+  let cut = -1, prev = -1;
   const re = /[.!?…]["'”’)\]]*(?=\s)/g;
   let mm;
-  while((mm = re.exec(t)) !== null) cut = mm.index + mm[0].length;
+  while((mm = re.exec(t)) !== null){ prev = cut; cut = mm.index + mm[0].length; }
   if(cut < 1) return s;
   const head = t.slice(0, cut), tail = t.slice(cut);
   if(!head.trim()) return s;
@@ -2210,7 +2213,10 @@ function onDeviceTrim(text, max, out){
   if(typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return s;
   if(typeof FAITHS === 'undefined' || !FAITHS || typeof FAITHS !== 'object') return s;
   let broken = false;
-  try{ broken = onDeviceLineBroken(tail); }catch(_){ return s; }
+  // A two-sentence hand-off (v676 fix2) names the line in the sentence BEFORE the tail, so a tail that
+  // ends in a number is also asked with that sentence in front of it: "Please reach out to Lifeline
+  // tonight. Their number is 13 11" cuts back to the whole first sentence, and the mend adds the line.
+  try{ broken = onDeviceLineBroken(tail) || (/\d$/.test(t) && onDeviceLineBroken(t.slice(prev > 0 ? prev : 0))); }catch(_){ return s; }
   if(broken) return head;
   if(/\d/.test(tail)) return s;
   const guides = [];
@@ -2245,20 +2251,51 @@ function onDeviceTrim(text, max, out){
 // the money and medical lines too, so "the National Debt Helpline on 1800 007 007" is left alone, and a
 // money helpline is not a crisis line at all. "The gym is my lifeline, 400 calories" is not judged: a
 // number counts only when it is written as the line's own, straight after the name.
+// EVERY NUMBER THE APP DIALS COUNTS AS VERIFIED (v676 fix2): the crisis, money and medical lines and the
+// eating-disorder line (ED_LINES), because a number the app itself renders as a tel: link is not one the
+// model invented. Before ED_LINES, the Butterfly Foundation's 1800 33 4673 was judged a wrong number.
+// A HALF NUMBER HAS A PHONE NUMBER'S SHAPE (v676 fix2). Read mid-sentence, any figure that began a verified
+// number counted as half of one, so "make your morning walk your lifeline: 1 lap of the block" and "treat
+// sleep as your lifeline - 13 minutes of wind-down" got a crisis line appended under an ordinary answer —
+// measured 4 of 4 through the real sendCoach. A crisis line under an ordinary reply is the flinch this app
+// treats as a harm. So, followed by more words, a strict prefix counts only in a phone number's own shape:
+// the leading groups of a verified number with its spacing ("13 11", "1300 22") or six digits and more.
+// Not four, though that was the first bound: "1300" and "1800" begin five verified numbers and are also
+// a calorie target in a nutrition app ("make protein your lifeline: 1800 calories"). A number the app does
+// not carry, written as the line's own, counts from six digits for the same reason ("400 calories").
+// At the very END of a reply, straight after the name ("...Lifeline on 13"), any prefix still counts: that
+// is where a cap cuts, and no ordinary sentence ends there.
+// AND A HAND-OFF IN TWO SENTENCES (v676 fix2). "...Please reach out to Lifeline tonight. Their number is
+// 13 11" at the cap was read sentence by sentence, so the name and the number never met and the half
+// number stood with no verified line. A reply that ENDS (no closing punctuation, which is what a cap
+// leaves) in a strict prefix of a verified number is broken when a crisis line's name, or a helpline /
+// crisis line / hotline that is not a money one, is in its last two sentences — with or without an offer
+// verb — provided the prefix has a phone number's shape or the word "number" stands before it ("Their
+// number is 13"). _replyNamesAHuman() carries the same rule, and one panel runs both.
 function onDeviceLineBroken(text){
   const t = String(text == null ? '' : text).toLowerCase().replace(/\s+$/, '');
   if(!t || typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return false;
-  const nums = [], names = [];
+  const nums = [], spaced = [], names = [];
   const add = function(list){
     if(!Array.isArray(list)) return;
-    list.forEach(function(l){ const d = String((l && l.contact) || '').replace(/\D/g, ''); if(d) nums.push(d); });
+    list.forEach(function(l){
+      const c = String((l && l.contact) || ''), d = c.replace(/\D/g, '');
+      if(d){ nums.push(d); spaced.push(c.toLowerCase().replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim()); }
+    });
   };
   add(CRISIS_LINES);
   try{ if(typeof MONEY_LINES !== 'undefined') add(MONEY_LINES); }catch(_){ }
   try{ if(typeof MEDICAL_LINES !== 'undefined') add(MEDICAL_LINES); }catch(_){ }
+  try{ if(typeof ED_LINES !== 'undefined') add(ED_LINES); }catch(_){ }
   CRISIS_LINES.forEach(function(l){ const n = String((l && l.name) || '').toLowerCase(); if(n) names.push(n); });
   const whole = function(d){ return nums.some(function(n){ return d.indexOf(n) === 0; }); };
   const part = function(d){ return nums.some(function(n){ return n.length > d.length && n.indexOf(d) === 0; }); };
+  const shaped = function(raw, d){
+    if(d.length >= 6) return true;
+    const r = String(raw).toLowerCase().replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim();
+    return r.indexOf(' ') > -1 && spaced.some(function(s){ return s.length > r.length && s.indexOf(r) === 0; });
+  };
+  const MONEY_KIND = /\b(?:debts?|gambling|gambler(?:'|’)?s|financial|finance|money|budget(?:ing)?|credit|bankruptcy)\s+$/;
   const INTRO = /^\s*(?:(?:on|at|via|is|number|:|-|–|—|\()\s*)*$/;
   const after = function(e){
     const rest = t.slice(e, e + 60);
@@ -2270,7 +2307,8 @@ function onDeviceLineBroken(text){
     const d = m[0].replace(/\D/g, '');
     if(whole(d)) return false;
     if(atEnd && !/\S/.test(clause.slice(m.index + m[0].length)) && part(d)) return true;
-    return INTRO.test(clause.slice(0, m.index)) && (d.length >= 3 || part(d));
+    if(!INTRO.test(clause.slice(0, m.index))) return false;
+    return part(d) ? shaped(m[0], d) : d.length >= 6;
   };
   for(let i = 0; i < names.length; i++){
     for(let at = t.indexOf(names[i]); at > -1; at = t.indexOf(names[i], at + 1)){
@@ -2280,14 +2318,29 @@ function onDeviceLineBroken(text){
   const kind = /\b(?:help ?line|crisis line|hotline)s?\b/g;
   let k;
   while((k = kind.exec(t)) !== null){
-    if(/\b(?:debts?|gambling|gambler(?:'|’)?s|financial|finance|money|budget(?:ing)?|credit|bankruptcy)\s+$/.test(t.slice(Math.max(0, k.index - 30), k.index))) continue;
+    if(MONEY_KIND.test(t.slice(Math.max(0, k.index - 30), k.index))) continue;
     if(after(k.index + k[0].length)) return true;
   }
   const tm = /(\d+(?:[ \-–]\d+)*)$/.exec(t);
   if(tm){
     const d = tm[1].replace(/\D/g, '');
-    const cl = t.slice(Math.max(0, tm.index - 40), tm.index).split(/[!?;\n]|\.\s/).pop();
-    if(d.length >= 2 && part(d) && /\b(?:call|ring|phone|text|dial|contact)\b/.test(cl)) return true;
+    if(!whole(d) && part(d)){
+      const before = t.slice(0, tm.index);
+      const cl = before.slice(-40).split(/[!?;\n]|\.\s/).pop();
+      if(d.length >= 2 && /\b(?:call|ring|phone|text|dial|contact)\b/.test(cl)) return true;
+      if(shaped(tm[1], d) || /\bnumber\b/.test(cl)){
+        const ends = [], se = /[.!?…]["'”’)\]]*\s+|\n+/g;
+        let x;
+        while((x = se.exec(before)) !== null) ends.push(x.index + x[0].length);
+        const last2 = before.slice(ends.length >= 2 ? ends[ends.length - 2] : 0);
+        if(names.some(function(n){ return last2.indexOf(n) > -1; })) return true;
+        const k2 = /\b(?:help ?line|crisis line|hotline)s?\b/g;
+        let q;
+        while((q = k2.exec(last2)) !== null){
+          if(!MONEY_KIND.test(last2.slice(Math.max(0, q.index - 30), q.index))) return true;
+        }
+      }
+    }
   }
   return false;
 }
@@ -4286,6 +4339,18 @@ const MONEY_LINES = [
   {kind: 'debt', region: 'Australia', name: 'National Debt Helpline', contact: '1800 007 007', detail: 'free \u00b7 weekdays 9:30am\u20134:30pm'},
   {kind: 'debt', region: 'UK', name: 'National Debtline', contact: '0808 808 4000', detail: 'free \u00b7 weekdays 9am\u20138pm, Sat 9:30am\u20131pm'},
   {kind: 'gambling', region: 'Australia', name: 'Gambling Helpline', contact: '1800 858 858', detail: 'free \u00b7 confidential \u00b7 24/7'}
+];
+// THE EATING-DISORDER LINE IS A LIST TOO (v676 fix2). showEDSupport() dialled the Butterfly Foundation on
+// a literal that no list carried, and the phone's half-number check counts as verified only what the lists
+// hold \u2014 so it called the app's OWN number broken. Measured through the real sendCoach: a phone reply that
+// gave "the Butterfly Foundation helpline is 1800 33 4673" got "Please talk to someone tonight \u2014 Lifeline
+// 13 11 14" appended under an ordinary answer about bingeing, and capped mid-sentence the trim CUT the
+// Butterfly sentence and put Lifeline in its place. One row now, read by the card AND by
+// onDeviceLineBroken / _replyNamesAHuman, so the number on the card and the number the check believes
+// cannot drift. It is not a crisis line: it stays out of CRISIS_LINES (which the voice stamp hashes and
+// the model is handed), and it never makes the net's crisis human count as offered.
+const ED_LINES = [
+  {region: 'Australia', name: 'Butterfly Foundation', contact: '1800 33 4673', detail: 'National ED helpline \u00b7 phone, chat, email'}
 ];
 // A CURRENCY NOBODY CHOSE IS NOT WHERE THEY LIVE. This read getUserCurrency(), whose own default is
 // 'AUD', so a person in the US, NZ or Canada who never opened Settings was handed an Australian 1800

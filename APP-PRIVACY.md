@@ -218,20 +218,30 @@ for a person who was never asked, because nothing goes to a third party for it: 
 is not a recipient, so the AI-provider row above is unchanged and `aiConsentVersion()` stays `v2` by its
 own rule (a bump is for a new recipient, or a category the sheet does not name). With the switch off it
 does not run either. The coach conversation it has is saved in `totry_coach_history` like every other
-turn — already declared under User Content → Other User Content, collected and linked — and those turns
-are tagged so `api()` never sends them to a provider, even after a later yes (one residual: a copy of the
+turn — already declared under User Content → Other User Content, collected and linked — and the turns
+it writes while nobody has said yes are tagged so `api()` never sends them to a provider, even after a
+later yes (one residual: a copy of the
 app older than v676 on another device ignores the tag until it updates — consent is per device and the
 history syncs, so a yes given on that older copy is enough, and it replays the tagged turns both in its
 next coach call and in its memory summary. Both policy copies a person reads now say so in the sentence
 itself, scoped to "any device running the current version of the app", rather than promising it
 unconditionally; the live PWA should be on v676 before build 18 is released, so that build 17 is the only
-older copy left). Every reply the phone writes carries a line under it saying so — "Written on your phone
+older copy left). **A turn the phone writes AFTER a yes is not tagged** (`onDeviceNoteText()`'s comment
+says why), so the next provider call carries it as context and `maybeUpdateCoachMemory()` can summarise
+it — driven at v676 fix2 through the real `sendCoach`: a yes, a turn the phone answered, then a turn too
+long for it, and both the cloud body and the memory summary carried the phone's turn, where the same
+drive with no yes carried it in neither. Every copy a person reads said "nothing goes to an AI provider"
+for the phone's answers with no condition; each now says it UNTIL the yes, and says that after one the
+conversation, what the phone answered included, can go to a provider as context. The label is
+unchanged by it: that is the coach conversation reaching the AI-provider row above, which a yes
+already covers. Every reply the phone writes carries a line under it saying so — "Written on your phone
 by Apple's on-device model", plus "nothing was sent to an AI provider" where no yes existed — because the
 sheet that told a never-asked person a model would answer never opens on such a phone. Photos, web lookups, the PT,
 every scripture and prayer surface, and the two unprompted sends stay on the provider path and still
 wait for the yes. The label asks what leaves the device; this only reduces it, so every answer above
-stands. The copy says "nothing goes to an AI provider" for the phone, never "nothing is sent", because
-the conversation still syncs.
+stands. The copy says "until you say yes, nothing goes to an AI provider" for the phone's answers —
+never the promise without its condition, and never "nothing is sent", because the conversation still
+syncs.
 
 The full outbound host list is maintained in `sw.js` (`apiHosts`) — that array is the most reliable
 inventory of where the app talks to, and is a good thing to re-read before each submission.

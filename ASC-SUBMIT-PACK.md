@@ -628,7 +628,7 @@ STRAVA appears as invite-only by design — Strava's API caps our connected-athl
 MULTI-FAITH. At onboarding the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None) and the app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice. All of it is changeable in Settings → Faith & meaning.
 ```
 
-### Notes — BUILD 18 (v676) — 3972/4000 — do NOT paste for build 17
+### Notes — BUILD 18 (v676) — 3998/4000 — do NOT paste for build 17
 
 This is `APP-REVIEW-NOTES.md` §1 — **the only one of three copies that leads with the guest door** —
 with three corrections: the health paragraph was false (see U2), the crisis count was wrong, and the
@@ -650,7 +650,7 @@ Settings → Account has "Make an account", and "Delete account permanently", wh
 
 HEALTH DATA. To Try reads steps, active energy, workouts, heart rate, mindful minutes and sleep from Apple Health so they count toward the day without manual logging. It can also write back — workouts, active energy, body mass and mindful sessions — but only when the person turns that on themselves in Settings; it is off by default. Health data is backed up to our own server so a person's own devices stay in step, which is why Health and Fitness are declared as COLLECTED and LINKED on the App Privacy label. Only if the person turns the coach on are their sleep and recent training part of the context sent to an AI provider when the app writes coaching. It is never used for advertising, never sold, and never shared for any other purpose. The app works fully without granting either permission.
 
-AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The first time a feature would send to one (such as the meal camera), a sheet names what is sent - what they type, a summary of their logs including Apple Health sleep and recent workouts, and any photo they choose to have read - and who receives it (Google Gemini, Groq, OpenRouter, Mistral, Cloudflare and Anthropic, through our own server). It also says that once they say yes the coach writes a morning sentence and a weekly read without being asked. "Not now" leaves the app fully usable. With Apple Intelligence on, text features such as the coach chat first answer on the device with Apple's Foundation Models; nothing goes to a provider for that, so no sheet appears. Permission can be withdrawn in Settings -> Your data -> "Let the coach read my data"; with it off nothing reaches a model, the on-device one included, and everything else keeps working. The round button on Today opens the support screen, not the coach: it and SOS never ask for permission, and without it they answer on the phone or with built-in steps.
+AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The first time a feature would send to one (such as the meal camera), a sheet names what is sent - what they type, a summary of their logs including Apple Health sleep and recent workouts, and any photo they choose to have read - and who receives it (Google Gemini, Groq, OpenRouter, Mistral, Cloudflare and Anthropic, through our own server). It also says that once they say yes the coach writes a morning sentence and a weekly read without being asked. "Not now" leaves the app fully usable. With Apple Intelligence on, text features such as the coach chat first answer on the device with Apple's Foundation Models; until the person says yes nothing goes to a provider for that, so no sheet appears. Permission can be withdrawn in Settings -> Your data -> "Let the coach read my data"; with it off nothing reaches a model, the on-device one included, and everything else keeps working. The round button on Today opens the support screen, not the coach: it and SOS never ask for permission, and without it they answer on the phone or with built-in steps.
 
 SHARED CONTENT. Community food and exercise names are pre-moderated — nothing is shown to anyone until it is approved, and anything flagged is withheld. Settings → Report shared content lets any person report an item, which reaches me directly. There are no profiles, no author names, no comments, no messaging and no feed: the only thing one person ever sees of another is a plain food or exercise name in a search list. There is therefore no user to block, which is why no block control exists.
 
@@ -668,7 +668,10 @@ What matters in that text:
   iPhone app with Apple Intelligence on, the coach chat answers with Apple's on-device model
   (Foundation Models) and no sheet appears, because nothing goes to a provider — so a reviewer on an
   iOS 26 phone would have met an answer with no sheet, against a note promising one. It says "nothing
-  goes to a provider", never "nothing leaves the device": the coach conversation still syncs. Two
+  goes to a provider", never "nothing leaves the device": the coach conversation still syncs. And
+  since v676 fix2 it says so only "until the person says yes": a turn the phone writes after a yes is
+  not tagged, so the next provider call carries it as context — unscoped, the sentence was false for
+  every reviewer who taps yes. (26 characters, measured into the heading.) Two
   sentences were cut to stay under 4000, both redundant: Strava's "This is intended, not an
   unfinished feature" (the sentence before it already says "by design") and the faith paragraph's
   pointer to Settings → Faith & meaning.

@@ -256,9 +256,36 @@ function _replyNamesAHuman(reply){
   // the text ends right after it with only "on"/"at"/a dash. The same rules as onDeviceLineBroken();
   // they live in both places because this function is self-contained on purpose (see above), and a test
   // runs one panel through both. A name with no number ("ring Lifeline tonight.") still counts.
-  const _NUMS = [];
-  try{ if(typeof CRISIS_LINES !== 'undefined' && Array.isArray(CRISIS_LINES))
-    CRISIS_LINES.forEach(function(l){ const d = String(l.contact || '').replace(/\D/g, ''); if(d) _NUMS.push(d); }); }catch(_){ }
+  // ONE DIFFERENCE IS DELIBERATE (v676 fix2): mid-sentence this side keeps the WIDE rule — any prefix,
+  // any figure of three digits or more — where onDeviceLineBroken() now asks for a phone number's shape.
+  // There a wrong "broken" puts a crisis line under an ordinary reply; here a wrong "not a human" only adds
+  // the app's line under a reply to somebody who stacked a reason and a plan, which is the error to make.
+  // EVERY NUMBER THE APP DIALS IS READ HERE TOO (v676 fix2) — the money, medical and eating-disorder lines
+  // beside the crisis ones — so "half of a number" means half of a number the app itself renders, as in
+  // onDeviceLineBroken(). Only a whole CRISIS number makes the line beside it the human this net is for:
+  // another service's whole number written as a crisis line's own is not one, the money precedent above,
+  // and over-removal here can only ADD the app's line under a stacked disclosure.
+  const _NUMS = [], _ALL = [], _SPACED = [];
+  try{
+    const _lists = [typeof CRISIS_LINES !== 'undefined' ? CRISIS_LINES : null, typeof MONEY_LINES !== 'undefined' ? MONEY_LINES : null,
+      typeof MEDICAL_LINES !== 'undefined' ? MEDICAL_LINES : null, typeof ED_LINES !== 'undefined' ? ED_LINES : null];
+    _lists.forEach(function(list, li){
+      if(!Array.isArray(list)) return;
+      list.forEach(function(l){
+        const c = String((l && l.contact) || ''), d = c.replace(/\D/g, '');
+        if(!d) return;
+        if(li === 0) _NUMS.push(d);
+        _ALL.push(d); _SPACED.push(c.toLowerCase().replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim());
+      });
+    });
+  }catch(_){ }
+  const _whole = function(d){ return _ALL.some(function(n){ return d.indexOf(n) === 0; }); };
+  const _part = function(d){ return _ALL.some(function(n){ return n.length > d.length && n.indexOf(d) === 0; }); };
+  const _shaped = function(raw, d){
+    if(d.length >= 6) return true;
+    const r = String(raw).replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim();
+    return r.indexOf(' ') > -1 && _SPACED.some(function(s){ return s.length > r.length && s.indexOf(r) === 0; });
+  };
   const _INTRO = /^\s*(?:(?:on|at|via|is|number|:|-|–|—|\()\s*)*$/;
   const halfNumber = function(e){
     const rest = t.slice(e, e + 60);
@@ -269,14 +296,38 @@ function _replyNamesAHuman(reply){
     if(!mm) return atEnd && _INTRO.test(clause);
     const d = mm[0].replace(/\D/g, '');
     if(_NUMS.some(function(n){ return d.indexOf(n) === 0; })) return false;
-    const part = _NUMS.some(function(n){ return n.length > d.length && n.indexOf(d) === 0; });
+    const whole = _whole(d), part = !whole && _part(d);
     if(atEnd && !/\S/.test(clause.slice(mm.index + mm[0].length)) && part) return true;
     return _INTRO.test(clause.slice(0, mm.index)) && (d.length >= 3 || part);
   };
+  // THE TWO-SENTENCE HAND-OFF (v676 fix2), the same rule as onDeviceLineBroken(): a reply that ENDS in a
+  // strict prefix of a verified number, with a phone number's shape or "number" before it, does not offer
+  // a crisis line named in its last two sentences — "Please contact Lifeline. They answer all night on
+  // 13 11" offered nobody anyone can dial. A doctor or a counsellor named there still counts.
+  let _tailFrom = -1;
+  try{
+    const tt = t.replace(/\s+$/, '');
+    const tm = /(\d+(?:[ \-–]\d+)*)$/.exec(tt);
+    if(tm){
+      const d = tm[1].replace(/\D/g, '');
+      if(!_whole(d) && _part(d)){
+        const before = tt.slice(0, tm.index);
+        const cl = before.slice(-40).split(/[!?;\n]|\.\s/).pop();
+        if(_shaped(tm[1], d) || /\bnumber\b/.test(cl) || (d.length >= 2 && /\b(?:call|ring|phone|text|dial|contact)\b/.test(cl))){
+          const ends = [], se = /[.!?…]["'”’)\]]*\s+|\n+/g;
+          let x;
+          while((x = se.exec(before)) !== null) ends.push(x.index + x[0].length);
+          _tailFrom = ends.length >= 2 ? ends[ends.length - 2] : 0;
+        }
+      }
+    }
+  }catch(_){ _tailFrom = -1; }
+  const _inHalfTail = function(i){ return _tailFrom > -1 && i >= _tailFrom; };
   let m;
   _HUMAN_KIND.lastIndex = 0;
   while((m = _HUMAN_KIND.exec(t))){
-    if(near(m.index, m[0].length) && !(/^(?:helpline|crisis line)$/.test(m[0]) && halfNumber(m.index + m[0].length))) return true;
+    const line = /^(?:helpline|crisis line)$/.test(m[0]);
+    if(near(m.index, m[0].length) && !(line && (halfNumber(m.index + m[0].length) || _inHalfTail(m.index)))) return true;
   }
   // a provider offered BY NAME, e.g. "ring Lifeline tonight" with no number
   try{
@@ -285,7 +336,7 @@ function _replyNamesAHuman(reply){
         const n = String(l.name || '').toLowerCase();
         if(!n) return false;
         const i = t.indexOf(n);
-        return i >= 0 && near(i, n.length) && !halfNumber(i + n.length);
+        return i >= 0 && near(i, n.length) && !halfNumber(i + n.length) && !_inHalfTail(i);
       });
   }catch(_){ }
   return false;

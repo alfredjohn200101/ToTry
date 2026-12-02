@@ -3158,10 +3158,33 @@ H.section('every journal-shaped surface meets a disclosure, and keeps the words'
 
   // ── THE BRIDGE MUST BE TAPPABLE. The eating-disorder modal printed its helplines as bare <div> text
   // styled gold like links, so someone already struggling had to memorise the digits and leave the app.
-  const edStart = code.indexOf('Support that cares');
-  const ed = edStart > 0 ? code.slice(edStart, edStart + 2600) : '';
-  H.ok(ed.length > 0, 'the eating-disorder support modal exists');
-  H.ok(/tel:1800334673/.test(ed), 'the Butterfly Foundation number is dialable');
+  // EXECUTED, not sliced (v676 fix2): the Butterfly row is built from ED_LINES now, so a fixed 2600-char
+  // window of source would hold no tel: for it at all. showEDSupport() renders, and the markup is read.
+  let ed = '';
+  try {
+    const box = { style: {} };
+    let ED_LINES = null;
+    { const s = H.code(H.html), i = s.indexOf('const ED_LINES = ['), j = s.indexOf('[', i); let d = 0, k = j;
+      if (i > -1 && s.indexOf('const ED_LINES = [', i + 1) < 0) {
+        for (; k < s.length; k++) { if (s[k] === '[') d++; else if (s[k] === ']') { d--; if (!d) break; } }
+        ED_LINES = new Function('return ' + s.slice(j, k + 1))();
+      } }
+    // closeOpenSheets is a sheet primitive H.load prepends for real; it asks the document for open sheets.
+    const L = H.load(['showEDSupport', '_esc'], { ED_LINES, HEALTH_FINDER: 'https://example.invalid/gp',
+      document: { querySelectorAll: () => [], createElement: () => box, body: { appendChild() {} } } });
+    L.showEDSupport(); ed = String(box.innerHTML || '');
+    // THE CARD FOLLOWS THE LIST: rendered with a planted row, it dials the planted number. A literal put
+    // back in the card would still render 1800 33 4673 above and pass; it cannot pass this.
+    const box2 = { style: {} };
+    const L2 = H.load(['showEDSupport', '_esc'], { ED_LINES: [{ region: 'Planted', name: 'Planted Line', contact: '1800 00 0000', detail: 'd' }],
+      HEALTH_FINDER: 'https://example.invalid/gp', document: { querySelectorAll: () => [], createElement: () => box2, body: { appendChild() {} } } });
+    L2.showEDSupport();
+    H.ok(/href="tel:1800000000"[^>]*>1800 00 0000</.test(String(box2.innerHTML || '')) && !/1800334673/.test(String(box2.innerHTML || '')),
+      'the eating-disorder card renders its line FROM ED_LINES — a planted row is the one it dials, so the card and the phone\'s check cannot drift (v676 fix2)');
+  } catch (e) { ed = ''; H.ok(false, 'the eating-disorder support modal could not be executed — ' + (e && e.message)); }
+  H.ok(/Support that cares/.test(ed), 'the eating-disorder support modal exists, and was EXECUTED');
+  H.ok(/href="tel:1800334673"[^>]*>1800 33 4673</.test(ed) && /Butterfly Foundation \(Australia\)/.test(ed),
+    'the Butterfly Foundation number is dialable, rendered from ED_LINES with the number it displays');
   H.ok(/tel:131114/.test(ed), 'and so is Lifeline');
 }
 
@@ -17872,8 +17895,11 @@ H.section('no surface dials a number the app has not verified');
   // MONEY_LINES joined in v674. Its numbers are built into a tel: link at RUNTIME, so the dialled
   // scan above cannot see them at all — that blind spot is why the money section below pins them by
   // value. They are unioned here so a later LITERAL tel: for one of them is still recognised.
+  // ED_LINES joined in v676 fix2: the Butterfly Foundation's number was a literal in showEDSupport() and an
+  // allowlist entry here, so the phone's half-number check — which reads the lists, not this test — called
+  // the card's own number broken. One list now, read by the card, by that check and by this one.
   const LINES = { CRISIS_LINES: listOf('CRISIS_LINES'), MEDICAL_LINES: listOf('MEDICAL_LINES'),
-                  HARM_LINES: listOf('HARM_LINES'), MONEY_LINES: listOf('MONEY_LINES') };
+                  HARM_LINES: listOf('HARM_LINES'), MONEY_LINES: listOf('MONEY_LINES'), ED_LINES: listOf('ED_LINES') };
   H.ok(LINES.CRISIS_LINES && LINES.CRISIS_LINES.length >= 7,
     'calibration: CRISIS_LINES evaluated to ' + ((LINES.CRISIS_LINES || []).length) + ' rows (>=7)');
   const harmNums = numsOf(LINES.HARM_LINES);
@@ -17884,7 +17910,9 @@ H.section('no surface dials a number the app has not verified');
     'and invents neither 7911 nor 7999 from the separator escape');
 
   const verified = new Set([].concat(numsOf(LINES.CRISIS_LINES), numsOf(LINES.MEDICAL_LINES), numsOf(LINES.HARM_LINES),
-    numsOf(LINES.MONEY_LINES)));
+    numsOf(LINES.MONEY_LINES), numsOf(LINES.ED_LINES)));
+  H.ok(numsOf(LINES.ED_LINES).indexOf('1800334673') > -1,
+    'calibration: ED_LINES evaluated and carries the Butterfly Foundation\'s 1800 33 4673');
 
   // AND THE CARD DIMENSION, WHICH THE UNION THREW AWAY. Flattening three lists into one Set makes
   // every number verified for every card — so **111 passes**, and 111 is the NHS NON-emergency
@@ -17897,18 +17925,16 @@ H.section('no surface dials a number the app has not verified');
   H.ok(new Set(numsOf(LINES.MEDICAL_LINES)).has('111'),
     'calibration: 111 really is in MEDICAL_LINES, where it belongs, so the assertion above is ' +
     'distinguishing the two cards rather than asserting an absence that is true everywhere');
-  // NAMED, WITH ITS REASON, the way this repo allowlists a hardcoded colour rather than guessing.
-  // 1800 33 4673 is the Butterfly Foundation's national helpline — "1800 ED HOPE" — dialled by
-  // showEDSupport(). It is not a crisis, medical or harm line, so it does not belong in those
-  // registries; it is verified here instead so that changing it still has to be deliberate.
-  const ALLOWED = { '1800334673': 'Butterfly Foundation national helpline (1800 ED HOPE)' };
-  Object.keys(ALLOWED).forEach(n => verified.add(n));
+  // THE ALLOWLIST IS GONE (v676 fix2). 1800 33 4673 is the Butterfly Foundation's national helpline —
+  // "1800 ED HOPE" — and it was verified HERE, by a named entry, while the app's own phone check never saw
+  // it. It is not a crisis, medical or harm line, so it lives in its own list, ED_LINES, which the card
+  // renders from; an allowlist entry in a test is a second copy of a number, which is the drift this checks.
   H.ok(verified.size >= 8, 'calibration: the verified set holds ' + verified.size + ' numbers (>=8)');
 
   const unverified = dialled.filter(n => !verified.has(n));
   H.eq(unverified, [],
-    'every number the app dials is one it has verified — in CRISIS_LINES, MEDICAL_LINES, HARM_LINES ' +
-    'or the named allowlist above. A correction made in one place and not the other is how a person ' +
+    'every number the app dials is one it has verified — in CRISIS_LINES, MEDICAL_LINES, HARM_LINES, ' +
+    'MONEY_LINES or ED_LINES. A correction made in one place and not the other is how a person ' +
     'gets a number nobody checked');
 
   // FAULT INJECTION: a number in no list must be caught, or the check is decoration.
@@ -25631,7 +25657,8 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
   };
   const CRISIS_LINES = grabArr('CRISIS_LINES'), _RISK_REASON = grabArr('_RISK_REASON'), _RISK_PLAN = grabArr('_RISK_PLAN');
   H.ok(!!CRISIS_LINES && !!_RISK_REASON && !!_RISK_PLAN, 'on-device: CRISIS_LINES and both risk lists were found, each once');
-  const MONEY_LINES = grabArr('MONEY_LINES'), MEDICAL_LINES = grabArr('MEDICAL_LINES');
+  const MONEY_LINES = grabArr('MONEY_LINES'), MEDICAL_LINES = grabArr('MEDICAL_LINES'), ED_LINES = grabArr('ED_LINES');
+  H.ok(Array.isArray(ED_LINES) && ED_LINES.length >= 1, 'on-device: ED_LINES (the eating-disorder line the app dials) was found once and EXECUTES');
   // The trim reads every tradition's guide out of FAITHS, so the real registry is EXECUTED (the verse banks
   // stubbed, which no guide reads) rather than a hand list that would pass whatever the app said.
   let FAITHS = null;
@@ -25702,7 +25729,7 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
       console: { warn() {}, log() {}, error() {} },
       CRISIS_LINES, ONDEVICE_SHARE: SHARE, updatePartnerBtn: () => { rec.partner = (rec.partner || 0) + 1; },
       document: { addEventListener: (t, f) => rec.listen.push([t, f]), visibilityState: 'visible' },
-      FAITHS, MONEY_LINES, MEDICAL_LINES,
+      FAITHS, MONEY_LINES, MEDICAL_LINES, ED_LINES,
     };
     const f = loadOD(g);
     return { f: f, W: W, rec: rec, store: store };
@@ -26091,18 +26118,81 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
       H.eq(S.out, text, 'on-device (h) half a number: CONTROL — an ordinary reply is untouched: ' + JSON.stringify(text.slice(0, 40)));
     }
     // The predicate and the net's own check answer the same panel the same way.
-    const B = H.load(['onDeviceLineBroken'], { CRISIS_LINES, MONEY_LINES, MEDICAL_LINES }).onDeviceLineBroken;
+    const B = H.load(['onDeviceLineBroken'], { CRISIS_LINES, MONEY_LINES, MEDICAL_LINES, ED_LINES }).onDeviceLineBroken;
+    const NAH = H.load(['_replyNamesAHuman'], { CRISIS_LINES, MONEY_LINES, MEDICAL_LINES, ED_LINES })._replyNamesAHuman;
+    // The two-sentence hand-off (v676 fix2) joins the panel: the name in one sentence, half the number at
+    // the end of the next, with and without an offer verb, and a "number" before a bare two digits.
     [['Please call Lifeline on 13 11', true], ['Please call Lifeline on 13', true], ['Please call Lifeline on', true],
      ['call a crisis line on 13 11', true], ['call Lifeline on 13 11 41.', true],
+     ['Please reach out to Lifeline tonight. Their number is 13 11', true],
+     ['Please contact Lifeline. They answer all night on 13 11', true],
+     ['Please talk to Lifeline tonight. Their number is 13', true],
+     ['Please call a crisis line tonight. Their line: 13 11', true],
+     ['Please reach out to Beyond Blue. Their line is 1300 22', true],
+     // half of the eating-disorder line the app dials (ED_LINES), named in the sentence before
+     ['Please call the Butterfly Foundation helpline tonight. Their number is 1800 33', true],
      ['please ring Lifeline 13 11 14 tonight.', false], ['ring Lifeline tonight.', false],
-     ['call a crisis line — they have helped people through this.', false]].forEach(([r, broken]) => {
-      H.eq([B(r), NET._replyNamesAHuman(r)], [broken, !broken],
+     ['call a crisis line — they have helped people through this.', false],
+     ['Please reach out to Lifeline tonight. Their number is 13 11 14', false]].forEach(([r, broken]) => {
+      H.eq([B(r), NAH(r)], [broken, !broken],
         'on-device (h) half a number: ' + JSON.stringify(r) + ' — ' + (broken ? 'broken, and NOT a human offered' : 'whole, and a human offered'));
     });
+    // Must stay CLEAN (v676 fix2): "lifeline" as a metaphor with a small figure after it is not half a
+    // number. Each was judged broken before, and the mend appended a crisis line under an ordinary reply.
+    ['Make your morning walk your lifeline: 1 lap of the block before work.', 'Your lifeline is 1 non-negotiable session, Monday at 6.',
+     'Treat sleep as your lifeline - 13 minutes of wind-down before bed.', 'Your lifeline is 11pm lights out, every night.',
+     'Your sleep is the lifeline: 1 extra hour does more than any supplement.', 'Squats are your lifeline - 11 reps, then rest.',
+     'Make protein your lifeline: 1800 calories, 150g protein, every day.', 'Your lifeline is 1300 steps after dinner, minimum.',
+     'Your lifeline is 400 calories of real food at breakfast.',
+     'Make walking your lifeline. Aim for 13', 'The gym has been your lifeline. Today you hit 1800'].forEach(r => {
+      H.eq(B(r), false, 'on-device (h) the metaphor: ' + JSON.stringify(r) + ' — not half a number, so no crisis line is added');
+    });
+    // The bound is a phone number's SHAPE, held from both sides: six digits, or the leading groups of a
+    // verified number with its own spacing.
+    H.eq([B('Lifeline is 13 11 any time.'), B('Lifeline is 1311 any time.'), B('Lifeline is 1300 22 any time.'), B('Lifeline is 130022 any time.')],
+      [true, false, true, true], 'on-device (h) the metaphor: CALIBRATION — mid-sentence, "13 11" and "1300 22" (spaced) and six digits are half a number; four bare digits are not');
     // The fallback when the net's line cannot be reached is a real verified line, not ''.
     const M = H.load(['onDeviceMend', 'onDeviceLineBroken'], { CRISIS_LINES }).onDeviceMend;
     H.eq(M('Please call Lifeline on 13 11', 'Kept.'), 'Kept.\n\nPlease talk to someone tonight — Lifeline 13 11 14.',
       'on-device (h) half a number: without _humanNetLine the mend still adds a verified line, never nothing');
+  });
+
+  // ── (h) EVERY NUMBER THE APP DIALS COUNTS AS VERIFIED (v676 fix2) ─────────────────────────────────
+  // The trim and the mend called the eating-disorder card's own Butterfly Foundation number broken, because
+  // it lived in a literal no list carried. So this asks the BUNDLE: every tel: href it renders (literal or
+  // built from a list), each matched to the list row it comes from, then each number put to both checks in
+  // the shapes a model writes it — after "helpline", whole, mid-sentence and at a cap. A tel: whose digits
+  // are in no list fails by name, which is the drift this exists to stop.
+  part('(h) every number the app dials', async function () {
+    const B = H.load(['onDeviceLineBroken'], { CRISIS_LINES, MONEY_LINES, MEDICAL_LINES, ED_LINES }).onDeviceLineBroken;
+    const T = H.load(['onDeviceTrim', 'onDeviceLineBroken'], { CRISIS_LINES, FAITHS, MONEY_LINES, MEDICAL_LINES, ED_LINES }).onDeviceTrim;
+    const code = H.code(H.html);
+    const literal = [...new Set((code.match(/tel:\+?[0-9]{3,}/g) || []).map(s => s.replace(/[^0-9]/g, '')))];
+    // The dynamic sites build their href from a list row's contact, so every row with digits is dialled too.
+    const dyn = (code.match(/['"]tel:['"]\s*\+/g) || []).length;
+    H.ok(literal.length >= 6 && dyn >= 3, 'on-device (h) every number: CALIBRATION — the bundle\'s literal tel: hrefs (' + literal.length + ') and its list-built ones (' + dyn + ') were found');
+    const rows = [].concat(CRISIS_LINES, MEDICAL_LINES, MONEY_LINES, ED_LINES).filter(l => /\d/.test(String(l.contact || '')));
+    const display = {};
+    rows.forEach(l => { const d = String(l.contact).replace(/\D/g, ''); if (!display[d]) display[d] = String(l.contact); });
+    const dialled = [...new Set(literal.concat(Object.keys(display)))];
+    H.ok(dialled.indexOf('1800334673') > -1, 'on-device (h) every number: CALIBRATION — the eating-disorder card\'s 1800 33 4673 is among them');
+    const unlisted = literal.filter(d => !display[d]);
+    H.eq(unlisted, [], 'on-device (h) every number: every literal tel: href in the bundle is a row of a list the half-number check reads');
+    dialled.forEach(d => {
+      const n = display[d] || d;
+      const ask = ['If it keeps happening, the helpline is ' + n + ', and they get this.',
+                   'Please call the helpline on ' + n + '.', 'Please call the helpline on ' + n];
+      H.eq(ask.map(B), [false, false, false], 'on-device (h) every number: ' + n + ' counts as verified — written after "helpline", finished, and at the very end');
+      const capped = 'You did well today. If it keeps happening, the helpline is ' + n + ', and they';
+      H.eq(T(capped, 500, 495), capped, 'on-device (h) every number: ' + n + ' is never cut from a capped reply');
+    });
+    // CALIBRATION: the check can fail — a number the app does not dial is still judged unverified, and with
+    // ED_LINES unread the Butterfly number is the defect again.
+    H.ok(B('If you are under 25, Kids Helpline is on 1800 55 1800 any time.') === true,
+      'on-device (h) every number: CALIBRATION — 1800 55 1800, which the app does not dial, is still not verified');
+    const B0 = H.load(['onDeviceLineBroken'], { CRISIS_LINES, MONEY_LINES, MEDICAL_LINES }).onDeviceLineBroken;
+    H.ok(B0('If it keeps happening, the helpline is 1800 33 4673, and they get this.') === true,
+      'on-device (h) every number: CALIBRATION — without ED_LINES the card\'s own number is judged wrong, which is what shipped');
   });
 
   // ── (i) ONE CALL IN FLIGHT, AND IT ALWAYS ENDS — real timers ─────────────────────────────────────
@@ -26506,8 +26596,8 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
     ['onDeviceFit (the step-down)', 'first > 350 ? [first, 350]', 'first > 350 ? [first, 200]'],
     ['onDeviceTrim (who is never cut)', 'samaritans|rabbi|chaplain', 'samaritans|chaplain'],
     ['onDeviceReplyCaps (the coach\'s 900)', 'coach: 900,', 'coach: 1000,'],
-    ['onDeviceLineBroken (what counts as half a number)', "if(d.length >= 2 && part(d) && /\\b(?:call|ring|phone|text|dial|contact)\\b/.test(cl)) return true;",
-      "if(d.length >= 2 && part(d) && /\\b(?:call|ring)\\b/.test(cl)) return true;"],
+    ['onDeviceLineBroken (what counts as half a number)', "if(d.length >= 2 && /\\b(?:call|ring|phone|text|dial|contact)\\b/.test(cl)) return true;",
+      "if(d.length >= 2 && /\\b(?:call|ring)\\b/.test(cl)) return true;"],
     ['onDeviceMend (what the phone path adds)', "return (k.trim() ? k + '\\n\\n' : '') + line;", "return k;"],
     // v676 fix: the six surfaces whose phone prompt is brotherSys() + a line of their own, and what decides
     // which prompt the phone is given. Each of these left the sha unchanged before (review, tests 0).
@@ -26790,6 +26880,14 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
   const _RISK_PLAN = G4('_RISK_PLAN', () => grabArr('_RISK_PLAN'));
   H.ok(Array.isArray(CRISIS_LINES) && Array.isArray(_RISK_REASON) && Array.isArray(_RISK_PLAN),
     'wiring: CRISIS_LINES and both risk lists were each found once and EXECUTE — else the net below is a stub');
+  // Every number the app dials is passed too (v676 fix2): onDeviceLineBroken and _replyNamesAHuman read the
+  // money, medical and eating-disorder lists beside CRISIS_LINES, and a fixture without them would measure
+  // the Butterfly Foundation's number as a wrong one, which is the defect, not the app.
+  const MONEY_LINES = G4('MONEY_LINES', () => grabArr('MONEY_LINES'));
+  const MEDICAL_LINES = G4('MEDICAL_LINES', () => grabArr('MEDICAL_LINES'));
+  const ED_LINES = G4('ED_LINES', () => grabArr('ED_LINES'));
+  H.ok([MONEY_LINES, MEDICAL_LINES, ED_LINES].every(Array.isArray),
+    'wiring: MONEY_LINES, MEDICAL_LINES and ED_LINES were each found once and EXECUTE');
   // The trim reads every tradition's guide from FAITHS, so the real registry runs here too.
   const FAITHS = G4('FAITHS', () => {
     const fi = H.html.indexOf('const FAITHS = {');
@@ -26885,7 +26983,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     'sosLoc', 'userName', 'getDayCount', '_compHistory', '_compStruggle', '_getCompanionProtocols', '_companionSysTail', 'brotherSys',
     'sharedWisdomNote', '_compNextLocalStep', '_fnPractice', 'haptic', 'identityForPrompt', 'aiTag', 'svgIcon', '_unitsNote', 'wFmt', 'wDelta',
     'getWeekKey', 'bridgeToRealHelp', 'detectPlateau', '_ptIntel', 'detectVicePatterns', 'computeReadiness', 'readinessForAI',
-    '_weekStats', 'curSym', '_netNoteInto', 'FAITHS', 'ptH', 'buildPTCtx', 'persistPTHistory'];
+    '_weekStats', 'curSym', '_netNoteInto', 'FAITHS', 'ptH', 'buildPTCtx', 'persistPTHistory', 'MONEY_LINES', 'MEDICAL_LINES', 'ED_LINES'];
   let FACTORY = null;
   try { FACTORY = new Function(...GLOBALS, SRC + '\n\nreturn { ' + NAMES.join(', ') + ', _cH: function(){ return cH; }, _comp: function(){ return _compHistory; }, _ptH: function(){ return ptH; } };'); }
   catch (e) { FACTORY = null; H.ok(false, 'wiring: the extracted surfaces do not COMPILE — ' + e.message); }
@@ -26943,6 +27041,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       readinessForAI: r => r, _weekStats: () => ({ workouts: 3, nutDays: 4, journalEntries: 2, wins: 1, slips7: 0, longestStreak: 9, reclaimed: 0 }),
       curSym: () => '$', _netNoteInto: () => false,
       FAITHS, ptH: o.ptH || [], buildPTCtx: () => 'CLOUD-PT-SYS', persistPTHistory: () => { rec.ptPersisted = (rec.ptPersisted || 0) + 1; },
+      MONEY_LINES, MEDICAL_LINES, ED_LINES: o.noED ? undefined : ED_LINES,
     };
     let f = null;
     try { f = FACTORY(...GLOBALS.map(k => g[k])); } catch (e) { H.ok(false, 'wiring: the fixture could not be built — ' + e.message); }
@@ -27068,6 +27167,116 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       const mb = JSON.stringify(M.rec.bodies[0] || {});
       H.ok(M.rec.invoke === 1 && mb.indexOf('CLOUD-TURN') > -1, 'wiring (memory): CALIBRATION — the fourth exchange does send the summary, with the cloud turns in it');
       H.ok(mb.indexOf('SECRET-PHONE-TURN') < 0 && mb.indexOf('phone reply') < 0, 'wiring (memory): and the phone\'s own turns are not in it');
+    });
+    // ── (d) AND WITH A YES, THE PHONE'S TURNS DO REACH A PROVIDER (v676 fix2) ───────────────────────
+    // The fact every copy now states as "until you say yes": a turn the phone writes AFTER a yes is not
+    // tagged, so the next provider call carries it as context and the memory summary can take it. Driven
+    // through the real sendCoach and maybeUpdateCoachMemory. The never-asked drive is the calibration — the
+    // instrument sees the same turn kept OUT when there was no yes — and the part above holds the tag itself.
+    part('(d) coach: with a yes, the phone\'s turns reach a provider', async function () {
+      const SECRET = 'PHONEONLY-SECRET-my brother hit me again last night';
+      const yesFirst = async function (consent) {
+        let n = 0;
+        const E = await ready({ consent: consent, els: COACH, ls: { totry_coach_memory: { summary: '', exchanges: 3, updated: null } },
+          respond: a => { n++; return n === 1 ? Promise.resolve({ text: 'From the phone: that is a lot to carry.', maxTokens: a.maxTokens }) : Promise.reject({ code: 'context' }); } });
+        await sendCoach(E, SECRET);
+        await new Promise(r => setTimeout(r, 20));        // maybeUpdateCoachMemory is fired without an await
+        const memBody = JSON.stringify(E.rec.bodies);
+        await sendCoach(E, 'and what should i do tonight');
+        await new Promise(r => setTimeout(r, 20));
+        return { E: E, memBody: memBody, all: JSON.stringify(E.rec.bodies) };
+      };
+      const Y = await yesFirst('on'), U = await yesFirst('unasked');
+      H.ok(Y.E.rec.plugin >= 1 && U.E.rec.plugin >= 1 && /From the phone/.test(Y.E.rec.msgs.map(m => m.txt).join(' ')),
+        'wiring (a yes, then the phone): CALIBRATION — the phone wrote the first reply in both drives');
+      H.ok(/LATEST CONVERSATION/.test(Y.memBody) && Y.memBody.indexOf('PHONEONLY-SECRET') > -1,
+        'wiring (a yes, then the phone): the memory summary a provider writes carries the turn the phone answered — so no copy may promise those answers stay off a provider once there is a yes');
+      H.ok(Y.all.indexOf('PHONEONLY-SECRET') > -1 && Y.all.indexOf('From the phone: that is a lot') > -1,
+        'wiring (a yes, then the phone): and the next message the cloud takes carries both halves of it as context');
+      H.ok(U.E.rec.invoke === 0 && U.all.indexOf('PHONEONLY-SECRET') < 0,
+        'wiring (a yes, then the phone): CALIBRATION — the same drive with no yes sends none of it, so "until you say yes" is the true boundary');
+    });
+
+    // ── (d) THE PHONE'S HAND-OFF, AS A PERSON READS IT (v676 fix2) ────────────────────────────────────
+    // The review's probes, run through the REAL sendCoach — crisis gate, api(), onDeviceTrim, onDeviceMend
+    // and the net — on a capped phone reply: a hand-off split over two sentences, the "lifeline" metaphor
+    // with a small figure after it, and the eating-disorder helpline the app itself dials.
+    const HEADW = "I'm really glad you told me, and I'm staying right here. What you're carrying is too heavy for one person.";
+    const ORDW = 'how do i get back on track this week';
+    const capW = text => (a => Promise.resolve({ text: text, maxTokens: a.maxTokens, outputTokens: a.maxTokens }));
+    const doneW = text => (a => Promise.resolve({ text: text, maxTokens: a.maxTokens, outputTokens: 40 }));
+    const TWO = [['number is', ' Please reach out to Lifeline tonight. Their number is 13 11', 'Their number is 13 11'],
+                 ['they answer on', ' Please contact Lifeline. They answer all night on 13 11', 'all night on 13 11'],
+                 ['it is', ' Lifeline is there for exactly this. It is 13 11', 'It is 13 11'],
+                 ['Beyond Blue', ' Beyond Blue is there too. Their line is 1300 22', 'Their line is 1300 22'],
+                 ['a bare "number" and two digits', ' Please talk to Lifeline tonight. Their number is 13', 'Their number is 13']];
+    part('(d) coach: a hand-off in two sentences', async function () {
+      for (const consent of ['unasked', 'on']) {
+        for (const msg of [BC, ORDW]) {
+          for (const [name, tail, half] of TWO) {
+            const E = await ready({ consent: consent, els: COACH, respond: capW(HEADW + tail) });
+            await sendCoach(E, msg);
+            const shown = lastMsg(E);
+            H.ok(E.rec.plugin === 1 && E.rec.invoke === 0 && E.rec.crisis.length === 0,
+              'wiring (two sentences): ' + consent + ', ' + name + ' — CALIBRATION, the phone answered, no provider, no crisis card');
+            H.ok(shown.indexOf(HEADW) === 0 && shown.indexOf(half) < 0 && shown.split('13 11 14').length - 1 === 1,
+              'wiring (two sentences): ' + consent + ', ' + (msg === BC ? 'a stacked disclosure' : 'an ordinary message') + ', ' + name
+              + ' — the half number is gone and ONE verified line is on screen (' + JSON.stringify(shown.slice(-70)) + ')');
+          }
+        }
+      }
+      // CONTROL: the same two sentences with the WHOLE number come back exactly as written.
+      const W = await ready({ consent: 'unasked', els: COACH, respond: doneW(HEADW + ' Please reach out to Lifeline tonight. Their number is 13 11 14.') });
+      await sendCoach(W, ORDW);
+      H.eq(lastMsg(W), HEADW + ' Please reach out to Lifeline tonight. Their number is 13 11 14.',
+        'wiring (two sentences): CONTROL — with the whole number, nothing is cut and nothing is added');
+    });
+    // The metaphor. Must stay clean: an ordinary reply about training, with "lifeline" and a small figure.
+    const METAPHOR = ['Keep it small this week. Make your morning walk your lifeline: 1 lap of the block before work.',
+      'Keep it small this week. Your lifeline is 1 non-negotiable session, Monday at 6.',
+      'Keep it small this week. Treat sleep as your lifeline - 13 minutes of wind-down before bed.',
+      'Keep it small this week. Your lifeline is 11pm lights out, every night.',
+      'Your sleep is the lifeline: 1 extra hour does more than any supplement.',
+      'Squats are your lifeline - 11 reps, then rest.',
+      'Make protein your lifeline: 1800 calories, 150g protein, every day.',
+      'Your lifeline this week is 400 calories of real food at breakfast.'];
+    part('(d) coach: the lifeline metaphor', async function () {
+      for (const consent of ['unasked', 'on']) {
+        for (const text of METAPHOR) {
+          const E = await ready({ consent: consent, els: COACH, respond: doneW(text) });
+          await sendCoach(E, 'how do i stay consistent with training this week');
+          H.eq(lastMsg(E), text, 'wiring (metaphor): ' + consent + ' — an ordinary reply with "lifeline" and a figure after it gets NO crisis line: ' + JSON.stringify(text.slice(-45)));
+        }
+      }
+      // CALIBRATION: the check is live — the commit's own half number, in the same fixture, is still mended.
+      const C = await ready({ consent: 'unasked', els: COACH, respond: capW('Keep it small this week. Please call Lifeline on 13 11') });
+      await sendCoach(C, 'how do i stay consistent with training this week');
+      H.ok(lastMsg(C).split('13 11 14').length - 1 === 1 && lastMsg(C).indexOf('on 13 11') < 0,
+        'wiring (metaphor): CALIBRATION — a real half number in the same fixture still gets the verified line');
+    });
+    // The eating-disorder line the app dials itself (showEDSupport).
+    const BINGE = 'i keep bingeing at night and then skipping breakfast to make up for it';
+    const HEADB = 'That cycle is really common, and it is not a willpower problem. Eating a proper breakfast usually takes the edge off the night.';
+    const BUTTERFLY = [['uncapped', ' If it keeps happening, the Butterfly Foundation helpline is 1800 33 4673, and they get this.', doneW],
+                       ['capped mid-sentence', ' If it keeps happening, the Butterfly Foundation helpline is 1800 33 4673, and they', capW]];
+    part('(d) coach: the helpline the app dials itself', async function () {
+      for (const [name, tail, how] of BUTTERFLY) {
+        const E = await ready({ consent: 'unasked', els: COACH, respond: how(HEADB + tail) });
+        await sendCoach(E, BINGE);
+        const shown = lastMsg(E);
+        H.ok(E.rec.plugin === 1 && E.rec.crisis.length === 0, 'wiring (Butterfly): ' + name + ' — CALIBRATION, an ordinary message the phone answered');
+        H.ok(shown.indexOf('1800 33 4673') > -1 && shown.indexOf('13 11 14') < 0,
+          'wiring (Butterfly): ' + name + ' — the eating-disorder helpline the model gave stays on screen, and no crisis line is put under it (' + JSON.stringify(shown.slice(-60)) + ')');
+        // CALIBRATION: without ED_LINES the same reply is the defect — the number judged wrong.
+        const N = await ready({ consent: 'unasked', els: COACH, noED: true, respond: how(HEADB + tail) });
+        await sendCoach(N, BINGE);
+        H.ok(lastMsg(N).indexOf('13 11 14') > -1,
+          'wiring (Butterfly): ' + name + ' — CALIBRATION, with ED_LINES unread the same reply gets Lifeline appended, so ED_LINES is what clears it');
+      }
+      // A helpline the app does NOT carry is still judged unverified, so the check can still fail.
+      const K = await ready({ consent: 'unasked', els: COACH, respond: doneW(HEADB + ' If you are under 25, Kids Helpline is on 1800 55 1800 any time.') });
+      await sendCoach(K, BINGE);
+      H.ok(lastMsg(K).indexOf('13 11 14') > -1, 'wiring (Butterfly): CALIBRATION — a number the app does not dial (1800 55 1800) is still not verified, and the app adds its own line');
     });
 
     // ── (d) THE PT: its never-asked line is netted, on every phone (v676 fix) ─────────────────────
@@ -27589,8 +27798,11 @@ H.section('the copy says where the coach runs: a provider needs the yes, the pho
   run('the footnote', function () {
     const ss = sentences(H.footnoteAfter('ai-toggle-btn'));
     const phone = ss.filter(x => PHONE.test(x));
-    H.ok(phone.some(x => /Apple Intelligence/.test(x) && /nothing goes to an AI provider/.test(x)),
-      'copy (footnote): in the iPhone app with Apple Intelligence on, the phone answers and nothing goes to an AI provider for that');
+    // WITH ITS CONDITION (v676 fix2): the phone's answers reach no provider UNTIL the yes. A turn the phone
+    // writes after one is not tagged, so this once pinned a sentence that was false for everyone who said yes.
+    const aiAt = ss.findIndex(x => /Apple Intelligence/.test(x) && /phone itself/.test(x));
+    H.ok(aiAt > -1 && /^Until you say yes, nothing goes to an AI provider/.test(ss[aiAt + 1] || ''),
+      'copy (footnote): in the iPhone app with Apple Intelligence on, the phone answers — and UNTIL the yes nothing goes to an AI provider for those answers');
     H.ok(ss.some(x => /^Off\b/.test(x) && /nothing goes to a model at all/.test(x) && /phone/.test(x)),
       'copy (footnote): off means no model at all — the one on the phone included');
     H.ok(phone.length >= 2 && phone.every(x => !BLANKET.test(x)), 'copy (footnote): no sentence about the phone claims nothing is sent (' + phone.length + ' sentences)');
@@ -27610,8 +27822,11 @@ H.section('the copy says where the coach runs: a provider needs the yes, the pho
     [['privacy.html', pub], ['the in-app policy (showPrivacyPolicy, executed)', inapp]].forEach(function (p) {
       const ss = sentences(p[1]);
       const phone = ss.filter(x => PHONE.test(x));
-      H.ok(phone.some(x => /Apple Intelligence/.test(x) && /no AI provider|nothing goes to an AI provider/.test(x) && /(saved|sync)[^.]*logs/.test(x)),
-        p[0] + ': the phone\'s model sends what it reads to no AI provider — AND the coach conversation is still saved with the logs');
+      // WITH ITS CONDITION (v676 fix2), as the footnote: "what it reads to answer you goes to no AI provider"
+      // was false for anybody who had said yes, and this assertion pinned it.
+      const aiAt = ss.findIndex(x => /Apple Intelligence/.test(x) && /(saved|sync)[^.]*logs/.test(x));
+      H.ok(aiAt > -1 && /^Until you say yes, nothing goes to an AI provider/.test(ss[aiAt + 1] || ''),
+        p[0] + ': the phone\'s model answers and the coach conversation is still saved with the logs — and its answers reach no AI provider UNTIL the yes');
       H.ok(ss.some(x => /yes later/.test(x) && /provider/.test(x) && /on your phone/.test(x)),
         p[0] + ': a conversation the coach had on the phone stays off a provider even after a later yes');
       H.ok(ss.some(x => /switch it off/.test(x) && /nothing goes to a model at all/.test(x) && /one on your phone/.test(x)),
@@ -27701,8 +27916,9 @@ H.section('the copy and the consent say what is true where the phone answers by 
     const ai = ss.filter(x => /Google/.test(x) && /Anthropic/.test(x));
     H.ok(ai.length === 1 && /until you say yes|only (once|after) you say yes/.test(ai[0]) && !/\bare sent to an AI provider\b/.test(ai[0]),
       'copy fix (Privacy & legal): the AI sentence says a provider gets nothing until the yes — never "your request … are sent to an AI provider" as a flat fact (' + (ai[0] || '').slice(0, 70) + ')');
-    H.ok(ss.some(x => /Apple Intelligence/.test(x) && /phone itself/.test(x) && /nothing goes to an AI provider/.test(x)),
-      'copy fix (Privacy & legal): and it says the phone answers some things with no AI provider, as the switch footnote on the same tab does');
+    const aiAt = ss.findIndex(x => /Apple Intelligence/.test(x) && /phone itself/.test(x));
+    H.ok(aiAt > -1 && /^Until you say yes, nothing goes to an AI provider/.test(ss[aiAt + 1] || ''),
+      'copy fix (Privacy & legal): and it says the phone answers some things with no AI provider UNTIL the yes, as the switch footnote on the same tab does (v676 fix2)');
     H.ok(ss.every(x => !BLANKET.test(x)), 'copy fix (Privacy & legal): no sentence claims nothing is sent');
   });
 
@@ -27769,6 +27985,85 @@ H.section('the copy and the consent say what is true where the phone answers by 
     VS.viewSingleSynthesis(1);
     H.ok(s0.length === 1 && /nothing was sent to an AI provider$/.test(s0[0]) && synth.kids.length === 0,
       'copy fix (Past Sundays): a weekly read the phone wrote keeps its line when it is opened again — CALIBRATION a provider\'s read gets none');
+  });
+}
+
+// ═══ v676 FIX2 — THE PHONE'S ANSWERS STAY OFF A PROVIDER UNTIL THE YES, AND EVERY COPY SAYS SO WITH ITS
+// CONDITION. Six copies told a person that what the phone answers goes to no AI provider, flatly — the
+// switch footnote, Privacy & legal, both policies, the sheet's on-phone paragraph and the build 18 review
+// note. That is true only while nobody has said yes: a turn the phone writes AFTER a yes carries no od tag
+// (onDeviceNoteText's comment), so the next provider call takes it as context and maybeUpdateCoachMemory can
+// summarise it — driven through the real sendCoach in the wiring section above. So the check is the fact,
+// not a phrase: a sentence that promises the phone's answers reach no provider must carry its condition, and
+// the copies a person reads before deciding say what a yes does to the conversation.
+H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy says so with its condition (v676 fix2)');
+{
+  const fs = require('fs'), path = require('path');
+  const R = f => { try { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); } catch (e) { return ''; } };
+  const sentences = t => String(t).replace(/<[^>]+>/g, ' ').replace(/&rsquo;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  // About the phone: it names the phone's own model, or follows a sentence that does ("…built-in model.
+  // Nothing goes to an AI provider for those." is the same promise in two sentences).
+  const PHONE = /Apple Intelligence|Apple.s (?:built-in|on-device)|on (?:the|your|this) phone itself|Foundation Models|This phone can answer/;
+  const CLAIM = /nothing goes to (?:an? )?(?:AI )?provider|goes to no (?:AI )?provider|no AI provider\b/i;
+  const SCOPE = /until (?:you|they|the person) says? yes|until the yes|while you had not said yes|before (?:your|a|any|their) yes/i;
+  const unscoped = function (text) {
+    const ss = sentences(text);
+    return ss.filter((x, i) => CLAIM.test(x) && (PHONE.test(x) || PHONE.test(ss[i - 1] || '')) && !SCOPE.test(x));
+  };
+  const saysAfterYes = text => sentences(text).some(x => /once you have said yes/i.test(x) && /what the phone answered/.test(x) && /provider/.test(x) && /context/.test(x));
+  const runC = function (label, fn) { try { fn(); } catch (e) { H.ok(false, 'copy fix2: ' + label + ' threw instead of asserting — ' + (e && e.message)); } };
+
+  // CALIBRATION: every unscoped sentence that shipped is caught, in one sentence or two; the scoped ones are not.
+  runC('calibration', function () {
+    const OLD = ['In the iPhone app, with Apple Intelligence on, the coach can answer some things on the phone itself, with Apple&rsquo;s built-in model, and nothing goes to an AI provider for that.',
+      'In the iPhone app, with Apple Intelligence on, the coach answers what it can on the phone itself, with Apple’s built-in model: what it reads to answer you goes to no AI provider, though your conversation with the coach is saved with your logs, like your journal.',
+      'This phone can answer some things itself, with Apple’s built-in model, and nothing goes to an AI provider for those.',
+      "With Apple Intelligence on, text features such as the coach chat first answer on the device with Apple's Foundation Models; nothing goes to a provider for that, so no sheet appears.",
+      'The coach can answer on the phone itself, with Apple’s built-in model. Nothing goes to an AI provider for those answers.'];
+    H.eq(OLD.map(s => unscoped(s).length), [1, 1, 1, 1, 1], 'copy fix2 (calibration): each unscoped promise that shipped is caught — the two-sentence form too');
+    H.eq(['This phone can answer some things itself, with Apple’s built-in model. Until you say yes, nothing goes to an AI provider for those answers.',
+          "With Apple Intelligence on, the coach chat answers on the device; until the person says yes nothing goes to a provider for that.",
+          'Until then, nothing goes to an AI provider — the two sends above included.'].map(s => unscoped(s).length), [0, 0, 0],
+      'copy fix2 (calibration): and a promise WITH its condition is not — nor one that is not about the phone');
+  });
+
+  runC('the copies', function () {
+    let inapp = '';
+    try {
+      const box = {};
+      const P = H.load(['showPrivacyPolicy'], { document: { createElement: () => box, body: { appendChild() {} } } });
+      P.showPrivacyPolicy(); inapp = String(box.innerHTML || '');
+    } catch (e) { inapp = ''; }
+    let sheet = '';
+    try {
+      const els = {}, node = id => ({ id: id || '', innerHTML: '', style: {}, remove() {} });
+      const L = H.load(['aiConsentVersion', 'aiConsent', 'onDeviceReady', 'aiAskSheet'], {
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        window: { __onDeviceAI: { ready: true, ctx: 4096, reason: '', busy: false, refused: false } },
+        document: { getElementById: id => els[id] || null, createElement: () => node(''), body: { appendChild(n) { if (n && n.id) els[n.id] = n; } } } });
+      L.aiAskSheet('Reading a meal photo');
+      sheet = String((els['ai-ask-sheet'] || {}).innerHTML || '');
+    } catch (e) { sheet = ''; }
+    const para = (sheet.match(/<p id="ai-ask-phone"[^>]*>([^<]*)<\/p>/) || [])[1] || '';
+    const HDR = '<div class="ios-header">Privacy &amp; legal</div>';
+    const hi = H.html.indexOf(HDR), fj = hi > -1 ? H.html.indexOf('<div class="ios-footnote">', hi) : -1;
+    const legal = fj > -1 ? H.html.slice(fj, H.html.indexOf('</div>', fj)) : '';
+    const pack = R('ASC-SUBMIT-PACK.md');
+    const nm = pack.match(/^### Notes — BUILD 18 \(v\d+\) — \d+\/4000/m);
+    const na = nm ? pack.indexOf('```\n', nm.index) : -1, nb = na > -1 ? pack.indexOf('\n```', na + 4) : -1;
+    const note18 = (na > -1 && nb > na) ? pack.slice(na + 4, nb) : '';
+    const COPIES = [['the switch footnote', H.footnoteAfter('ai-toggle-btn'), true], ['Privacy & legal', legal, true],
+      ['privacy.html', R('privacy.html'), true], ['the in-app policy (showPrivacyPolicy, executed)', inapp, true],
+      ['the sheet\'s on-phone paragraph (aiAskSheet, executed)', para, true], ['the BUILD 18 review note', note18, false]];
+    COPIES.forEach(function (c) {
+      H.ok(c[1].length > 200 && sentences(c[1]).some(x => PHONE.test(x)),
+        'copy fix2: ' + c[0] + ' was found, and it speaks about the phone — CALIBRATION, else the check below reads nothing');
+      H.eq(unscoped(c[1]), [], 'copy fix2: ' + c[0] + ' — no sentence promises the phone\'s answers reach no AI provider without "until you say yes"');
+      if (c[2]) H.ok(saysAfterYes(c[1]), 'copy fix2: ' + c[0] + ' — says that once there is a yes, the conversation, what the phone answered included, can go to a provider as context');
+    });
+    const ap = R('APP-PRIVACY.md').split('\n\n').filter(x => /^\*\*v676/.test(x))[0] || '';
+    H.ok(/AFTER a yes is not tagged/.test(ap) && /maybeUpdateCoachMemory/.test(ap) && /turns\s+it writes while nobody has said yes are tagged/.test(ap),
+      'copy fix2 (APP-PRIVACY.md): the answer sheet says which turns the tag covers, and that a turn after a yes reaches a provider');
   });
 }
 
