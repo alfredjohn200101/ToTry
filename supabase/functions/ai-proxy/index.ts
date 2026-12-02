@@ -11,6 +11,8 @@
 //           GUEST_DAILY_LIMIT_PER_IP (default 100), GUEST_DAILY_LIMIT_TOTAL (default 1000),
 //           GUEST_KEY_SALT (defaults to the service key; salts the guest bucket hash)
 // Metering reads SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, which Supabase sets for every function.
+// Identity reads SUPABASE_URL too (the published signing keys, /auth/v1/.well-known/jwks.json) and
+// SUPABASE_ANON_KEY (only to ask /auth/v1/user about a token that is not ES256) — see verifyAccessToken.
 // The guest meter needs supabase/migrations/20261123_ai_guest_usage.sql APPLIED FIRST — without it
 // the RPC is missing and checkGuestLimit() fails open, exactly as checkRateLimit() does.
 //
@@ -64,10 +66,13 @@ const MODELS = {
   // 1 Dec 2026 ("API requests to gemini-2.5-flash will automatically route to gemini-3.5-flash-lite"),
   // and gemini-2.0-flash was shut down on 1 Jun 2026 — so the second candidate here had been dead for
   // six months and Gemini had ONE live id. 3.5-flash-lite leads because it is Google's own named
-  // replacement and the model the API would route to anyway; 3.6-flash is the second live id;
-  // 2.5-flash stays LAST only as a safety net until its shutdown, so a shape error in the 3.x request
-  // shows up in `burned` while something still answers, instead of silently costing the provider.
-  gemini:      ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash"],
+  // replacement and the model the API would route to anyway; 3.6-flash is the second live id.
+  // 2.5-flash stayed LAST as a safety net until its shutdown, and LEFT THIS LIST AND geminiVision ON
+  // 2 DEC 2026, the day after Google removed it (the search list below dropped it the same day). A
+  // removed id is a 404 or a duplicate 3.5-flash-lite call — a full round trip on every request that
+  // reaches the end of the list, buying nothing. geminiThinking() still gives a 2.x id a budget, so a
+  // GEMINI_MODEL pin to one keeps a valid request shape.
+  gemini:      ["gemini-3.5-flash-lite", "gemini-3.6-flash"],
   // WEB SEARCH ONLY, 2.5-flash FIRST (23 Nov 2026). Google's pricing page lists "Grounding with Google
   // Search: Free tier Not available" for gemini-3.5-flash-lite and gemini-3.6-flash, and "Free of
   // charge, up to 500 RPD" for gemini-2.5-flash, and this key is on the free tier. Driven with 3.x
@@ -146,9 +151,10 @@ const MODELS = {
   // secrets are set — `npm run test:edge` drives that with NVIDIA_API_KEY and a pin both present.
   // Vision needs image input support. Verified 19 Nov 2026: 3.5-flash-lite accepts image input
   // (Google's model page, 65,536 output tokens), and both gemma ids list "image" among their input
-  // modalities on OpenRouter. Same order and same reasons as the text list above. The nemotron vision
-  // id has ZERO endpoints on OpenRouter (measured 19 Nov 2026), so it is gone from here too.
-  geminiVision:     ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash"],
+  // modalities on OpenRouter. Same order and same reasons as the text list above, and 2.5-flash left
+  // here on 2 Dec 2026 with it. The nemotron vision id has ZERO endpoints on OpenRouter (measured
+  // 19 Nov 2026), so it is gone from here too.
+  geminiVision:     ["gemini-3.5-flash-lite", "gemini-3.6-flash"],
   openrouterVision: ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"],
   // The :online suffix is applied to a model id rather than being a listed model of its own.
   openrouterSearch: ["google/gemma-4-31b-it:free:online", "google/gemma-4-31b-it:free"],
@@ -492,9 +498,10 @@ async function callGeminiVision({ system, prompt, image_base64, image_mime, max_
     // model: without the cap it spends the output budget reasoning before it writes a character, so a
     // photo of a plate came back truncated mid-JSON and the client's JSON.parse threw. Measured on the
     // live proxy 28 Aug 2026: the text shape needed 4000 tokens to finish WITHOUT the cap. With it,
-    // the whole budget goes to the answer. Both paths now ask geminiThinking() for the field, since
-    // this list spans 3.x (a level) and 2.5 (a budget): 2.5 rejects a level outright, and Google's
-    // 3.x notes say to replace the budget without saying what happens if you do not.
+    // the whole budget goes to the answer. Both paths now ask geminiThinking() for the field, since a
+    // GEMINI_VISION_MODEL pin can still be a 2.x id (a budget) while the list is 3.x (a level): 2.x
+    // rejects a level outright, and Google's 3.x notes say to replace the budget without saying what
+    // happens if you do not.
     const body = { contents: [{ role: "user", parts }], generationConfig: {
       maxOutputTokens: max_tokens || 1024, temperature: 0.3, thinkingConfig: geminiThinking(model) } };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
@@ -684,30 +691,189 @@ async function checkRateLimit(userId) {
 // allowance each time, and walk straight down the free chain into the paid Anthropic fallback. A
 // client-supplied identity is a claim, not a fact; the signed token is the fact.
 //
-// A caller with no token is a GUEST and is metered by checkGuestLimit(), by connection — never by
-// anything it says about itself in the body (see the end of this function).
-//
-// RESIDUAL, NOT CLOSED HERE (2 Dec 2026): the token's SIGNATURE is not checked, and verify_jwt is off
-// for this function (AI-PROXY-DEPLOY.md), so a caller can mint an unsigned three-part token with any
-// `sub` and be billed through check_ai_quota as that "user" instead of through the guest meter.
-function getUserId(req, body) {
-  try {
-    const auth = req.headers.get("authorization") || "";
-    const token = auth.replace(/^Bearer\s+/i, "");
-    if (token && token.split(".").length === 3) {
-      const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-      // Reject an expired token rather than treat it as anonymous — otherwise letting a token lapse is
-      // an upgrade to an unmetered guest bucket.
-      const notExpired = !payload.exp || Number(payload.exp) * 1000 > Date.now();
-      if (payload.sub && notExpired) return String(payload.sub);
-    }
-  } catch (_) {}
+// A caller with no token — or with a token that does not VERIFY — is a GUEST and is metered by
+// checkGuestLimit(), by connection, never by anything it says about itself (see the end of this
+// function). An expired token is a guest too, never an unmetered one.
+async function getUserId(req, body) {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "").trim();
+  if (token) {
+    const sub = await verifyAccessToken(token);
+    if (sub) return sub;
+  }
   // The body value is not used at all. It has no legitimate case: the client sets `user_id` only when
   // `currentUser?.id` exists, and that same branch sends the session token — so every caller that has
   // an id also has a JWT. Keeping it as a fallback would preserve the exact hole above while adding a
   // new one, since `check_ai_quota` takes a uuid and a forged non-uuid would error into the catch and
   // return allowed:true. Fail-open on a spoofable key is worse than not metering at all.
   return null;
+}
+
+// ── THE TOKEN IS VERIFIED, NOT DECODED (2 Dec 2026) ─────────────────────────────────────────────
+// getUserId() used to atob the payload and believe its `sub`. verify_jwt is off for this function (it
+// has to be — a guest has no session token; AI-PROXY-DEPLOY.md), so nothing upstream checked the
+// signature either. So `Bearer <header>.<payload with any sub>.<junk>` was billed through
+// check_ai_quota as that "user"; a sub that is no real user makes that RPC error (uuid / foreign key),
+// the legacy fallback errors too, and checkRateLimit() FAILS OPEN. A forged token was therefore
+// unmetered AND unlimited — it walked straight past the guest meter and could drain the free provider
+// chain for every real person. GET /auth/v1/user answers the same forged token 403; this now asks the
+// same question itself.
+//
+// The project signs access tokens with an ASYMMETRIC key — measured 2 Dec 2026, its JWKS publishes one
+// ES256 / P-256 key — so an ES256 token is checked here with WebCrypto against that public key, no
+// round trip per request. Any other algorithm (a legacy HS256 session issued before the rotation and
+// not yet expired) is asked of the auth server, because the secret that signed it is not this
+// function's to hold. alg "none" is refused before anything else. EVERY failure — bad base64, bad
+// JSON, the JWKS unreachable, a timeout, a signature that does not verify — is null, and null is a
+// guest. Nothing here falls back to the unverified `sub`, ever: that fallback IS the hole.
+const JWKS_REFETCH_MS = 5 * 60 * 1000;  // an unknown kid refetches the key set at most this often
+const JWKS_RETRY_MS = 30 * 1000;         // a key set that never loaded is retried no sooner than this
+const AUTH_TIMEOUT_MS = 3000;
+const MAX_TOKEN_LIFE_S = 7 * 24 * 3600;  // the longest access-token lifetime Supabase lets a project set
+const VERIFIED_MAX = 500;
+// One key set per auth base, so a changed SUPABASE_URL can never be answered with another project's keys.
+let jwks = { base: null, keys: null, at: 0, inflight: null };
+// sha256(token) -> { sub, exp }. The token itself is never a key: a heap dump must not hold sessions.
+const verified = new Map();
+
+function authBase() {
+  const u = Deno.env.get("SUPABASE_URL");
+  return u ? String(u).replace(/\/+$/, "") : null;
+}
+
+function b64urlBytes(s) {
+  if (typeof s !== "string" || !/^[A-Za-z0-9_-]+$/.test(s)) throw new Error("not base64url");
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+function b64urlJson(s) {
+  const v = JSON.parse(new TextDecoder().decode(b64urlBytes(s)));
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("not a JSON object");
+  return v;
+}
+
+async function sha256hex(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// The claims are checked BEFORE any network or crypto, so a token that fails its own claims costs
+// nothing — and a legacy token that fails them never reaches the auth server.
+function claimsOk(p, base) {
+  const now = Date.now() / 1000;
+  const exp = Number(p.exp);
+  if (!Number.isFinite(exp) || exp <= now || exp - now > MAX_TOKEN_LIFE_S) return false;
+  if (p.nbf != null && !(Number(p.nbf) <= now + 60)) return false;
+  if (typeof p.sub !== "string" || !p.sub) return false;
+  if (p.role !== "authenticated") return false;          // not the anon key, not the service role
+  if (p.iss != null && p.iss !== base + "/auth/v1") return false;
+  return true;
+}
+
+function loadJwks(base) {
+  if (jwks.base !== base) jwks = { base, keys: null, at: 0, inflight: null };
+  if (jwks.inflight) return jwks.inflight;
+  const state = jwks;
+  state.at = Date.now();
+  state.inflight = (async () => {
+    try {
+      const resp = await fetchWithTimeout(`${base}/auth/v1/.well-known/jwks.json`, { method: "GET" }, AUTH_TIMEOUT_MS);
+      if (!resp.ok) return;
+      const doc = await resp.json();
+      if (!doc || !Array.isArray(doc.keys)) return;
+      const keys = new Map();
+      for (const k of doc.keys) {
+        if (k && typeof k.kid === "string" && k.kty === "EC" && k.crv === "P-256" &&
+            typeof k.x === "string" && typeof k.y === "string" &&
+            (k.alg == null || k.alg === "ES256") && (k.use == null || k.use === "sig")) {
+          keys.set(k.kid, { jwk: { kty: "EC", crv: "P-256", x: k.x, y: k.y }, key: null });
+        }
+      }
+      state.keys = keys;            // a key REMOVED from the set stops verifying on the next load
+    } catch (_) { /* unreachable or unreadable: keep whatever loaded last */ }
+    finally { state.inflight = null; }
+  })();
+  return state.inflight;
+}
+
+// An UNKNOWN kid refetches at most once per JWKS_REFETCH_MS, so a flood of tokens with random kids
+// costs the auth server one request per five minutes, not one per token. It never falls through to
+// asking /auth/v1/user either, for the same reason.
+async function signingKey(base, kid) {
+  if (typeof kid !== "string" || !kid) return null;
+  if (jwks.base !== base) jwks = { base, keys: null, at: 0, inflight: null };
+  let entry = jwks.keys && jwks.keys.get(kid);
+  if (!entry) {
+    const wait = jwks.keys ? JWKS_REFETCH_MS : JWKS_RETRY_MS;
+    if (jwks.inflight || Date.now() - jwks.at >= wait) {
+      await loadJwks(base);
+      entry = jwks.keys && jwks.keys.get(kid);
+    }
+  }
+  if (!entry) return null;
+  if (!entry.key) {
+    entry.key = crypto.subtle.importKey("jwk", entry.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"])
+      .catch((e) => { entry.key = null; throw e; });
+  }
+  return await entry.key;
+}
+
+async function verifyES256(base, header, parts) {
+  const key = await signingKey(base, header.kid);
+  if (!key) return false;
+  const sig = b64urlBytes(parts[2]);
+  if (sig.length !== 64) return false;                  // JWS ES256 is raw r||s, 32 bytes each
+  return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, sig,
+                                    new TextEncoder().encode(parts[0] + "." + parts[1]));
+}
+
+// A legacy (non-ES256) token: the auth server is the only thing that can say whether it is real.
+async function askAuthServer(base, token) {
+  const apikey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!apikey) return null;
+  const resp = await fetchWithTimeout(`${base}/auth/v1/user`, {
+    method: "GET", headers: { apikey, Authorization: `Bearer ${token}` },
+  }, AUTH_TIMEOUT_MS);
+  if (resp.status !== 200) return null;
+  const u = await resp.json();
+  return u && typeof u.id === "string" && u.id ? u.id : null;
+}
+
+function rememberVerified(k, sub, exp) {
+  if (verified.size >= VERIFIED_MAX) {
+    const now = Date.now();
+    for (const [key, v] of verified) if (v.exp * 1000 <= now) verified.delete(key);
+    while (verified.size >= VERIFIED_MAX) verified.delete(verified.keys().next().value);
+  }
+  verified.set(k, { sub, exp });
+}
+
+// Returns the VERIFIED subject, or null. Never throws, never returns an unverified claim.
+async function verifyAccessToken(token) {
+  try {
+    const base = authBase();
+    if (!base || typeof token !== "string" || token.length > 8192) return null;
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const cacheKey = await sha256hex(token);
+    const hit = verified.get(cacheKey);
+    if (hit) {
+      if (hit.exp * 1000 > Date.now()) return hit.sub;  // a cached answer never outlives its token
+      verified.delete(cacheKey);
+    }
+    const header = b64urlJson(parts[0]);
+    const payload = b64urlJson(parts[1]);
+    const alg = typeof header.alg === "string" ? header.alg : "";
+    if (!alg || alg.toLowerCase() === "none") return null;
+    if (!claimsOk(payload, base)) return null;
+    const sub = alg === "ES256"
+      ? ((await verifyES256(base, header, parts)) ? payload.sub : null)
+      : await askAuthServer(base, token);
+    if (!sub) return null;
+    rememberVerified(cacheKey, sub, Number(payload.exp));
+    return sub;
+  } catch (_) { return null; }
 }
 
 function json(obj, status = 200) {
@@ -776,7 +942,7 @@ Deno.serve(async (req) => {
 
     // A signed-in person is metered by account; everyone else by connection. Before this, a caller with
     // no token was not metered at all — 250 guest calls in a row, 0 refused, 0 RPCs.
-    const userId = getUserId(req, body);
+    const userId = await getUserId(req, body);
     const rl = userId ? await checkRateLimit(userId) : await checkGuestLimit(req);
     if (!rl.allowed) {
       if (rl.guest) {

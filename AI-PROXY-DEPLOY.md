@@ -300,9 +300,11 @@ Put `ai-proxy.ts` at `supabase/functions/ai-proxy/index.ts` in your project, the
 supabase functions deploy ai-proxy --no-verify-jwt
 ```
 
-**Important — turn OFF JWT verification for this function.** The proxy does its own user-ID
-extraction (from the request body or by decoding the token) and is built to degrade gracefully for
-anonymous calls. If Supabase's gateway enforces `verify_jwt` (the default), it returns 401 BEFORE
+**Important — turn OFF JWT verification for this function.** The proxy verifies the token itself
+(an ES256 token against the project's published JWKS; any other algorithm by asking
+`/auth/v1/user`) and meters a caller with no token, or a token that does not verify, as a guest by
+connection — it never reads an identity from the request body, and never trusts an unverified
+`sub` (it did until 2 Dec 2026, which let a forged token bypass every meter). If Supabase's gateway enforces `verify_jwt` (the default), it returns 401 BEFORE
 your code runs — breaking the coach, food search, and vision whenever a token is missing, expired,
 or still refreshing.
 

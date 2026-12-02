@@ -10,10 +10,57 @@ let handler = null;
 const ENV = {};
 globalThis.Deno = { serve: (h) => { handler = h; }, env: { get: (k) => ENV[k], toObject: () => ({ ...ENV }) } };
 
+// ── REAL SIGNING KEYS (2 Dec 2026) ──────────────────────────────────────────────────────────────
+// The proxy verifies an access token against the project's published JWKS, so the tokens here are
+// SIGNED, with real ES256 keys made by Node's WebCrypto — the same algorithm, curve and JWS signature
+// format as the project's own (measured: its JWKS publishes one ES256 / P-256 key). A fake three-part
+// token is now a FORGERY, which is exactly what it always was.
+const subtle = globalThis.crypto.subtle;
+const b64u = (buf) => Buffer.from(buf).toString('base64url');
+const mkKey = async (kid) => {
+  const kp = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pub = await subtle.exportKey('jwk', kp.publicKey);
+  return { kid, priv: kp.privateKey,
+           jwk: { kty: 'EC', crv: 'P-256', x: pub.x, y: pub.y, kid, alg: 'ES256', use: 'sig', key_ops: ['verify'], ext: true } };
+};
+const KEY_A = await mkKey('kid-A'), KEY_B = await mkKey('kid-B');
+const KEY_EVIL = await mkKey('kid-A');        // claims the real kid; its key is in nobody's JWKS
+const sign = async (key, payload, header = {}) => {
+  const h = b64u(JSON.stringify({ alg: 'ES256', typ: 'JWT', kid: key.kid, ...header }));
+  const p = b64u(JSON.stringify(payload));
+  const sig = await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key.priv, new TextEncoder().encode(h + '.' + p));
+  return h + '.' + p + '.' + b64u(sig);
+};
+// The claims Supabase puts in an access token, for an auth base (SUPABASE_URL) of `base`.
+const claims = (sub, base = 'http://db', o = {}) => ({
+  sub, role: 'authenticated', aud: 'authenticated', iss: base + '/auth/v1',
+  iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600, ...o });
+// What the stubbed auth server publishes and answers, per auth base. A base not named here publishes
+// KEY_A, so every existing section that sets SUPABASE_URL can be signed into with KEY_A.
+const JWKS_DOCS = new Map();                  // base -> { keys } | 'down' | 'throw'
+const AUTH_USERS = new Map();                 // token -> user id that /auth/v1/user answers 200 with
+let jwksFetches = [], authUserCalls = [];
+const baseOf = (u) => u.replace(/\/auth\/v1\/.*$/, '');
+
 // Each stubbed provider records its calls and can be told to fail, so the fallback chain is observable.
 let calls = [], behaviour = {};
 globalThis.fetch = async (url, opts) => {
   const u = String(url);
+  if (u.includes('/auth/v1/.well-known/jwks.json')) {
+    jwksFetches.push(baseOf(u));
+    const doc = JWKS_DOCS.has(baseOf(u)) ? JWKS_DOCS.get(baseOf(u)) : { keys: [KEY_A.jwk] };
+    if (doc === 'throw') throw new Error('auth unreachable');
+    if (doc === 'down') return { ok: false, status: 503, json: async () => ({ message: 'down' }), text: async () => 'down' };
+    return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(doc)), text: async () => '' };
+  }
+  if (u.includes('/auth/v1/user')) {
+    const hdr = opts?.headers || {};
+    const tok = String(hdr.Authorization || hdr.authorization || '').replace(/^Bearer\s+/i, '');
+    authUserCalls.push({ base: baseOf(u), token: tok, apikey: hdr.apikey });
+    const id = AUTH_USERS.get(tok);
+    return id ? { ok: true, status: 200, json: async () => ({ id, role: 'authenticated' }), text: async () => '' }
+              : { ok: false, status: 403, json: async () => ({ code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' }), text: async () => '' };
+  }
   const who = u.includes('generativelanguage') ? 'gemini'
             : u.includes('groq') ? 'groq'
             : u.includes('openrouter') ? 'openrouter'
@@ -51,7 +98,8 @@ await import('../supabase/functions/ai-proxy/index.ts');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓ ' + m); } else { fail++; console.log('  ✗ ' + m); } };
-const jwt = (payload) => 'x.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.y';
+// An UNSIGNED token: what getUserId() used to believe. Only ever used below as a forgery.
+const unsigned = (payload) => 'x.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.y';
 const call = async (body, headers = {}) => {
   calls = [];
   const res = await handler(new Request('http://x/', {
@@ -84,9 +132,9 @@ globalThis.fetch = async (url, opts) => {
   return origFetch(url, opts);
 };
 await call({ messages: [{ role: 'user', content: 'hi' }], user_id: 'VICTIM-uuid' },
-           { authorization: 'Bearer ' + jwt({ sub: 'REAL-uuid', exp: Math.floor(Date.now() / 1000) + 3600 }) });
+           { authorization: 'Bearer ' + await sign(KEY_A, claims('REAL-uuid')) });
 ok(quotaBody && quotaBody.p_user_id === 'REAL-uuid',
-   'the JWT subject is billed, NOT the user_id in the body (was: the body won)');
+   'the (signed) JWT subject is billed, NOT the user_id in the body (was: the body won)');
 
 const onlyGuestMeter = (label) => {
   const names = rpcs.map(x => x.name);
@@ -101,12 +149,178 @@ ok(rpcs.length === 1 && !rpcs.some(x => x.raw.includes('FORGED-uuid')),
 
 quotaBody = null; rpcs = [];
 await call({ messages: [{ role: 'user', content: 'hi' }] },
-           { authorization: 'Bearer ' + jwt({ sub: 'STALE-uuid', exp: Math.floor(Date.now() / 1000) - 60 }),
+           { authorization: 'Bearer ' + await sign(KEY_A, claims('STALE-uuid', 'http://db', { exp: Math.floor(Date.now() / 1000) - 60 })),
              'x-forwarded-for': '203.0.113.51' });
 onlyGuestMeter('an EXPIRED token');
 ok(rpcs.length === 1 && !rpcs.some(x => x.raw.includes('STALE-uuid')),
    'and the expired subject is never billed — letting a token lapse is not a way around the meter');
 globalThis.fetch = origFetch;
+
+// ── THE TOKEN IS VERIFIED, NOT DECODED (2 Dec 2026) ─────────────────────────────────────────────
+// getUserId() used to atob the payload and believe its `sub`. A forged token naming any sub was billed
+// through check_ai_quota as that "user"; a sub that is no real user makes that RPC error, the fallback
+// error, and checkRateLimit() fail OPEN — so a forgery was unmetered and unlimited and never met the
+// guest meter. The forgery case is asked FIRST below, on the code path as it now stands. Every forgery
+// must land on check_guest_quota and NEVER on check_ai_quota; every real token on check_ai_quota with
+// its OWN subject. "Metered as a guest" is asserted as WHICH RPC ran — zero RPCs is the hole itself.
+{
+  const U = 'http://db';
+  let rp = [];
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('/rpc/')) {
+      rp.push({ name: String(url).split('/rpc/')[1], body: JSON.parse(opts.body), raw: String(opts.body) });
+      return { ok: true, json: async () => ({ allowed: true, used: 1 }) };
+    }
+    return origFetch(url, opts);
+  };
+  const ENVV = { SUPABASE_URL: U, SUPABASE_SERVICE_ROLE_KEY: 'svc', SUPABASE_ANON_KEY: 'anon-key' };
+  const HI = { messages: [{ role: 'user', content: 'hi' }] };
+  // How ONE call carrying `token` was metered, and what it cost the auth server.
+  const meter = async (token, base = U) => {
+    reset({ ...ENVV, SUPABASE_URL: base }); rp = [];
+    const a0 = authUserCalls.length, j0 = jwksFetches.length;
+    const res = await call(HI, { authorization: 'Bearer ' + token, 'x-forwarded-for': '203.0.113.60' });
+    const acct = rp.filter(x => x.name === 'check_ai_quota' || x.name === 'increment_ai_usage');
+    return { status: res.status, names: rp.map(x => x.name), sub: acct.length ? acct[0].body.p_user_id : null,
+             asked: authUserCalls.length - a0, jwks: jwksFetches.length - j0, raw: rp.map(x => x.raw).join('|') };
+  };
+  const asUser = (m, sub) => m.status === 200 && m.names.join(',') === 'check_ai_quota' && m.sub === sub;
+  const asGuest = (m) => m.status === 200 && m.names.join(',') === 'check_guest_quota' && m.sub === null;
+  const label = (m) => '(' + (m.names.join(',') || 'NO RPC AT ALL') + (m.sub ? ' as ' + m.sub : '') + ')';
+  const nowS = () => Math.floor(Date.now() / 1000);
+  const RealNow = Date.now; let skew = 0;
+  Date.now = () => RealNow.call(Date) + skew;
+  try {
+    // 1. the real thing — the calibration every guest verdict below leans on.
+    const good = await sign(KEY_A, claims('ALICE-uuid'));
+    let m = await meter(good);
+    ok(asUser(m, 'ALICE-uuid'),
+       'a token SIGNED by the project key is metered by its own subject through check_ai_quota, not the guest meter ' + label(m));
+
+    // 2. every forgery is a guest, its subject reaches no RPC, and none of them costs the auth server a call.
+    const [gh, gp, gs] = good.split('.');
+    const enc = (o) => b64u(JSON.stringify(o));
+    const noSub = claims('NOSUB-x'); delete noSub.sub;
+    const noExp = claims('NOEXP-uuid'); delete noExp.exp;
+    const FORGED = [
+      ['UNSIGNED — the exact token getUserId() used to believe', 'FORGED-uuid', unsigned(claims('FORGED-uuid'))],
+      ['the real signature lifted onto a payload naming somebody else', 'MALLORY-uuid', gh + '.' + enc(claims('MALLORY-uuid')) + '.' + gs],
+      ['signed by a key that is not the project\'s, claiming the project\'s kid', 'EVIL-uuid', await sign(KEY_EVIL, claims('EVIL-uuid'))],
+      ['alg "none" with an empty signature', 'NONE-uuid', enc({ alg: 'none', typ: 'JWT' }) + '.' + enc(claims('NONE-uuid')) + '.'],
+      ['alg "none" carrying a real signature', 'NONE2-uuid', enc({ alg: 'none', typ: 'JWT' }) + '.' + enc(claims('NONE2-uuid')) + '.' + gs],
+      ['alg "NONE", capitalised', 'NONE3-uuid', enc({ alg: 'NONE', typ: 'JWT' }) + '.' + enc(claims('NONE3-uuid')) + '.x'],
+      ['no alg at all', 'NOALG-uuid', enc({ typ: 'JWT', kid: 'kid-A' }) + '.' + enc(claims('NOALG-uuid')) + '.' + gs],
+      ['EXPIRED, correctly signed', 'LAPSED-uuid', await sign(KEY_A, claims('LAPSED-uuid', U, { exp: nowS() - 1 }))],
+      ['role "anon", correctly signed', 'ANON-uuid', await sign(KEY_A, claims('ANON-uuid', U, { role: 'anon' }))],
+      ['role "service_role", correctly signed', 'SVC-uuid', await sign(KEY_A, claims('SVC-uuid', U, { role: 'service_role' }))],
+      ['NO sub, correctly signed', 'NOSUB-x', await sign(KEY_A, noSub)],
+      ['NO exp, correctly signed', 'NOEXP-uuid', await sign(KEY_A, noExp)],
+      ['another project\'s issuer, correctly signed', 'OTHER-uuid', await sign(KEY_A, claims('OTHER-uuid', 'https://evil.example'))],
+      ['an exp 400 days out, correctly signed', 'FOREVER-uuid', await sign(KEY_A, claims('FOREVER-uuid', U, { exp: nowS() + 400 * 86400 }))],
+      ['a truncated signature', 'ALICE-uuid', gh + '.' + gp + '.' + gs.slice(0, 40)],
+      ['a signature that is not base64url', 'ALICE-uuid', gh + '.' + gp + '.!!!!'],
+      ['garbage: not.a.jwt', 'not', 'not.a.jwt'],
+      ['garbage: three empty parts', 'nothing', '..'],
+      ['garbage: a JSON array for a header', 'ALICE-uuid', enc([1]) + '.' + gp + '.' + gs],
+      ['garbage: 10,000 characters', 'xxxx', 'x'.repeat(10000)],
+    ];
+    for (const [what, sub, token] of FORGED) {
+      m = await meter(token);
+      ok(asGuest(m) && !m.raw.includes(sub) && m.asked === 0,
+         'a token ' + what + ' is metered as a GUEST, its subject reaches no RPC, and the auth server is not asked ' +
+         label(m) + (m.asked ? ', asked ' + m.asked : ''));
+    }
+
+    // 3. a LEGACY token (HS256, from before the key rotation) is asked of the auth server, whose word decides.
+    const hs = (sub, o) => enc({ alg: 'HS256', typ: 'JWT' }) + '.' + enc(claims(sub, U, o)) + '.' + b64u(Buffer.from('a-signature-only-gotrue-can-check'));
+    const hsForged = hs('HSFORGED-uuid');
+    m = await meter(hsForged);
+    ok(m.asked === 1 && asGuest(m) && !m.raw.includes('HSFORGED-uuid'),
+       'an HS256 token the auth server REFUSES (403) is metered as a GUEST ' + label(m) + ', asked ' + m.asked);
+    const hsReal = hs('HSCLAIMED-uuid'); AUTH_USERS.set(hsReal, 'HSREAL-uuid');
+    m = await meter(hsReal);
+    const lastAsk = authUserCalls[authUserCalls.length - 1] || {};
+    ok(m.asked === 1 && asUser(m, 'HSREAL-uuid'),
+       'an HS256 token the auth server ACCEPTS is metered by the id IT answers with, not the payload\'s claim ' + label(m));
+    ok(lastAsk.base === U && lastAsk.token === hsReal && lastAsk.apikey === 'anon-key',
+       'and it was asked at SUPABASE_URL/auth/v1/user with that token as the bearer and the anon key (' +
+       [lastAsk.base, lastAsk.token === hsReal, lastAsk.apikey].join(', ') + ')');
+    m = await meter(hs('HSLAPSED-uuid', { exp: nowS() - 1 }));
+    ok(asGuest(m) && m.asked === 0, 'an EXPIRED HS256 token is a guest without a round trip to the auth server (asked ' + m.asked + ')');
+
+    // 4. the JWKS unreachable: a guest, never unmetered, never the unverified subject — and it recovers.
+    //    (The key set is held for ONE auth base at a time, so each base's steps run together.)
+    const DOWN = 'http://jwks-503', GONE = 'http://jwks-unreachable';
+    JWKS_DOCS.set(DOWN, 'down');
+    m = await meter(await sign(KEY_A, claims('DOWN-uuid', DOWN)), DOWN);
+    ok(m.jwks === 1 && asGuest(m) && !m.raw.includes('DOWN-uuid'),
+       'with the JWKS answering 503, a correctly signed token is metered as a GUEST — never unmetered, never by its unverified subject ' +
+       label(m) + ', ' + m.jwks + ' JWKS fetch');
+    m = await meter(await sign(KEY_A, claims('DOWN2-uuid', DOWN)), DOWN);
+    ok(asGuest(m) && m.jwks === 0, 'a failed key set is not refetched on the very next request — an outage is not hammered (' + m.jwks + ' fetches)');
+    JWKS_DOCS.set(DOWN, { keys: [KEY_A.jwk] });
+    skew = 31000;
+    m = await meter(await sign(KEY_A, claims('BACK-uuid', DOWN)), DOWN);
+    ok(asUser(m, 'BACK-uuid') && m.jwks === 1, 'and once the JWKS answers again, half a minute later, signed-in people are metered as themselves ' + label(m));
+    skew = 0;
+    JWKS_DOCS.set(GONE, 'throw');
+    m = await meter(await sign(KEY_A, claims('GONE-uuid', GONE)), GONE);
+    ok(m.jwks === 1 && asGuest(m) && !m.raw.includes('GONE-uuid'),
+       'with the JWKS unreachable (the fetch throws), a correctly signed token is metered as a GUEST, never unmetered ' +
+       label(m) + ', ' + m.jwks + ' JWKS fetch');
+
+    // 5. a flood of unknown kids refetches the key set ONCE in five minutes — and that one refetch is real.
+    {
+      const base = 'http://kid-flood';
+      JWKS_DOCS.set(base, { keys: [KEY_A.jwk] });
+      m = await meter(await sign(KEY_A, claims('FLOOD-A-uuid', base)), base);
+      ok(asUser(m, 'FLOOD-A-uuid') && m.jwks === 1, 'calibration — the flood\'s project is signed into with one JWKS fetch ' + label(m));
+      JWKS_DOCS.set(base, { keys: [KEY_A.jwk, KEY_B.jwk] });                // the project rotates a key in
+      const tB = await sign(KEY_B, claims('FLOOD-B-uuid', base));
+      skew = 5 * 60 * 1000 + 1000;                                            // the refetch window has passed
+      const j0 = jwksFetches.length, a0 = authUserCalls.length; const floods = [];
+      for (let i = 0; i < 20; i++) {
+        floods.push(await meter(await sign(KEY_EVIL, claims('KID' + i + '-uuid', base), { kid: 'random-' + i + '-' + Math.random() }), base));
+      }
+      const refetches = jwksFetches.length - j0;
+      ok(floods.every(asGuest), '20 tokens carrying random kids are all metered as guests (' + floods.filter(asGuest).length + ' of 20)');
+      ok(refetches === 1, '20 random kids refetch the key set ONCE in the five-minute window, not once each (' + refetches + ' JWKS fetches)');
+      ok(authUserCalls.length - a0 === 0, 'and not one of them falls through to /auth/v1/user (' + (authUserCalls.length - a0) + ' calls)');
+      m = await meter(tB, base);
+      ok(asUser(m, 'FLOOD-B-uuid') && m.jwks === 0,
+         'and that one refetch loaded the ROTATED key: a token it signed is metered as itself, with no further fetch ' + label(m));
+      skew = 0;
+    }
+
+    // 6. a verified token is cached — keyed by a hash, bounded, and never outliving the token.
+    {
+      let verifies = 0;
+      const realVerify = subtle.verify;
+      subtle.verify = async function (...a) { verifies++; return realVerify.apply(this, a); };
+      try {
+        const t = await sign(KEY_A, claims('CACHED-uuid'));
+        const v0 = verifies; const m1 = await meter(t); const v1 = verifies; const m2 = await meter(t); const v2 = verifies;
+        ok(v1 - v0 === 1, 'calibration — the instrument counts the proxy\'s signature verification (' + (v1 - v0) + ')');
+        ok(v2 - v1 === 0, 'the same valid token twice is verified ONCE — the second answer comes from the cache (' + (v2 - v0) + ' verifications)');
+        ok(asUser(m1, 'CACHED-uuid') && asUser(m2, 'CACHED-uuid'),
+           'and the cached call is still METERED by its subject — a cache hit is not a free pass ' + label(m2));
+        const short = await sign(KEY_A, claims('SHORT-uuid', U, { exp: nowS() + 120 }));
+        const s1 = await meter(short);
+        skew = 121000;
+        const s2 = await meter(short);
+        skew = 0;
+        ok(asUser(s1, 'SHORT-uuid') && asGuest(s2),
+           'a cached verification does not outlive its token: two minutes on, the same token is a guest ' + label(s1) + ' then ' + label(s2));
+        const first = await sign(KEY_A, claims('FIRST-uuid'));
+        await meter(first);
+        for (let i = 0; i < 600; i++) await meter(await sign(KEY_A, claims('FILL' + i + '-uuid')));
+        const vb = verifies; const mb = await meter(first);
+        ok(verifies - vb === 1 && asUser(mb, 'FIRST-uuid'),
+           'the cache is BOUNDED: after 600 other tokens the first is verified again, and still metered as itself (' + (verifies - vb) + ')');
+      } finally { subtle.verify = realVerify; }
+    }
+  } finally { Date.now = RealNow; globalThis.fetch = origFetch; }
+}
 
 // ── A GUEST IS METERED, BY CONNECTION (2 Dec 2026) ──────────────────────────────────────────────
 // Driven before the fix with SUPABASE_URL and the service key set, so the limiter was armed: 250 guest
@@ -249,7 +463,7 @@ globalThis.fetch = origFetch;
 
   // 6. a signed-in person is never sent to the guest meter.
   greset({ GUEST_DAILY_LIMIT_TOTAL: '0' });
-  const signed = await call(HI, { authorization: 'Bearer ' + jwt({ sub: 'REAL-uuid', exp: Math.floor(Date.now() / 1000) + 3600 }),
+  const signed = await call(HI, { authorization: 'Bearer ' + await sign(KEY_A, claims('REAL-uuid')),
                                    'x-forwarded-for': '203.0.113.7' });
   ok(signed.status === 200 && grpcs.length === 1 && grpcs[0].name === 'check_ai_quota',
      'a signed-in caller is metered by account and never by the guest meter, even with the guest pool at 0 (' +
@@ -319,7 +533,7 @@ globalThis.fetch = origFetch;
     if (String(url).includes('/rpc/check_ai_quota')) return { ok: true, json: async () => ({ allowed: false, used: 201, bonus_remaining: 0 }) };
     return origFetch(url, opts);
   };
-  const refusedSigned = await call(HI, { authorization: 'Bearer ' + jwt({ sub: 'REAL-uuid', exp: Math.floor(Date.now() / 1000) + 3600 }) });
+  const refusedSigned = await call(HI, { authorization: 'Bearer ' + await sign(KEY_A, claims('REAL-uuid')) });
   const sMsg = String(refusedSigned.body.message || '');
   ok(refusedSigned.status === 429 && refusedSigned.body.error === 'rate_limited' && /comes back within a day/.test(sMsg),
      'a signed-in person over their limit is told it comes back within a day (' + refusedSigned.status + ')');
@@ -510,13 +724,14 @@ ok(r.body.grounded === false,
 // This ran on GROQ until 19 Nov 2026, when groq's list was cut to its two LIVE ids and a provider with
 // two candidates can no longer lose two and still answer. It moved to gemini, the one list with three,
 // rather than being deleted: a list edit that drops below three must move this check, not lose it.
-reset();
+// AND IT MOVED AGAIN ON 2 DEC 2026, to mistral: gemini-2.5-flash left the Gemini list, which is now two.
+reset({ MISTRAL_API_KEY: 'm' });
 const _seen = [];
-behaviour.gemini = (model) => { _seen.push(model);
+behaviour.mistral = (model) => { _seen.push(model);
   if (_seen.length < 3) return { ok: false, status: 404, json: async () => ({ error: { message: 'model_not_found' } }), text: async () => '' };
-  return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'from gemini' }] }, finishReason: 'STOP' }] }) }; };
-r = await call({ messages: [{ role: 'user', content: 'hi' }] });
-ok(_seen.length === 3 && r.body.provider === 'gemini', 'a provider still answers after losing two candidates (tried ' + _seen.length + ')');
+  return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'from mistral' } }] }) }; };
+r = await call({ messages: [{ role: 'user', content: 'hi' }], prefer: 'mistral' });
+ok(_seen.length === 3 && r.body.provider === 'mistral', 'a provider still answers after losing two candidates (tried ' + _seen.length + ')');
 ok(JSON.stringify(r.body.burned) === JSON.stringify(_seen.slice(0, 2)),
    'and the two dead ids are NAMED in the response, in the order tried (' + JSON.stringify(r.body.burned) + ')');
 
@@ -677,23 +892,27 @@ delete ENV.GROQ_MODEL;
   ok(_g0?.body && !('thinkingConfig' in _g0.body),
      'inside generationConfig, where the API reads it — not at the top of the body');
 
-  // (b) both 3.x ids refuse the request, so the 2.5 safety net answers — and it must get a BUDGET.
+  // (b) both 3.x ids refuse the request. Until 2 Dec 2026 a 2.5 safety net answered here; it left the
+  // list the day after Google removed it, so the provider now fails over to the next one — and the
+  // refusal is still NAMED, in attempts, so a wrong request shape is visible rather than silent.
   reset();
-  behaviour.gemini = (model) => String(model).startsWith('gemini-3')
-    ? { ok: false, status: 400, json: async () => ({ error: { message: 'invalid argument' } }), text: async () => '' }
-    : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'from gemini' }] }, finishReason: 'STOP' }] }) };
+  behaviour.gemini = () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'invalid argument' } }), text: async () => '' });
   r = await call({ messages: [{ role: 'user', content: 'hi' }] });
-  const _g25 = geminiCalls().find(c => c.model === 'gemini-2.5-flash');
-  ok(r.body.provider === 'gemini' && r.body.model === 'gemini-2.5-flash',
-     'with both 3.x ids refusing, gemini-2.5-flash still answers until its 1 Dec 2026 shutdown (' + r.body.model + ')');
-  ok(JSON.stringify(tc(_g25)) === '{"thinkingBudget":0}',
-     'and 2.5 gets thinkingBudget 0, because a level sent to a 2.x model is an error (' + JSON.stringify(tc(_g25)) + ')');
-  ok(JSON.stringify(r.body.burned) === JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.6-flash']),
-     'and the two refused 3.x ids are NAMED in burned, so a wrong request shape is visible (' + JSON.stringify(r.body.burned) + ')');
+  ok(r.body.provider === 'groq' && JSON.stringify(geminiCalls().map(c => c.model)) === JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.6-flash']),
+     'with both 3.x ids refusing, the text chain asks exactly those two and moves on to the next provider (' +
+     geminiCalls().map(c => c.model).join(', ') + ' → ' + r.body.provider + ')');
+  ok((r.body.attempts || []).some(a => a.provider === 'gemini' && a.status === 400 && /invalid argument/.test(String(a.error))),
+     'and Gemini\'s refusal is named in attempts, so a wrong request shape is visible (' + JSON.stringify(r.body.attempts) + ')');
   ok(JSON.stringify(tc(geminiCalls().find(c => c.model === 'gemini-3.6-flash'))) === '{"thinkingLevel":"MINIMAL"}',
      '3.6-flash also accepts MINIMAL and is sent it');
-  ok(geminiCalls().length === 3 && !geminiCalls().some(both),
+  ok(geminiCalls().length === 2 && !geminiCalls().some(both),
      'no Gemini request ever carries a budget AND a level at once (' + geminiCalls().length + ' requests)');
+  // A 2.x id can still arrive by GEMINI_MODEL pin, and it must get a BUDGET: a level sent to 2.x is an error.
+  reset({ GEMINI_MODEL: 'gemini-2.5-flash-lite' });
+  r = await call({ messages: [{ role: 'user', content: 'hi' }] });
+  const _g2pin = geminiCalls()[0];
+  ok(_g2pin?.model === 'gemini-2.5-flash-lite' && JSON.stringify(tc(_g2pin)) === '{"thinkingBudget":0}',
+     'a GEMINI_MODEL pin to a 2.x id is sent thinkingBudget 0, never a level (' + _g2pin?.model + ' ' + JSON.stringify(tc(_g2pin)) + ')');
 
   // (c) a pin to a model that REJECTS minimal gets LOW, so an env var cannot break the request shape.
   reset({ GEMINI_MODEL: 'gemini-3.8-flash' });
@@ -708,14 +927,14 @@ delete ENV.GROQ_MODEL;
   const _gv = geminiCalls()[0];
   ok(_gv?.model === 'gemini-3.5-flash-lite' && JSON.stringify(tc(_gv)) === '{"thinkingLevel":"MINIMAL"}',
      'the food camera leads with 3.5-flash-lite and sends it MINIMAL (' + _gv?.model + ' ' + JSON.stringify(tc(_gv)) + ')');
-  reset();
+  reset({ GEMINI_VISION_MODEL: 'gemini-2.5-flash-lite' });
   behaviour.gemini = (model) => String(model).startsWith('gemini-3')
     ? { ok: false, status: 400, json: async () => ({ error: { message: 'invalid argument' } }), text: async () => '' }
     : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'from gemini' }] }, finishReason: 'STOP' }] }) };
   r = await call({ action: 'vision', prompt: 'x', image_base64: 'aGk=' });
-  const _gv25 = geminiCalls().find(c => c.model === 'gemini-2.5-flash');
-  ok(r.body.provider === 'gemini-vision' && JSON.stringify(tc(_gv25)) === '{"thinkingBudget":0}',
-     'and its 2.5 safety net gets a budget, not a level (' + JSON.stringify(tc(_gv25)) + ')');
+  const _gv2 = geminiCalls().find(c => c.model === 'gemini-2.5-flash-lite');
+  ok(r.body.provider === 'gemini-vision' && JSON.stringify(tc(_gv2)) === '{"thinkingBudget":0}',
+     'and a 2.x GEMINI_VISION_MODEL pin gets a budget on the camera path, not a level (' + JSON.stringify(tc(_gv2)) + ')');
 }
 
 // ── a web-search request asks the Gemini model that CAN search first (23 Nov 2026) ──────────────
@@ -759,10 +978,10 @@ delete ENV.GROQ_MODEL;
   ok(JSON.stringify(_ws35?.body?.generationConfig?.thinkingConfig) === '{"thinkingLevel":"MINIMAL"}',
      'and 3.5-flash-lite is sent the level it accepts on the search path, not a budget (' + JSON.stringify(_ws35?.body?.generationConfig?.thinkingConfig) + ')');
 
-  // (c) a non-search request is untouched: same three ids, 3.x first.
+  // (c) a non-search request walks the text list: the same two live ids, 3.5-flash-lite first.
   reset(); behaviour.gemini = 'fail';
   r = await call({ messages: [{ role: 'user', content: 'hi' }] });
-  ok(JSON.stringify(geminiModels()) === JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-2.5-flash']),
+  ok(JSON.stringify(geminiModels()) === JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.6-flash']),
      'an ordinary request keeps the text order, 3.5-flash-lite first (' + geminiModels().join(', ') + ')');
 
   // (d) a GEMINI_MODEL pin still leads a search request, and the search list follows it.
@@ -855,13 +1074,35 @@ delete ENV.GROQ_MODEL;
   } finally { Date.now = RealNow; }
 }
 
+// ── gemini-2.5-flash is in NO Gemini list the handler walks (2 Dec 2026) ───────────────────────
+// Google removed it on 1 Dec 2026. Asking for it is a 404 or a duplicate 3.5-flash-lite call — a full
+// round trip on every request that reaches the end of a list, buying nothing. Asked of the lists the
+// handler ACTUALLY WALKS, not of the source: every Gemini id fails, so each walk runs to its end and
+// records every id it holds — text, the camera, and search, each by name.
+{
+  const walk = async (body) => { reset(); behaviour.gemini = 'fail'; await call(body);
+    return calls.filter(c => c.who === 'gemini').map(c => c.model); };
+  const WALKS = [
+    ['TEXT', await walk({ messages: [{ role: 'user', content: 'hi' }] })],
+    ['VISION', await walk({ action: 'vision', prompt: 'x', image_base64: 'aGk=' })],
+    ['SEARCH', await walk({ messages: [{ role: 'user', content: 'oats' }], web_search: true })],
+  ];
+  for (const [path, ids] of WALKS) {
+    ok(ids.includes('gemini-3.5-flash-lite') && ids.includes('gemini-3.6-flash'),
+       'calibration — the Gemini ' + path + ' walk ran to its end and was recorded (' + ids.join(', ') + ')');
+    ok(!ids.includes('gemini-2.5-flash'),
+       'the Gemini ' + path + ' walk never asks gemini-2.5-flash, which Google removed on 1 Dec 2026 (' + ids.join(', ') + ')');
+  }
+}
+
 // ── no candidate a vendor has SHUT DOWN is ever tried ───────────────────────────────────────────
 // Each of these was confirmed dead on 19 Nov 2026 against the vendor's own page: gemini-2.0-flash shut
 // down 1 Jun 2026; Groq shut llama-4-scout down 17 Jul and the two llama-3.x ids 16 Aug; both nemotron
 // ids have ZERO endpoints on OpenRouter. A dead id is a full round trip (up to 20s) on the way past,
 // on every single call that reaches it.
 {
-  const DEAD = ['gemini-2.0-flash', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant',
+  // gemini-2.5-flash joined on 2 Dec 2026 — removed by Google the day before (see the section above).
+  const DEAD = ['gemini-2.0-flash', 'gemini-2.5-flash', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant',
                 'meta-llama/llama-4-scout-17b-16e-instruct', 'nvidia/nemotron-3-super-120b-a12b:free',
                 'nvidia/nemotron-nano-12b-v2-vl:free'];
   reset();
@@ -872,8 +1113,8 @@ delete ENV.GROQ_MODEL;
   const visionTried = calls.map(c => c.model).filter(Boolean);
   // CALIBRATION: an empty list trivially contains no dead id, so prove the stub really recorded the
   // whole walk — the last live candidate of each changed list must be in it.
-  ok(['gemini-2.5-flash', 'openai/gpt-oss-20b', 'google/gemma-4-26b-a4b-it:free'].every(m => textTried.includes(m))
-     && ['gemini-2.5-flash', 'google/gemma-4-26b-a4b-it:free'].every(m => visionTried.includes(m)),
+  ok(['gemini-3.6-flash', 'openai/gpt-oss-20b', 'google/gemma-4-26b-a4b-it:free'].every(m => textTried.includes(m))
+     && ['gemini-3.6-flash', 'google/gemma-4-26b-a4b-it:free'].every(m => visionTried.includes(m)),
      'calibration — the text and vision walks were recorded to their last candidate (' + textTried.length + ' + ' + visionTried.length + ' requests)');
   const _deadHit = DEAD.filter(m => textTried.includes(m) || visionTried.includes(m));
   ok(_deadHit.length === 0,
