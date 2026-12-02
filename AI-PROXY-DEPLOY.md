@@ -308,6 +308,25 @@ connection — it never reads an identity from the request body, and never trust
 your code runs — breaking the coach, food search, and vision whenever a token is missing, expired,
 or still refreshing.
 
+> **DEPLOYED 2 Dec 2026 as ai-proxy v52** (from commit 9721e0b on the review worktree, cherry-picked
+> to main), downloaded back BYTE-IDENTICAL, `verify_jwt` false. Measured on the live project with
+> `build/release/probes/forged-probe.mjs`, one call each, read back with SQL:
+>
+> | call | before (v51) | after (v52) |
+> |---|---|---|
+> | forged ES256-shaped token, real kid, random `sub` | answered, guest meter **unchanged**, an `ai_usage` row **created** for the invented `sub` | answered, guest meter **+1** (by connection), **no** `ai_usage` row |
+> | no token (calibration) | guest meter +1 | guest meter +1 |
+>
+> So the hole was not a fail-open, as the first commit message says: `check_ai_quota` accepted any
+> uuid and gave it a fresh per-account allowance — unlimited in aggregate all the same. All-time,
+> `ai_usage` holds three rows with no matching account: two test ids from September (`11111111-…`,
+> `22222222-…`) and the probe's own from 2 Dec. No sign the hole was ever used.
+> **Not verified live: a real signed-in call** — no session was available and the last 14 days hold
+> no signed-in AI use. The issuer was checked against `/auth/v1/.well-known/openid-configuration`
+> (exact match, `https://oklvalcgxeoudgpldzkk.supabase.co/auth/v1`) and the JWKS is public without an
+> apikey. The first real signed-in coach call should add an `ai_usage` row for that person and move
+> no guest bucket; if it moves a guest bucket instead, the issuer or `SUPABASE_URL` check is wrong.
+
 - **CLI:** the `--no-verify-jwt` flag above.
 - **Dashboard:** Edge Functions → `ai-proxy` → Settings → set **Verify JWT = off**.
 - **config.toml:** under `[functions.ai-proxy]` add `verify_jwt = false`.
