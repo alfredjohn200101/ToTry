@@ -210,6 +210,22 @@ v671 the AI row had no equivalent sentence.
 
 **v672 corrected the switch itself.** Its confirmation toast said "What you log stays on this phone and in your own backup", which is FALSE for a signed-in person: `totry_journal`, `totry_v`, `totry_identity` and `totry_why` are all in `SYNC_KEYS`, so every journal entry is upserted to Supabase exactly as before. The switch governs what a MODEL is shown and has never governed cloud sync, which is the Supabase row above. On a full device the write threw, the catch swallowed it, and the row still rendered OFF while `aiOff()` read false — measured, so the toggle reads the write back now. Neither changes an answer on this page; both changed what the person was told.
 
+**v676: IN THE iPHONE APP, WITH APPLE INTELLIGENCE ON, SOME ANSWERS ARE WRITTEN ON THE PHONE ITSELF —
+AND NO ANSWER ON THIS PAGE CHANGES.** Nine text surfaces (the coach chat, the SOS coach, the companion,
+the Feeling Door, the weekly check-in reply, the three explain cards and the weekly reflection) ask
+Apple's on-device model first (FoundationModels, through `ios/App/App/OnDeviceAIPlugin.swift`). It runs
+for a person who was never asked, because nothing goes to a third party for it: Apple's built-in model
+is not a recipient, so the AI-provider row above is unchanged and `aiConsentVersion()` stays `v2` by its
+own rule (a bump is for a new recipient, or a category the sheet does not name). With the switch off it
+does not run either. The coach conversation it has is saved in `totry_coach_history` like every other
+turn — already declared under User Content → Other User Content, collected and linked — and those turns
+are tagged so `api()` never sends them to a provider, even after a later yes (one residual: a copy of the
+app older than v676 on another device ignores the tag until it updates). Photos, web lookups, the PT,
+every scripture and prayer surface, and the two unprompted sends stay on the provider path and still
+wait for the yes. The label asks what leaves the device; this only reduces it, so every answer above
+stands. The copy says "nothing goes to an AI provider" for the phone, never "nothing is sent", because
+the conversation still syncs.
+
 The full outbound host list is maintained in `sw.js` (`apiHosts`) — that array is the most reliable
 inventory of where the app talks to, and is a good thing to re-read before each submission.
 

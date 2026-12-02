@@ -7533,13 +7533,17 @@ Amen.</div></div>
       <!-- THE AI SWITCH. OFF until the person turns it on (v673): Apple 5.1.2(i) asks for explicit
            permission before personal data goes to a third-party AI, and v671 shipped it on by default.
            It is turned on here or from the invitation a coach feature opens (aiAskSheet). The footnote
-           names what keeps working, because a switch a person is afraid to touch is not a choice. -->
+           names what keeps working, because a switch a person is afraid to touch is not a choice.
+           v676: in the iPhone app with Apple Intelligence on, some answers are written by the phone's own
+           model for somebody who never said yes, so "off until you turn it on" stopped being true there.
+           What stays true everywhere is narrower: no AI PROVIDER until the yes, and off means no model at
+           all. Never "nothing is sent" about the phone: the conversation still syncs with their logs. -->
       <div class="ios-section">
         <div class="ios-header">What the coach can read</div>
         <div class="ios-list">
           <label class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Let the coach read my data</span><span class="ios-row-sub" id="ai-toggle-sub" style="display:block">Needed by everything the coach writes for you</span></span><input type="checkbox" class="ios-switch" id="ai-toggle-btn" aria-label="Let the coach read my data" onclick="toggleAICoach(this.checked)"></label>
         </div>
-        <div class="ios-footnote">Off until you turn it on. On, it sends what it needs to answer you to an AI provider — including once on your first open of each day, to write your morning sentence, and again when it writes your weekly read. Off, nothing goes to a model at all. Everything else still works: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</div>
+        <div class="ios-footnote">In the iPhone app, with Apple Intelligence on, the coach can answer some things on the phone itself, with Apple&rsquo;s built-in model, and nothing goes to an AI provider for that. An AI provider is used only once you say yes: it then gets what it needs to answer you — including once on your first open of each day, to write your morning sentence, and again when it writes your weekly read. Off, nothing goes to a model at all, not even the one on your phone. Everything else still works: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</div>
       </div>
 
       <!-- Anonymous usage counting, and a real way to decline it. Named plainly because the privacy

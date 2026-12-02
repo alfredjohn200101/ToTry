@@ -1669,7 +1669,9 @@ window.addEventListener('offline', ()=>{ isOnline=false; });
 // a bump: the week's goals (v674) are "what you are working on", so the sheet now names them outright
 // for whoever is asked next and the yes already given stands. A bump is not free either — api()
 // returns '' for 'unasked', so it switches the coach off for every person who said yes until they
-// say it again. A recipient REMOVED (NVIDIA, 19 Nov 2026) does not bump: a yes to seven providers
+// say it again (since v676, on a phone with Apple's model, it drops them to the phone's answers only).
+// The phone's model is NOT a recipient: nothing goes to a third party for it, so it never bumps this.
+// A recipient REMOVED (NVIDIA, 19 Nov 2026) does not bump: a yes to seven providers
 // already covers six.
 // A function, not a const: the test harness loads functions by name, and a const it cannot see would
 // make every consent read as "never asked" in the suite while working in the app.
@@ -1710,6 +1712,9 @@ function toggleAICoach(want){
     try{ aiAskSheet(); }catch(_){}
     return;
   }
+  // Who they were a moment ago decides what the toast can truthfully say stops (v676): the morning
+  // sentence was only ever written for somebody who said yes.
+  const was = aiConsent();
   // Withdraw the permission FIRST: removeItem needs no space, so even on a full phone where the
   // refusal below cannot be written, no provider is asked (no consent = nothing sent).
   try{ localStorage.removeItem('totry_ai_consent'); }catch(_){}
@@ -1737,8 +1742,21 @@ function toggleAICoach(want){
     row(false);
     return;
   }
+  // WHAT STOPS, SAID FOR THIS PERSON (v676). Where the phone has Apple's model, off reaches that model too
+  // and the toast says so — a person who switched off a phone that was answering by itself must not be
+  // left wondering whether it still does. And the morning sentence is named only for somebody who said
+  // yes: it was never written for anybody else, so "the sentence that used to be written for you" would
+  // be a sentence about a thing that never happened to them.
+  const phoneModel = (typeof onDeviceReady === 'function') && onDeviceReady();
+  const lead = phoneModel
+    ? (was === 'on'
+        ? 'Nothing goes to a model now — not an AI provider, and not the one on this phone. That includes the sentence that used to be written for you each morning.'
+        : 'Nothing goes to a model now, not even the one on this phone.')
+    : (was === 'on'
+        ? 'Nothing goes to a model now — including the sentence that used to be written for you each morning.'
+        : 'Nothing goes to a model now.');
   try{ showToast('The coach is off',
-    'Nothing goes to a model now — including the sentence that used to be written for you each morning. Your logs still sync to your own account the same as before; this switch is only about what a model is shown.'); }catch(_){}
+    lead + ' Your logs still sync to your own account the same as before; this switch is only about what a model is shown.'); }catch(_){}
   row(false);
 }
 // THE ROW, DRAWN FROM ONE PLACE (v676). ON whenever a text feature can answer — a yes, or nobody asked
@@ -1773,7 +1791,13 @@ function aiSwitchReflect(){
 // owns no container; a surface with its own results box renders it THERE, because a toast over an
 // empty box is exactly the dead end this is replacing. _barcodeVisionLookup already did that by
 // hand, which is what made it worth naming.
+// ON A PHONE THAT ANSWERS BY ITSELF (v676) the Settings row reads ON for somebody never asked, so "the
+// coach, which is not on yet" would contradict the switch they can see. What is true there is narrower:
+// this one needs an AI provider, and nobody has said yes to one. It says nothing was sent TO ONE, never
+// that nothing was sent: the conversation the phone had still syncs with their logs.
 function aiOffLine(what){
+  if(aiConsent() === 'unasked' && (typeof onDeviceAllowed === 'function') && onDeviceAllowed())
+    return (what || 'That') + ' needs an AI provider, and you haven’t said yes to that, so nothing was sent to one.';
   if(aiConsent() === 'unasked')
     return (what || 'That') + ' uses the coach, which is not on yet. Nothing has been sent.';
   return (what || 'That') + ' needs the coach, and you switched it off. Settings → Your data turns it back on.';
@@ -1796,8 +1820,10 @@ function aiOffNotice(what){
 // where it lands, and the caller is still responsible for the net (see searchBible).
 function aiOffHtml(what){
   const esc = String(aiOffLine(what)).replace(/</g,'&lt;');
+  // Where the phone answers by itself the coach is already on, so the question is the yes (v676).
   const ask = aiConsent() === 'unasked'
-    ? '<button class="btn quiet" style="margin-top:10px" onclick="aiAskSheet()">What turning it on means</button>'
+    ? '<button class="btn quiet" style="margin-top:10px" onclick="aiAskSheet()">'
+      + (((typeof onDeviceAllowed === 'function') && onDeviceAllowed()) ? 'What saying yes means' : 'What turning it on means') + '</button>'
     : '';
   return '<div class="ios-empty"><div class="ios-empty-body">' + esc + '</div>' + ask + '</div>';
 }
@@ -1819,20 +1845,27 @@ function aiAskSheet(what){
   // ON A PHONE THAT CAN ANSWER FOR ITSELF (v676) the sheet says so first and offers a third answer,
   // "Keep it on this phone", which records no yes. Only there: offered where the phone cannot answer,
   // it would be a button that switches on nothing.
+  // THE WORDS FOLLOW THE SAME FACT. There the switch already reads ON, so every line that said "turn the
+  // coach on" would contradict it: what this sheet asks for on such a phone is a PROVIDER. Whoever opens
+  // it there tapped something the phone does not do (a photo, a verse search, a meal plan), so the
+  // feature "needs an AI provider" rather than "uses the coach"; the examples of what a yes adds are
+  // examples ("such as"), because a closed list in user-facing copy is a promise a person can check; and
+  // the primary button names what it grants. "Once you say yes" holds on every phone, where "once it is
+  // on" told a never-asked person on this one that the morning sentence was already theirs.
   const phone = (typeof onDeviceReady === 'function') && onDeviceReady();
   const m = document.createElement('div');
   m.className = 'modal-bg open'; m.id = 'ai-ask-sheet';
   m.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ai-ask-title">'+
     '<div id="ai-ask-title" style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:600;color:var(--tx);margin-bottom:10px">Let the coach read your data?</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">'+
-      (what ? '<p style="margin:0 0 10px">' + esc(what) + ' uses the coach.</p>' : '')+
-      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can run the coach itself, with Apple’s built-in model, and nothing goes to an AI provider for that. Saying yes lets it use a provider when the phone can’t: a photo, a web lookup, or something too long for the phone.</p>' : '')+
+      (what ? '<p style="margin:0 0 10px">' + esc(what) + (phone ? ' needs an AI provider.' : ' uses the coach.') + '</p>' : '')+
+      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model, and nothing goes to an AI provider for those. Saying yes lets the coach use an AI provider for what the phone can’t do, such as reading a photo, a web lookup, or something too long for the phone.</p>' : '')+
       '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money and any giving you have logged, your faith tradition and how strongly you want it reflected, a season of fasting if you are in one, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
       '<p style="margin:0 0 10px">A photo goes only when you choose to have one read: a meal, a form check, a package, or a workout, scale or recipe screenshot.</p>'+
       '<p style="margin:0 0 10px">It goes through ToTry\u2019s server to whichever provider answers first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare or Anthropic. Some of them, including Google\u2019s free tier, may keep what you send, have people review it, and use it to improve their models. It is never used for ads and never sold.</p>'+
-      '<p style="margin:0 0 14px">Once it is on, the coach also writes you a sentence each morning and a weekly read without being asked. Settings \u2192 Your data switches all of it off.</p>'+
+      '<p style="margin:0 0 14px">Once you say yes, the coach also writes you a sentence each morning and a weekly read without being asked. Settings \u2192 Your data switches all of it off.</p>'+
     '</div>'+
-    '<button class="btn primary" onclick="aiAllow(this)">Turn on the coach</button>'+
+    '<button class="btn primary" onclick="aiAllow(this)">' + (phone ? 'Yes, use an AI provider too' : 'Turn on the coach') + '</button>'+
     (phone ? '<button class="btn" id="ai-keep-phone" style="margin-top:8px" onclick="aiKeepOnPhone(this)">Keep it on this phone</button>' : '')+
     '<button class="btn" style="margin-top:8px" onclick="closeModal(this)">Not now</button>'+
     '<button class="btn subtle" style="margin-top:4px" onclick="closeModal(this);if(typeof showPrivacyPolicy===\'function\')showPrivacyPolicy()">Read the privacy policy</button>'+
@@ -2471,6 +2504,11 @@ function getAIErrorMessage(given){
   // two morning cards), so this one branch is the whole honesty half for all of them.
   if(err.error === 'ai_off') return 'The coach is switched off — Settings → Your data turns it back on. Nothing else in the app has changed.';
   // Never asked is not "switched off": nobody chose anything yet, and nothing was sent.
+  // Where the phone answers by itself (v676) the row already reads ON, so "not on yet" and "turns it on"
+  // are both false there: what this call needed was a provider. aiOffLine() holds that sentence.
+  if(err.error === 'ai_unasked' && (typeof aiOffLine === 'function') && (typeof aiConsent === 'function') && aiConsent() === 'unasked'
+     && (typeof onDeviceAllowed === 'function') && onDeviceAllowed())
+    return aiOffLine();
   if(err.error === 'ai_unasked') return 'The coach is not on yet, so nothing was sent. Settings → Your data → Let the coach read my data turns it on.';
   // THE PHONE COULD NOT ANSWER (v676), for somebody who has not said yes to a provider. No Settings
   // pointer: a refusal is likeliest on the hardest sentences, and a permission prompt is not what that

@@ -7533,13 +7533,17 @@ Amen.</div></div>
       <!-- THE AI SWITCH. OFF until the person turns it on (v673): Apple 5.1.2(i) asks for explicit
            permission before personal data goes to a third-party AI, and v671 shipped it on by default.
            It is turned on here or from the invitation a coach feature opens (aiAskSheet). The footnote
-           names what keeps working, because a switch a person is afraid to touch is not a choice. -->
+           names what keeps working, because a switch a person is afraid to touch is not a choice.
+           v676: in the iPhone app with Apple Intelligence on, some answers are written by the phone's own
+           model for somebody who never said yes, so "off until you turn it on" stopped being true there.
+           What stays true everywhere is narrower: no AI PROVIDER until the yes, and off means no model at
+           all. Never "nothing is sent" about the phone: the conversation still syncs with their logs. -->
       <div class="ios-section">
         <div class="ios-header">What the coach can read</div>
         <div class="ios-list">
           <label class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Let the coach read my data</span><span class="ios-row-sub" id="ai-toggle-sub" style="display:block">Needed by everything the coach writes for you</span></span><input type="checkbox" class="ios-switch" id="ai-toggle-btn" aria-label="Let the coach read my data" onclick="toggleAICoach(this.checked)"></label>
         </div>
-        <div class="ios-footnote">Off until you turn it on. On, it sends what it needs to answer you to an AI provider — including once on your first open of each day, to write your morning sentence, and again when it writes your weekly read. Off, nothing goes to a model at all. Everything else still works: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</div>
+        <div class="ios-footnote">In the iPhone app, with Apple Intelligence on, the coach can answer some things on the phone itself, with Apple&rsquo;s built-in model, and nothing goes to an AI provider for that. An AI provider is used only once you say yes: it then gets what it needs to answer you — including once on your first open of each day, to write your morning sentence, and again when it writes your weekly read. Off, nothing goes to a model at all, not even the one on your phone. Everything else still works: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</div>
       </div>
 
       <!-- Anonymous usage counting, and a real way to decline it. Named plainly because the privacy
@@ -13803,7 +13807,9 @@ window.addEventListener('offline', ()=>{ isOnline=false; });
 // a bump: the week's goals (v674) are "what you are working on", so the sheet now names them outright
 // for whoever is asked next and the yes already given stands. A bump is not free either — api()
 // returns '' for 'unasked', so it switches the coach off for every person who said yes until they
-// say it again. A recipient REMOVED (NVIDIA, 19 Nov 2026) does not bump: a yes to seven providers
+// say it again (since v676, on a phone with Apple's model, it drops them to the phone's answers only).
+// The phone's model is NOT a recipient: nothing goes to a third party for it, so it never bumps this.
+// A recipient REMOVED (NVIDIA, 19 Nov 2026) does not bump: a yes to seven providers
 // already covers six.
 // A function, not a const: the test harness loads functions by name, and a const it cannot see would
 // make every consent read as "never asked" in the suite while working in the app.
@@ -13844,6 +13850,9 @@ function toggleAICoach(want){
     try{ aiAskSheet(); }catch(_){}
     return;
   }
+  // Who they were a moment ago decides what the toast can truthfully say stops (v676): the morning
+  // sentence was only ever written for somebody who said yes.
+  const was = aiConsent();
   // Withdraw the permission FIRST: removeItem needs no space, so even on a full phone where the
   // refusal below cannot be written, no provider is asked (no consent = nothing sent).
   try{ localStorage.removeItem('totry_ai_consent'); }catch(_){}
@@ -13871,8 +13880,21 @@ function toggleAICoach(want){
     row(false);
     return;
   }
+  // WHAT STOPS, SAID FOR THIS PERSON (v676). Where the phone has Apple's model, off reaches that model too
+  // and the toast says so — a person who switched off a phone that was answering by itself must not be
+  // left wondering whether it still does. And the morning sentence is named only for somebody who said
+  // yes: it was never written for anybody else, so "the sentence that used to be written for you" would
+  // be a sentence about a thing that never happened to them.
+  const phoneModel = (typeof onDeviceReady === 'function') && onDeviceReady();
+  const lead = phoneModel
+    ? (was === 'on'
+        ? 'Nothing goes to a model now — not an AI provider, and not the one on this phone. That includes the sentence that used to be written for you each morning.'
+        : 'Nothing goes to a model now, not even the one on this phone.')
+    : (was === 'on'
+        ? 'Nothing goes to a model now — including the sentence that used to be written for you each morning.'
+        : 'Nothing goes to a model now.');
   try{ showToast('The coach is off',
-    'Nothing goes to a model now — including the sentence that used to be written for you each morning. Your logs still sync to your own account the same as before; this switch is only about what a model is shown.'); }catch(_){}
+    lead + ' Your logs still sync to your own account the same as before; this switch is only about what a model is shown.'); }catch(_){}
   row(false);
 }
 // THE ROW, DRAWN FROM ONE PLACE (v676). ON whenever a text feature can answer — a yes, or nobody asked
@@ -13907,7 +13929,13 @@ function aiSwitchReflect(){
 // owns no container; a surface with its own results box renders it THERE, because a toast over an
 // empty box is exactly the dead end this is replacing. _barcodeVisionLookup already did that by
 // hand, which is what made it worth naming.
+// ON A PHONE THAT ANSWERS BY ITSELF (v676) the Settings row reads ON for somebody never asked, so "the
+// coach, which is not on yet" would contradict the switch they can see. What is true there is narrower:
+// this one needs an AI provider, and nobody has said yes to one. It says nothing was sent TO ONE, never
+// that nothing was sent: the conversation the phone had still syncs with their logs.
 function aiOffLine(what){
+  if(aiConsent() === 'unasked' && (typeof onDeviceAllowed === 'function') && onDeviceAllowed())
+    return (what || 'That') + ' needs an AI provider, and you haven’t said yes to that, so nothing was sent to one.';
   if(aiConsent() === 'unasked')
     return (what || 'That') + ' uses the coach, which is not on yet. Nothing has been sent.';
   return (what || 'That') + ' needs the coach, and you switched it off. Settings → Your data turns it back on.';
@@ -13930,8 +13958,10 @@ function aiOffNotice(what){
 // where it lands, and the caller is still responsible for the net (see searchBible).
 function aiOffHtml(what){
   const esc = String(aiOffLine(what)).replace(/</g,'&lt;');
+  // Where the phone answers by itself the coach is already on, so the question is the yes (v676).
   const ask = aiConsent() === 'unasked'
-    ? '<button class="btn quiet" style="margin-top:10px" onclick="aiAskSheet()">What turning it on means</button>'
+    ? '<button class="btn quiet" style="margin-top:10px" onclick="aiAskSheet()">'
+      + (((typeof onDeviceAllowed === 'function') && onDeviceAllowed()) ? 'What saying yes means' : 'What turning it on means') + '</button>'
     : '';
   return '<div class="ios-empty"><div class="ios-empty-body">' + esc + '</div>' + ask + '</div>';
 }
@@ -13953,20 +13983,27 @@ function aiAskSheet(what){
   // ON A PHONE THAT CAN ANSWER FOR ITSELF (v676) the sheet says so first and offers a third answer,
   // "Keep it on this phone", which records no yes. Only there: offered where the phone cannot answer,
   // it would be a button that switches on nothing.
+  // THE WORDS FOLLOW THE SAME FACT. There the switch already reads ON, so every line that said "turn the
+  // coach on" would contradict it: what this sheet asks for on such a phone is a PROVIDER. Whoever opens
+  // it there tapped something the phone does not do (a photo, a verse search, a meal plan), so the
+  // feature "needs an AI provider" rather than "uses the coach"; the examples of what a yes adds are
+  // examples ("such as"), because a closed list in user-facing copy is a promise a person can check; and
+  // the primary button names what it grants. "Once you say yes" holds on every phone, where "once it is
+  // on" told a never-asked person on this one that the morning sentence was already theirs.
   const phone = (typeof onDeviceReady === 'function') && onDeviceReady();
   const m = document.createElement('div');
   m.className = 'modal-bg open'; m.id = 'ai-ask-sheet';
   m.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ai-ask-title">'+
     '<div id="ai-ask-title" style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:600;color:var(--tx);margin-bottom:10px">Let the coach read your data?</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">'+
-      (what ? '<p style="margin:0 0 10px">' + esc(what) + ' uses the coach.</p>' : '')+
-      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can run the coach itself, with Apple’s built-in model, and nothing goes to an AI provider for that. Saying yes lets it use a provider when the phone can’t: a photo, a web lookup, or something too long for the phone.</p>' : '')+
+      (what ? '<p style="margin:0 0 10px">' + esc(what) + (phone ? ' needs an AI provider.' : ' uses the coach.') + '</p>' : '')+
+      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model, and nothing goes to an AI provider for those. Saying yes lets the coach use an AI provider for what the phone can’t do, such as reading a photo, a web lookup, or something too long for the phone.</p>' : '')+
       '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money and any giving you have logged, your faith tradition and how strongly you want it reflected, a season of fasting if you are in one, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
       '<p style="margin:0 0 10px">A photo goes only when you choose to have one read: a meal, a form check, a package, or a workout, scale or recipe screenshot.</p>'+
       '<p style="margin:0 0 10px">It goes through ToTry\u2019s server to whichever provider answers first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare or Anthropic. Some of them, including Google\u2019s free tier, may keep what you send, have people review it, and use it to improve their models. It is never used for ads and never sold.</p>'+
-      '<p style="margin:0 0 14px">Once it is on, the coach also writes you a sentence each morning and a weekly read without being asked. Settings \u2192 Your data switches all of it off.</p>'+
+      '<p style="margin:0 0 14px">Once you say yes, the coach also writes you a sentence each morning and a weekly read without being asked. Settings \u2192 Your data switches all of it off.</p>'+
     '</div>'+
-    '<button class="btn primary" onclick="aiAllow(this)">Turn on the coach</button>'+
+    '<button class="btn primary" onclick="aiAllow(this)">' + (phone ? 'Yes, use an AI provider too' : 'Turn on the coach') + '</button>'+
     (phone ? '<button class="btn" id="ai-keep-phone" style="margin-top:8px" onclick="aiKeepOnPhone(this)">Keep it on this phone</button>' : '')+
     '<button class="btn" style="margin-top:8px" onclick="closeModal(this)">Not now</button>'+
     '<button class="btn subtle" style="margin-top:4px" onclick="closeModal(this);if(typeof showPrivacyPolicy===\'function\')showPrivacyPolicy()">Read the privacy policy</button>'+
@@ -14605,6 +14642,11 @@ function getAIErrorMessage(given){
   // two morning cards), so this one branch is the whole honesty half for all of them.
   if(err.error === 'ai_off') return 'The coach is switched off — Settings → Your data turns it back on. Nothing else in the app has changed.';
   // Never asked is not "switched off": nobody chose anything yet, and nothing was sent.
+  // Where the phone answers by itself (v676) the row already reads ON, so "not on yet" and "turns it on"
+  // are both false there: what this call needed was a provider. aiOffLine() holds that sentence.
+  if(err.error === 'ai_unasked' && (typeof aiOffLine === 'function') && (typeof aiConsent === 'function') && aiConsent() === 'unasked'
+     && (typeof onDeviceAllowed === 'function') && onDeviceAllowed())
+    return aiOffLine();
   if(err.error === 'ai_unasked') return 'The coach is not on yet, so nothing was sent. Settings → Your data → Let the coach read my data turns it on.';
   // THE PHONE COULD NOT ANSWER (v676), for somebody who has not said yes to a provider. No Settings
   // pointer: a refusal is likeliest on the hardest sentences, and a permission prompt is not what that
@@ -57746,7 +57788,15 @@ function showPrivacyPolicy(){
       // AND IT NEVER NAMED FAITH (v675). brotherSys() appends faithVoiceNote() — "the person follows
       // <tradition>", plus a lighter-intensity note — to every prompt, and the brief carries a live fast
       // season and their giving. Religious belief is a special category; the list named none of it.
-      '<li><strong>Coach &amp; AI features</strong> — two kinds of send, and the second one was not disclosed until 30 Oct 2026. FIRST: when you write to the coach, your message goes with relevant context (recent state from your logs). SECOND, once you have turned the coach on: on your first open of the day — and again when it writes the weekly reflection — the app sends that context <strong>on its own, with no message from you</strong>, to write the day’s sentence. That context is a summary of your whole day: sleep, recent training, your weight, calories and protein, the meal plan you saved (its meals, which of them you have eaten today, and what its shopping list costs against your budget), your clean-day counts for each thing you are fighting, money in and out, how you have rated your days, the sentence you wrote about who you are becoming and why this matters to you, what you wrote that you set out to do this week and last week, the values you chose and what you wrote about the first one, the feeling that most often brings you to the app, your biological sex if you have given it (it sets your targets and how the coach speaks to you), your faith tradition (or that you follow none) and how strongly you want it reflected, a season of fasting if your tradition is in one or you have set one, the giving you have logged or pledged (without the amounts if you have hidden them), and <strong>the text of your few most recent journal entries, word for word</strong>. It goes to whichever AI provider responds first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare, or Anthropic. These companies have their own privacy policies. Many retain prompts for safety review for around 30 days, and some may use prompts to improve models unless an enterprise tier is used. I use standard API tiers — assume both your messages <em>and that daily context</em> may be reviewed by automated systems and retained briefly by the provider. Some answers are looked up on the web by the provider’s own search tool. <strong>Nothing is sent until you say yes.</strong> The first time you use a coach feature, the app tells you what is sent and asks. Until then — and whenever you switch it off again in Settings → Your data → “Let the coach read my data” — nothing goes to a model at all, including the two sends above, and everything else keeps working: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</li>' +
+      // AND "UNTIL THEN NOTHING GOES TO A MODEL AT ALL" STOPPED BEING TRUE (v676). In the iPhone app with
+      // Apple Intelligence on, nine text surfaces are answered by the phone's own model for somebody who
+      // never said yes. What stays true is narrower, and it is said narrowly: no AI PROVIDER until the yes,
+      // and off means no model at all. Never "nothing is sent" about the phone — the coach conversation
+      // still syncs with the logs. The coach's phone turns carry od:true and api() drops them from every
+      // cloud body (maybeUpdateCoachMemory too), which is what makes "stays off a provider even if you say
+      // yes later" true. Its one residual: a copy of the app older than v676 on another device ignores the
+      // tag until it updates. Same sentences as privacy.html.
+      '<li><strong>Coach &amp; AI features</strong> — two kinds of send, and the second one was not disclosed until 30 Oct 2026. FIRST: when you write to the coach, your message goes with relevant context (recent state from your logs). SECOND, once you have turned the coach on: on your first open of the day — and again when it writes the weekly reflection — the app sends that context <strong>on its own, with no message from you</strong>, to write the day’s sentence. That context is a summary of your whole day: sleep, recent training, your weight, calories and protein, the meal plan you saved (its meals, which of them you have eaten today, and what its shopping list costs against your budget), your clean-day counts for each thing you are fighting, money in and out, how you have rated your days, the sentence you wrote about who you are becoming and why this matters to you, what you wrote that you set out to do this week and last week, the values you chose and what you wrote about the first one, the feeling that most often brings you to the app, your biological sex if you have given it (it sets your targets and how the coach speaks to you), your faith tradition (or that you follow none) and how strongly you want it reflected, a season of fasting if your tradition is in one or you have set one, the giving you have logged or pledged (without the amounts if you have hidden them), and <strong>the text of your few most recent journal entries, word for word</strong>. It goes to whichever AI provider responds first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare, or Anthropic. These companies have their own privacy policies. Many retain prompts for safety review for around 30 days, and some may use prompts to improve models unless an enterprise tier is used. I use standard API tiers — assume both your messages <em>and that daily context</em> may be reviewed by automated systems and retained briefly by the provider. Some answers are looked up on the web by the provider’s own search tool. <strong>Nothing is sent until you say yes.</strong> The first time a coach feature would send anything to a provider, the app tells you what is sent and asks. Until then, nothing goes to an AI provider — the two sends above included. In the iPhone app, with Apple Intelligence on, the coach answers what it can on the phone itself, with Apple’s built-in model: what it reads to answer you goes to no AI provider, though your conversation with the coach is saved with your logs, like your journal. A conversation the coach had on your phone stays off a provider even if you say yes later. Whenever you switch it off in Settings → Your data → “Let the coach read my data”, nothing goes to a model at all — not a provider, and not the one on your phone — and everything else keeps working: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</li>' +
         '<li><strong>Photos you send to the coach</strong> \u2014 six things can send an image, and all of them go to whichever vision model answers first (Google Gemini, then OpenRouter, Mistral or Cloudflare as fallbacks): a <strong>form check</strong> (a photo of you doing the movement \u2014 your body is in it), a <strong>meal photo</strong>, a <strong>barcode or package photo</strong> when the scanner cannot read the code, a <strong>workout screenshot</strong>, a <strong>smart-scale screenshot</strong> (your weight and body composition are in it), and a <strong>recipe screenshot</strong> (a photo of a recipe card or page, or a screenshot of one \u2014 whatever is in that picture goes with it). Each is sent when you choose that action, never in the background, and is not stored by me.</li>' +
         '<li><strong>Food search</strong> — when you type a food name, that text goes to <strong>four</strong> nutrition databases at once, and the first useful answers are merged: USDA (api.nal.usda.gov), FatSecret, Open Food Facts (au.openfoodfacts.org) and Nutritionix. FatSecret and Nutritionix are reached through my own server, which holds the keys, so they see the words you typed and not you. This used to be described as "the barcode is sent to OpenFoodFacts", which was true of scanning and understated searching — corrected 30 Oct 2026.</li><li><strong>Barcode scanning</strong> — the barcode number is sent to Open Food Facts. If the camera cannot read the code, the photo path above applies instead.</li>' +
         
@@ -57785,7 +57835,7 @@ function showPrivacyPolicy(){
       '<p>Three things count <em>usage</em>, and you should know exactly what they are. <strong>A visitor counter</strong> (GoatCounter) records page views and where visits came from — cookie-free, no personal data, no cross-site tracking, no profile of you. <strong>Anonymous feature counts</strong> go to my own database against a random ID that is not your email — which <em>features</em> got used, with no content attached: &ldquo;app opened&rdquo;, &ldquo;reminder set&rdquo;, &ldquo;import run&rdquo;, &ldquo;a breathing exercise was done&rdquo;. Neither of those two ever includes what you log: your vices, prayers, journal, food, money and body data are never in it. They record <em>that</em> a feature was used, never what you put into it — not the feeling you picked, not the vice, not your day rating, not the name you gave anything. <strong>One exception, and it is the only one:</strong> if the app hits an error, it sends the error message and the line it came from, so I can fix it. That text comes from the code, not from you \u2014 but I would rather tell you it exists than let you find it. There is no per-person record of whether you slipped or held on; watching someone&rsquo;s fight from the outside is the opposite of what this is for. You can switch both of those off with &ldquo;Count my usage&rdquo; in Settings &rarr; Your data, and the app works exactly the same — though a message you send me still reaches me, because you pressed send. <strong>The third is a daily count of coach requests.</strong> So that nobody can use up the free coach for everyone else, my server counts how many coach requests each account makes in a day. For people without an account it counts per connection instead, using a one-way code made from the internet address that changes every day and is deleted within two days &mdash; the address itself is never stored. Nothing you typed is attached to either count. It happens only while the coach is on: switching the coach off stops it, and switching off &ldquo;Count my usage&rdquo; does not.</p>' +
     
       '<h4>6. What I cannot control</h4>' +
-      '<p>Once your Coach message or a photo reaches Google, Groq, OpenRouter, Mistral, Cloudflare or Anthropic, that data is governed by their privacy policies, not mine. I have no influence over their model-training practices or retention periods. If a provider has a security breach, I cannot prevent it. Treat your Coach messages the way you would treat a message to any cloud service — not a sealed diary.</p>' +
+      '<p>Once your Coach message or a photo reaches Google, Groq, OpenRouter, Mistral, Cloudflare or Anthropic, that data is governed by their privacy policies, not mine. I have no influence over their model-training practices or retention periods. If a provider has a security breach, I cannot prevent it. Treat your Coach messages the way you would treat a message to any cloud service — not a sealed diary. Apple’s built-in model, which answers on your phone in the iPhone app, is not one of those providers.</p>' +
     
       '<h4>7. Your control</h4>' +
       '<p>Export everything (Settings → Your data → Export). Delete your account and all server-side data (Settings → Account → Delete account permanently). Clear local data by clearing your browser. You can do any of these at any time without asking me.</p>' +

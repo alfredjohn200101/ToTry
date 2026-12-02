@@ -21842,7 +21842,11 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
       'and carries an accessible name');
     // this.checked since v676: the handler acts on what was TAPPED, not on stored state it re-reads.
     H.ok(/id="ai-toggle-btn"[^>]*onclick="toggleAICoach\(this\.checked\)"/.test(shell), 'and is wired to the toggle with what was tapped, not to a function that does not exist');
-    const foot = (shell.match(/Off, nothing goes to a model at all\.[^<]*/) || [''])[0];
+    // Found by STRUCTURE since v676 (H.footnoteAfter): it was found by its own sentence "Off, nothing
+    // goes to a model at all.", and correcting that sentence for the phone's model turned this red
+    // while every fact it guards was still there.
+    const foot = H.footnoteAfter('ai-toggle-btn');
+    H.ok(foot.length > 200, 'the switch\'s footnote is found by the row\'s id and its own section, never by a sentence of its own');
     H.ok(/food search/i.test(foot) && /backups?/i.test(foot) && /reminders/i.test(foot),
       'the footnote names what still works — ' + (foot ? 'found' : 'NOT FOUND'));
   }
@@ -22512,8 +22516,8 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
     try { gs = H.code(H.extractFn('generateWeeklySynthesis')); } catch (e) { gs = ''; }
     H.ok(/getWeekKey/.test(gs),
       'the second unprompted send is still gated on a WEEK key — if this fails, the copy below is now wrong');
-    const foot = (H.html.match(/On, it sends what it needs to answer you[^<]*/) || [''])[0];
-    H.ok(foot.length > 60, 'the Settings footnote was found');
+    const foot = H.footnoteAfter('ai-toggle-btn');
+    H.ok(foot.length > 60, 'the Settings footnote was found (by structure, not by a sentence of its own)');
     H.ok(!/twice on each first open of the day/.test(foot),
       'and no longer calls a weekly send a daily one');
     H.ok(/weekly/i.test(foot),
@@ -22858,8 +22862,15 @@ H.section('nothing goes to a third-party AI until the person says yes');
   }
   H.ok(!/not asked about/i.test(plist) && /Only if you turn on the coach/.test(plist),
     'the Health permission string in the binary no longer says the AI send is unasked');
-  H.ok(!/Neither asks you first/.test(H.html) && /Off until you turn it on/.test(H.html),
-    'the Settings footnote says the coach is off until turned on');
+  // The FACT, not the phrasing (v676): "Off until you turn it on" stopped being true in the iPhone app
+  // with Apple Intelligence on, where the phone's own model answers first. What holds everywhere is
+  // that no AI PROVIDER is used until the yes — so some sentence of the footnote says exactly that.
+  {
+    const _ft = H.footnoteAfter('ai-toggle-btn');
+    const _yesFirst = _ft.split(/(?<=[.:])\s+/).filter(x => /AI provider/.test(x) && /\bonly\b/.test(x) && /\byes\b/.test(x));
+    H.ok(!/Neither asks you first/.test(H.html) && _ft.length > 200 && _yesFirst.length > 0,
+      'the Settings footnote says no AI provider is used until the person says yes');
+  }
   H.ok(!/you are not asked/i.test(H.html), 'and the in-app privacy policy no longer says it either');
   H.ok(!/never shared with anyone else/i.test(priv) && !/never shared with anyone else/i.test(H.html),
     'and no Health sentence says "never shared with anyone else" beside an AI send it describes');
@@ -26822,6 +26833,189 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     H.ok(!!m && said.length > 60 && eval(m).test(said),
       'wiring (switch): showToast reads the full-phone message as ALREADY HONEST, so its interceptor does not swap it for a generic "Not saved"');
   }
+}
+
+// ═══ v676 GROUP 5 — THE COPY SAYS WHERE THE COACH RUNS ═══════════════════════════════════════════
+// In the iPhone app with Apple Intelligence on, some answers are written by the phone's own model for a
+// person who never said yes. "Off until you turn it on", "until then nothing goes to a model at all", "the
+// coach is not on yet" and "the first time they tap the coach chat, a sheet appears" all went false THERE
+// while staying true everywhere else. What holds on every phone is narrower, and these checks hold the
+// FACT, not the phrasing: no AI PROVIDER until the yes; off means no model at all, the phone's included;
+// never "nothing is sent" about the phone, because the coach conversation still syncs with the logs; and
+// the morning sentence is promised only after a yes, because it was never written for anybody else.
+H.section('the copy says where the coach runs: a provider needs the yes, the phone does not, and off means no model at all (v676)');
+{
+  const fs = require('fs'), path = require('path');
+  const R = f => { try { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); } catch (e) { return ''; } };
+  const sentences = t => String(t).replace(/<[^>]+>/g, ' ').replace(/&rsquo;/g, '’').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  // A claim that nothing at all is sent, as opposed to nothing sent TO A PROVIDER.
+  const BLANKET = /nothing (is|was|has been|gets) sent(?! to (one|a provider|an AI provider|any provider))|sends nothing|nothing leaves|never leaves|stays on (this|your|the) (phone|device)/i;
+  const PHONE = /Apple Intelligence|Apple.s (built-in|on-device)|on (the|your|this) phone itself|the one on (your|this) phone/;
+  H.ok(BLANKET.test('On this phone the coach answers on its own, and that sends nothing.') && BLANKET.test('Nothing is sent.')
+    && BLANKET.test('nothing leaves the device') && !BLANKET.test('so nothing was sent to one.') && !BLANKET.test('nothing goes to an AI provider'),
+    'copy (calibration): the blanket-claim pattern catches "sends nothing", "Nothing is sent." and "nothing leaves", and passes the narrow "nothing was sent to one"');
+  const NAMES5 = ['aiConsentVersion', 'aiConsent', 'aiOff', '_onDeviceState', 'onDeviceReady', 'onDeviceConsented', 'onDeviceAllowed',
+    'aiTextReady', 'aiOffLine', 'aiOffNotice', 'aiOffHtml', 'aiAskSheet', 'aiAllow', 'aiKeepOnPhone', 'toggleAICoach', 'aiSwitchSub',
+    'aiSwitchReflect', 'getAIErrorMessage'];
+  // One person on one phone: consent 'on' | 'off' | 'unasked'; ready = the phone has Apple's model;
+  // refused = a "no" held in memory for the session (a full phone).
+  const mk5 = function (o) {
+    o = o || {};
+    const store = o.consent === 'on' ? { totry_ai_consent: 'v2' } : o.consent === 'off' ? { totry_ai_off: '1' } : {};
+    const toasts = [], els = {}, W = {};
+    if (o.ready) W.__onDeviceAI = { ready: true, ctx: 4096, reason: '', busy: false, refused: !!o.refused };
+    const node = function (id) {
+      return { id: id || '', className: '', innerHTML: '', textContent: '', checked: false, style: {},
+        remove() { if (this.id && els[this.id] === this) delete els[this.id]; } };
+    };
+    ['ai-toggle-btn', 'ai-toggle-sub'].forEach(id => { els[id] = node(id); });
+    let f = null, err = '';
+    try {
+      f = H.load(NAMES5, {
+        localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+        window: W,
+        document: { getElementById: id => els[id] || null, createElement: () => node(''), body: { appendChild(n) { if (n && n.id) els[n.id] = n; } } },
+        showToast: (a, b) => toasts.push(String(a) + ' · ' + String(b)),
+        closeModal() { const s = els['ai-ask-sheet']; if (s) s.remove(); }, showPrivacyPolicy() {},
+      });
+    } catch (e) { f = null; err = String(e && e.message || e); }
+    if (!f) H.ok(false, 'copy: the consent copy functions load by name — ' + err);
+    return { f, store, toasts, els, W };
+  };
+  const run = function (label, fn) { try { fn(); } catch (e) { H.ok(false, 'copy: ' + label + ' threw instead of asserting — ' + (e && e.message)); } };
+
+  // (1) THE OFF TOAST SAYS WHAT STOPS FOR THIS PERSON.
+  run('the off toast', function () {
+    // [consent before, the phone has Apple's model, must name the phone's model, must name the morning sentence]
+    [['on', true, true, true], ['unasked', true, true, false], ['on', false, false, true]].forEach(function (c) {
+      const E = mk5({ consent: c[0], ready: c[1] });
+      if (!E.f) return;
+      E.f.toggleAICoach(false);
+      const said = E.toasts.join(' ');
+      const tag = 'from ' + c[0] + (c[1] ? ' on a phone with Apple\'s model' : ' with no phone model');
+      H.ok(E.f.aiConsent() === 'off' && E.toasts.length === 1, 'copy (toast): ' + tag + ' — CALIBRATION: one tap is off, and one toast says so');
+      H.ok(/on this phone/.test(said) === c[2],
+        'copy (toast): ' + tag + ' — ' + (c[2] ? 'says the phone\'s own model stops too' : 'names no phone model, because there is none') + ': ' + said.slice(0, 90));
+      H.ok(/each morning/.test(said) === c[3],
+        'copy (toast): ' + tag + ' — ' + (c[3] ? 'names the morning sentence that stops' : 'does NOT name a morning sentence that was never written for them'));
+      H.ok(/sync/.test(said) && !BLANKET.test(said), 'copy (toast): ' + tag + ' — says the logs still sync, and never that nothing is sent');
+    });
+  });
+
+  // (2) THE NEVER-ASKED LINE, WHERE THE ROW ALREADY READS ON.
+  run('the never-asked line', function () {
+    const R1 = mk5({ consent: 'unasked', ready: true }), R0 = mk5({ consent: 'unasked', ready: false });
+    const RR = mk5({ consent: 'unasked', ready: true, refused: true }), RO = mk5({ consent: 'off', ready: true });
+    if (!R1.f || !R0.f || !RR.f || !RO.f) return;
+    const l1 = R1.f.aiOffLine('Reading a meal photo');
+    H.ok(/^Reading a meal photo needs an AI provider/.test(l1) && /said yes/.test(l1) && !/not on yet/.test(l1) && !/switched it off/.test(l1) && !BLANKET.test(l1),
+      'copy (aiOffLine): never asked, on a phone that answers by itself (the row reads ON) — it needs a PROVIDER and nobody said yes; not "not on yet", nothing blanket: ' + JSON.stringify(l1));
+    H.ok(/not on yet/.test(R0.f.aiOffLine('X')), 'copy (aiOffLine): CALIBRATION — with no phone model the never-asked line is unchanged');
+    H.ok(/not on yet/.test(RR.f.aiOffLine('X')), 'copy (aiOffLine): with the phone\'s model switched off for the session (a full phone) the row reads OFF, and so does the line');
+    H.ok(/switched it off/.test(RO.f.aiOffLine('X')), 'copy (aiOffLine): switched off on a phone with the model — it still names their choice');
+    R1.W.__lastAIError = { error: 'ai_unasked' }; R0.W.__lastAIError = { error: 'ai_unasked' };
+    const g1 = String(R1.f.getAIErrorMessage()), g0 = String(R0.f.getAIErrorMessage());
+    H.ok(/needs an AI provider/.test(g1) && !/not on yet/.test(g1) && !/turns it on/.test(g1),
+      'copy (getAIErrorMessage): never asked on a phone that answers by itself — the provider line, never "not on yet … turns it on" under a switch that reads ON: ' + JSON.stringify(g1));
+    H.ok(/not on yet/.test(g0) && /turns it on/.test(g0), 'copy (getAIErrorMessage): CALIBRATION — with no phone model it still says how to turn it on');
+    const h1 = R1.f.aiOffHtml('X'), h0 = R0.f.aiOffHtml('X');
+    H.ok(/What saying yes means/.test(h1) && !/turning it on/.test(h1) && /What turning it on means/.test(h0),
+      'copy (aiOffHtml): where the coach is already on (the phone), its button asks about the yes, not about turning it on');
+  });
+
+  // (3) THE SHEET, OPENED BY A FEATURE THE PHONE DOES NOT DO.
+  run('the sheet', function () {
+    const P = mk5({ consent: 'unasked', ready: true }), N = mk5({ consent: 'unasked', ready: false });
+    if (!P.f || !N.f) return;
+    P.f.aiAskSheet('Reading a meal photo'); N.f.aiAskSheet('Reading a meal photo');
+    const hp = String((P.els['ai-ask-sheet'] || {}).innerHTML || ''), hn = String((N.els['ai-ask-sheet'] || {}).innerHTML || '');
+    H.ok(hp.length > 800 && hn.length > 800, 'copy (sheet): CALIBRATION — the sheet opens on both phones');
+    H.ok(/Reading a meal photo needs an AI provider\./.test(hp) && !/Reading a meal photo uses the coach/.test(hp),
+      'copy (sheet): on a phone that answers by itself, the feature that opened it "needs an AI provider" — the coach is already on there');
+    H.ok(/Reading a meal photo uses the coach\./.test(hn), 'copy (sheet): CALIBRATION — with no phone model it still "uses the coach"');
+    const btn = h => ((h.match(/<button class="btn primary"[^>]*>([^<]*)<\/button>/) || [])[1] || '');
+    H.ok(/provider/i.test(btn(hp)) && !/provider/i.test(btn(hn)) && btn(hn).length > 4,
+      'copy (sheet): the yes button names a provider where the phone already answers (' + btn(hp) + '), and is unchanged elsewhere (' + btn(hn) + ')');
+    const morning = h => (h.split('</p>').filter(p => /each morning/.test(p))[0] || '');
+    H.ok([hp, hn].every(h => /\byes\b/.test(morning(h)) && !/once it is on/i.test(morning(h))),
+      'copy (sheet): the unasked-for morning sentence and weekly read are promised only after a YES, on every phone — "once it is on" told a never-asked person on a ready phone they were already theirs');
+    const para = (hp.match(/<p id="ai-ask-phone"[^>]*>([^<]*)<\/p>/) || [])[1] || '';
+    H.ok(/such as|for example|\blike\b/.test(para) && !BLANKET.test(para),
+      'copy (sheet): the on-phone paragraph gives EXAMPLES of what a yes adds — never a closed list a person can check — and claims nothing blanket');
+  });
+
+  // (4) THE FOOTNOTE UNDER THE SWITCH.
+  run('the footnote', function () {
+    const ss = sentences(H.footnoteAfter('ai-toggle-btn'));
+    const phone = ss.filter(x => PHONE.test(x));
+    H.ok(phone.some(x => /Apple Intelligence/.test(x) && /nothing goes to an AI provider/.test(x)),
+      'copy (footnote): in the iPhone app with Apple Intelligence on, the phone answers and nothing goes to an AI provider for that');
+    H.ok(ss.some(x => /^Off\b/.test(x) && /nothing goes to a model at all/.test(x) && /phone/.test(x)),
+      'copy (footnote): off means no model at all — the one on the phone included');
+    H.ok(phone.length >= 2 && phone.every(x => !BLANKET.test(x)), 'copy (footnote): no sentence about the phone claims nothing is sent (' + phone.length + ' sentences)');
+  });
+
+  // (5) BOTH POLICIES. The in-app one is EXECUTED — showPrivacyPolicy() builds it at runtime, and it is the
+  //     copy an iPhone user actually reads (privacy.html is never linked from the app).
+  run('the policies', function () {
+    let inapp = '';
+    try {
+      const box = {};
+      const P = H.load(['showPrivacyPolicy'], { document: { createElement: () => box, body: { appendChild() {} } } });
+      P.showPrivacyPolicy(); inapp = String(box.innerHTML || '');
+    } catch (e) { inapp = ''; }
+    const pub = R('privacy.html');
+    H.ok(inapp.length > 5000 && pub.length > 5000, 'copy (policies): the in-app policy was EXECUTED and privacy.html read');
+    [['privacy.html', pub], ['the in-app policy (showPrivacyPolicy, executed)', inapp]].forEach(function (p) {
+      const ss = sentences(p[1]);
+      const phone = ss.filter(x => PHONE.test(x));
+      H.ok(phone.some(x => /Apple Intelligence/.test(x) && /no AI provider|nothing goes to an AI provider/.test(x) && /(saved|sync)[^.]*logs/.test(x)),
+        p[0] + ': the phone\'s model sends what it reads to no AI provider — AND the coach conversation is still saved with the logs');
+      H.ok(ss.some(x => /yes later/.test(x) && /provider/.test(x) && /on your phone/.test(x)),
+        p[0] + ': a conversation the coach had on the phone stays off a provider even after a later yes');
+      H.ok(ss.some(x => /switch it off/.test(x) && /nothing goes to a model at all/.test(x) && /one on your phone/.test(x)),
+        p[0] + ': off means no model at all, the phone\'s included');
+      H.ok(ss.some(x => /^Until then\b/.test(x) && /AI provider/.test(x)) && !ss.some(x => /^Until then\b/.test(x) && /nothing goes to a model at all/.test(x)),
+        p[0] + ': before the yes it promises no PROVIDER — not "no model at all", which the phone made false');
+      H.ok(phone.length >= 3 && phone.every(x => !BLANKET.test(x)),
+        p[0] + ': no sentence about the phone claims nothing is sent (' + phone.length + ' sentences) — the conversation still syncs');
+    });
+  });
+
+  // (6) THE PASTE-READY REVIEW NOTE AND THE REVIEWER ANSWERS.
+  run('the review note', function () {
+    const pack = R('ASC-SUBMIT-PACK.md');
+    H.ok(pack.length > 2000, 'copy (review note): ASC-SUBMIT-PACK.md was read');
+    const hi = pack.indexOf('### Notes — ');
+    const hdr = hi > -1 ? ((pack.slice(hi).match(/^### Notes — (\d+)\/4000/) || [])[1] || null) : null;
+    const a = hi > -1 ? pack.indexOf('```\n', hi) : -1, b = a > -1 ? pack.indexOf('\n```', a + 4) : -1;
+    const note = (a > -1 && b > a) ? pack.slice(a + 4, b) : '';
+    H.ok(pack.split('### Notes — ').length === 2 && note.length > 2000, 'copy (review note): the paste-ready note is found, once, under its heading');
+    const n = Array.from(note).length;
+    H.ok(n <= 4000, 'copy (review note): it fits App Review\'s 4000-character field (' + n + ')');
+    H.ok(hdr !== null && parseInt(hdr, 10) === n, 'copy (review note): the heading states the MEASURED length — it says ' + hdr + ', measured ' + n);
+    const ns = note.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+    H.ok(ns.some(x => /Apple Intelligence/.test(x) && /no sheet/.test(x) && /provider/.test(x)),
+      'copy (review note): with Apple Intelligence on, the coach chat answers on the device and NO sheet appears — the old note promised a sheet there');
+    H.ok(ns.filter(x => /coach chat/.test(x) && /sheet/.test(x)).every(x => /Apple Intelligence/.test(x)),
+      'copy (review note): no sentence promises a sheet on the coach chat without saying where the phone answers instead');
+    H.ok(ns.filter(x => /Apple Intelligence|on-device/.test(x)).every(x => !BLANKET.test(x)), 'copy (review note): nothing about the phone claims nothing leaves the device');
+    const row = q => (pack.split('\n').filter(l => l.indexOf('| "' + q) === 0)[0] || '');
+    const filt = row('Does the AI chat have a content filter');
+    H.ok(/guardrail/i.test(filt) && /\.default/.test(filt),
+      'copy (reviewer answers): the content-filter answer no longer says flatly that nothing filters output — the phone path has Apple\'s .default guardrails');
+    const perm = row('Is permission obtained');
+    H.ok(/on-device/i.test(perm) && /not a third party/.test(perm), 'copy (reviewer answers): the permission answer says Apple\'s on-device model is not a third party');
+    H.ok(/on-device/i.test(row('Can the user decline')), 'copy (reviewer answers): the decline answer says the switch stops the phone\'s model too');
+  });
+
+  // (7) THE ANSWER SHEET SAYS WHY NO ANSWER MOVED.
+  run('APP-PRIVACY.md', function () {
+    const para = R('APP-PRIVACY.md').split('\n\n').filter(x => /^\*\*v676/.test(x))[0] || '';
+    H.ok(para.length > 300, 'copy (APP-PRIVACY.md): the v676 paragraph is there');
+    H.ok(/on-device/.test(para) && /not a recipient/.test(para) && /aiConsentVersion\(\)` stays `v2`/.test(para) && /every answer above\s+stands/.test(para),
+      'copy (APP-PRIVACY.md): the phone\'s model adds no recipient, the consent version stays, and no answer on the label changes');
+  });
 }
 
 H.report();

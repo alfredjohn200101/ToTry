@@ -326,6 +326,25 @@ function reelsHaystack(htmlArg){
   return reelsFold(decoded);
 }
 
+// THE FOOTNOTE UNDER ONE SETTINGS ROW, FOUND BY STRUCTURE (v676). Three checks found the AI switch's
+// footnote by a sentence OF the footnote ("Off, nothing goes to a model at all.", "On, it sends what it
+// needs…"), and all three went red the day that sentence was corrected — while every fact they guard
+// was still on screen. That is pinning the phrasing, not the fact. The row's id is unique and stable;
+// its footnote is the first .ios-footnote after it, inside the same .ios-section. Returns '' when the
+// id is missing or not unique, or another section starts first — a caller must FAIL, never guess.
+function footnoteAfter(id, src){
+  const s = String(src == null ? html : src);
+  const needle = 'id="' + id + '"';
+  const i = s.indexOf(needle);
+  if(i < 0 || s.indexOf(needle, i + 1) > -1) return '';
+  const j = s.indexOf('<div class="ios-footnote"', i);
+  if(j < 0) return '';
+  const nextSection = s.indexOf('<div class="ios-section"', i);
+  if(nextSection > -1 && nextSection < j) return '';
+  const a = s.indexOf('>', j) + 1, b = s.indexOf('</div>', a);
+  return b > a ? s.slice(a, b) : '';
+}
+
 module.exports = { voiceFingerprint, onDeviceFingerprint, onDeviceStampRead, onDeviceStampProblems, onDeviceStampVerdict,
   ONDEVICE_STAMP_FILE, ONDEVICE_PROMPTS, ONDEVICE_RUNS, ONDEVICE_REFUSAL_BOUND,
-  extractFn, load, eq, approx, ok, section, report, html, code, defer, reelsFold, reelsHaystack };
+  extractFn, load, eq, approx, ok, section, report, html, code, defer, reelsFold, reelsHaystack, footnoteAfter };
