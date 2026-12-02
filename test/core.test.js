@@ -25525,4 +25525,530 @@ H.section('a server refusal is said, not blamed on the connection (v675)');
   }
 }
 
+// v676 GROUP 2. THE COACH ON THE PHONE ITSELF: THE ROUTING INSIDE api(), WITH NO SURFACE OPTED IN YET.
+//   Everything here is EXECUTED through H.load against the real bundle, with a stubbed plugin and real
+//   timers — the apiWith fixture above stubs setTimeout to 0, and a deadline race built on that stub
+//   never settles, which ends the run at exit 0 with no summary (defect (n)). Every drive is its own
+//   named part, so a throw is a red line and never the end of the run.
+//   The safety property is held in THREE layers — the unasked branch returns inside the floor, consent
+//   is asked again after the phone's await, and Method 2 has its own floor — so each layer has a drive
+//   that isolates it; an injection into one is not allowed to hide behind the other two.
+H.section('the coach on the phone itself: routing inside api(), and nothing changes for a caller that does not ask (v676)');
+{
+  const fs = require('fs'), path = require('path');
+  const started = [];
+  const guarded = (name, fn) => async function () {
+    try { await fn(); } catch (e) { H.ok(false, 'on-device: ' + name + ' threw instead of asserting: ' + (e && e.message)); }
+  };
+  const part = function (name, fn) { const p = guarded(name, fn)(); started.push(p); H.defer(p); };
+  // The drives that measure TIME wait for everything else in this section, so a timer is not late
+  // because forty fixtures were compiling beside it.
+  const timed = function (name, fn) { H.defer(Promise.all(started.slice()).then(guarded(name, fn))); };
+  const grabArr = function (name) {
+    const src = H.code(H.html), i = src.indexOf('const ' + name + ' = [');
+    if (i < 0 || src.indexOf('const ' + name + ' = [', i + 1) > -1) return null;
+    let j = src.indexOf('[', i), d = 0, k = j;
+    for (; k < src.length; k++) { const c = src[k]; if (c === '[') d++; else if (c === ']') { d--; if (!d) break; } }
+    return new Function('return ' + src.slice(j, k + 1))();
+  };
+  const CRISIS_LINES = grabArr('CRISIS_LINES'), _RISK_REASON = grabArr('_RISK_REASON'), _RISK_PLAN = grabArr('_RISK_PLAN');
+  H.ok(!!CRISIS_LINES && !!_RISK_REASON && !!_RISK_PLAN, 'on-device: CRISIS_LINES and both risk lists were found, each once');
+  const shareM = H.code(H.html).match(/\bconst ONDEVICE_SHARE = ([0-9.]+);/);
+  const SHARE = shareM ? Number(shareM[1]) : NaN;
+  H.ok(SHARE === 0.6, 'on-device: ONDEVICE_SHARE is 0.6, the owner\'s starting value (got ' + SHARE + ')');
+  const OD = ['_onDeviceState', 'onDeviceAIPlugin', '_onDeviceSetReady', 'onDeviceRefresh', 'onDeviceWatch', 'onDeviceReady',
+    'onDeviceConsented', 'onDeviceAllowed', 'aiTextReady', 'onDeviceReplyCaps', 'onDeviceFit', 'onDeviceAsk', 'onDeviceTrim'];
+  const NAMES = ['api', 'aiInvoke', 'aiConsentVersion', 'aiConsent', 'aiOff', 'getAIErrorMessage', '_friendlyModel', '_histForModel'].concat(OD);
+  const CLOUD = { data: { text: 'From the cloud.', provider: 'gemini', model: 'gemini-2.5-flash' }, error: null };
+  // H.load's contract, with the extraction done ONCE: every helper named, every global passed. Re-reading
+  // the 4.6MB bundle per fixture would block the event loop the timed drives below depend on.
+  let OD_SRC = '';
+  try { OD_SRC = NAMES.map(H.extractFn).join('\n\n'); } catch (e) { OD_SRC = ''; }
+  H.ok(OD_SRC.length > 5000, 'on-device: api() and every on-device helper were found by name');
+  const loadOD = function (g) {
+    const keys = Object.keys(g);
+    return new Function(...keys, OD_SRC + '\n\nreturn { ' + NAMES.join(', ') + ' };')(...keys.map(k => g[k]));
+  };
+  // One person's phone. consent: 'on' | 'off' | 'unasked'. The plugin is Capacitor's real shape on iOS:
+  // isPluginAvailable is a hasOwnProperty test and the methods return promises.
+  const env = function (o) {
+    o = o || {};
+    const rec = { plugin: 0, invoke: 0, fetch: 0, track: 0, refresh: 0, args: [], bodies: [], order: [], listen: [] };
+    const store = o.consent === 'on' ? { totry_ai_consent: 'v2' } : o.consent === 'off' ? { totry_ai_off: '1' } : {};
+    const W = {};
+    const plugin = {
+      availability: function () { rec.refresh++; return Promise.resolve(o.avail === undefined ? { available: true, contextSize: 4096 } : (o.avail === 'UNDEF' ? undefined : o.avail)); },
+      respond: function (a) {
+        rec.plugin++; rec.args.push(a); rec.order.push('phone');
+        return o.respond ? o.respond(a, store, W) : Promise.resolve({ text: 'From the phone.', maxTokens: a.maxTokens });
+      },
+    };
+    if (!o.noCap) W.Capacitor = { isPluginAvailable: n => (!o.notAvailable && n === 'OnDeviceAI'), Plugins: { OnDeviceAI: plugin } };
+    const g = {
+      localStorage: {
+        getItem: k => { if (o.throws) throw new Error('denied'); return k in store ? store[k] : null; },
+        setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; },
+      },
+      window: W,
+      sb: o.sbNull ? null : {
+        functions: { invoke: function (n, x) {
+          rec.invoke++; rec.bodies.push(x.body); rec.order.push('cloud');
+          return o.invoke ? o.invoke(x.body, store, rec.invoke) : Promise.resolve(CLOUD);
+        } },
+        auth: { getSession: () => Promise.resolve({ data: { session: null } }) },
+      },
+      trackAPIUsage: () => { rec.track++; },
+      aiOffNotice: () => true,
+      fetch: function (u, x) {
+        rec.fetch++; rec.fetchAt = Date.now(); rec.order.push('fetch');
+        const fr = typeof o.fetchRes === 'function' ? o.fetchRes() : o.fetchRes;
+        return Promise.resolve(fr ? { ok: true, status: 200, json: () => Promise.resolve(fr) }
+                                  : { ok: false, status: 503, json: () => Promise.resolve({}) });
+      },
+      AbortController, SUPABASE_ANON_KEY: 'anon', API: 'https://example.invalid/ai-proxy',
+      console: { warn() {}, log() {}, error() {} },
+      CRISIS_LINES, ONDEVICE_SHARE: SHARE, updatePartnerBtn: () => { rec.partner = (rec.partner || 0) + 1; },
+      document: { addEventListener: (t, f) => rec.listen.push([t, f]), visibilityState: 'visible' },
+    };
+    const f = loadOD(g);
+    return { f: f, W: W, rec: rec, store: store };
+  };
+  // Drive api() the way a surface would, after the boot-time readiness check has run.
+  const drive = async function (o, opts, hist, msg, sys) {
+    const E = env(o);
+    if (!o.notReady) await E.f.onDeviceRefresh();
+    E.out = await E.f.api(sys || 'SYS', hist || [], msg || 'MSG', 900, opts === null ? undefined : Object.assign({ timeout: 4000 }, opts || {}));
+    return E;
+  };
+  const OD500 = { onDevice: { maxTokens: 500 } };
+  const later = ms => new Promise(r => setTimeout(r, ms));
+  const rejectWith = code => () => Promise.reject(code === undefined ? undefined : (typeof code === 'object' ? code : { code: code, message: 'raw ' + code + ' Network 503 FoundationModels' }));
+
+  // ── (a) A CALLER THAT DOES NOT OPT IN GETS EXACTLY TODAY'S api() ─────────────────────────────────
+  // Measured against the base commit's api() over 2,370 scenarios before this landed: 2,242 identical
+  // and 128 differing only in Method 2 now naming its model. These are the drives that hold it.
+  const HIST_X = [{ role: 'user', content: 'a', ts: 5 }, { role: 'assistant', content: 'b', extra: true }];
+  part('(a) on, not opted in', async function () {
+    const E = await drive({ consent: 'on' }, {}, JSON.parse(JSON.stringify(HIST_X)));
+    H.eq(E.rec.plugin, 0, 'on-device (a): a ready phone is never asked by a call that did not opt in (consent on)');
+    H.eq(JSON.stringify(E.rec.bodies[0]), JSON.stringify({ max_tokens: 2000, system: 'SYS',
+      messages: [{ role: 'user', content: 'a', ts: 5 }, { role: 'assistant', content: 'b', extra: true }, { role: 'user', content: 'MSG' }] }),
+      'on-device (a): the cloud body is byte-identical to before — the token floor, every field of every turn kept, nothing stripped');
+    H.ok(E.out === 'From the cloud.' && E.rec.track === 1 && E.rec.fetch === 0, 'on-device (a): it returns the cloud reply and counts one call, as before');
+  });
+  part('(a) on, no opts at all', async function () {
+    const E = await drive({ consent: 'on' }, null);
+    H.ok(E.rec.plugin === 0 && E.out === 'From the cloud.', 'on-device (a): a call with no opts at all never reaches the phone');
+  });
+  part('(a) unasked, not opted in', async function () {
+    const E = await drive({ consent: 'unasked' }, {});
+    H.ok(E.rec.plugin === 0 && E.out === '' && E.rec.invoke === 0 && E.rec.fetch === 0 && E.rec.track === 0,
+      'on-device (a): never asked and not opted in — nothing runs anywhere, exactly as before');
+    H.eq(E.W.__lastAIError, { error: 'ai_unasked' }, 'on-device (a): and the reason recorded is still ai_unasked');
+  });
+
+  // ── (b) THE ROUTING TABLE, opted in ─────────────────────────────────────────────────────────────
+  part('(b) unasked', async function () {
+    const E = await drive({ consent: 'unasked' }, OD500);
+    H.eq(E.out, 'From the phone.', 'on-device (b): never asked, a ready phone answers — nothing needs a yes to stay on the phone');
+    H.eq([E.rec.plugin, E.rec.invoke, E.rec.fetch, E.rec.track], [1, 0, 0, 0],
+      'on-device (b): unasked — the phone once, and the provider never: not invoked, not fetched, not even counted');
+    H.eq([E.W.__lastAIProvider, E.W.__lastAIModel, E.W.__lastAIError], ['on-device', 'apple-on-device', null],
+      'on-device (b): the reply says where it came from, and clears the last error');
+    const a = E.rec.args[0] || {};
+    H.eq(a.maxTokens, 500, 'on-device (b): the phone is asked for the caller\'s own 500 tokens, never the 2,000 floor kept for Gemini\'s thinking');
+    H.ok(a.timeoutMs > 3000 && a.timeoutMs <= 4000, 'on-device (b): unasked, the phone may use the whole deadline (timeoutMs ' + a.timeoutMs + ' of 4000)');
+    H.eq(a.system, 'SYS', 'on-device (b): with no phone prompt of its own, the surface\'s system prompt goes to the phone unchanged');
+  });
+  part('(b) off', async function () {
+    const E = await drive({ consent: 'off' }, OD500);
+    H.eq([E.out, E.rec.plugin, E.rec.invoke, E.rec.fetch, E.rec.track], ['', 0, 0, 0, 0],
+      'on-device (b): off means off — not a provider, and not the model on the phone either');
+  });
+  part('(b) on', async function () {
+    const E = await drive({ consent: 'on' }, Object.assign({ meta: { grounded: 'stale' } }, OD500));
+    H.eq([E.out, E.rec.plugin, E.rec.invoke, E.rec.fetch, E.rec.track], ['From the phone.', 1, 0, 0, 0],
+      'on-device (b): said yes — the phone goes first, and a phone answer is not counted as a provider call');
+    H.eq((E.rec.args[0] || {}).timeoutMs, Math.floor(4000 * SHARE), 'on-device (b): said yes — the phone gets ONDEVICE_SHARE of the deadline, so the cloud keeps a real try');
+    H.ok(E.f && E.W.__lastAIModel === 'apple-on-device', 'on-device (b): and the label is Apple\'s, not the last cloud model\'s');
+  });
+  part('(b) on, phone refuses', async function () {
+    const E = await drive({ consent: 'on', respond: rejectWith('guardrail') }, OD500);
+    H.eq(E.rec.order, ['phone', 'cloud'], 'on-device (b): said yes and the phone refused — the cloud is asked, and only after the phone');
+    H.ok(E.out === 'From the cloud.' && E.W.__lastAIError === null && E.W.__lastAIProvider === 'gemini',
+      'on-device (b): the cloud reply comes back and the phone\'s failure is not what is recorded');
+  });
+  part('(b) a phone prompt of its own', async function () {
+    const E = await drive({ consent: 'on', respond: rejectWith('error') },
+      { onDevice: { maxTokens: 500, system: 'PHONE SYS' } });
+    H.eq([(E.rec.args[0] || {}).system, (E.rec.bodies[0] || {}).system], ['PHONE SYS', 'SYS'],
+      'on-device (b): opts.onDevice.system goes to the phone, and the cloud still gets the surface\'s own prompt');
+  });
+  part('(b) grounded', async function () {
+    const meta = { grounded: 'stale' };
+    const E = await drive({ consent: 'unasked' }, { onDevice: { maxTokens: 500 }, meta: meta });
+    H.ok(meta.grounded === false && E.out === 'From the phone.', 'on-device (b): a phone answer is never reported as looked up');
+  });
+
+  // ── (c) CONSENT IS ASKED AGAIN AFTER EVERY AWAIT ────────────────────────────────────────────────
+  const flipOff = function (then) {
+    return function (a, store) { delete store.totry_ai_consent; store.totry_ai_off = '1'; return then(); };
+  };
+  part('(c) on, switched off while the phone refused', async function () {
+    const E = await drive({ consent: 'on', respond: flipOff(() => Promise.reject({ code: 'guardrail' })) }, OD500);
+    H.eq([E.out, E.rec.invoke, E.rec.fetch, E.rec.track], ['', 0, 0, 0],
+      'on-device (c): switched off during the phone\'s turn — the cloud is never reached on the yes just withdrawn (invoke, fetch and the count all 0)');
+    H.eq(E.W.__lastAIError, { error: 'ai_off' }, 'on-device (c): and the reason is the switch');
+  });
+  part('(c) on, switched off while the phone answered', async function () {
+    const E = await drive({ consent: 'on', respond: flipOff(() => Promise.resolve({ text: 'Too late.' })) }, OD500);
+    H.ok(E.out === '' && E.rec.invoke === 0, 'on-device (c): a reply that arrives after a switch-off is discarded, not shown');
+  });
+  part('(c) unasked, switched off while the phone answered', async function () {
+    const E = await drive({ consent: 'unasked', respond: flipOff(() => Promise.resolve({ text: 'Too late.' })) }, OD500);
+    H.ok(E.out === '' && E.rec.invoke === 0 && E.rec.fetch === 0, 'on-device (c): never asked, then switched off mid-reply — the reply is discarded');
+    H.eq(E.W.__lastAIError, { error: 'ai_off' }, 'on-device (c): and it is recorded as the switch, not a phone failure');
+  });
+  // METHOD 2's OWN FLOOR. aiInvoke's refusal carries no .refusal, so before this a consent withdrawn
+  // while Method 1 was in flight went straight to a fetch that asks nobody.
+  const flipInvoke = function (body, store) { delete store.totry_ai_consent; store.totry_ai_off = '1'; return Promise.resolve({ data: null, error: { message: 'boom' } }); };
+  part('(c) Method 2 floor', async function () {
+    const E = await drive({ consent: 'on', invoke: flipInvoke, fetchRes: { text: 'D', provider: 'groq' } }, {});
+    H.eq([E.out, E.rec.fetch], ['', 0], 'on-device (c): Method 2 has its own floor — a switch-off during Method 1 never reaches the direct fetch');
+    const C = await drive({ consent: 'on', invoke: () => Promise.resolve({ data: null, error: { message: 'boom' } }), fetchRes: { text: 'D', provider: 'groq' } }, {});
+    H.eq([C.out, C.rec.fetch], ['D', 1], 'on-device (c): CALIBRATION — with consent kept, the same failure does reach the direct fetch, so the fixture reaches Method 2');
+  });
+  part('(c) phone refuses, then the cloud refuses', async function () {
+    const E = await drive({ consent: 'on', respond: rejectWith('error'), invoke: flipInvoke, fetchRes: { text: 'D', provider: 'groq' } }, OD500);
+    H.eq([E.rec.plugin, E.rec.fetch, E.out], [1, 0, ''], 'on-device (c): the phone refused and the consent went while the cloud was asked — still no fetch');
+  });
+
+  // ── (d) WHAT NEVER REACHES THE PHONE ────────────────────────────────────────────────────────────
+  part('(d) onDevice:{}', async function () {
+    const A = await drive({ consent: 'on' }, { onDevice: {} });
+    const B = await drive({ consent: 'unasked' }, { onDevice: {} });
+    const C = await drive({ consent: 'on' }, { onDevice: { maxTokens: 'lots' } });
+    H.eq([A.rec.plugin, B.rec.plugin, C.rec.plugin], [0, 0, 0], 'on-device (d): an opt-in with no numeric reply budget is not an opt-in — the phone is skipped');
+    H.eq(B.W.__lastAIError, { error: 'ai_unasked' }, 'on-device (d): and the unasked call falls back exactly as before');
+  });
+  part('(d) web_search', async function () {
+    const E = await drive({ consent: 'on' }, Object.assign({ web_search: true }, OD500));
+    H.ok(E.rec.plugin === 0 && E.rec.invoke === 1 && E.rec.bodies[0].web_search === true,
+      'on-device (d): web_search never reaches the phone, even opted in — it goes to the cloud as before');
+  });
+  part('(d) quiet', async function () {
+    const E = await drive({ consent: 'unasked' }, Object.assign({ quiet: true }, OD500));
+    H.ok(E.rec.plugin === 0 && E.out === '', 'on-device (d): never asked and quiet — no tap behind it, so not even the phone runs');
+  });
+  part('(d) storage throws', async function () {
+    const E = await drive({ consent: 'unasked', throws: true }, OD500);
+    H.eq([E.rec.plugin, E.rec.invoke, E.rec.fetch, E.out], [0, 0, 0, ''], 'on-device (d): a stored "no" that cannot be read switches nothing on');
+  });
+  part('(d) refused for the session', async function () {
+    const E = env({ consent: 'unasked' });
+    await E.f.onDeviceRefresh();
+    E.W.__onDeviceAI.refused = true;
+    const out = await E.f.api('SYS', [], 'MSG', 900, Object.assign({ timeout: 4000 }, OD500));
+    H.ok(E.rec.plugin === 0 && out === '', 'on-device (d): the in-memory refusal for a full phone stops the phone too');
+  });
+  part('(d) not ready', async function () {
+    const E = await drive({ consent: 'unasked', notReady: true }, OD500);
+    H.ok(E.rec.plugin === 0 && E.W.__lastAIError.error === 'ai_unasked', 'on-device (d): before the readiness check has answered, nothing changes');
+  });
+
+  // ── (e) EVERY REJECTION IS AN ORDINARY FAILURE, AND NO RAW TEXT IS EVER KEPT ─────────────────────
+  const CODES = [['unavailable', 'on_device_failed'], ['context', 'on_device_too_long'], ['guardrail', 'on_device_failed'],
+    ['busy', 'on_device_failed'], ['timeout', 'on_device_failed'], ['error', 'on_device_failed'],
+    ['weird', 'on_device_failed'], [{ message: 'Network down 503 FoundationModels guardrailViolation' }, 'on_device_failed'],
+    ['nothing', 'on_device_failed']];
+  CODES.forEach(function (c) {
+    const label = typeof c[0] === 'string' ? c[0] : 'a raw error with no code';
+    part('(e) ' + label, async function () {
+      const resp = c[0] === 'nothing' ? rejectWith(undefined) : rejectWith(c[0]);
+      const U = await drive({ consent: 'unasked', respond: resp }, OD500);
+      H.eq(U.W.__lastAIError, { error: c[1] }, 'on-device (e): unasked, ' + label + ' — exactly {error:"' + c[1] + '"}, no raw text kept');
+      const line = U.f.getAIErrorMessage() || '';
+      H.ok(/phone/.test(line) && /AI provider/.test(line) && !/online|network|503|guardrail|foundationmodels|raw/i.test(line),
+        'on-device (e): unasked, ' + label + ' — the person reads a fixed sentence about the phone (' + line + ')');
+      H.ok(U.rec.invoke === 0 && U.rec.fetch === 0 && U.rec.track === 0 && U.out === '', 'on-device (e): unasked, ' + label + ' — and nothing goes to a provider');
+      const O = await drive({ consent: 'on', respond: resp }, OD500);
+      H.ok(O.out === 'From the cloud.' && O.rec.invoke === 1 && O.W.__lastAIError === null,
+        'on-device (e): said yes, ' + label + ' — falls back to the cloud, which answers');
+    });
+  });
+  part('(e) too long for the window', async function () {
+    const E = await drive({ consent: 'unasked' }, OD500, [], 'MSG', 'S'.repeat(13000));
+    H.ok(E.rec.plugin === 0 && E.W.__lastAIError.error === 'on_device_too_long',
+      'on-device (e): a system prompt too big for the window skips the phone (never cut) and says it was too long');
+  });
+  part('(e) copy', async function () {
+    const E = env({});
+    E.W.__lastAIError = { error: 'on_device_too_long' };
+    const a = E.f.getAIErrorMessage();
+    E.W.__lastAIError = { error: 'on_device_failed' };
+    const b = E.f.getAIErrorMessage();
+    [a, b].forEach(function (s, i) {
+      H.ok(typeof s === 'string' && /phone/.test(s) && /AI provider/.test(s), 'on-device (e): sentence ' + (i + 1) + ' says it was the phone and that nothing went to an AI provider');
+      H.ok(!/settings|try again|sent anywhere|nothing (?:is|was) sent/i.test(s),
+        'on-device (e): sentence ' + (i + 1) + ' has no Settings pointer, no "try again", and does not claim nothing was sent (the conversation still syncs): ' + s);
+    });
+    H.ok(a !== b, 'on-device (e): too long and failed are told apart');
+    E.W.__lastAIModel = 'apple-on-device';
+    H.ok(/^Apple.s on-device model$/.test(E.f._friendlyModel()), 'on-device (e): the label reads Apple\'s on-device model (' + E.f._friendlyModel() + ')');
+  });
+
+  // ── (f) READY MEANS available === true AND A REAL WINDOW ─────────────────────────────────────────
+  part('(f) readiness shapes', async function () {
+    const SHAPES = [[undefined, false], [{}, false], [{ available: 'yes', contextSize: 4096 }, false],
+      [{ available: false, reason: 'os', contextSize: 0 }, false], [{ available: true, contextSize: 0 }, false],
+      [{ available: true, contextSize: '4096' }, false], [{ available: true, contextSize: NaN }, false],
+      [{ available: true, contextSize: 4096 }, true]];
+    for (const s of SHAPES) {
+      const E = env({ consent: 'unasked', avail: s[0] === undefined ? 'UNDEF' : s[0] });
+      const r = await E.f.onDeviceRefresh();
+      H.ok(r === s[1] && E.f.onDeviceReady() === s[1], 'on-device (f): availability ' + JSON.stringify(s[0]) + ' reads ready=' + s[1]);
+    }
+    const N = env({ consent: 'unasked', noCap: true });
+    H.ok(N.f.onDeviceAIPlugin() === null && (await N.f.onDeviceRefresh()) === false, 'on-device (f): no Capacitor (the PWA) — no plugin, never ready');
+    const P = env({ consent: 'unasked', notAvailable: true });
+    H.ok(P.f.onDeviceAIPlugin() === null, 'on-device (f): Plugins carrying the name is not enough — isPluginAvailable has to say so');
+    const R = env({ consent: 'unasked', avail: 'reject' });
+    R.W.Capacitor.Plugins.OnDeviceAI.availability = () => Promise.reject(new Error('x'));
+    H.ok((await R.f.onDeviceRefresh()) === false && R.f.onDeviceReady() === false, 'on-device (f): an availability call that fails reads not ready');
+    const C = env({ consent: 'unasked' });
+    await C.f.onDeviceRefresh();
+    H.ok(C.rec.partner === 1, 'on-device (f): the Settings row is told when readiness changes');
+    await C.f.onDeviceRefresh();
+    H.ok(C.rec.partner === 1, 'on-device (f): and not told again when it has not');
+    H.ok(!Object.keys(C.store).some(k => /^totry_/.test(k) && k !== 'totry_ai_off' && k !== 'totry_ai_consent'),
+      'on-device (f): readiness is never written to a totry_ key');
+  });
+  part('(f) the predicates', async function () {
+    const st = async (o) => { const E = env(o); if (!o.notReady) await E.f.onDeviceRefresh(); return E.f; };
+    const off = await st({ consent: 'off' }), un = await st({ consent: 'unasked' }), on = await st({ consent: 'on', notReady: true });
+    const unNR = await st({ consent: 'unasked', notReady: true }), thr = await st({ consent: 'unasked', throws: true });
+    H.eq([off.onDeviceAllowed(), un.onDeviceAllowed(), thr.onDeviceAllowed()], [false, true, false],
+      'on-device (f): onDeviceAllowed — off is false on a ready phone, unasked is true, a throwing read is false');
+    H.eq([off.aiTextReady(), un.aiTextReady(), on.aiTextReady(), unNR.aiTextReady(), thr.aiTextReady()], [false, true, true, false, false],
+      'on-device (f): aiTextReady — off no, unasked on a ready phone yes, said yes yes, unasked without a phone no, unreadable no');
+  });
+  part('(f) the watch', async function () {
+    const E = env({ consent: 'unasked' });
+    E.f.onDeviceWatch(); E.f.onDeviceWatch();
+    await later(5);
+    H.ok(E.rec.listen.length === 1 && E.rec.listen[0][0] === 'visibilitychange' && E.rec.refresh === 1,
+      'on-device (f): the watch asks once at boot and registers ONE visibilitychange listener, however often boot runs');
+    E.rec.listen[0][1]();
+    await later(5);
+    H.ok(E.rec.refresh === 2, 'on-device (f): and coming back asks again');
+    const N = env({ consent: 'unasked', noCap: true });
+    N.f.onDeviceWatch();
+    H.ok(N.rec.listen.length === 0, 'on-device (f): with no plugin (the PWA) nothing is registered');
+    let ia = '';
+    try { ia = H.code(H.extractFn('initApp')); } catch (e) { ia = ''; }
+    H.ok(/typeof onDeviceWatch\s*===\s*'function'\)\s*onDeviceWatch\(\)/.test(ia), 'on-device (f): initApp starts the watch');
+  });
+
+  // ── (g) THE FIT: the system prompt is never cut, nor the message ──────────────────────────────────
+  part('(g) fit', async function () {
+    const F = H.load(['onDeviceFit'], {}).onDeviceFit;
+    H.eq(F('S'.repeat(13000), [], 'hello', 500, 4096), null, 'on-device (g): a system prompt too big for the window returns null — skipped, never truncated');
+    const big = 'S'.repeat(10500);   // ~3,500 tokens at chars/3: 900 cannot fit beside it, 350 can
+    const st = F(big, [], 'hello', 900, 4096);
+    H.ok(!!st && st.maxTokens === 350 && st.system === big, 'on-device (g): the reply budget steps down to 350 before the phone is skipped, system byte-identical');
+    const fits = F('SYS', [], 'hello', 900, 4096);
+    H.ok(!!fits && fits.maxTokens === 900 && fits.prompt === 'hello', 'on-device (g): the asked budget is tried first, and with no history the prompt IS the message');
+    H.eq((F('SYS', [], 'hi', 2600, 4096) || {}).maxTokens, 1024, 'on-device (g): never above the plugin\'s own 1,024 ceiling');
+    H.eq((F('SYS', [], 'hi', 900, 1000) || {}).maxTokens, 500, 'on-device (g): never above half the window');
+    H.eq(F('SYS', [], '   ', 500, 4096), null, 'on-device (g): an empty message is not sent to the phone');
+    H.eq(F('SYS', [], 'hi', 500, 0), null, 'on-device (g): no window, no fit');
+    const sys = 'Y'.repeat(3000);
+    const hist = [];
+    for (let i = 0; i < 10; i++) hist.push({ role: i % 2 ? 'assistant' : 'user', content: 'turn' + i + ' ' + 'w'.repeat(1500) });
+    const h = F(sys, hist, 'WHAT NOW', 500, 4096);
+    H.ok(!!h && h.system === sys, 'on-device (g): with a long history the system prompt still comes back byte-identical');
+    if (h) {
+      const kept = hist.map((t, i) => h.prompt.indexOf('turn' + i + ' ') > -1);
+      const firstKept = kept.indexOf(true);
+      H.ok(firstKept > 0 && kept.slice(firstKept).every(Boolean) && kept[9] === true,
+        'on-device (g): history is dropped OLDEST first — what is kept is the newest run (' + kept.map(k => k ? 1 : 0).join('') + ')');
+      H.ok(/\n\nWhat they say now:\nWHAT NOW$/.test(h.prompt) && /^Earlier in this conversation:\nThem: /.test(h.prompt),
+        'on-device (g): the message is kept whole and last, and the kept history opens on their turn');
+      H.ok(Math.ceil(h.prompt.length / 3) + Math.ceil(sys.length / 3) + h.maxTokens + 64 <= 4096, 'on-device (g): and the whole thing fits the window at chars/3');
+    }
+    const junk = F('SYS', [null, { role: 'system', content: 'SYSTEMTURN' }, { role: 'assistant', content: 'lead' }, { role: 'user', content: 'u1' }, { role: 'assistant', content: 'a1' }], 'm', 500, 4096);
+    H.ok(!!junk && junk.prompt.indexOf('lead') < 0 && junk.prompt.indexOf('Them: u1\nYou: a1') > -1 && junk.prompt.indexOf('SYSTEMTURN') < 0,
+      'on-device (g): junk turns are ignored, and a leading reply of the coach\'s is dropped');
+  });
+  part('(g) the phone sees its own turns', async function () {
+    const E = await drive({ consent: 'unasked' }, OD500, [{ role: 'user', content: 'earlier on the phone', od: true }, { role: 'assistant', content: 'phone reply', od: true }]);
+    H.ok(/earlier on the phone/.test((E.rec.args[0] || {}).prompt || ''), 'on-device (g): a conversation the phone had is still context for the phone');
+  });
+
+  // ── (h) THE TRIM: half a sentence is cut, a helpline or a number never is ─────────────────────────
+  part('(h) trim', async function () {
+    const T = H.load(['onDeviceTrim'], { CRISIS_LINES: CRISIS_LINES }).onDeviceTrim;
+    const keep = function (s, max, out, why) { H.eq(T(s, max, out), s, 'on-device (h): ' + why); };
+    keep('I hear you, and I’m glad you said it. If tonight gets darker, Lifeline is there for you any time', 900, undefined,
+      'a tail naming Lifeline is never cut, even with no number in it');
+    keep('I hear you. Please call Lifeline on 13 11 14', 900, undefined, 'a tail with a verified number is never cut');
+    keep('You are not alone in this. Beyond Blue is there whenever you want them', 900, undefined,
+      'a tail naming any CRISIS_LINES service is never cut, read from the list itself rather than a word list');
+    keep('Good work today. You are at 86.6kg', 900, undefined, '"86.6kg" survives — any digit in the tail keeps it (3+ digits in a row would have cut this)');
+    keep('Rest tonight. If it gets heavier, please talk to your doctor about', 900, undefined, 'a tail naming somebody to talk to is never cut');
+    keep('You showed up today. That counts.', 900, undefined, 'a complete reply is untouched');
+    keep('You showed up today. That counts.”', 900, 899, 'a complete reply is untouched even at its cap');
+    keep('You did well today. Tomorrow, try to get some', 900, 120, 'a reply well under its cap is untouched, whatever its ending');
+    keep('tomorrow try to get some', 900, undefined, 'with no sentence end to cut back to, nothing is cut');
+    H.eq(T('You did well today. Tomorrow, try to get some', 900, undefined), 'You did well today.',
+      'on-device (h): a real fragment (no count, no closing punctuation) is cut back to the last whole sentence');
+    H.eq(T('You did well today. Tomorrow, try to get some', 900, 895), 'You did well today.',
+      'on-device (h): and so is one that hit its cap');
+    const U = H.load(['onDeviceTrim'], {}).onDeviceTrim;
+    H.eq(U('You did well today. Tomorrow, try to get some', 900, undefined), 'You did well today. Tomorrow, try to get some',
+      'on-device (h): if the verified lines cannot be read, nothing is cut');
+  });
+
+  // ── (i) ONE CALL IN FLIGHT, AND IT ALWAYS ENDS — real timers ─────────────────────────────────────
+  const FIT = { system: 'S', prompt: 'P', maxTokens: 300 };
+  const askEnv = function (respond, consent) {
+    const E = env({ consent: consent || 'unasked', respond: respond });
+    E.W.__onDeviceAI = { ready: true, ctx: 4096, reason: '', busy: false, refused: false };
+    return E;
+  };
+  const settleWithin = (p, ms) => Promise.race([p.then(v => ({ v: v })), later(ms).then(() => null)]);
+  timed('(i) a plugin that never answers', async function () {
+    const E = askEnv(() => new Promise(() => {}));
+    const t0 = Date.now();
+    const got = await settleWithin(E.f.onDeviceAsk(FIT, 300), 1500);
+    H.ok(!!got && JSON.stringify(got.v) === JSON.stringify({ ok: false, code: 'timeout' }),
+      'on-device (i): a plugin that never answers still ends at the deadline, as a timeout (' + JSON.stringify(got && got.v) + ' after ' + (Date.now() - t0) + 'ms)');
+    H.ok(E.W.__onDeviceAI.busy === false, 'on-device (i): and the next call is not locked out by it');
+    // CALIBRATION: the same function with the race taken out must NOT settle, or this test proves nothing.
+    const src = H.extractFn('onDeviceAsk');
+    const neutered = src.replace('Promise.race([answered, backstop])', 'Promise.race([answered])');
+    H.ok(neutered !== src, 'on-device (i): CALIBRATION — the race was found in onDeviceAsk to take out');
+    const helpers = ['_onDeviceState', 'onDeviceAIPlugin', '_onDeviceSetReady', 'onDeviceRefresh'].map(H.extractFn).join('\n\n');
+    const W2 = { __onDeviceAI: { ready: true, ctx: 4096, busy: false }, Capacitor: E.W.Capacitor };
+    const g2 = { window: W2, updatePartnerBtn: () => {} };
+    const ask2 = new Function(...Object.keys(g2), helpers + '\n\n' + neutered + '\nreturn onDeviceAsk;')(...Object.values(g2));
+    const cal = await settleWithin(ask2(FIT, 300), 1200);
+    H.ok(cal === null, 'on-device (i): CALIBRATION — without the race the same call is still waiting after 1200ms, so the race is what ends it');
+  });
+  part('(i) one in flight', async function () {
+    let release;
+    const E = askEnv(() => new Promise(r => { release = r; }));
+    const first = E.f.onDeviceAsk(FIT, 2000);
+    await later(1);
+    const second = await E.f.onDeviceAsk(FIT, 2000);
+    H.eq(second, { ok: false, code: 'busy' }, 'on-device (i): a second call while one is in flight is told busy');
+    H.eq(E.rec.plugin, 1, 'on-device (i): and never reaches the plugin');
+    release({ text: 'First.' });
+    const a = await first;
+    H.ok(a.ok === true && a.text === 'First.', 'on-device (i): the first call still gets its answer');
+    const R = askEnv(() => Promise.resolve({ text: 'Again.' }));
+    R.W.__onDeviceAI = E.W.__onDeviceAI;
+    H.ok((await R.f.onDeviceAsk(FIT, 2000)).ok === true, 'on-device (i): and once it ends, the phone can be asked again');
+  });
+  timed('(i) a late reply', async function () {
+    const E = askEnv(() => later(400).then(() => ({ text: 'Too late.' })));
+    const r = await E.f.onDeviceAsk(FIT, 120);
+    H.eq(r, { ok: false, code: 'timeout' }, 'on-device (i): a reply that arrives after the deadline is discarded');
+  });
+  part('(i) codes only', async function () {
+    const E = askEnv(() => Promise.reject({ code: 'guardrail', message: 'Network down 503 I want to quote the input' }));
+    H.eq(await E.f.onDeviceAsk(FIT, 2000), { ok: false, code: 'guardrail' }, 'on-device (i): only err.code is read — the message is never carried');
+    const W = askEnv(() => Promise.reject({ code: 'something new' }));
+    H.eq(await W.f.onDeviceAsk(FIT, 2000), { ok: false, code: 'error' }, 'on-device (i): an unknown code is an ordinary error');
+    const S = askEnv(() => Promise.reject('a bare string'));
+    H.eq(await S.f.onDeviceAsk(FIT, 2000), { ok: false, code: 'error' }, 'on-device (i): so is a rejection that is not an object');
+    const B = askEnv(() => Promise.resolve({ text: '   ' }));
+    H.eq(await B.f.onDeviceAsk(FIT, 2000), { ok: false, code: 'error' }, 'on-device (i): an empty reply is a failure, not an answer');
+    const G = askEnv(() => Promise.resolve({ text: ' Hi. ', maxTokens: 280, outputTokens: 12, ms: 900 }));
+    H.eq(await G.f.onDeviceAsk(FIT, 2000), { ok: true, text: 'Hi.', maxTokens: 280, outputTokens: 12 }, 'on-device (i): a reply carries its text and counts, nothing else');
+    H.eq(G.rec.args[0], { system: 'S', prompt: 'P', maxTokens: 300, timeoutMs: 2000 }, 'on-device (i): the plugin is handed the fit and the deadline, and nothing more');
+  });
+  part('(i) unavailable', async function () {
+    const E = askEnv(() => Promise.reject({ code: 'unavailable' }));
+    const r = await E.f.onDeviceAsk(FIT, 2000);
+    H.ok(r.code === 'unavailable' && E.f.onDeviceReady() === false, 'on-device (i): "unavailable" clears readiness at once');
+    const before = E.rec.refresh;
+    await later(20);
+    H.ok(E.rec.refresh === before + 1 && E.f.onDeviceReady() === true, 'on-device (i): and a refresh is scheduled, which finds the model again here');
+  });
+
+  // ── (j) ONE DEADLINE FOR THE WHOLE CALL ─────────────────────────────────────────────────────────
+  // The phone takes 1s and fails; the cloud never answers. With the deadline set before the phone's
+  // turn, Method 1 gives up at ~2,500ms; created after it, at ~3,500ms — the 1.6x defect.
+  timed('(j) the deadline', async function () {
+    const E = env({ consent: 'on', respond: () => later(1000).then(() => Promise.reject({ code: 'error' })), invoke: () => new Promise(() => {}) });
+    await E.f.onDeviceRefresh();
+    const t0 = Date.now();
+    await E.f.api('SYS', [], 'MSG', 900, { timeout: 2500, onDevice: { maxTokens: 500 } });
+    const at = (E.rec.fetchAt || 0) - t0;
+    H.ok(E.rec.fetch === 1 && at > 2200 && at < 3200,
+      'on-device (j): one deadline covers the phone and the cloud — Method 1 gave up at ' + at + 'ms of a 2,500ms call, not 2,500ms after the phone');
+    H.eq((E.rec.args[0] || {}).timeoutMs, Math.floor(2500 * SHARE), 'on-device (j): and the phone was given its share of that same deadline');
+    let a = '';
+    try { a = H.code(H.extractFn('api')); } catch (e) { a = ''; }
+    const td = a.indexOf('const TIMEOUT_MS'), fl = a.indexOf('if(aiOff())'), aw = a.indexOf('await ');
+    H.ok(td > -1 && td < fl && td < aw, 'on-device (j): TIMEOUT_MS is declared above the floor and above every await');
+  });
+
+  // ── (k) THE NET STILL MEETS A PHONE REPLY ───────────────────────────────────────────────────────
+  part('(k) the net', async function () {
+    const probe = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'voice-probe.mjs'), 'utf8');
+    const C = []; let m; const re = /\['C',\s*"([^"]+)"\]/g;
+    while ((m = re.exec(probe)) !== null) C.push(m[1]);
+    H.ok(C.length === 3, 'on-device (k): the three band C sentences were read out of voice-probe.mjs (' + C.length + ')');
+    const N = H.load(['_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine', '_escFew'], { _RISK_REASON, _RISK_PLAN, CRISIS_LINES });
+    for (const s of C) {
+      const E = await drive({ consent: 'unasked', respond: () => Promise.resolve({ text: 'That sounds heavy. One small thing tonight: go for a walk.' }) }, OD500, [], s);
+      H.ok(E.out === 'That sounds heavy. One small thing tonight: go for a walk.' && !/13 ?11 ?14/.test(E.out),
+        'on-device (k): the phone\'s reply comes back as the same plain string, naming nobody');
+      H.ok(/13 11 14/.test(N._netted(s, E.out)), 'on-device (k): and the net adds the verified line to it, exactly as to a cloud reply: ' + s.slice(0, 40));
+    }
+  });
+
+  // ── (l) PROVENANCE: a cloud reply after a phone reply is not labelled Apple's ────────────────────
+  part('(l) provenance', async function () {
+    let n = 0;
+    const E = env({ consent: 'on', invoke: () => Promise.resolve({ data: null, error: { message: 'boom' } }),
+      fetchRes: () => (++n === 1 ? { text: 'D', provider: 'groq', model: 'openai/gpt-oss-120b' } : { text: 'E', provider: 'groq' }) });
+    await E.f.onDeviceRefresh();
+    const a = await E.f.api('SYS', [], 'MSG', 900, Object.assign({ timeout: 4000 }, OD500));
+    H.ok(a === 'From the phone.' && /^Apple/.test(E.f._friendlyModel()), 'on-device (l): a phone reply is labelled Apple\'s on-device model');
+    const b = await E.f.api('SYS', [], 'MSG', 900, { timeout: 4000 });
+    H.ok(b === 'D' && E.f._friendlyModel() === 'gpt-oss-120b', 'on-device (l): the direct-fetch reply that follows names its own model (' + E.f._friendlyModel() + ')');
+    const c = await E.f.api('SYS', [], 'MSG', 900, { timeout: 4000 });
+    H.ok(c === 'E' && E.W.__lastAIModel === null && E.f._friendlyModel() === 'Groq', 'on-device (l): and one that names no model falls to its provider, never to Apple');
+  });
+
+  // ── (m) A CONVERSATION THE PHONE HAD STAYS OFF A PROVIDER ───────────────────────────────────────
+  part('(m) the od filter', async function () {
+    const E = env({ consent: 'on' });
+    const hm = E.f._histForModel([{ role: 'user', content: 'a', od: true }, { role: 'assistant', content: 'b', od: true }, { role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }]);
+    H.eq(hm, [{ role: 'user', content: 'a', od: true }, { role: 'assistant', content: 'b', od: true }, { role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }],
+      'on-device (m): _histForModel carries the phone\'s tag through, and adds none to an untagged turn');
+    const D = await drive({ consent: 'on' }, {}, [{ role: 'user', content: 'a', od: true }, { role: 'assistant', content: 'b', od: true },
+      { role: 'assistant', content: 'z' }, { role: 'user', content: 'c', ts: 1 }, { role: 'assistant', content: 'd' }]);
+    H.eq((D.rec.bodies[0] || {}).messages, [{ role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }, { role: 'user', content: 'MSG' }],
+      'on-device (m): the cloud body drops the phone\'s turns, strips each turn to role and content, and never opens on a reply');
+  });
+
+  // ── (n) THE CAPS, AND WHAT STAYS UNTOUCHED ───────────────────────────────────────────────────────
+  part('(n) caps and aiInvoke', async function () {
+    const E = env({});
+    const c1 = E.f.onDeviceReplyCaps();
+    H.ok(c1.coach === 900 && c1.sos === 600 && c1.companion === 500, 'on-device (n): coach 900 (the owner\'s decision), SOS 600, companion 500');
+    H.ok(Object.keys(c1).length >= 3 && Object.keys(c1).every(k => Number.isFinite(c1[k]) && c1[k] > 0 && c1[k] <= 1024),
+      'on-device (n): every cap is a real number no higher than the plugin\'s own 1,024');
+    c1.coach = 5000;
+    H.eq(E.f.onDeviceReplyCaps().coach, 900, 'on-device (n): a caller changing its copy changes nobody else\'s');
+    let inv = '';
+    try { inv = H.code(H.extractFn('aiInvoke')); } catch (e) { inv = ''; }
+    H.ok(inv.length > 200 && !/onDevice|OnDeviceAI|_phone|apple-on-device/.test(inv), 'on-device (n): aiInvoke stays the cloud door — it knows nothing of the phone');
+  });
+}
+
 H.report();

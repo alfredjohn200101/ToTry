@@ -619,6 +619,8 @@ async function initApp(){
   // It declines to a no-op wherever the -apple-system-body shorthand does not resolve.
   try{ if(typeof applyTextScale==='function') applyTextScale(); }catch(_){ }
   try{ if(typeof _initHealthAutoSync==='function') _initHealthAutoSync(); }catch(_){ }
+  // Can this phone write a reply itself (v676)? Asked now and on every return; a no-op off iOS.
+  try{ if(typeof onDeviceWatch==='function') onDeviceWatch(); }catch(_){ }
   // Demo mode has to survive a reload, or the first restart silently turns syncing back on and starts
   // pushing a persona named Alex into a real account. Re-assert both facts, and show the banner.
   try{

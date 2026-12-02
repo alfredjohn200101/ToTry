@@ -1741,6 +1741,219 @@ function aiAllow(btn){
   try{ showToast('The coach is on', 'Tap that again to go ahead. Settings → Your data turns it off.'); }catch(_){}
 }
 
+// ── THE COACH ON THE PHONE ITSELF (v676) ─────────────────────────────────────────────────────────
+// On an iPhone with Apple Intelligence, a TEXT reply can be written by Apple's on-device model
+// (ios/App/App/OnDeviceAIPlugin.swift), so the person's words go to no AI provider for it. Three rules
+// hold everything below, and api() is the only caller:
+//   · 'off' means off. A raw read of totry_ai_off that says '1', or that THROWS, refuses the phone too.
+//     aiConsent() falls back to 'unasked' on a throw, which was the inert state until the phone could
+//     answer an unasked person; a stored "no" that cannot be read must not switch a model on.
+//   · A surface opts in per call (opts.onDevice), so a JSON caller nobody measured on a 3B model keeps
+//     exactly today's path. Vision never reaches api() and web_search is excluded, by construction.
+//   · Nothing here is a crisis gate and nothing replaces one. Every surface still gates before it calls
+//     api() and nets what comes back, and a reply from the phone comes back as the same plain string.
+// The readiness cache lives on window, never in a totry_ key: it is a fact about this phone right now,
+// and a synced or persisted copy would tell another device, or tomorrow, something untrue.
+// The share of a call's deadline the phone may use when the person has also said yes to a provider,
+// so a slow phone still leaves the cloud most of a real attempt. 0.6 is a starting value, to be set
+// from the latency the owner's own phone measures (the dev check reports deadline misses at it).
+const ONDEVICE_SHARE = 0.6;
+function _onDeviceState(){
+  try{
+    let s = window.__onDeviceAI;
+    if(!s || typeof s !== 'object'){
+      s = { ready:false, ctx:0, reason:'', busy:false, refused:false };
+      window.__onDeviceAI = s;
+    }
+    return s;
+  }catch(_){ return { ready:false, ctx:0, reason:'', busy:false, refused:false }; }
+}
+// Presence of the plugin is not the answer: it is registered on iOS 15 too, and it is absent on the
+// PWA and Android, where this returns null. isPluginAvailable is Capacitor's own hasOwnProperty test.
+function onDeviceAIPlugin(){
+  try{
+    const C = window.Capacitor;
+    if(!C || typeof C.isPluginAvailable !== 'function' || !C.isPluginAvailable('OnDeviceAI')) return null;
+    const p = C.Plugins && C.Plugins.OnDeviceAI;
+    return (p && typeof p.availability === 'function' && typeof p.respond === 'function') ? p : null;
+  }catch(_){ return null; }
+}
+function _onDeviceSetReady(ready, ctx, reason){
+  const st = _onDeviceState();
+  const was = st.ready === true;
+  st.ready = ready === true;
+  st.ctx = st.ready ? ctx : 0;
+  st.reason = String(reason || '').slice(0, 40);
+  // The Settings row reflects whether the phone can answer, so it is told when that changes.
+  if(was !== st.ready){ try{ if(typeof updatePartnerBtn === 'function') updatePartnerBtn(); }catch(_){ } }
+}
+// READY ONLY ON `available === true` AND A REAL WINDOW. A truthy test would read a plugin that answers
+// {available:'yes'} — or anything else that is not the boolean — as a model that can write a reply.
+function onDeviceRefresh(){
+  const p = onDeviceAIPlugin();
+  if(!p){ _onDeviceSetReady(false, 0, 'none'); return Promise.resolve(false); }
+  let q;
+  try{ q = Promise.resolve(p.availability()); }catch(e){ q = Promise.reject(e); }
+  return q.then(function(r){
+    const n = r ? r.contextSize : 0;
+    const ctx = (typeof n === 'number' && isFinite(n) && n > 0) ? Math.floor(n) : 0;
+    const ready = !!r && r.available === true && ctx > 0;
+    _onDeviceSetReady(ready, ctx, ready ? '' : ((r && r.reason) || 'unavailable'));
+    return ready;
+  }, function(){ _onDeviceSetReady(false, 0, 'error'); return false; });
+}
+// At boot and whenever the app comes back: Apple Intelligence can be switched on or off, or finish
+// downloading its model, while the person is in Settings. Nothing is registered where there is no plugin.
+function onDeviceWatch(){
+  try{
+    if(window.__onDeviceWatched || !onDeviceAIPlugin()) return;
+    window.__onDeviceWatched = true;
+    onDeviceRefresh();
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState === 'visible'){ try{ onDeviceRefresh(); }catch(_){ } }
+    });
+  }catch(_){ }
+}
+function onDeviceReady(){
+  try{ const s = window.__onDeviceAI; return !!(s && s.ready === true && s.ctx > 0); }catch(_){ return false; }
+}
+// The CONSENT half on its own: a raw read, a throw counts as off, and `refused` is the in-memory "no"
+// for a full phone where the refusal could not be written. api() re-asks only this after the phone's
+// turn, because an 'unavailable' answer clears readiness and must not be reported as a switch-off.
+function onDeviceConsented(){
+  try{ if(localStorage.getItem('totry_ai_off') === '1') return false; }catch(_){ return false; }
+  try{ const s = window.__onDeviceAI; if(s && s.refused) return false; }catch(_){ return false; }
+  return true;
+}
+function onDeviceAllowed(){ return onDeviceConsented() && onDeviceReady(); }
+// Can a TEXT feature answer at all: the person said yes, or nobody asked and the phone can do it.
+function aiTextReady(){
+  const c = aiConsent();
+  return c === 'on' || (c === 'unasked' && onDeviceAllowed());
+}
+// What each opted-in surface may ask the phone for, in one place. The coach asks the cloud for 2,600
+// and that cannot fit beside any version of its prompt in a 4,096-token window, so it is 900 here (the
+// owner's decision); SOS and the companion are below their cloud asks; every other surface keeps the
+// number its own api() call already passes. Nothing goes above 1,024, the plugin's own ceiling.
+function onDeviceReplyCaps(){
+  return { coach: 900, sos: 600, companion: 500, feelingNow: 500, weeklyCoach: 1000,
+           explainPlateau: 700, explainPatterns: 600, explainReadiness: 400, weeklyReflection: 550 };
+}
+// DOES IT FIT THE PHONE'S WINDOW? Pure. chars/3 OVER-counts tokens on purpose, so a wrong guess skips
+// the phone rather than overflowing it (on iOS 26.4+ the plugin also counts exactly). The SYSTEM PROMPT
+// IS NEVER CUT: safetyNote() is its tail, so a tail-trim would cut the safety half first. Nor is the
+// message. History is composed into the prompt and dropped oldest-first; the reply budget steps down to
+// 350 before the phone is skipped. Returns {system, prompt, maxTokens} or null.
+function onDeviceFit(system, hist, msg, reply, ctx){
+  const sys = typeof system === 'string' ? system : '';
+  const m = String(msg == null ? '' : msg);
+  const win = Number(ctx), want = Number(reply);
+  if(!m.trim() || !isFinite(win) || !(win > 0) || !isFinite(want) || !(want > 0)) return null;
+  const est = function(x){ return Math.ceil(String(x).length / 3); };
+  const FRAME = 64;                                   // the session's own framing: a guess, kept as margin
+  const compose = function(turns){
+    if(!turns.length) return m;
+    return 'Earlier in this conversation:\n' + turns.map(function(h){
+      return (h.role === 'user' ? 'Them: ' : 'You: ') + h.content.trim();
+    }).join('\n') + '\n\nWhat they say now:\n' + m;
+  };
+  const turns = (Array.isArray(hist) ? hist : []).filter(function(h){
+    return h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim();
+  });
+  const first = Math.min(Math.floor(want), 1024, Math.floor(win / 2));
+  const budgets = first > 350 ? [first, 350] : [first];
+  for(let i = 0; i < budgets.length; i++){
+    const b = budgets[i];
+    if(!(b >= 16)) continue;
+    const room = win - FRAME - b - est(sys);
+    if(est(m) > room) continue;
+    let kept = [];
+    for(let j = turns.length - 1; j >= 0; j--){
+      const cand = [turns[j]].concat(kept);
+      if(est(compose(cand)) > room) break;
+      kept = cand;
+    }
+    while(kept.length && kept[0].role !== 'user') kept.shift();
+    return { system: sys, prompt: compose(kept), maxTokens: b };
+  }
+  return null;
+}
+// ONE CALL IN FLIGHT, AND IT ALWAYS ENDS. The plugin cancels its own work at timeoutMs; a real-timer
+// race here is the backstop, because a plugin promise that never settles would otherwise hold the
+// person's spinner forever — fetch has no timeout either, and this repo learned that the hard way. A
+// reply that arrives after the race is discarded. Only err.code is read: a model error's own text can
+// quote the input, and none of it is ever shown or stored. An 'unavailable' answer clears readiness
+// and asks again, so a phone that lost its model stops being offered it.
+async function onDeviceAsk(fit, ms){
+  const CODES = ['unavailable', 'context', 'guardrail', 'busy', 'timeout', 'error'];
+  const st = _onDeviceState();
+  const p = onDeviceAIPlugin();
+  if(!p || !fit || !fit.prompt) return { ok:false, code:'unavailable' };
+  if(st.busy) return { ok:false, code:'busy' };
+  st.busy = true;
+  const limit = (isFinite(Number(ms)) && Number(ms) > 0) ? Math.floor(Number(ms)) : 15000;
+  let tid = null;
+  let out = null;
+  try{
+    const answered = Promise.resolve().then(function(){
+      return p.respond({ system: fit.system, prompt: fit.prompt, maxTokens: fit.maxTokens, timeoutMs: limit });
+    }).then(function(r){ return { r: r }; }, function(e){ return { e: e || {} }; });
+    const backstop = new Promise(function(res){ tid = setTimeout(function(){ res(null); }, limit); });
+    out = await Promise.race([answered, backstop]);
+  }finally{
+    try{ clearTimeout(tid); }catch(_){ }
+    st.busy = false;
+  }
+  if(!out) return { ok:false, code:'timeout' };
+  if(out.e){
+    const raw = (typeof out.e === 'object') ? out.e.code : null;
+    const c = CODES.indexOf(raw) > -1 ? raw : 'error';
+    if(c === 'unavailable'){
+      _onDeviceSetReady(false, 0, 'unavailable');
+      try{ setTimeout(function(){ try{ onDeviceRefresh(); }catch(_){ } }, 0); }catch(_){ }
+    }
+    return { ok:false, code:c };
+  }
+  const r = out.r || {};
+  const text = typeof r.text === 'string' ? r.text.trim() : '';
+  if(!text) return { ok:false, code:'error' };
+  const num = function(v){ return (typeof v === 'number' && isFinite(v)) ? v : undefined; };
+  return { ok:true, text: text, maxTokens: num(r.maxTokens) || fit.maxTokens, outputTokens: num(r.outputTokens) };
+}
+// A REPLY CUT AT ITS TOKEN CAP ENDS MID-SENTENCE, and half a sentence is worth less than none. This cuts
+// back to the last whole sentence, and it is deliberately timid, because the obvious version deletes the
+// most important words a reply can carry: "...glad you said it. If tonight gets darker, Lifeline is there
+// on 13 11 14" lost the helpline, and "...you are at 86.6kg" became "...at 86.". So it acts only when the
+// reply hit its cap (or, with no count from the phone, ends with no closing punctuation); it cuts only at
+// [.!?…] followed by a space; and it NEVER removes a tail that holds a digit, a CRISIS_LINES name or
+// number, or a word for a person to talk to. With no safe cut, the text comes back unchanged.
+function onDeviceTrim(text, max, out){
+  const s = String(text == null ? '' : text);
+  const t = s.replace(/\s+$/, '');
+  if(!t) return s;
+  if(/[.!?…]["'”’)\]]*$/.test(t)) return s;          // it ends a sentence: finished
+  const hasOut = typeof out === 'number' && isFinite(out);
+  if(hasOut && !(typeof max === 'number' && isFinite(max) && out >= max - 8)) return s;
+  let cut = -1;
+  const re = /[.!?…]["'”’)\]]*(?=\s)/g;
+  let mm;
+  while((mm = re.exec(t)) !== null) cut = mm.index + mm[0].length;
+  if(cut < 1) return s;
+  const head = t.slice(0, cut), tail = t.slice(cut);
+  if(!head.trim()) return s;
+  if(/\d/.test(tail)) return s;
+  if(/\b(?:help ?line|lifeline|crisis|counsell?or|counselor|therapist|doctor|gp|nurse|emergency|ambulance|hospital|samaritans|priest|imam|someone you (?:love|trust))\b/i.test(tail)) return s;
+  // The verified lines are read, never assumed: if they cannot be read, nothing is cut.
+  if(typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return s;
+  const flat = function(x){ return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  const ft = flat(tail);
+  for(let i = 0; i < CRISIS_LINES.length; i++){
+    const n = flat(CRISIS_LINES[i].name), c = flat(CRISIS_LINES[i].contact);
+    if((n && ft.indexOf(n) > -1) || (c && ft.indexOf(c) > -1)) return s;
+  }
+  return head;
+}
+
 // THE ONE DOOR EVERY MODEL CALL GOES THROUGH. Eleven sites invoked ai-proxy directly before this
 // existed and nine of them bypassed api() altogether — every vision path among them, which is to
 // say every path that sends a PHOTO. A switch wired only into api() would have been half-applied in
@@ -1814,6 +2027,16 @@ async function api(sys, hist, msg, tok, opts){
   // not be counted as one — and it returns '' rather than throwing, because that is what api()
   // already returns when every provider fails, so no caller needs a new shape.
   opts = opts || {};
+  // ONE DEADLINE FOR THE WHOLE CALL, declared before anything can await (v676). The phone's turn
+  // comes first now, and a deadline created after it would hand the cloud a fresh full ceiling — the
+  // "giving each the full ceiling" defect recorded below, at 1.6x — while reading TIMEOUT_MS above its
+  // const would throw. Nothing about the timing changes for a call that does not opt in.
+  const TIMEOUT_MS = opts.timeout || 30000; // 30s ceiling — for the WHOLE call, not per attempt
+  // Deadline for everything below. Two methods are tried in sequence; giving each the full ceiling
+  // made the real wait double the number the caller asked for, on the surface where it matters most.
+  const _deadline = Date.now() + TIMEOUT_MS;
+  const _left = () => Math.max(1200, _deadline - Date.now());   // never below a second — a doomed
+                                                                // request is still better than none
   // WHERE AN ANSWER CAME FROM, for the caller that asks (v675). ai-proxy says whether a web_search
   // answer was actually LOOKED UP or composed from training data, and api() threw that away at all
   // three of its success returns — so the live-price pass marked a list "live", stored the model's
@@ -1822,9 +2045,45 @@ async function api(sys, hist, msg, tok, opts){
   // a recovery timeline, a food lookup) and one of them finishing grounded must not vouch for this
   // one. False until a success return says otherwise; the return value is unchanged for everyone.
   if(opts.meta) opts.meta.grounded = false;
+  // THE PHONE ANSWERS ONLY A CALL THAT ASKED FOR IT (v676): an explicit reply budget, no web search,
+  // and a phone that can answer for a person who has not said no. Without opts.onDevice — every caller
+  // today — none of this runs and api() is what it was.
+  const _odCap = opts.onDevice ? Number(opts.onDevice.maxTokens) : 0;
+  const _odOk = isFinite(_odCap) && _odCap > 0 && !opts.web_search
+    && typeof onDeviceAllowed === 'function' && onDeviceAllowed();
+  const _odSys = (opts.onDevice && typeof opts.onDevice.system === 'string' && opts.onDevice.system) ? opts.onDevice.system : sys;
+  const _phone = async function(ms){
+    let ctx = 0;
+    try{ ctx = window.__onDeviceAI ? window.__onDeviceAI.ctx : 0; }catch(_){ ctx = 0; }
+    const fit = onDeviceFit(_odSys, hist, msg, _odCap, ctx);
+    if(!fit) return { ok:false, code:'context' };
+    const r = await onDeviceAsk(fit, ms);
+    if(!r || !r.ok) return { ok:false, code: (r && r.code) || 'error' };
+    const text = onDeviceTrim(r.text, r.maxTokens || fit.maxTokens, r.outputTokens);
+    return text ? { ok:true, text: text } : { ok:false, code:'error' };
+  };
+  const _fromPhone = function(text){
+    window.__lastAIProvider = 'on-device';
+    window.__lastAIModel = 'apple-on-device';     // so the label never names the last cloud model
+    window.__lastAIError = null;
+    if(opts.meta) opts.meta.grounded = false;     // nothing on the phone was looked up
+    return text;
+  };
   if(aiOff()){
     const _unasked = aiConsent() === 'unasked';
     window.__lastAIError = { error: _unasked ? 'ai_unasked' : 'ai_off' };
+    // NEVER ASKED, AND THE PHONE CAN ANSWER: nothing goes to a provider, so no yes is needed. It runs
+    // INSIDE this floor and every path out of it returns — the cloud below has no yes to go on, and
+    // Method 2's fetch must never be one fall-through away. A quiet call has no tap behind it, and the
+    // sheet promises the unprompted ones only "once it is on", so those stay silent as they always were.
+    if(_unasked && _odOk && !opts.quiet){
+      const _r = await _phone(Math.max(1000, _deadline - Date.now()));
+      // The person may have switched it off while the phone was writing. Then the reply is discarded.
+      if(!onDeviceConsented()){ window.__lastAIError = { error: 'ai_off' }; return ''; }
+      if(_r.ok) return _fromPhone(_r.text);
+      window.__lastAIError = { error: _r.code === 'context' ? 'on_device_too_long' : 'on_device_failed' };
+      return '';
+    }
     // NEVER ASKED: SAY NOTHING HERE. This floor cannot tell a calm tap from the Feeling Door, the SOS
     // coach or the companion, and a permission prompt or a toast is not what somebody mid-urge came
     // for. Those surfaces fall back to their built-in step; the calm entry points ask for themselves
@@ -1842,17 +2101,32 @@ async function api(sys, hist, msg, tok, opts){
     if(!opts.quiet && typeof aiOffNotice==='function'){ try{ aiOffNotice(); }catch(_){ } }
     return '';
   }
+  // THE PERSON SAID YES, AND THE PHONE GOES FIRST (v676). Above the token floor — 2,000 exists for
+  // Gemini's thinking budget and would eat half the phone's window — and above trackAPIUsage, which
+  // counts calls to a provider. It gets ONDEVICE_SHARE of the deadline, so the cloud keeps a real try.
+  if(_odOk){
+    const _r = await _phone(Math.max(1000, Math.floor(TIMEOUT_MS * ONDEVICE_SHARE)));
+    // CONSENT IS ASKED AGAIN AFTER EVERY AWAIT. A switch-off (or a sign-out, which wipes the consent)
+    // during the phone's turn would otherwise reach the cloud below on the yes it just withdrew.
+    if(aiOff()){ window.__lastAIError = { error: aiConsent() === 'unasked' ? 'ai_unasked' : 'ai_off' }; return ''; }
+    if(_r.ok) return _fromPhone(_r.text);
+    // Any failure on the phone is an ordinary one: fall through to the cloud and keep its error, not this.
+  }
   tok = Math.max(tok || 1200, 2000);
-  const TIMEOUT_MS = opts.timeout || 30000; // 30s ceiling — for the WHOLE call, not per attempt
-  // Deadline for everything below. Two methods are tried in sequence; giving each the full ceiling
-  // made the real wait double the number the caller asked for, on the surface where it matters most.
-  const _deadline = Date.now() + TIMEOUT_MS;
-  const _left = () => Math.max(1200, _deadline - Date.now());   // never below a second — a doomed
-                                                                // request is still better than none
+  // A CONVERSATION THE PHONE HAD STAYS OFF A PROVIDER (v676). Turns written under 'unasked' carry
+  // od:true and sync with the history, so a later yes — here or on another device — must not replay
+  // them. Only a history that carries a tag is rebuilt; without one the body is byte-identical to before.
+  const _h = hist || [];
+  let _cloudHist = _h;
+  if(Array.isArray(_h) && _h.some(function(m){ return m && m.od; })){
+    _cloudHist = _h.filter(function(m){ return m && !m.od; })
+      .map(function(m){ return { role: m.role, content: m.content }; });
+    while(_cloudHist.length && _cloudHist[0].role !== 'user') _cloudHist.shift();
+  }
   const body = {
     max_tokens: tok,
     system: sys,
-    messages: [...(hist || []), {role:'user', content: msg}]
+    messages: [..._cloudHist, {role:'user', content: msg}]
   };
   // `prefer` only REORDERS the free-first chain; an unset key or a 429 still serves the next link.
   // The comment here used to read "e.g. 'anthropic' for crisis SOS" and NO SURFACE HAS EVER PASSED
@@ -1953,6 +2227,13 @@ async function api(sys, hist, msg, tok, opts){
   }
   
   // Method 2: Direct fetch fallback (with its own timeout via AbortController)
+  // ITS OWN CONSENT FLOOR (v676). aiInvoke's refusal carries no .refusal, so a consent withdrawn while
+  // Method 1 was in flight fell straight through to this fetch, which asked nobody. Measured before
+  // this line: invoke 0, fetch 1, with the typed message in the body.
+  if(aiOff()){
+    window.__lastAIError = { error: aiConsent() === 'unasked' ? 'ai_unasked' : 'ai_off' };
+    return '';
+  }
   try{
     const headers = {'Content-Type':'application/json', 'apikey': SUPABASE_ANON_KEY};
     if(sb){
@@ -1972,6 +2253,8 @@ async function api(sys, hist, msg, tok, opts){
     }
     if(r && r.ok && d.text){
       window.__lastAIProvider = d.provider;
+      // Set on EVERY success, or a cloud reply after a phone reply is labelled "Apple's on-device model".
+      window.__lastAIModel = d.model || null;
       window.__lastAIError = null;
       if(opts.meta) opts.meta.grounded = d.grounded === true;
       return d.text;
@@ -2037,6 +2320,12 @@ function getAIErrorMessage(given){
   if(err.error === 'ai_off') return 'The coach is switched off — Settings → Your data turns it back on. Nothing else in the app has changed.';
   // Never asked is not "switched off": nobody chose anything yet, and nothing was sent.
   if(err.error === 'ai_unasked') return 'The coach is not on yet, so nothing was sent. Settings → Your data → Let the coach read my data turns it on.';
+  // THE PHONE COULD NOT ANSWER (v676), for somebody who has not said yes to a provider. No Settings
+  // pointer: a refusal is likeliest on the hardest sentences, and a permission prompt is not what that
+  // person came for. No "try again" either: a guardrail refuses the same text the same way every time.
+  // And not "nothing was sent": the conversation still syncs with their logs. What is true is narrower.
+  if(err.error === 'on_device_too_long') return 'That one was too long for the phone to answer. Nothing went to an AI provider.';
+  if(err.error === 'on_device_failed') return 'I couldn’t answer that one on the phone. Nothing went to an AI provider.';
   // The server's daily-limit notice is the most useful message we have — it names the reset and says
   // the rest of the app keeps working. api() stopped returning it as CONTENT (it was being rendered
   // as a person's prayer), so it surfaces here instead.
@@ -2273,7 +2562,10 @@ function _histForModel(hist){
     if(c.length > PER_MSG) c = c.slice(0, PER_MSG).replace(/\s+\S*$/, '') + '…';
     if(used + c.length > MAX_CHARS) break;
     used += c.length;
-    out.unshift({ role: m.role, content: c });
+    // The phone's own turns keep their tag (v676), so api() can keep them off a provider.
+    const o = { role: m.role, content: c };
+    if(m.od === true) o.od = true;
+    out.unshift(o);
   }
   // A window that opens on the coach's reply is a shape today's code never sends.
   while(out.length && out[0].role !== 'user') out.shift();
@@ -6818,6 +7110,7 @@ function _friendlyModel(){
   const p = window.__lastAIProvider || '';
   if(m){
     const s = String(m).toLowerCase();
+    if(s === 'apple-on-device') return 'Apple’s on-device model';   // written on the phone itself (v676)
     if(s.includes('gemini-2.5-flash')) return 'Gemini 2.5 Flash';
     if(s.includes('gemini-2.5')) return 'Gemini 2.5';
     if(s.includes('gemini')) return 'Gemini';
