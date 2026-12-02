@@ -104,6 +104,8 @@ const PROBE = (tab) => {
     if (r.bottom < 0 || r.top > innerHeight) return;              // off the first screenful
     const s = getComputedStyle(el);
     if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.05) return;
+    // Not rendered is not covered — the content of a closed <details> has a box and no paint (see PROBE_TEXT).
+    if (el.checkVisibility && !el.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })) return;
     const ox = Math.min(o.right, r.right) - Math.max(o.left, r.left);
     const oy = Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top);
     if (ox <= 0 || oy <= 0) return;
@@ -148,6 +150,14 @@ const PROBE_TEXT = () => {
       if (p.closest('script,style,noscript,template,#need-talk-btn')) return NodeFilter.FILTER_REJECT;
       const s = getComputedStyle(p);
       if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.05) return NodeFilter.FILTER_REJECT;
+      // NOT RENDERED IS NOT COVERED (3 Dec 2026). Chrome lays out the content of a CLOSED <details>
+      // (its ::details-content is content-visibility: hidden) without painting it, so its text has real
+      // range rects and elementFromPoint there returns the orb. v676's longer coach footnote moved the
+      // analytics footnote — inside Settings' closed "Your data & account" — onto the orb's spot at the
+      // floor, and this file failed the gate on text nobody can see. Opening that group the way a thumb
+      // does and scrolling to the floor leaves NOTHING under the orb (v675 and v676 alike). The older
+      // trap CLAUDE.md records was the same element reporting 0 x 0; it now reports a full box.
+      if (p.checkVisibility && !p.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     }
   });
@@ -222,13 +232,22 @@ await pg.evaluate(() => {
   const mk = (id, left) => { const d = document.createElement('div'); d.id = id; d.textContent = id;
     d.style.cssText = 'position:fixed;left:' + left + 'px;top:' + (o.top + 18) + 'px;font-size:14px;z-index:1;color:#fff'; document.body.appendChild(d); };
   mk('__undertext', o.left + 6); mk('__cleartext', 8);
+  // And one UNDER the orb but inside a CLOSED <details>: laid out, never painted. It must not count.
+  const dt = document.createElement('details'); dt.id = '__hiddendetails';
+  // The DETAILS is placed; its text is ordinary in-flow content, exactly like the Settings footnote. A
+  // fixed-position child would not reproduce the shape (measured: it is never laid out at all, so the
+  // calibration passed with the check switched off).
+  dt.style.cssText = 'position:fixed;left:' + (o.left + 6) + 'px;top:' + (o.top + 2) + 'px;width:200px;margin:0;z-index:1;color:#fff;font-size:14px';
+  dt.innerHTML = '<summary style="font-size:10px;line-height:12px;height:12px;overflow:hidden">s</summary><div>__hiddentext</div>';
+  document.body.appendChild(dt);
 });
 const calT = await pg.evaluate(PROBE_TEXT);
-await pg.evaluate(() => { ['__undertext', '__cleartext'].forEach(i => document.getElementById(i)?.remove()); });
+await pg.evaluate(() => { ['__undertext', '__cleartext', '__hiddendetails'].forEach(i => document.getElementById(i)?.remove()); });
 const sawUT = (calT.hits || []).some(h => h.text === '__undertext');
 const sawCT = (calT.hits || []).some(h => h.text === '__cleartext');
-if (!sawUT || sawCT) {
-  console.log('*** THE MEASUREMENT IS WRONG, NOT THE APP — planted text under the orb seen: ' + sawUT + ', planted text clear of it wrongly seen: ' + sawCT);
+const sawHT = (calT.hits || []).some(h => h.text === '__hiddentext');
+if (!sawUT || sawCT || sawHT) {
+  console.log('*** THE MEASUREMENT IS WRONG, NOT THE APP — planted text under the orb seen: ' + sawUT + ', planted text clear of it wrongly seen: ' + sawCT + ', text inside a closed <details> wrongly seen: ' + sawHT);
   await b.close(); srv.close(); process.exit(1);
 }
 console.log('\n##### ' + VP.label);
