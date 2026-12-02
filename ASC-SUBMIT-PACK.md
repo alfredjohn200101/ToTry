@@ -27,7 +27,10 @@
 > **The server is already what build 17 describes:** `ai-proxy` v51 (deployed 2 Dec from the repo's
 > bytes, downloaded back, `cmp`-identical, `verify_jwt` still off) — the guest meter is live with its
 > table, its hourly cleanup and service-role-only grants; NVIDIA is in no chain; web search no longer
-> asks the removed `gemini-2.5-flash`. **Gemini still answers HTTP 402** (prepaid credit depleted):
+> asks the removed `gemini-2.5-flash`. **Since then `ai-proxy` v52** (2 Dec, evening, byte-verified the
+> same way): the sign-in token's signature is checked, so a forged token is metered as a guest, and the
+> retired `gemini-2.5-flash` left the text and vision lists too. No provider was added or removed, so
+> the permission sheet and the review note below stay true. **Gemini still answers HTTP 402** (prepaid credit depleted):
 > the coach runs on Groq, Mistral and Cloudflare until the top-up, which is BUILD-NEXT's first click.
 >
 > What changed in this file for build 17: this banner, the review note (NVIDIA out; one sentence on

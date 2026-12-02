@@ -30,8 +30,13 @@
 >
 > **Next (v676):** the coach on the phone itself (Apple's on-device model, `build/v676-on-device-spec.md`,
 > design workflow running); the Fight's "old best" DST off-by-one (pre-existing, found by panels on
-> 2 Dec, fix with calendar days and a pinned-zone test); the text and vision Gemini lists still end
-> with the retired `gemini-2.5-flash`; verify the JWT before trusting `sub` in ai-proxy.
+> 2 Dec, fix with calendar days and a pinned-zone test).
+> **DONE, server only (2 Dec, evening): `ai-proxy` v52** verifies the access token's signature (ES256
+> against the project JWKS; HS256 by asking `/auth/v1/user`) instead of decoding it, and drops the
+> retired `gemini-2.5-flash` from the text and vision lists. Measured live before and after: a forged
+> token used to get a fresh per-account allowance; it is now metered as a guest. Three review rounds.
+> **One check still owed:** the first real signed-in coach call must add an `ai_usage` row for that
+> person and move no guest bucket. Record: `AI-PROXY-DEPLOY.md`.
 
 > ## ▶ 23 Nov 2026 — v674 ON THE WEB; THE AI SERVER IS DEPLOYED; GEMINI NEEDS A TOP-UP
 >
@@ -141,6 +146,9 @@
 >
 > ### NEXT — server, no build (while Apple reviews)
 >
+> - **S1 · CLOSED 2 Dec 2026** — guests are metered by connection (`ai-proxy` v51, with prompt and
+>   output caps) and the token's signature is verified (v52), so neither a missing nor a forged JWT
+>   escapes the meter. The original finding, kept for its measurement:
 > - **S1 · The AI proxy counts nothing for a caller without a JWT.** Hand-verified: `getUserId`
 >   returns null, `checkRateLimit` returns allowed for null, CORS is `*`, `max_tokens` is passed
 >   through uncapped. Every guest is such a caller, by design. Server-side: cap tokens and prompt
