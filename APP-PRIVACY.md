@@ -220,7 +220,14 @@ own rule (a bump is for a new recipient, or a category the sheet does not name).
 does not run either. The coach conversation it has is saved in `totry_coach_history` like every other
 turn — already declared under User Content → Other User Content, collected and linked — and those turns
 are tagged so `api()` never sends them to a provider, even after a later yes (one residual: a copy of the
-app older than v676 on another device ignores the tag until it updates). Photos, web lookups, the PT,
+app older than v676 on another device ignores the tag until it updates — consent is per device and the
+history syncs, so a yes given on that older copy is enough, and it replays the tagged turns both in its
+next coach call and in its memory summary. Both policy copies a person reads now say so in the sentence
+itself, scoped to "any device running the current version of the app", rather than promising it
+unconditionally; the live PWA should be on v676 before build 18 is released, so that build 17 is the only
+older copy left). Every reply the phone writes carries a line under it saying so — "Written on your phone
+by Apple's on-device model", plus "nothing was sent to an AI provider" where no yes existed — because the
+sheet that told a never-asked person a model would answer never opens on such a phone. Photos, web lookups, the PT,
 every scripture and prayer surface, and the two unprompted sends stay on the provider path and still
 wait for the yes. The label asks what leaves the device; this only reduces it, so every answer above
 stands. The copy says "nothing goes to an AI provider" for the phone, never "nothing is sent", because

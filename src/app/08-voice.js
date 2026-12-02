@@ -551,6 +551,9 @@ async function _companionSay(userText, opening){
     + sharedWisdomNote()
     + _tail;
   let reply = '';
+  // Whether THIS reply came from the phone (v676 fix), so the line under it is about this call — and only
+  // a model's reply carries it: the local step below is the app's own words.
+  const _cmMeta = {};
   // Offline is only a reason to skip the model where the phone cannot answer by itself (v676).
   const offline = (typeof navigator!=='undefined' && navigator.onLine === false)
     && !((typeof onDeviceAllowed==='function') && onDeviceAllowed());
@@ -569,13 +572,16 @@ async function _companionSay(userText, opening){
       // A threshold opening is quiet, and api() never asks the phone for a quiet call from somebody who
       // has not said yes — the sheet promises the unprompted ones only "once it is on".
       reply = await api(sys, _hist, opening === true ? 'Open the moment with me.' : opening === 'deepen' ? 'Continue the moment with me.' : (userText||'...'), 500,
-        { timeout:20000, quiet: opening === true, onDevice: _onDeviceOpt('companion', function(){ return brotherSys() + _tail; }) });
+        { timeout:20000, quiet: opening === true, onDevice: _onDeviceOpt('companion', function(){ return brotherSys() + _tail; }), meta: _cmMeta });
     }catch(_){ reply = ''; }
   }
   if(typing) typing.style.display='none';
+  let _note = '';
   if(!reply || reply.length < 2){
     // AI unreachable → the clinical mechanism carries them step by step, never one repeated line.
     reply = _compNextLocalStep();
+  } else if(typeof onDeviceNoteText === 'function'){
+    _note = onDeviceNoteText(_cmMeta);
   }
   // THE NET. Measured across the fallback chain: cloudflare handed over on 8 of 9 stacked messages,
   // and which provider answers is decided silently by whose key is live that minute. If the person
@@ -584,7 +590,9 @@ async function _companionSay(userText, opening){
   // because what the model said may be the only thing holding them in the conversation.
   try{ reply = _netted(userText, reply); }catch(_){ }
   _compHistory.push({ role:'assistant', content:reply });
-  if(conv){ const m=document.createElement('div'); m.className='comp-msg comp-msg-them'; m.textContent=reply; conv.appendChild(m); conv.scrollTop=conv.scrollHeight; }
+  if(conv){ const m=document.createElement('div'); m.className='comp-msg comp-msg-them'; m.textContent=reply;
+    if(_note){ const n=document.createElement('div'); n.className='card-foot'; n.textContent=_note; m.appendChild(n); }
+    conv.appendChild(m); conv.scrollTop=conv.scrollHeight; }
 }
 
 function companionReply(){

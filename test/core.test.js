@@ -14709,7 +14709,19 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
     // AND THE PT'S TWIN OF THAT LINE (v676 fix). The PT never asks the phone, so a never-asked person
     // reads it instead of a reply on EVERY phone, and only the coach's copy had been netted.
     const pt = H.code(H.extractFn('sendPT'));
-    H.ok(/_netted\(t,\s*'I\\u2019m not on yet/.test(pt), 'the PT nets its never-asked line too, which stands in for a reply on every phone');
+    // ASSERT THE FACT, NOT THE SHAPE (v676 fix). Since the PT's line became two lines — "needs an AI
+    // provider" where the switch reads ON, "not on yet" everywhere else — it is built first and netted
+    // once. So the fact is asked of the never-asked BRANCH: every line it shows goes through the net,
+    // and both lines are in it. The drive in "(d) PT: never asked" holds the same fact on both phones.
+    const ptBranch = (function () {
+      const i = pt.search(/aiConsent\(\)\s*===\s*'unasked'\)\s*\{/);
+      const j = i > -1 ? pt.indexOf('return;', i) : -1;
+      return (i > -1 && j > i) ? pt.slice(i, j) : '';
+    })();
+    const ptShows = ptBranch.match(/addMsg\('pt-msgs',[^;]*;/g) || [];
+    H.ok(ptBranch.length > 100 && /not on yet/.test(ptBranch) && /aiOffLine\(/.test(ptBranch) && ptShows.length >= 1
+      && ptShows.every(x => /^addMsg\('pt-msgs',\s*_netted\(t,/.test(x)),
+      'the PT nets its never-asked line too, which stands in for a reply on every phone — both of its lines, one net (' + ptShows.length + ' shown)');
     H.eq((pt.match(/_netted\(/g) || []).length, 3, 'all three of the PT’s reply paths');
   }
   // FAULT INJECTION: the per-surface check must fail when ONE surface loses it, which is exactly
@@ -26611,6 +26623,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
   const NAMES = ['api', 'aiInvoke', 'aiConsentVersion', 'aiConsent', 'aiOff', 'getAIErrorMessage', '_friendlyModel', '_histForModel',
     '_onDeviceState', 'onDeviceAIPlugin', '_onDeviceSetReady', 'onDeviceRefresh', 'onDeviceReady', 'onDeviceConsented', 'onDeviceAllowed',
     'aiTextReady', 'onDeviceReplyCaps', 'onDeviceFit', 'onDeviceAsk', 'onDeviceTrim', 'onDeviceLineBroken', 'onDeviceMend', '_onDeviceOpt',
+    'onDeviceNoteText', 'onDeviceNoteInto',
     'aiOffLine', 'aiOffNotice', 'aiOffHtml', 'aiUnavailableHtml', 'aiAskSheet', 'aiAllow', 'aiKeepOnPhone', 'toggleAICoach', 'aiSwitchSub', 'aiSwitchReflect', 'updatePartnerBtn',
     '_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine', '_escFew', 'detectCrisis',
     'sendCoach', 'maybeUpdateCoachMemory', 'goSosCoach', '_companionSay', '_feelingNowGo', 'generateWeeklyCoachResponse',
@@ -26668,7 +26681,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       console: { warn() {}, log() {}, error() {} }, CRISIS_LINES, _RISK_REASON, _RISK_PLAN, ONDEVICE_SHARE: 0.6,
       showToast: (a, b) => rec.toasts.push(String(a) + ' · ' + String(b)),
       closeModal: function () { const s = els['ai-ask-sheet']; if (s) s.remove(); }, showPrivacyPolicy() {},
-      addMsg: (cid, txt, cls) => { rec.msgs.push({ cid, txt: String(txt), cls }); return 'm' + rec.msgs.length; }, rmMsg() {},
+      addMsg: (cid, txt, cls, note) => { rec.msgs.push({ cid, txt: String(txt), cls, note: note == null ? '' : String(note) }); return 'm' + rec.msgs.length; }, rmMsg() {},
       showCrisisResponse: (cid, k) => rec.crisis.push([cid, k]), cH: o.cH || [], persistCoachHistory: () => { rec.persisted++; },
       buildCtx: () => 'CLOUD-COACH-SYS', onDeviceCoachSys: () => 'PHONE-COACH-SYS', currentUser: { id: 'u1' }, dayKeyOf: () => 'today',
       go() {}, setReflectTab() {}, openJournal() {}, showSosPhase() {}, loadV() {}, vices: [{ n: 'The pull', w: 3, total: 5 }], curVice: 0,
@@ -26760,10 +26773,24 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       H.ok(!h.some(t => t.role === 'user' && t.content === 'a long message about my week'), 'wiring (sendCoach): and the turn leaves the history, so a resend is not doubled');
       H.ok(/too long for the phone/.test(lastMsg(E)) && /back in the box/.test(lastMsg(E)) && !/Settings/.test(lastMsg(E)),
         'wiring (sendCoach): the line says so, with no pointer to a provider (' + lastMsg(E).slice(0, 70) + ')');
+      // AND A PROVIDER IS OFFERED, NEVER OPENED FOR THEM (v676 fix). v675 gave this person the sheet; a
+      // provider is the one thing that could take the whole message. A button, so a hard night is never
+      // met with a permission sheet it did not ask for — and the sheet it opens has no "Keep it on this
+      // phone", which could not answer this message either.
+      const offerOf = X => ((X.els['coach-msgs'] || {}).kids || []).filter(k => /AI provider/.test(String(k.textContent || '')))[0] || null;
+      const offer = offerOf(E);
+      H.ok(!!offer && typeof offer.onclick === 'function' && !sheetOpen(E),
+        'wiring (sendCoach): too long and never asked — a provider is OFFERED as a button, and no sheet opens by itself (' + (offer ? offer.textContent : 'none') + ')');
+      if (offer) offer.onclick();
+      const osh = String((E.els['ai-ask-sheet'] || {}).innerHTML || '');
+      H.ok(sheetOpen(E) && /A message this long needs an AI provider\./.test(osh) && !/Keep it on this phone/.test(osh) && E.els['coach-in'].value === 'a long message about my week',
+        'wiring (sendCoach): tapping it opens the sheet for exactly that — no "Keep it on this phone" — and their words are still in the box');
       const G = await ready({ consent: 'unasked', els: COACH, respond: () => Promise.reject({ code: 'guardrail' }) });
       await sendCoach(G, 'a message the phone would not answer');
       H.ok(G.els['coach-in'].value === '' && !/back in the box/.test(lastMsg(G)) && /on the phone/.test(lastMsg(G)),
         'wiring (sendCoach): CALIBRATION — a refusal is not "too long": the box stays empty and the plain on-device line is said');
+      H.ok(!offerOf(G) && ((G.els['coach-msgs'] || {}).kids || []).length === 1,
+        'wiring (sendCoach): CALIBRATION — and a refusal is offered no provider (critique 7): the journal, and nothing else');
     });
     part('(d) coach: the phone\'s turns stay off a provider', async function () {
       // never asked: a conversation on the phone; then a yes; then the phone fails and the cloud answers
@@ -26791,16 +26818,32 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     const PT = ['pt-in', 'pt-msgs'];
     const sendPT = async function (E, text) { E.els['pt-in'].value = text; await E.f.sendPT(); };
     part('(d) PT: never asked', async function () {
+      // THE LINE FOLLOWS THE SWITCH (v676 fix). Where the phone answers by itself the row reads ON, so the
+      // PT — cloud-only by design — says it needs an AI provider and nobody said yes to one, never "I'm not
+      // on yet … turn me on" under a switch that is on. Elsewhere the row reads OFF and the old line is true.
+      const LINE = r => (r ? /needs an AI provider, and you haven.t said yes to that, so nothing was sent to one\. Your message is still in the box\./ : /not on yet/);
       for (const r of [true, false]) {
         const E = await ready({ consent: 'unasked', ready: r, els: PT });
         await sendPT(E, BC);
         H.ok(E.rec.plugin === 0 && E.rec.invoke === 0 && sheetOpen(E) && E.els['pt-in'].value === BC,
           'wiring (sendPT): never asked on a ' + (r ? 'ready' : 'not-ready') + ' phone — nothing sent anywhere, the sheet, their words back in the box');
-        H.ok(/not on yet/.test(lastMsg(E)) && NUMBER.test(lastMsg(E)),
-          'wiring (sendPT): and the never-asked line is NETTED — a reason and a plan typed to the PT reach a verified number (' + lastMsg(E).slice(-50) + ')');
+        H.ok(LINE(r).test(lastMsg(E)) && (!r || !/not on yet|turn me on/.test(lastMsg(E))) && NUMBER.test(lastMsg(E)),
+          'wiring (sendPT): on a ' + (r ? 'ready phone (the row reads ON) the line says it needs a PROVIDER' : 'not-ready phone the line says "not on yet"') + ', and it is NETTED — a reason and a plan typed to the PT reach a verified number (' + lastMsg(E).slice(0, 60) + ')');
         const C = await ready({ consent: 'unasked', ready: r, els: PT });
         await sendPT(C, 'how many sets for hypertrophy?');
-        H.ok(/not on yet/.test(lastMsg(C)) && !NUMBER.test(lastMsg(C)), 'wiring (sendPT): CALIBRATION — an ordinary question there gets the plain line, no helpline');
+        H.ok(LINE(r).test(lastMsg(C)) && !NUMBER.test(lastMsg(C)), 'wiring (sendPT): CALIBRATION — an ordinary question there gets the plain line, no helpline');
+        // AND THE SHEET DOES NOT OFFER A WAY ROUND IN A CIRCLE. "Keep it on this phone" records no yes and
+        // the PT never asks the phone, so offered here it sent the person back to the same line and sheet.
+        const sh = String((C.els['ai-ask-sheet'] || {}).innerHTML || '');
+        H.ok(sh.length > 800 && !/Keep it on this phone/.test(sh),
+          'wiring (sendPT): on a ' + (r ? 'ready' : 'not-ready') + ' phone the PT\'s sheet offers no "Keep it on this phone" — it could never answer the PT');
+        if (r) {
+          // Its yes is a real yes: the sheet's button, then the same message again, reaches a provider.
+          C.f.aiAllow(null);
+          await sendPT(C, 'how many sets for hypertrophy?');
+          H.ok(C.f.aiConsent() === 'on' && C.rec.invoke === 1 && lastMsg(C) === 'From the cloud.',
+            'wiring (sendPT): the PT sheet\'s button gives the provider yes, and the next send is answered — no loop back to the same sheet (' + lastMsg(C).slice(0, 30) + ')');
+        }
       }
       const K = await ready({ consent: 'unasked', els: PT });
       await sendPT(K, 'i want to kill myself');
@@ -26862,7 +26905,8 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       // CALIBRATION: a person who said yes, online, still gets the coach's reply in the box, as before.
       const Y = await ready({ consent: 'on', els: ['sos-coach-box'] });
       await Y.f.goSosCoach();
-      H.ok(Y.els['sos-coach-box'].textContent === 'From the phone.' && !(Y.els['sos-coach-box'].kids || []).length,
+      // The one thing added since v676 is the line saying the phone wrote it (section (h)); nothing else.
+      H.ok(Y.els['sos-coach-box'].textContent === 'From the phone.' && !(Y.els['sos-coach-box'].kids || []).filter(k => k.className !== 'card-foot').length,
         'wiring (goSosCoach): CALIBRATION — said yes and online, the reply fills the box as it always did');
     });
     part('(e) companion', async function () {
@@ -26950,7 +26994,10 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
 
     // ── (g) THE SWITCH, IN EVERY STATE ─────────────────────────────────────────────────────────────
     part('(g) the row', async function () {
-      const rows = [['on', true, true, /^On this phone first/], ['on', false, true, /^Needed by/], ['unasked', true, true, /^On this phone only/],
+      // With a yes on a ready phone the line says SOME features go to the phone first and names one by
+      // example (v676 fix): only the surfaces in onDeviceReplyCaps() ever ask it, so "On this phone first"
+      // read as if every one did while the morning sentence, the PT and a meal plan went straight out.
+      const rows = [['on', true, true, /^Some\b[^;]*\bsuch as\b[^;]*\bphone first;[^;]*\bAI provider/], ['on', false, true, /^Needed by/], ['unasked', true, true, /^On this phone only/],
         ['unasked', false, false, /^Needed by/], ['off', true, false, /^Needed by/], ['off', false, false, /^Needed by/]];
       for (const r of rows) {
         const E = await ready({ consent: r[0], ready: r[1] });
@@ -27024,6 +27071,138 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       E.store.totry_ai_consent = 'v2';       // as if aiAllow's write had found room
       E.f.aiAllow(null);
       H.ok(E.f.onDeviceConsented() === true, 'wiring (switch): and a yes lifts it — the phone is not left sitting out for somebody who just said yes to it and more');
+    });
+
+    // ── (h) WHO WROTE IT, SAID UNDER IT (v676 fix) ─────────────────────────────────────────────────────
+    // At v675 nobody read a model's words before the sheet had told them a model would write them; on a
+    // phone that answers by itself that sheet never opens. So every reply the phone writes carries one
+    // line under it, decided from THIS call's meta (never the window global), as text; a provider's reply
+    // carries none of it; and "nothing was sent to an AI provider" only where no yes existed. Every
+    // surface is DRIVEN, each with a calibration where the reply is NOT the phone's.
+    const NOTE_NP = /^Written on your phone by Apple.s on-device model · nothing was sent to an AI provider$/;
+    const NOTE_P = /^Written on your phone by Apple.s on-device model$/;
+    const notesIn = el => ((el && el.kids) || []).filter(k => k && !k.removed && k.className === 'card-foot').map(k => String(k.textContent));
+    const one = (arr, re) => arr.length === 1 && re.test(arr[0]);
+    const cloudPhoneFails = { consent: 'on', respond: () => Promise.reject({ code: 'guardrail' }) };
+    part('(h) api() says where THIS reply came from', async function () {
+      const U = await ready({ consent: 'unasked' }), mu = {};
+      await U.f.api('S', [], 'hello', 900, { onDevice: { maxTokens: 500 }, meta: mu });
+      H.ok(mu.byPhone === true && mu.noProvider === true, 'wiring (note): never asked, a reply from the phone — meta says the phone wrote it and no provider could have been asked');
+      const Y = await ready({ consent: 'on' }), my = {};
+      await Y.f.api('S', [], 'hello', 900, { onDevice: { maxTokens: 500 }, meta: my });
+      H.ok(my.byPhone === true && my.noProvider === false, 'wiring (note): with a yes, the phone first — meta says the phone wrote it, and NOT that no provider could be asked');
+      const C = await ready(cloudPhoneFails), mc = { byPhone: true, noProvider: true };
+      const rc = await C.f.api('S', [], 'hello', 900, { onDevice: { maxTokens: 500 }, meta: mc });
+      H.ok(rc === 'From the cloud.' && C.rec.invoke === 1 && mc.byPhone === false && mc.noProvider === false,
+        'wiring (note): CALIBRATION — a reply a provider wrote clears both, even on a meta object an earlier phone reply had set');
+      const t = [U.f.onDeviceNoteText(mu), U.f.onDeviceNoteText(my), U.f.onDeviceNoteText(mc), U.f.onDeviceNoteText(null), U.f.onDeviceNoteText({})];
+      H.ok(NOTE_NP.test(t[0]) && NOTE_P.test(t[1]) && t[2] === '' && t[3] === '' && t[4] === '',
+        'wiring (note): the line — the provider clause only where no yes existed, and nothing at all for a provider\'s reply or no meta (' + JSON.stringify(t[0]) + ')');
+      H.ok(t.every(x => !/nothing (is|gets) sent|sends nothing|nothing leaves|never leaves|stays on (this|your|the) (phone|device)/i.test(x)),
+        'wiring (note): and it never says nothing is sent — the coach conversation still syncs');
+    });
+    part('(h) the coach', async function () {
+      const E = await ready({ consent: 'unasked', els: COACH });
+      await sendCoach(E, 'how do i get back on track this week');
+      const le = E.rec.msgs.slice(-1)[0] || {}, he = E.f._cH();
+      H.ok(le.txt === 'From the phone.' && NOTE_NP.test(le.note) && (he[1] || {}).ph === 'np',
+        'wiring (note): the coach — a never-asked reply from the phone carries the line, and the turn keeps the tag that draws it again (' + JSON.stringify([le.note, (he[1] || {}).ph]) + ')');
+      const Y = await ready({ consent: 'on', els: COACH });
+      await sendCoach(Y, 'how do i get back on track this week');
+      const ly = Y.rec.msgs.slice(-1)[0] || {};
+      H.ok(NOTE_P.test(ly.note) && (Y.f._cH()[1] || {}).ph === 'p', 'wiring (note): the coach — with a yes, the phone\'s reply carries the line without the provider clause');
+      const C = await ready(Object.assign({ els: COACH }, cloudPhoneFails));
+      await sendCoach(C, 'how do i get back on track this week');
+      const lc = C.rec.msgs.slice(-1)[0] || {};
+      H.ok(lc.txt === 'From the cloud.' && lc.note === '' && !('ph' in (C.f._cH()[1] || {})),
+        'wiring (note): CALIBRATION — the coach: a provider\'s reply carries no line and no tag');
+      // the tag stays on the phone's side of the line: a later cloud body never carries it
+      const F = mk({ consent: 'on', els: COACH, cH: Y.f._cH(), respond: () => Promise.reject({ code: 'guardrail' }) });
+      await F.f.onDeviceRefresh();
+      await sendCoach(F, 'and another thing');
+      const fb = JSON.stringify(F.rec.bodies[0] || {});
+      H.ok(F.rec.invoke === 1 && fb.indexOf('From the phone.') > -1 && fb.indexOf('"ph"') < 0,
+        'wiring (note): the tag never reaches a provider — CALIBRATION the phone\'s turn is in that body (a yes), and its tag is not');
+    });
+    part('(h) the companion, SOS and the Feeling Door', async function () {
+      const E = await ready({ consent: 'unasked', els: ['comp-conversation', 'comp-typing'] });
+      await E.f._companionSay('it is loud tonight', false);
+      const ck = (E.els['comp-conversation'].kids || []).slice(-1)[0];
+      H.ok(!!ck && ck.textContent === 'From the phone.' && one(notesIn(ck), NOTE_NP), 'wiring (note): the companion — the phone\'s reply carries the line, inside its bubble');
+      const L = await ready({ consent: 'unasked', els: ['comp-conversation', 'comp-typing'], respond: () => Promise.reject({ code: 'guardrail' }) });
+      await L.f._companionSay('it is loud tonight', false);
+      const lk = (L.els['comp-conversation'].kids || []).slice(-1)[0];
+      H.ok(!!lk && lk.textContent === 'LOCAL-STEP' && notesIn(lk).length === 0, 'wiring (note): CALIBRATION — the companion\'s local step is the app\'s own words and carries no line');
+      const S = await ready({ consent: 'unasked', els: ['sos-coach-box'] });
+      await S.f.goSosCoach();
+      const said = (S.els['sos-coach-box'].kids || []).filter(k => !k.removed && k.textContent === 'From the phone.')[0];
+      H.ok(!!said && one(notesIn(said), NOTE_NP) && notesIn(S.els['sos-coach-box']).length === 0,
+        'wiring (note): SOS, never asked — the line sits under the phone\'s reply, never under the warm line above it');
+      const SY = await ready({ consent: 'on', els: ['sos-coach-box'] });
+      await SY.f.goSosCoach();
+      H.ok(one(notesIn(SY.els['sos-coach-box']), NOTE_P), 'wiring (note): SOS with a yes — the phone\'s reply in the box carries the line');
+      const SC = await ready(Object.assign({ els: ['sos-coach-box'] }, cloudPhoneFails));
+      await SC.f.goSosCoach();
+      H.ok(SC.els['sos-coach-box'].textContent === 'From the cloud.' && notesIn(SC.els['sos-coach-box']).length === 0, 'wiring (note): CALIBRATION — SOS: a provider\'s reply carries no line');
+      const FD = ['feelingnow-input', 'feelingnow-body', 'feelingnow-redirect'];
+      const D = await ready({ consent: 'unasked', els: FD });
+      D.els['feelingnow-input'].value = 'everything at once and i want to numb it';
+      await D.f._feelingNowGo();
+      H.ok(/From the phone/.test(D.els['feelingnow-redirect'].innerHTML) && one(notesIn(D.els['feelingnow-redirect']), NOTE_NP),
+        'wiring (note): the Feeling Door — the phone\'s reply carries the line');
+      const DC = await ready(Object.assign({ els: FD }, cloudPhoneFails));
+      DC.els['feelingnow-input'].value = 'everything at once and i want to numb it';
+      await DC.f._feelingNowGo();
+      H.ok(/From the cloud/.test(DC.els['feelingnow-redirect'].innerHTML) && notesIn(DC.els['feelingnow-redirect']).length === 0,
+        'wiring (note): CALIBRATION — the Feeling Door: a provider\'s reply keeps its model tag and gets no phone line');
+    });
+    part('(h) the cards', async function () {
+      const entry = { win: 'trained four times', struggle: 'late nights', focus: 'sleep', scores: {} };
+      const modalSaid = X => { const m = (X.doc.body.kids || []).slice(-1)[0]; const box = m && (m.kids || [])[0]; return box && (box.kids || [])[0]; };
+      const W = await ready({ consent: 'unasked', ls: { totry_body: [], totry_syntheses: [] } });
+      await W.f.generateWeeklyCoachResponse(entry);
+      const ws = modalSaid(W), wb = (((W.doc.body.kids || []).slice(-1)[0] || {}).kids || [])[0] || {};
+      H.ok(!!ws && one(notesIn(ws), NOTE_NP) && /Got it/.test(String(((wb.kids || [])[1] || {}).textContent)) && ((W.lsStore.totry_syntheses || [])[0] || {}).ph === 'np',
+        'wiring (note): the weekly read — the line sits inside the reply, above "Got it", and the stored read keeps the tag for Past Sundays');
+      const WC = await ready(Object.assign({ ls: { totry_body: [], totry_syntheses: [] } }, cloudPhoneFails));
+      await WC.f.generateWeeklyCoachResponse(entry);
+      const wcs = modalSaid(WC);
+      H.ok(!!wcs && notesIn(wcs).length === 0 && !('ph' in ((WC.lsStore.totry_syntheses || [])[0] || {})), 'wiring (note): CALIBRATION — the weekly read from a provider carries no line and no tag');
+      const P = await ready({ consent: 'unasked', els: ['plateau-explain-out', 'plateau-explain-btn'] });
+      await P.f.explainPlateau();
+      const V = await ready({ consent: 'unasked', els: ['vice-pattern-out', 'vice-pattern-btn'] });
+      await V.f.explainVicePatterns();
+      const R = await ready({ consent: 'unasked', els: ['readiness-explain-body'] });
+      await R.f.explainReadiness();
+      const RF = await ready({ consent: 'unasked', els: ['weekly-reflection-out', 'weekly-reflection-btn'] });
+      await RF.f.generateWeeklyReflection();
+      const got = [notesIn(P.els['plateau-explain-out']), notesIn(V.els['vice-pattern-out']), notesIn(R.els['readiness-explain-body']), notesIn(RF.els['weekly-reflection-out'])];
+      H.ok(got.every(g => one(g, NOTE_NP)), 'wiring (note): the plateau, patterns and readiness cards and the weekly reflection — each phone-written reply carries the line (' + got.map(g => g.length).join(',') + ')');
+      const PC = await ready(Object.assign({ els: ['plateau-explain-out', 'plateau-explain-btn'] }, cloudPhoneFails));
+      await PC.f.explainPlateau();
+      const RC = await ready({ consent: 'unasked', els: ['readiness-explain-body'], respond: () => Promise.reject({ code: 'guardrail' }) });
+      await RC.f.explainReadiness();
+      H.ok(/From the cloud/.test(PC.els['plateau-explain-out'].innerHTML) && notesIn(PC.els['plateau-explain-out']).length === 0
+        && /Rest well/.test(RC.els['readiness-explain-body'].innerHTML) && notesIn(RC.els['readiness-explain-body']).length === 0,
+        'wiring (note): CALIBRATION — a provider\'s card, and the readiness card\'s own advice when the phone gives nothing, carry no line');
+    });
+    part('(h) the sheet a provider feature opens', async function () {
+      // aiOffNotice is only ever reached by a feature that needs a provider, so its sheet has no third
+      // answer — "Keep it on this phone" would answer nothing and the next tap would ask again.
+      const E = await ready({ consent: 'unasked' });
+      H.ok(E.f.aiOffNotice('Reading a meal photo') === true, 'wiring (sheet): CALIBRATION — never asked, a provider feature refuses and asks');
+      const sh = String((E.els['ai-ask-sheet'] || {}).innerHTML || '');
+      H.ok(/Reading a meal photo needs an AI provider\./.test(sh) && !/Keep it on this phone/.test(sh),
+        'wiring (sheet): the sheet a provider feature opens offers no "Keep it on this phone" — it could not answer that feature');
+      H.ok(/aiAskSheet\(null,\{provider:true\}\)/.test(E.f.aiOffHtml('Searching scripture by how you feel')),
+        'wiring (sheet): and the "What saying yes means" button a provider feature renders asks for the same sheet');
+      // the third answer itself, where it does something: says what still asks without a closed list
+      const K = await ready({ consent: 'off' });
+      K.f.toggleAICoach(true);
+      K.f.aiKeepOnPhone(null);
+      const kt = K.rec.toasts.slice(-1)[0] || '';
+      H.ok(/The coach is on, on this phone/.test(kt) && /Anything the phone can.t do/.test(kt) && /\bPT\b/.test(kt) && !/A photo or a web lookup still asks you first/.test(kt),
+        'wiring (sheet): "Keep it on this phone" says anything the phone cannot do still asks — the PT among them — not "a photo or a web lookup" (' + kt.slice(0, 80) + ')');
     });
   }
 
@@ -27236,6 +27415,102 @@ H.section('the copy says where the coach runs: a provider needs the yes, the pho
     H.ok(para.length > 300, 'copy (APP-PRIVACY.md): the v676 paragraph is there');
     H.ok(/on-device/.test(para) && /not a recipient/.test(para) && /aiConsentVersion\(\)` stays `v2`/.test(para) && /every answer above\s+stands/.test(para),
       'copy (APP-PRIVACY.md): the phone\'s model adds no recipient, the consent version stays, and no answer on the label changes');
+  });
+}
+
+// ═══ v676 FIX — THE COPY AND THE CONSENT SAY WHAT IS TRUE ON A PHONE THAT ANSWERS BY ITSELF ═══════════
+// Found by the v676 review and corrected by its refuters. Each check holds a FACT and is fault-injected:
+// Settings → About → Privacy & legal still said every Coach request "is sent to an AI provider" (false
+// where the phone answers, and at odds with the switch footnote group 5 rewrote); the sheet told a person
+// that a yes adds a provider only "for what the phone can't do" while most features go straight to one;
+// and both policies promised a phone conversation stays off a provider "even if you say yes later" with
+// no condition, while a copy of the app older than v676 on another device does not know to leave it out.
+H.section('the copy and the consent say what is true where the phone answers by itself (v676 fix)');
+{
+  const fs = require('fs'), path = require('path');
+  const R = f => { try { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); } catch (e) { return ''; } };
+  const sentences = t => String(t).replace(/<[^>]+>/g, ' ').replace(/&rsquo;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  const BLANKET = /nothing (is|was|has been|gets) sent(?! to (one|a provider|an AI provider|any provider))|sends nothing|nothing leaves|never leaves|stays on (this|your|the) (phone|device)/i;
+  const runB = function (label, fn) { try { fn(); } catch (e) { H.ok(false, 'copy fix: ' + label + ' threw instead of asserting — ' + (e && e.message)); } };
+
+  // (1) SETTINGS → ABOUT → PRIVACY & LEGAL. Found by its section header, which must be unique.
+  runB('the Privacy & legal footnote', function () {
+    const HDR = '<div class="ios-header">Privacy &amp; legal</div>';
+    const i = H.html.indexOf(HDR);
+    H.ok(i > -1 && H.html.indexOf(HDR, i + 1) < 0, 'copy fix (Privacy & legal): the section is found once by its header');
+    const j = H.html.indexOf('<div class="ios-footnote">', i), k = j > -1 ? H.html.indexOf('</div>', j) : -1;
+    const ss = sentences(j > -1 && k > j ? H.html.slice(j, k) : '');
+    const ai = ss.filter(x => /Google/.test(x) && /Anthropic/.test(x));
+    H.ok(ai.length === 1 && /until you say yes|only (once|after) you say yes/.test(ai[0]) && !/\bare sent to an AI provider\b/.test(ai[0]),
+      'copy fix (Privacy & legal): the AI sentence says a provider gets nothing until the yes — never "your request … are sent to an AI provider" as a flat fact (' + (ai[0] || '').slice(0, 70) + ')');
+    H.ok(ss.some(x => /Apple Intelligence/.test(x) && /phone itself/.test(x) && /nothing goes to an AI provider/.test(x)),
+      'copy fix (Privacy & legal): and it says the phone answers some things with no AI provider, as the switch footnote on the same tab does');
+    H.ok(ss.every(x => !BLANKET.test(x)), 'copy fix (Privacy & legal): no sentence claims nothing is sent');
+  });
+
+  // (2) BOTH POLICIES: the later-yes promise is scoped to the copies of the app that keep it.
+  runB('the later-yes promise', function () {
+    let inapp = '';
+    try {
+      const box = {};
+      const P = H.load(['showPrivacyPolicy'], { document: { createElement: () => box, body: { appendChild() {} } } });
+      P.showPrivacyPolicy(); inapp = String(box.innerHTML || '');
+    } catch (e) { inapp = ''; }
+    const pub = R('privacy.html');
+    H.ok(inapp.length > 5000 && pub.length > 5000, 'copy fix (policies): the in-app policy was EXECUTED and privacy.html read');
+    const later = t => sentences(t).filter(x => /yes later/.test(x) && /on your phone/.test(x));
+    const a = later(pub), b = later(inapp);
+    [['privacy.html', a], ['the in-app policy', b]].forEach(function (p) {
+      H.ok(p[1].length === 1 && /current version/.test(p[1][0]) && /older copy of the app/.test(p[1][0]) && /provider/.test(p[1][0]),
+        'copy fix (policies): ' + p[0] + ' scopes "stays off a provider even if you say yes later" to the current version and names the older copy that does not know to — consent is per device and the history syncs');
+    });
+    H.ok(a.length === 1 && b.length === 1 && a[0] === b[0], 'copy fix (policies): and the two copies say it in the same words');
+    const ap = R('APP-PRIVACY.md');
+    H.ok(/older than v676/.test(ap) && /memory summary/.test(ap) && /current version of the app/.test(ap),
+      'copy fix (APP-PRIVACY.md): the answer sheet names both replay routes and says the policies now carry the condition');
+  });
+
+  // (3) THE SHEET'S PHONE PARAGRAPH, AND THE COACH DRAWN AGAIN.
+  runB('the sheet paragraph and the redrawn conversation', function () {
+    const els = {}, node = function (id) {
+      return { id: id || '', className: '', innerHTML: '', textContent: '', style: {}, kids: [],
+        appendChild(n) { this.kids.push(n); }, remove() { if (this.id && els[this.id] === this) delete els[this.id]; } };
+    };
+    const doc = { getElementById: id => els[id] || null, createElement: () => node(''), body: { appendChild(n) { if (n && n.id) els[n.id] = n; } } };
+    const L = H.load(['aiConsentVersion', 'aiConsent', 'onDeviceReady', 'aiAskSheet'], {
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      window: { __onDeviceAI: { ready: true, ctx: 4096, reason: '', busy: false, refused: false } }, document: doc });
+    L.aiAskSheet();
+    const hp = String((els['ai-ask-sheet'] || {}).innerHTML || '');
+    const para = (hp.match(/<p id="ai-ask-phone"[^>]*>([^<]*)<\/p>/) || [])[1] || '';
+    H.ok(para.length > 100 && !/for what the phone can.t do/.test(para) && /\bmost\b/.test(para) && /\ba few\b/.test(para) && /phone first/.test(para),
+      'copy fix (sheet): what a yes adds is said for what it is — most features go straight to a provider, only a few try the phone first (' + para.slice(-90) + ')');
+    H.ok(/Keep it on this phone/.test(hp), 'copy fix (sheet): CALIBRATION — opened by the switch, the sheet still offers "Keep it on this phone"');
+    // The conversation drawn again on a reload: a reply the phone wrote keeps its line, from its tag.
+    const cels = { 'coach-msgs': node('coach-msgs') };
+    const cdoc = { getElementById: id => cels[id] || null, createElement: () => node('') };
+    const RC = H.load(['restoreCoachMessages', 'addMsg', 'onDeviceNoteText'], { document: cdoc, cH: [
+      { role: 'user', content: 'a' }, { role: 'assistant', content: 'phone, no yes', ph: 'np', od: true },
+      { role: 'user', content: 'b' }, { role: 'assistant', content: 'phone, a yes', ph: 'p' },
+      { role: 'user', content: 'c' }, { role: 'assistant', content: 'a provider' }] });
+    RC.restoreCoachMessages();
+    const drawn = cels['coach-msgs'].kids.map(d => [d.textContent, (d.kids || []).filter(k => k.className === 'card-foot').map(k => k.textContent)]);
+    H.ok(drawn.length === 6 && drawn[1][1].length === 1 && /nothing was sent to an AI provider$/.test(drawn[1][1][0])
+      && drawn[3][1].length === 1 && /on-device model$/.test(drawn[3][1][0]) && drawn[5][1].length === 0 && drawn[0][1].length === 0,
+      'copy fix (coach): a conversation drawn again keeps the line under each reply the phone wrote, with the provider clause only where no yes existed — and none under a provider\'s reply or theirs');
+    // Past Sundays: a weekly read the phone wrote keeps its line too.
+    const synth = node('');
+    const VS = H.load(['viewSingleSynthesis', 'onDeviceNoteInto', 'onDeviceNoteText'], {
+      ls: () => [{ date: '1/12/2026', text: 'read', ph: 'np' }, { date: '24/11/2026', text: 'read' }],
+      // closeOpenSheets is a SHEET PRIMITIVE H.load prepends for real, so it is not stubbed: it asks the
+      // document for open sheets, and there are none.
+      document: { querySelectorAll: () => [], createElement: () => { const n = node(''); n.querySelector = s => (s === '.synth-text' ? synth : null); return n; }, body: { appendChild() {} } } });
+    VS.viewSingleSynthesis(0);
+    const s0 = synth.kids.map(k => k.textContent);
+    synth.kids.length = 0;
+    VS.viewSingleSynthesis(1);
+    H.ok(s0.length === 1 && /nothing was sent to an AI provider$/.test(s0[0]) && synth.kids.length === 0,
+      'copy fix (Past Sundays): a weekly read the phone wrote keeps its line when it is opened again — CALIBRATION a provider\'s read gets none');
   });
 }
 

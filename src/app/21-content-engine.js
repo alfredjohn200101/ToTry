@@ -89,7 +89,8 @@ async function generateWeeklyReflection(){
     const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = brotherSys() + 'RIGHT NOW you\u2019re reflecting their WHOLE week back to them in one honest, encouraging paragraph (4-6 sentences) \u2014 connecting body, discipline, money and spirit the way only someone who sees all of a person could. Specific, never generic. Name the effort, not just the outcomes. Then, on a new line, ask ONE real, specific question drawn from a genuine tension in their week (e.g. trained hard but slipped twice \u2014 "what was going on those nights?"). Invite honest reflection, never judgment. Format the question on its own line prefixed exactly with "Q: ".';
     const prompt = 'This week: ' + s.workouts + ' workouts, ' + s.nutDays + ' days food logged, ' + s.journalEntries + ' journal entries, ' + s.wins + ' urges resisted, ' + s.slips7 + ' slips, longest clean streak ' + s.longestStreak + ' days' + (s.reclaimed>0 ? (', '+curSym()+Math.round(s.reclaimed).toLocaleString()+' reclaimed from vices toward their freedom') : '') + '.' + (identity?' They are becoming: "'+identity+'".':'') + (rd?' Current readiness: '+rd.level+'.':'') + ' Training context:' + ctx + '\n\nWrite their weekly reflection as an older sibling who sees their whole life, then the one honest question.';
-    const resp = await api(sys, [], prompt, 550, { onDevice: _onDeviceOpt('weeklyReflection') });   // the phone first where it can (v676)
+    const _m = {};   // whether THIS reply came from the phone (v676 fix)
+    const resp = await api(sys, [], prompt, 550, { onDevice: _onDeviceOpt('weeklyReflection'), meta: _m });   // the phone first where it can (v676)
     // Split the reflection from the "Q:" question so the question can become a tappable prompt
     // into the companion/coach — the weekly check-in becomes a short conversation, not a monologue.
     const raw = (resp||'');
@@ -122,6 +123,8 @@ async function generateWeeklyReflection(){
       const question = qMatch ? qMatch[1].trim() : '';
       box.innerHTML = '<div style="font-family:var(--font-serif);font-size:var(--t-base);font-style:italic;color:var(--tx);line-height:1.8;white-space:pre-wrap">'+reflection+'</div>'+
         (question ? '<div style="margin-top:14px;padding:13px 15px;background:var(--bg3);border-radius:var(--rm)"><div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">One honest question</div><div style="font-size:var(--t-base);color:var(--tx);line-height:1.6;margin-bottom:10px">'+question.replace(/</g,'&lt;')+'</div><button class="btn" onclick="(function(){var q='+JSON.stringify(question).replace(/"/g,'&quot;')+';try{goCoach? goCoach(q):go(\'coach\');}catch(e){go(\'coach\')}})()" style="width:auto;padding:8px 14px;font-size:var(--t-sm);background:none;color:var(--go);background:var(--fill2)">Answer with my coach</button></div>' : '');
+      // A reflection the phone wrote says so under it, as text (v676 fix).
+      if(typeof onDeviceNoteInto==='function') onDeviceNoteInto(box, _m);
     }
     ls('totry_weekly_reflection_at', Date.now());
   }catch(e){ if(box){ box.style.display='block'; box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx3)">Couldn\u2019t reach the coach right now. Try again shortly.</div>'; } }

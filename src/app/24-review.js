@@ -646,6 +646,11 @@ function viewSingleSynthesis(idx){
     '<button class="btn sheet-alt" onclick="closeModal(this)">Close</button>'+
   '</div>';
   document.body.appendChild(m);
+  // A weekly read the phone wrote says so under it here too (v676 fix), from the tag the check-in stored.
+  try{
+    if(s.ph && typeof onDeviceNoteInto === 'function' && typeof m.querySelector === 'function')
+      onDeviceNoteInto(m.querySelector('.synth-text'), { byPhone: true, noProvider: s.ph === 'np' });
+  }catch(_){ }
 }
 
 function updateSynthesisCount(){

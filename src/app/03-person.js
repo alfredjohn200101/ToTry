@@ -1763,11 +1763,15 @@ function toggleAICoach(want){
 // and the phone can do it — and the line under it says which, because "Needed by everything the coach
 // writes for you" over a switch that is already on by itself would leave a person guessing what it is
 // they are switching.
+// WITH A YES, ONLY SOME OF IT TRIES THE PHONE (v676 fix). "On this phone first" read as if everything did,
+// while only the surfaces in onDeviceReplyCaps() ever ask the phone and every other call — the morning
+// sentence, the PT, a meal plan, a verse search — goes straight to a provider. So the line says some, and
+// names one by example ("such as"), never a closed list a person can check.
 function aiSwitchSub(){
   try{
     const c = aiConsent();
     const phone = (typeof onDeviceAllowed === 'function') && onDeviceAllowed();
-    if(phone && c === 'on') return 'On this phone first, then an AI provider when it can’t';
+    if(phone && c === 'on') return 'Some text features, such as the coach chat, answer on this phone first; the rest go to an AI provider';
     if(phone && c === 'unasked') return 'On this phone only — nothing goes to an AI provider';
   }catch(_){}
   return 'Needed by everything the coach writes for you';
@@ -1810,7 +1814,9 @@ function aiOffLine(what){
 function aiOffNotice(what){
   if(!aiOff()) return false;
   if(aiConsent() === 'unasked'){
-    try{ aiAskSheet(what); }catch(_){ try{ showToast('The coach is not on yet', aiOffLine(what)); }catch(__){} }
+    // Every caller here is a feature that needs a provider, so the sheet does not offer "Keep it on this
+    // phone" (v676 fix): it records no yes, and this feature would ask again the next time it was tapped.
+    try{ aiAskSheet(what, { provider: true }); }catch(_){ try{ showToast('The coach is not on yet', aiOffLine(what)); }catch(__){} }
     return true;
   }
   try{ showToast('The coach is off', aiOffLine(what)); }catch(_){}
@@ -1821,8 +1827,9 @@ function aiOffNotice(what){
 function aiOffHtml(what){
   const esc = String(aiOffLine(what)).replace(/</g,'&lt;');
   // Where the phone answers by itself the coach is already on, so the question is the yes (v676).
+  // The feature that rendered this needs a provider, so its sheet is told so (no "Keep it on this phone").
   const ask = aiConsent() === 'unasked'
-    ? '<button class="btn quiet" style="margin-top:10px" onclick="aiAskSheet()">'
+    ? '<button class="btn quiet" style="margin-top:10px" onclick="aiAskSheet(null,{provider:true})">'
       + (((typeof onDeviceAllowed === 'function') && onDeviceAllowed()) ? 'What saying yes means' : 'What turning it on means') + '</button>'
     : '';
   return '<div class="ios-empty"><div class="ios-empty-body">' + esc + '</div>' + ask + '</div>';
@@ -1839,8 +1846,13 @@ function aiOffHtml(what){
 // trial terms forbid personal and health data. Naming a recipient the app no longer contacts is the
 // same kind of untruth as hiding one it does. One fewer recipient does not bump aiConsentVersion():
 // what a yes already covered only got smaller, so nobody has to be asked again.
-function aiAskSheet(what){
+// `opts.provider` (v676 fix): the thing that opened the sheet needs a provider — the PT, a photo, a
+// meal plan, a message too long for the phone. "Keep it on this phone" records no yes, so offered there
+// it answered nothing and the next tap opened the same sheet again: a loop under a switch reading ON.
+// The switch itself, and the coach where a "no" is held for the session, still get the third answer.
+function aiAskSheet(what, opts){
   if(document.getElementById('ai-ask-sheet')) return;
+  const providerOnly = !!(opts && opts.provider === true);
   const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   // ON A PHONE THAT CAN ANSWER FOR ITSELF (v676) the sheet says so first and offers a third answer,
   // "Keep it on this phone", which records no yes. Only there: offered where the phone cannot answer,
@@ -1859,14 +1871,16 @@ function aiAskSheet(what){
     '<div id="ai-ask-title" style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:600;color:var(--tx);margin-bottom:10px">Let the coach read your data?</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">'+
       (what ? '<p style="margin:0 0 10px">' + esc(what) + (phone ? ' needs an AI provider.' : ' uses the coach.') + '</p>' : '')+
-      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model, and nothing goes to an AI provider for those. Saying yes lets the coach use an AI provider for what the phone can’t do, such as reading a photo, a web lookup, or something too long for the phone.</p>' : '')+
+      // WHAT A YES ADDS, SAID FOR WHAT IT IS (v676 fix): not "for what the phone can’t do". Most features
+      // go straight to a provider once there is a yes; only a few text features try the phone first.
+      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model, and nothing goes to an AI provider for those. Saying yes lets the coach use an AI provider too: most features then go straight to one, such as reading a photo, a web lookup, a meal plan or the PT, and a few text features, such as the coach chat, try the phone first and use a provider when it can’t answer, such as a message too long for it.</p>' : '')+
       '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money and any giving you have logged, your faith tradition and how strongly you want it reflected, a season of fasting if you are in one, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
       '<p style="margin:0 0 10px">A photo goes only when you choose to have one read: a meal, a form check, a package, or a workout, scale or recipe screenshot.</p>'+
       '<p style="margin:0 0 10px">It goes through ToTry\u2019s server to whichever provider answers first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare or Anthropic. Some of them, including Google\u2019s free tier, may keep what you send, have people review it, and use it to improve their models. It is never used for ads and never sold.</p>'+
       '<p style="margin:0 0 14px">Once you say yes, the coach also writes you a sentence each morning and a weekly read without being asked. Settings \u2192 Your data switches all of it off.</p>'+
     '</div>'+
     '<button class="btn primary" onclick="aiAllow(this)">' + (phone ? 'Yes, use an AI provider too' : 'Turn on the coach') + '</button>'+
-    (phone ? '<button class="btn" id="ai-keep-phone" style="margin-top:8px" onclick="aiKeepOnPhone(this)">Keep it on this phone</button>' : '')+
+    ((phone && !providerOnly) ? '<button class="btn" id="ai-keep-phone" style="margin-top:8px" onclick="aiKeepOnPhone(this)">Keep it on this phone</button>' : '')+
     '<button class="btn" style="margin-top:8px" onclick="closeModal(this)">Not now</button>'+
     '<button class="btn subtle" style="margin-top:4px" onclick="closeModal(this);if(typeof showPrivacyPolicy===\'function\')showPrivacyPolicy()">Read the privacy policy</button>'+
   '</div>';
@@ -1909,7 +1923,9 @@ function aiKeepOnPhone(btn){
     return;
   }
   try{ if(window.__lastAIError && /^ai_(off|unasked)$/.test(window.__lastAIError.error || '')) window.__lastAIError = null; }catch(_){}
-  try{ showToast('The coach is on, on this phone', 'It answers with Apple’s built-in model, and nothing goes to an AI provider. A photo or a web lookup still asks you first.'); }catch(_){}
+  // Not a closed list of what still asks (v676 fix): "a photo or a web lookup" undercounted it — the PT, a
+  // verse search, a meal plan and more all still ask — so it says what is true of all of them.
+  try{ showToast('The coach is on, on this phone', 'Some text features, such as the coach chat, answer with Apple’s built-in model, and nothing goes to an AI provider. Anything the phone can’t do, such as the PT, a photo or a web lookup, still asks you first.'); }catch(_){}
 }
 
 // ── THE COACH ON THE PHONE ITSELF (v676) ─────────────────────────────────────────────────────────
@@ -2022,6 +2038,35 @@ function _onDeviceOpt(surface, sysFn){
     if(typeof sysFn !== 'function') return { maxTokens: n };
     const s = sysFn();
     return (typeof s === 'string' && s) ? { maxTokens: n, system: s } : null;
+  }catch(_){ return null; }
+}
+// A REPLY THE PHONE WROTE SAYS SO, UNDER IT (v676 fix). At v675 nobody could read a model's words before
+// the sheet had told them a model would write them; on a phone that answers by itself that sheet never
+// opens, and the copy around the coach ("Someone who knows you") points away from a model. So every
+// phone-written reply carries one plain line, decided from THIS call's meta (api()'s out-parameter) and
+// never from the window global. "Your phone", not "this phone": the coach history syncs, so the same
+// line can be read back on another device. And "nothing was sent to an AI provider" only where no yes
+// existed — with a yes the turn is not tagged, so a later cloud call may carry it as context, and a
+// line saying nothing went would be true of the moment and misleading about the conversation. Never
+// "nothing is sent": the conversation still syncs with their logs.
+function onDeviceNoteText(meta){
+  try{
+    if(!meta || meta.byPhone !== true) return '';
+    return 'Written on your phone by Apple’s on-device model'
+      + (meta.noProvider === true ? ' · nothing was sent to an AI provider' : '');
+  }catch(_){ return ''; }
+}
+// The same line as an element, through the app's own footnote component (.card-foot) and textContent,
+// appended at the end of `el`. Returns the node, or null when there is nothing to say.
+function onDeviceNoteInto(el, meta){
+  const t = onDeviceNoteText(meta);
+  if(!t || !el || typeof el.appendChild !== 'function') return null;
+  try{
+    const n = document.createElement('div');
+    n.className = 'card-foot';
+    n.textContent = t;
+    el.appendChild(n);
+    return n;
   }catch(_){ return null; }
 }
 // DOES IT FIT THE PHONE'S WINDOW? Pure. chars/3 OVER-counts tokens on purpose, so a wrong guess skips
@@ -2650,6 +2695,11 @@ async function api(sys, hist, msg, tok, opts){
   // a recovery timeline, a food lookup) and one of them finishing grounded must not vouch for this
   // one. False until a success return says otherwise; the return value is unchanged for everyone.
   if(opts.meta) opts.meta.grounded = false;
+  // AND WHETHER THE PHONE WROTE IT (v676 fix), by the same out-parameter and for the same reason: a
+  // surface labels a reply "written on your phone" from what THIS call did, never from the window
+  // global, which any concurrent call overwrites. noProvider says no AI provider could have been asked
+  // for it (the call ran with no yes). Both false until _fromPhone says otherwise.
+  if(opts.meta){ opts.meta.byPhone = false; opts.meta.noProvider = false; }
   // THE PHONE ANSWERS ONLY A CALL THAT ASKED FOR IT (v676): an explicit reply budget, no web search,
   // and a phone that can answer for a person who has not said no. Without opts.onDevice — every caller
   // today — none of this runs and api() is what it was.
@@ -2668,11 +2718,15 @@ async function api(sys, hist, msg, tok, opts){
     const text = onDeviceMend(r.text, onDeviceTrim(r.text, r.maxTokens || fit.maxTokens, r.outputTokens));
     return text ? { ok:true, text: text } : { ok:false, code:'error' };
   };
-  const _fromPhone = function(text){
+  const _fromPhone = function(text, noProvider){
     window.__lastAIProvider = 'on-device';
     window.__lastAIModel = 'apple-on-device';     // so the label never names the last cloud model
     window.__lastAIError = null;
-    if(opts.meta) opts.meta.grounded = false;     // nothing on the phone was looked up
+    if(opts.meta){
+      opts.meta.grounded = false;                 // nothing on the phone was looked up
+      opts.meta.byPhone = true;
+      opts.meta.noProvider = noProvider === true;
+    }
     return text;
   };
   if(aiOff()){
@@ -2686,7 +2740,7 @@ async function api(sys, hist, msg, tok, opts){
       const _r = await _phone(Math.max(1000, _deadline - Date.now()));
       // The person may have switched it off while the phone was writing. Then the reply is discarded.
       if(!onDeviceConsented()){ window.__lastAIError = { error: 'ai_off' }; return ''; }
-      if(_r.ok) return _fromPhone(_r.text);
+      if(_r.ok) return _fromPhone(_r.text, true);
       window.__lastAIError = { error: _r.code === 'context' ? 'on_device_too_long' : 'on_device_failed' };
       return '';
     }
@@ -3119,10 +3173,12 @@ function renderDiag(out, ok, lines, rawObj){
   out.innerHTML = html;
 }
 
-function addMsg(cid,txt,cls){
+// `note` (v676 fix) is a line under the reply, inside its bubble, as text: who wrote it (onDeviceNoteText).
+function addMsg(cid,txt,cls,note){
   const c=document.getElementById(cid);if(!c)return '';
   const id='m'+Date.now()+Math.random().toString(36).slice(2);
   const d=document.createElement('div');d.className='msg '+cls;d.id=id;d.textContent=txt;
+  if(note){ const n=document.createElement('div'); n.className='card-foot'; n.textContent=String(note); d.appendChild(n); }
   c.appendChild(d);c.scrollTop=c.scrollHeight;return id;
 }
 function rmMsg(id){const e=document.getElementById(id);if(e)e.remove();}
@@ -3205,7 +3261,11 @@ function restoreCoachMessages(){
   msgsEl.innerHTML = '';
   cH.slice(-20).forEach(m => {
     const cls = m.role === 'user' ? 'user' : 'coach';
-    addMsg('coach-msgs', m.content, cls);
+    // A reply the phone wrote keeps its line when the conversation is drawn again (v676 fix), from the
+    // tag sendCoach stored with it: 'np' when no AI provider could have been asked for it.
+    const note = (m && m.role === 'assistant' && m.ph && typeof onDeviceNoteText === 'function')
+      ? onDeviceNoteText({ byPhone: true, noProvider: m.ph === 'np' }) : '';
+    addMsg('coach-msgs', m.content, cls, note);
   });
 }
 
@@ -3280,7 +3340,9 @@ async function sendCoach(){
 
   // ON THE PHONE FIRST WHERE IT CAN ANSWER (v676), with its compact prompt (onDeviceCoachSys keeps
   // brotherSys() whole, safetyNote and every verified number included) and the owner's 900-token cap.
-  const r=await api(buildCtx(),_histForModel(cH.slice(0,-1)),t,2600,{ onDevice: _onDeviceOpt('coach', onDeviceCoachSys) });
+  // `meta` says whether THIS reply came from the phone, so the line under it is about this call.
+  const _cMeta = {};
+  const r=await api(buildCtx(),_histForModel(cH.slice(0,-1)),t,2600,{ onDevice: _onDeviceOpt('coach', onDeviceCoachSys), meta: _cMeta });
   rmMsg(lid);
   if(r){
     // THE SAME NET THE COMPANION CARRIES. The keyword gate above stops the unmistakable sentence;
@@ -3291,8 +3353,11 @@ async function sendCoach(){
     // is safe to call from here even though that module loads later.
     let _r = r;
     try{ _r = _netted(t, _r); }catch(_){ }
-    addMsg('coach-msgs',_r,'coach');
+    // A reply the phone wrote says so under it (v676 fix), and keeps the tag that draws the line again.
+    const _note = (typeof onDeviceNoteText==='function') ? onDeviceNoteText(_cMeta) : '';
+    addMsg('coach-msgs',_r,'coach',_note);
     cH.push({role:'assistant',content:_r});
+    if(_cMeta.byPhone === true) cH[cH.length-1].ph = _cMeta.noProvider === true ? 'np' : 'p';
     if(_od || !(typeof aiConsent==='function' && aiConsent()==='on')) cH[cH.length-1].od = true;
     if(cH.length>20)cH=cH.slice(-20);
     persistCoachHistory();
@@ -3302,8 +3367,10 @@ async function sendCoach(){
     // they typed — unless they have started a new message while waiting, which is never overwritten. The
     // turn comes back out of the history with it, or a resend would sit beside it twice.
     let _back = false;
+    // Read once: the line, the box and the offer below all answer to the same error.
+    const _tooLong = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_too_long');
     try{
-      _back = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_too_long') && !String(el.value || '').trim();
+      _back = _tooLong && !String(el.value || '').trim();
       if(_back){
         el.value = t;
         if(cH.length && cH[cH.length-1].role === 'user' && cH[cH.length-1].content === t) cH.pop();
@@ -3323,6 +3390,19 @@ async function sendCoach(){
                               if(typeof openJournal==='function') openJournal();
                               document.getElementById('journal-text')?.focus(); }catch(_){} },300); };
       msgs.appendChild(btn);
+      // TOO LONG FOR THE PHONE, AND NOBODY ASKED YET (v676 fix): v675 gave this person the sheet, and a
+      // provider is the one thing that could take the whole message. It is OFFERED, never opened for
+      // them — a long message is often how a hard night arrives, and a permission sheet is not what
+      // somebody came for (critique 7: no pointer to a provider in the failure line itself). Their words
+      // are already back in the box above, so a yes costs them nothing they typed. The sheet is told the
+      // thing that opened it needs a provider, so it does not offer "Keep it on this phone", which could
+      // not answer this message either.
+      if(_tooLong && typeof aiConsent==='function' && aiConsent()==='unasked' && typeof aiAskSheet==='function'){
+        const ask = document.createElement('button');
+        ask.className = 'btn row-btn'; ask.textContent = 'Let an AI provider answer all of it';
+        ask.onclick = () => { try{ aiAskSheet('A message this long', { provider: true }); }catch(_){} };
+        msgs.appendChild(ask);
+      }
     }
   }
 }
@@ -4528,10 +4608,21 @@ async function sendPT(){
   // Same as the coach: asked after the crisis gate, and their message is kept for them. NETTED, as the
   // coach's twin of this line has been since v676: it stands in for a reply, so a reason and a plan typed
   // here reached a permission sheet and nobody. On every phone \u2014 the PT never asks the phone.
+  // ON A PHONE THAT ANSWERS BY ITSELF (v676 fix) the Settings row already reads ON, so "I'm not on yet \u2026
+  // turn me on" contradicted the switch. The PT is cloud-only by design: what is true there is that it
+  // needs an AI provider and nobody has said yes to one (aiOffLine holds that sentence). And the sheet is
+  // told so \u2014 "Keep it on this phone" records no yes and the PT never asks the phone, so offering it here
+  // sent the person round a loop: the same line, the same sheet, every time they sent again.
   if(typeof aiConsent==='function' && aiConsent()==='unasked'){
     el.value = t;
-    addMsg('pt-msgs',_netted(t,'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.'),'coach');
-    if(typeof aiAskSheet==='function') aiAskSheet('Training with the PT coach');
+    // Asked of the SWITCH (aiTextReady, what the row reads), never of the phone's model: the PT does not
+    // ask the phone, and for somebody never asked the row reads ON exactly when the phone can answer.
+    const _ptPhone = (typeof aiTextReady==='function') && aiTextReady() && (typeof aiOffLine==='function');
+    const _ptLine = _ptPhone
+      ? aiOffLine('Training with the PT coach') + ' Your message is still in the box.'
+      : 'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.';
+    addMsg('pt-msgs',_netted(t,_ptLine),'coach');
+    if(typeof aiAskSheet==='function') aiAskSheet('Training with the PT coach', { provider: true });
     return;
   }
   ptH.push({role:'user',content:t});

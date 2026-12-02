@@ -537,8 +537,10 @@ async function generateWeeklyCoachResponse(entry){
   
   try {
     // On the phone first where it can answer (v676); its own prompt and its own 1,000 tokens.
+    // `meta` says whether THIS reply came from the phone, so the line under it is about this call (v676 fix).
+    const _wkMeta = {};
     const response = await api(brotherSys() + 'You’re giving them an honest weekly read here — what you see across the whole week and the one thing that matters most. Direct because you care.', [], prompt, 1000,
-      { onDevice: _onDeviceOpt('weeklyCoach') });
+      { onDevice: _onDeviceOpt('weeklyCoach'), meta: _wkMeta });
     if(response && response.trim()){
     // THE NET, 9 Oct 2026. A census of all 12 brotherSys() call sites found FOUR surfaces that put
     // the person's own words in the prompt and showed a reply back, with no net on any of them.
@@ -553,26 +555,39 @@ async function generateWeeklyCoachResponse(entry){
       _resp = _netted([entry.win, entry.struggle, entry.focus].filter(Boolean).join(' '), _resp); }catch(_){ }
       // Save and show
       const syntheses = ls('totry_syntheses')||[];
-      syntheses.unshift({
+      const _syn = {
         weekKey: getWeekKey(new Date()),
         date: dayKeyOf(),
         text: _resp,
         ts: new Date().toISOString(),
         type: 'weekly_checkin'
-      });
+      };
+      // Kept with the read so Past Sundays draws the same line under it (v676 fix): 'np' when no AI
+      // provider could have been asked for it.
+      if(_wkMeta.byPhone === true) _syn.ph = _wkMeta.noProvider === true ? 'np' : 'p';
+      syntheses.unshift(_syn);
       ls('totry_syntheses', syntheses.slice(0,52));
-      
-      // Show modal with response
+
+      // Show modal with response. The reply is its own element now (v676 fix), so a reply the phone wrote
+      // carries its line inside it, above "Got it", as text.
       const m = document.createElement('div');
       m.className = 'modal-bg open';
       m.style.alignItems = 'center';
-      m.innerHTML = '<div class="modal">'+
-        '<div class="modal-handle"></div>'+
+      const box = document.createElement('div');
+      box.className = 'modal';
+      box.innerHTML = '<div class="modal-handle"></div>'+
         '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;text-align:center;margin-bottom:8px">Your coach response</div>'+
-        '<div style="font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;text-align:center;margin-bottom:16px">For this week.</div>'+
-        '<div style="font-size:var(--t-sm);line-height:1.75;color:var(--tx2);white-space:pre-wrap;margin-bottom:18px">'+_escFew(_resp)+'</div>'+
-        '<button class="btn primary" onclick="closeModal(this)">Got it</button>'+
-        '</div>';
+        '<div style="font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;text-align:center;margin-bottom:16px">For this week.</div>';
+      const said = document.createElement('div');
+      said.style.cssText = 'font-size:var(--t-sm);line-height:1.75;color:var(--tx2);white-space:pre-wrap;margin-bottom:18px';
+      said.innerHTML = _escFew(_resp);
+      if(typeof onDeviceNoteInto === 'function') onDeviceNoteInto(said, _wkMeta);
+      box.appendChild(said);
+      const ok = document.createElement('button');
+      ok.className = 'btn primary'; ok.textContent = 'Got it';
+      ok.onclick = function(){ closeModal(ok); };
+      box.appendChild(ok);
+      m.appendChild(box);
       document.body.appendChild(m);
       haptic('celebrate');
     } else {

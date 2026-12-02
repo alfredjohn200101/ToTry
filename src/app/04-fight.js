@@ -2177,7 +2177,8 @@ async function _feelingNowGo(){
     const sys=brotherSys() + 'RIGHT NOW they are in the EXACT moment a compulsion is hitting \u2014 help them resist it, this second. Fierce and loving, you refuse to let them lose. Short, direct, concrete. This is the hardest moment \u2014 be all the way in it with them.';
     const prompt='Right now, in this moment, they are feeling: "'+(feeling.trim()||'a strong urge, hard to name')+'".'+(name?' Their name is '+name+'.':'')+(identity?(' They are trying to become: "'+identity+'".'):'')+'\n\nWrite 3-4 short sentences that meet them in THIS feeling and pull them out of it \u2014 name what their body is doing, remind them this wave peaks and passes in minutes if they don\u2019t feed it, point them to one tiny physical thing to do in the next 60 seconds, and remind them of who they\u2019re becoming. No scripture quote (they already have their prayer). No lists. Talk straight to them.';
     // On the phone first where it can answer (v676); its own prompt, the surface's own 500 tokens.
-    const msg=await api(sys,[],prompt,500,{ onDevice: _onDeviceOpt('feelingNow') });
+    const fnMeta = {};   // whether THIS reply came from the phone (v676 fix)
+    const msg=await api(sys,[],prompt,500,{ onDevice: _onDeviceOpt('feelingNow'), meta: fnMeta });
     const box=document.getElementById('feelingnow-redirect');
     if(box && msg && msg.trim()){
       // THE NET, 9 Oct 2026. This is the app's MOST-invited disclosure surface and it was the one
@@ -2185,7 +2186,11 @@ async function _feelingNowGo(){
       // deliberately fierce ("you refuse to let them lose"), which is the worst voice to answer
       // somebody who has stacked a reason and a plan. The third argument escapes the line for a
       // text position inside innerHTML, which is what this surface needs and the chats do not.
-      box.innerHTML='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.7">'+_netted(feeling,msg.trim().replace(/</g,'&lt;'),true)+'</div>'+(typeof aiTag==='function'?aiTag():'');
+      // The label: the phone's own line where the phone wrote it (from THIS call, as text), and the model
+      // tag as before where a provider did. One line under the reply, never both.
+      const _phoneWrote = fnMeta.byPhone === true && typeof onDeviceNoteInto==='function';
+      box.innerHTML='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.7">'+_netted(feeling,msg.trim().replace(/</g,'&lt;'),true)+'</div>'+((!_phoneWrote && typeof aiTag==='function')?aiTag():'');
+      if(_phoneWrote) onDeviceNoteInto(box, fnMeta);
     } else if(box){
       box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave is real, but it peaks and breaks within minutes if you don\u2019t feed it. Stand up. Walk to another room. Drink a full glass of water slowly. The feeling is not a command \u2014 you are still the one who chooses. Stay with the prayer.',true)+'</div>';
     }
@@ -2561,7 +2566,9 @@ async function goSosCoach(){
   const phoneOk = (typeof onDeviceAllowed==='function') && onDeviceAllowed();
   // On the phone first where it can answer (v676), with the coach's compact prompt and a 600-token cap.
   // Built once: both paths below ask with it.
-  const sosOpts = { onDevice: _onDeviceOpt('sos', onDeviceCoachSys) };
+  // `meta` says whether the reply came from the phone, so the line under it is about this call (v676 fix).
+  const sosMeta = {};
+  const sosOpts = { onDevice: _onDeviceOpt('sos', onDeviceCoachSys), meta: sosMeta };
   // NOBODY MID-URGE WAITS ON THE PHONE (v676 fix). Everybody the cloud cannot serve — offline, never
   // asked, or switched off — gets the warm line AT ONCE, exactly as v675 gave it. Where the phone can
   // answer, its reply is ADDED BELOW when it arrives and never replaces what is already on screen, so a
@@ -2591,6 +2598,8 @@ async function goSosCoach(){
       const said = document.createElement('div');
       said.style.cssText = 'margin-top:12px';
       said.textContent = r;
+      // Written by the phone's model, so it says so under it — the warm line above is the app's own.
+      if(typeof onDeviceNoteInto==='function') onDeviceNoteInto(said, sosMeta);
       box.appendChild(said);
     }
     return;
@@ -2598,7 +2607,11 @@ async function goSosCoach(){
 
   try{
     const r=await api(buildCtx(),[],prompt,1400,sosOpts);
-    if(box)box.textContent=r||'You showed up for yourself by asking for help. That matters more than you know. Take a breath, drink some water, move somewhere different. You already broke the moment by getting here.';
+    if(box){
+      box.textContent=r||'You showed up for yourself by asking for help. That matters more than you know. Take a breath, drink some water, move somewhere different. You already broke the moment by getting here.';
+      // Only a reply carries the line: the fallback sentence is the app's own, not a model's.
+      if(r && typeof onDeviceNoteInto==='function') onDeviceNoteInto(box, sosMeta);
+    }
   }catch(e){
     if(box)box.textContent='You showed up by getting here. That matters. Breathe. Move somewhere different. Drink water slowly. This wave will pass — they always do.';
   }
