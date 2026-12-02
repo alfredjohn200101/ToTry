@@ -7,7 +7,12 @@
 // Secrets: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY (any missing = skipped)
 // Optional: AI_PROVIDER_ORDER, GEMINI_MODEL, GROQ_MODEL, OPENROUTER_MODEL, ANTHROPIC_MODEL,
 //           OPENROUTER_SEARCH_MODEL, OPENROUTER_VISION_MODEL, GEMINI_VISION_MODEL,
-//           DAILY_LIMIT_PER_USER, RATE_LIMIT_DISABLED
+//           DAILY_LIMIT_PER_USER, RATE_LIMIT_DISABLED,
+//           GUEST_DAILY_LIMIT_PER_IP (default 100), GUEST_DAILY_LIMIT_TOTAL (default 1000),
+//           GUEST_KEY_SALT (defaults to the service key; salts the guest bucket hash)
+// Metering reads SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, which Supabase sets for every function.
+// The guest meter needs supabase/migrations/20261123_ai_guest_usage.sql APPLIED FIRST — without it
+// the RPC is missing and checkGuestLimit() fails open, exactly as checkRateLimit() does.
 //
 // ── WHY THIS FILE IS NOW IN THE REPO (17 Aug 2026) ──────────────────────────────────────────────
 // It wasn't. The function powering the app's entire AI layer existed only as a deployed artefact, so
@@ -483,6 +488,125 @@ async function callGeminiVision({ system, prompt, image_base64, image_mime, max_
   });
 }
 
+// ── WHAT ONE CALL MAY COST (2 Dec 2026) ─────────────────────────────────────────────────────────
+// Nothing bounded a request. Driven against this handler with fetch stubbed: max_tokens 1,000,000 was
+// forwarded to Gemini unchanged alongside a 3,000,206-character prompt, and the camera path forwarded a
+// 5,000,000-character image at max_tokens 999,999. Each ceiling below is set from what the APP sends,
+// measured in its source, so a call the app makes never changes.
+//
+// The largest max_tokens in the app is 4000 (meal camera, meal estimate, recipe screenshot), and api()'s
+// one truncation retry asks for Math.min(6000, …) — so 6000 is the true ceiling of real use. A larger
+// value is CLAMPED, not refused.
+const OUT_CEILING = 6000;
+// Coach and PT history are sliced to the last 20 messages; with replies at their 2600-token ceiling the
+// worst real prompt is about 150k characters including the system prompt, and the measured unprompted
+// launch posts were 6.5k–8.4k. 200k leaves that room and refuses the 3M-character prompt.
+const PROMPT_CHAR_CEILING = 200000;
+// Photos are downscaled on the device to 720–1280px JPEG at 0.7–0.9 quality — well under 1MB of
+// base64. 4M characters is about 3MB of image, several times the largest the app makes.
+const IMAGE_CHAR_CEILING = 4000000;
+
+const clampOut = (n) => Math.min(Math.max(1, Number(n) || 1024), OUT_CEILING);
+
+// Every character this request would forward to a model. `content` is counted as the spec measured it
+// (a string as-is, anything else as JSON), and the REST of each message object is counted too: the
+// OpenAI-shaped providers forward the whole message, so a million `{role:"user",content:""}` entries
+// — zero characters of content — would otherwise sail under any content-only ceiling. Every message
+// costs at least one, whatever it is.
+function promptChars(body) {
+  const len = (v) => v == null ? 0 : typeof v === "string" ? v.length : (JSON.stringify(v) || "").length;
+  let n = len(body.system) + len(body.prompt);
+  if (Array.isArray(body.messages)) {
+    for (const m of body.messages) {
+      if (m && typeof m === "object" && !Array.isArray(m)) {
+        const { content, ...rest } = m;
+        n += Math.max(1, len(content) + (Object.keys(rest).length ? len(rest) : 0));
+      } else n += Math.max(1, len(m));
+    }
+  }
+  return n;
+}
+
+// ── A GUEST IS COUNTED BY CONNECTION, AND THE CONNECTION IS NEVER STORED ────────────────────────
+// Which header carries the real client address on Supabase's edge is NOT verified from here — check one
+// guest call's headers in the function logs after deploying. The leftmost x-forwarded-for entry is the
+// choice that cannot hurt a real guest (each gets their own bucket); a caller who forges it dodges the
+// per-address limit and still meets the day's total.
+function normaliseIp(raw) {
+  let s = String(raw || "").trim().toLowerCase();
+  const bracketed = s.match(/^\[([^\]]+)\](?::\d+)?$/);           // [v6]:port
+  if (bracketed) s = bracketed[1];
+  const v4 = s.match(/^(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/);
+  if (v4) return v4[1];
+  if (s.indexOf(":") < 0) return null;
+  s = s.replace(/%.*$/, "");                                       // a zone id is not part of the address
+  // An IPv4 address carried inside an IPv6 one (::ffff:203.0.113.7) is that IPv4 address. Without this
+  // every such client would expand to the SAME first four groups (0:0:0:0) and share one bucket.
+  const embedded = s.match(/:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (embedded) return embedded[1];
+  // IPv6 is bucketed by its /64: one subscriber is handed the whole /64 and could otherwise rotate
+  // through addresses forever, each one a fresh allowance.
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = 8 - head.length - tail.length;
+  if (fill < 0 || (halves.length === 1 && fill !== 0)) return null;
+  const groups = [...head, ...Array(fill).fill("0"), ...tail];
+  if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return null;
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":") + "::/64";
+}
+
+function clientIp(req) {
+  const h = (k) => (req.headers.get(k) || "").trim();
+  const raw = h("cf-connecting-ip") || h("x-real-ip") || h("x-forwarded-for").split(",")[0].trim();
+  return raw ? normaliseIp(raw) : null;
+}
+
+// The bucket is the first 16 bytes of SHA-256(address | UTC day | salt): the address itself is never
+// sent to the database, and a bucket cannot be linked from one day to the next.
+async function guestBucket(ip, salt) {
+  const day = new Date().toISOString().slice(0, 10);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + "|" + day + "|" + salt));
+  return Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const envCount = (name, dflt) => {
+  const n = parseInt(Deno.env.get(name) || "", 10);
+  return Number.isFinite(n) && n >= 0 ? n : dflt;
+};
+
+// Mirrors checkRateLimit: the same RATE_LIMIT_DISABLED switch, the same fail-open on an unreachable or
+// missing RPC. A caller with no address still counts toward the day's total, and is never lumped into
+// one shared per-address bucket with everybody else who has none.
+async function checkGuestLimit(req) {
+  if (Deno.env.get("RATE_LIMIT_DISABLED") === "true") return { allowed: true };
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return { allowed: true };
+  try {
+    const ip = clientIp(req);
+    const bucket = ip ? await guestBucket(ip, Deno.env.get("GUEST_KEY_SALT") || serviceKey) : null;
+    const resp = await fetchWithTimeout(`${url}/rest/v1/rpc/check_guest_quota`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+      body: JSON.stringify({ p_bucket: bucket,
+                             p_per_bucket: envCount("GUEST_DAILY_LIMIT_PER_IP", 100),
+                             p_total: envCount("GUEST_DAILY_LIMIT_TOTAL", 1000) }),
+    }, 5000);
+    if (!resp.ok) return { allowed: true };
+    const r = await resp.json();
+    if (r && r.allowed === false) return { allowed: false, guest: true, why: r.why === "all" ? "all" : "mine" };
+    return { allowed: true };
+  } catch (_e) { return { allowed: true }; }
+}
+
+// What a refused guest reads. getAIErrorMessage() shows `message` as it is, so it must be TRUE: the
+// old copy promised credits nobody can buy and "midnight" for a reset that happens at 00:00 UTC, which
+// is mid-morning in Melbourne. "Within a day" is true wherever the person is.
+const GUEST_LIMIT_MINE = "You've used today's coach for people who haven't signed in. It comes back within a day, and everything else in the app keeps working. Signing in gives you your own allowance.";
+const GUEST_LIMIT_ALL = "The coach has answered as many people without an account as it can today. It comes back within a day, and everything else in the app keeps working. Signing in gives you your own allowance.";
+
 async function checkRateLimit(userId) {
   if (Deno.env.get("RATE_LIMIT_DISABLED") === "true") return { allowed: true };
   const limit = parseInt(Deno.env.get("DAILY_LIMIT_PER_USER") || "200", 10);
@@ -533,9 +657,12 @@ async function checkRateLimit(userId) {
 // allowance each time, and walk straight down the free chain into the paid Anthropic fallback. A
 // client-supplied identity is a claim, not a fact; the signed token is the fact.
 //
-// The body value is still accepted, but only when there is no signed token at all — a guest has no
-// account to identify them, and a weak key is better than lumping every guest into one bucket. It can
-// be forged, which is the honest limit of rate-limiting someone who has not signed in.
+// A caller with no token is a GUEST and is metered by checkGuestLimit(), by connection — never by
+// anything it says about itself in the body (see the end of this function).
+//
+// RESIDUAL, NOT CLOSED HERE (2 Dec 2026): the token's SIGNATURE is not checked, and verify_jwt is off
+// for this function (AI-PROXY-DEPLOY.md), so a caller can mint an unsigned three-part token with any
+// `sub` and be billed through check_ai_quota as that "user" instead of through the guest meter.
 function getUserId(req, body) {
   try {
     const auth = req.headers.get("authorization") || "";
@@ -583,6 +710,10 @@ Deno.serve(async (req) => {
       const path = body.hevy_path || "/v1/workouts?page=1&pageSize=10";
       const method = body.hevy_method || "GET";
       if (!hevyKey) return json({ error: "missing_hevy_key" }, 400);
+      // The URL is built by concatenation, so a path of ".evil.example/x" made the host
+      // api.hevyapp.com.evil.example and this function a free HTTP proxy to anywhere, before any
+      // identity check. Every Hevy path the app sends begins /v1/.
+      if (!/^\/v1\//.test(path)) return json({ error: "bad_hevy_path" }, 400);
       try {
         const hevyResp = await fetch("https://api.hevyapp.com" + path, {
           method,
@@ -598,19 +729,33 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Size first, BEFORE any counting: a request that is never going to be forwarded must not spend
+    // anybody's allowance, and refusing it costs no database round trip. The app never sends anything
+    // near these, so only a caller that is not the app can reach this branch.
+    if (promptChars(body) > PROMPT_CHAR_CEILING || String(body.image_base64 || "").length > IMAGE_CHAR_CEILING) {
+      return json({ error: "too_large",
+                    message: "That was more than I can read in one go. Try something shorter or a smaller photo." }, 413);
+    }
+
+    // A signed-in person is metered by account; everyone else by connection. Before this, a caller with
+    // no token was not metered at all — 250 guest calls in a row, 0 refused, 0 RPCs.
     const userId = getUserId(req, body);
-    const rl = await checkRateLimit(userId);
+    const rl = userId ? await checkRateLimit(userId) : await checkGuestLimit(req);
     if (!rl.allowed) {
+      if (rl.guest) {
+        return json({ error: "rate_limited", needs_credits: false,
+                      message: rl.why === "all" ? GUEST_LIMIT_ALL : GUEST_LIMIT_MINE }, 429);
+      }
       return json({
         error: "rate_limited",
-        message: "You've reached today's free AI limit. It resets at midnight — your data and the whole app keep working. You can add credits anytime for more AI today.",
+        message: "You've reached today's AI limit. It comes back within a day — your data and the whole app keep working.",
         used: rl.used, limit: rl.limit, bonus_remaining: rl.bonus ?? 0, needs_credits: true
       }, 429);
     }
 
     // ── VISION ──
     if (body.action === "vision" || body.image_base64) {
-      const visionArgs = { system: body.system, prompt: body.prompt || "Describe this image.", image_base64: body.image_base64, image_mime: body.image_mime, max_tokens: body.max_tokens || 1024 };
+      const visionArgs = { system: body.system, prompt: body.prompt || "Describe this image.", image_base64: body.image_base64, image_mime: body.image_mime, max_tokens: clampOut(body.max_tokens) };
       // A CHAIN, NOT A PAIR. This was gemini-then-openrouter-then-503, so one bad afternoon at either
       // took the food camera out entirely. It now walks every configured provider and REPORTS what it
       // tried — an unconfigured one skips silently, a broken one is named in `attempts`, which is the
@@ -642,7 +787,7 @@ Deno.serve(async (req) => {
 
     const system = body.system || "";
     const messages = Array.isArray(body.messages) ? body.messages : [];
-    const max_tokens = body.max_tokens || 1024;
+    const max_tokens = clampOut(body.max_tokens);
     const web_search = body.web_search === true;
 
     // ── WEB SEARCH: prefer search-capable providers (Gemini grounding, OpenRouter :online) ──

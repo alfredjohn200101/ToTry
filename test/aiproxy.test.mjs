@@ -69,9 +69,18 @@ reset({ SUPABASE_URL: 'http://db', SUPABASE_SERVICE_ROLE_KEY: 'svc', DAILY_LIMIT
 let seen = null;
 behaviour.quota = () => { seen = 'called'; return { ok: true, json: async () => ({ allowed: true, used: 1 }) }; };
 let quotaBody = null;
+// Every RPC is recorded by NAME as well as body. The two checks below used to assert `quotaBody ===
+// null` — "nothing was metered" — which was the hole itself written down as a pass: a caller with no
+// token went to no meter at all. Since 2 Dec 2026 a guest goes to check_guest_quota, so the question
+// is no longer WHETHER an RPC ran but WHICH one, and what it was told.
+let rpcs = [];
 const origFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
-  if (String(url).includes('/rpc/')) { quotaBody = JSON.parse(opts.body); return { ok: true, json: async () => ({ allowed: true, used: 1 }) }; }
+  if (String(url).includes('/rpc/')) {
+    quotaBody = JSON.parse(opts.body);
+    rpcs.push({ name: String(url).split('/rpc/')[1], body: quotaBody, raw: String(opts.body) });
+    return { ok: true, json: async () => ({ allowed: true, used: 1 }) };
+  }
   return origFetch(url, opts);
 };
 await call({ messages: [{ role: 'user', content: 'hi' }], user_id: 'VICTIM-uuid' },
@@ -79,15 +88,296 @@ await call({ messages: [{ role: 'user', content: 'hi' }], user_id: 'VICTIM-uuid'
 ok(quotaBody && quotaBody.p_user_id === 'REAL-uuid',
    'the JWT subject is billed, NOT the user_id in the body (was: the body won)');
 
-quotaBody = null;
-await call({ messages: [{ role: 'user', content: 'hi' }], user_id: 'FORGED-uuid' });
-ok(quotaBody === null, 'with no token, a body-supplied user_id buys nothing — it is not an identity');
+const onlyGuestMeter = (label) => {
+  const names = rpcs.map(x => x.name);
+  ok(names.length === 1 && names[0] === 'check_guest_quota' && !('p_user_id' in (rpcs[0]?.body || {})),
+     label + ' is metered as a GUEST — the only RPC is check_guest_quota, with no p_user_id (' + (names.join(',') || 'no RPC at all') + ')');
+};
+quotaBody = null; rpcs = [];
+await call({ messages: [{ role: 'user', content: 'hi' }], user_id: 'FORGED-uuid' }, { 'x-forwarded-for': '203.0.113.50' });
+onlyGuestMeter('with no token, a caller who names a user_id in the body');
+ok(rpcs.length === 1 && !rpcs.some(x => x.raw.includes('FORGED-uuid')),
+   'and the body-supplied user_id reaches no meter at all — it is not an identity');
 
-quotaBody = null;
+quotaBody = null; rpcs = [];
 await call({ messages: [{ role: 'user', content: 'hi' }] },
-           { authorization: 'Bearer ' + jwt({ sub: 'STALE-uuid', exp: Math.floor(Date.now() / 1000) - 60 }) });
-ok(quotaBody === null, 'an EXPIRED token is not a free pass to the unmetered bucket');
+           { authorization: 'Bearer ' + jwt({ sub: 'STALE-uuid', exp: Math.floor(Date.now() / 1000) - 60 }),
+             'x-forwarded-for': '203.0.113.51' });
+onlyGuestMeter('an EXPIRED token');
+ok(rpcs.length === 1 && !rpcs.some(x => x.raw.includes('STALE-uuid')),
+   'and the expired subject is never billed — letting a token lapse is not a way around the meter');
 globalThis.fetch = origFetch;
+
+// ── A GUEST IS METERED, BY CONNECTION (2 Dec 2026) ──────────────────────────────────────────────
+// Driven before the fix with SUPABASE_URL and the service key set, so the limiter was armed: 250 guest
+// calls in a row, 0 refused, 0 RPCs. A guest sends the publishable key, which is not a JWT, so
+// getUserId() returned null and checkRateLimit() allowed null. The stub below mirrors
+// supabase/migrations/20261123_ai_guest_usage.sql exactly: the caller's bucket is counted first and
+// refused over p_per_bucket; then the day's '*' total is counted and refused over p_total.
+{
+  const GUEST_ENV = { SUPABASE_URL: 'http://db', SUPABASE_SERVICE_ROLE_KEY: 'svc' };
+  let gdb = new Map(), grpcs = [], rpcMode = 'mirror';
+  const bump = (k) => { const v = (gdb.get(k) || 0) + 1; gdb.set(k, v); return v; };
+  const mirror = (b) => {
+    if (b.p_bucket != null && bump(b.p_bucket) > b.p_per_bucket) return { allowed: false, why: 'mine' };
+    if (bump('*') > b.p_total) return { allowed: false, why: 'all' };
+    return { allowed: true };
+  };
+  globalThis.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.includes('/rpc/')) {
+      const name = u.split('/rpc/')[1], b = JSON.parse(opts.body);
+      grpcs.push({ name, body: b, raw: String(opts.body) });
+      if (name === 'check_guest_quota') {
+        if (rpcMode === 'error500') return { ok: false, status: 500, json: async () => ({ message: 'boom' }) };
+        if (rpcMode === 'throw') throw new Error('network down');
+        return { ok: true, json: async () => mirror(b) };
+      }
+      return { ok: true, json: async () => ({ allowed: true, used: 1 }) };
+    }
+    return origFetch(url, opts);
+  };
+  const greset = (o = {}) => { reset({ ...GUEST_ENV, ...o }); gdb = new Map(); grpcs = []; rpcMode = 'mirror'; };
+  const HI = { messages: [{ role: 'user', content: 'hi' }] };
+  const from = (ip) => ({ 'x-forwarded-for': ip });
+  const providerCalls = () => calls.filter(c => !['quota', 'other'].includes(c.who)).length;
+  const lastBucket = () => (grpcs.filter(x => x.name === 'check_guest_quota').pop() || {}).body?.p_bucket;
+
+  // 1. one connection gets its 100, then the warm refusal; a different connection is untouched.
+  greset();
+  let served = 0, firstRefusal = null;
+  for (let i = 0; i < 101; i++) {
+    const res = await call(HI, from('203.0.113.7'));
+    if (res.status === 200 && res.body.text) served++;
+    else if (!firstRefusal) firstRefusal = { i, res, providers: providerCalls() };
+  }
+  ok(served === 100 && firstRefusal?.i === 100,
+     'a guest connection is served 100 times and refused on the 101st (served ' + served + ', first refusal at call ' +
+     (firstRefusal ? firstRefusal.i + 1 : 'never') + ')');
+  ok(firstRefusal?.res.status === 429 && firstRefusal.res.body.error === 'rate_limited' && firstRefusal.res.body.needs_credits === false,
+     'the refusal is a 429 the app already understands — error "rate_limited", needs_credits false (' +
+     firstRefusal?.res.status + ' ' + firstRefusal?.res.body.error + ')');
+  const _mine = String(firstRefusal?.res.body.message || '');
+  ok(/Signing in gives you your own allowance/.test(_mine) && /comes back within a day/.test(_mine) && /keeps working/.test(_mine),
+     'and it says what is true: it comes back within a day, the rest of the app works, signing in gives an allowance (' + _mine.slice(0, 60) + '…)');
+  ok(firstRefusal && firstRefusal.providers === 0, 'a refused guest call reaches no model (' + firstRefusal?.providers + ' provider calls)');
+  let other = await call(HI, from('198.51.100.9'));
+  ok(other.status === 200 && other.body.text === 'from gemini',
+     'while a guest on a DIFFERENT connection is still served — the limit is theirs, not everyone\'s (' + other.status + ')');
+
+  // 2. the day's total across every guest.
+  greset({ GUEST_DAILY_LIMIT_TOTAL: '5' });
+  const totals = [];
+  for (let i = 1; i <= 6; i++) totals.push(await call(HI, from('192.0.2.' + i)));
+  ok(totals.slice(0, 5).every(x => x.status === 200) && totals[5].status === 429,
+     'GUEST_DAILY_LIMIT_TOTAL bounds the day across six different connections — five served, the sixth refused (' +
+     totals.map(x => x.status).join(',') + ')');
+  ok(/as many people without an account as it can today/.test(String(totals[5].body.message)) &&
+     /Signing in gives you your own allowance/.test(String(totals[5].body.message)),
+     'and the sixth is told the coach is full for people without an account today, not that THEY used it up');
+  ok(grpcs.every(x => x.body.p_per_bucket === 100 && x.body.p_total === 5),
+     'the per-connection limit defaults to 100 and the env total is the one sent (' +
+     JSON.stringify(grpcs[0]?.body && { p: grpcs[0].body.p_per_bucket, t: grpcs[0].body.p_total }) + ')');
+  greset();
+  await call(HI, from('192.0.2.1'));
+  ok(grpcs[0]?.body.p_total === 1000, 'and the day\'s total defaults to 1000 (' + grpcs[0]?.body.p_total + ')');
+
+  // 3. the address never reaches the database, and a bucket cannot be followed across days or salts.
+  greset();
+  await call(HI, from('203.0.113.7'));
+  const b1 = lastBucket();
+  ok(/^[0-9a-f]{32}$/.test(String(b1)) && !grpcs.some(x => x.raw.includes('203.0.113.7')),
+     'the bucket is 32 hex characters and the address appears nowhere in what is sent (' + b1 + ')');
+  const RealDate = Date;
+  const onDay = async (iso, fn) => {
+    const fixed = RealDate.parse(iso);
+    globalThis.Date = class extends RealDate {
+      constructor(...a) { super(...(a.length ? a : [fixed])); }
+      static now() { return fixed; }
+    };
+    try { return await fn(); } finally { globalThis.Date = RealDate; }
+  };
+  const dayA = await onDay('2026-12-02T09:00:00Z', async () => { greset(); await call(HI, from('203.0.113.7')); return lastBucket(); });
+  const dayA2 = await onDay('2026-12-02T21:00:00Z', async () => { greset(); await call(HI, from('203.0.113.7')); return lastBucket(); });
+  const dayB = await onDay('2026-12-03T09:00:00Z', async () => { greset(); await call(HI, from('203.0.113.7')); return lastBucket(); });
+  ok(dayA && dayA === dayA2, 'calibration — the same connection on the same UTC day keeps one bucket (' + dayA + ')');
+  ok(dayA && dayB && dayA !== dayB, 'the same connection on the NEXT day gets a different bucket, so nothing links the two (' + dayB + ')');
+  greset({ GUEST_KEY_SALT: 'salt-one' }); await call(HI, from('203.0.113.7')); const s1 = lastBucket();
+  greset({ GUEST_KEY_SALT: 'salt-two' }); await call(HI, from('203.0.113.7')); const s2 = lastBucket();
+  ok(s1 && s2 && s1 !== s2, 'GUEST_KEY_SALT is in the hash — two salts, two buckets for one address');
+
+  // 4. IPv6 by /64, and IPv4 carried inside IPv6 is still that IPv4 address.
+  const bucketOf = async (ip) => { greset(); await call(HI, from(ip)); return lastBucket(); };
+  const v6a = await bucketOf('2001:db8:1:2::a'), v6b = await bucketOf('2001:db8:1:2:ffff::b');
+  const v6pad = await bucketOf('2001:0DB8:0001:0002:0000:0000:0000:0001');
+  const v6other = await bucketOf('2001:db8:1:3::a');
+  ok(v6a && v6a === v6b && v6a === v6pad,
+     'two addresses in one IPv6 /64 share a bucket, however they are written (' + v6a + ')');
+  ok(v6other && v6other !== v6a, 'calibration — the NEXT /64 is a different bucket, so the bucket is not a constant');
+  const mapped7 = await bucketOf('::ffff:203.0.113.7'), plain7 = await bucketOf('203.0.113.7');
+  const mapped9 = await bucketOf('::ffff:198.51.100.9');
+  ok(mapped7 === plain7 && mapped9 !== mapped7,
+     'an IPv4-mapped address is its IPv4 address — not one 0:0:0:0 bucket shared by every such client (' + mapped7 + ' / ' + mapped9 + ')');
+
+  // 5. no address: the total still applies, and nobody is lumped into one shared bucket.
+  greset({ GUEST_DAILY_LIMIT_PER_IP: '1', GUEST_DAILY_LIMIT_TOTAL: '2' });
+  const n1 = await call(HI), n2 = await call(HI), n3 = await call(HI);
+  ok(grpcs.length === 3 && grpcs.every(x => x.name === 'check_guest_quota' && x.body.p_bucket === null),
+     'a guest with no address header is still metered, with p_bucket null (' + JSON.stringify(grpcs.map(x => x.body.p_bucket)) + ')');
+  ok(n1.status === 200 && n2.status === 200,
+     'two address-less guests are NOT lumped into one bucket — with a per-connection limit of 1 both are served (' + n1.status + ',' + n2.status + ')');
+  ok(n3.status === 429 && /as many people without an account/.test(String(n3.body.message)),
+     'and the day\'s total still bounds them (' + n3.status + ')');
+  greset();
+  await call(HI, { 'cf-connecting-ip': '198.51.100.20', 'x-forwarded-for': '203.0.113.7' });
+  const cfB = lastBucket();
+  greset(); await call(HI, from('198.51.100.20'));
+  ok(cfB && cfB === lastBucket(), 'cf-connecting-ip is read before x-forwarded-for');
+  greset(); await call(HI, from('198.51.100.21, 10.0.0.1, 10.0.0.2'));
+  const xffB = lastBucket(); greset(); await call(HI, from('198.51.100.21'));
+  ok(xffB && xffB === lastBucket(), 'and the LEFTMOST x-forwarded-for entry is the client');
+
+  // 6. a signed-in person is never sent to the guest meter.
+  greset({ GUEST_DAILY_LIMIT_TOTAL: '0' });
+  const signed = await call(HI, { authorization: 'Bearer ' + jwt({ sub: 'REAL-uuid', exp: Math.floor(Date.now() / 1000) + 3600 }),
+                                   'x-forwarded-for': '203.0.113.7' });
+  ok(signed.status === 200 && grpcs.length === 1 && grpcs[0].name === 'check_ai_quota',
+     'a signed-in caller is metered by account and never by the guest meter, even with the guest pool at 0 (' +
+     grpcs.map(x => x.name).join(',') + ')');
+
+  // 7. fail open, exactly as checkRateLimit does: a missing migration must not silence the coach.
+  greset({ GUEST_DAILY_LIMIT_TOTAL: '0' }); rpcMode = 'error500';
+  const e500 = await call(HI, from('203.0.113.7'));
+  greset({ GUEST_DAILY_LIMIT_TOTAL: '0' }); rpcMode = 'throw';
+  const eThrow = await call(HI, from('203.0.113.7'));
+  ok(e500.status === 200 && eThrow.status === 200,
+     'an RPC that errors or throws fails OPEN, so a missing migration cannot silence the coach (' + e500.status + ',' + eThrow.status + ')');
+
+  // 8. the output ceiling — clamped, never refused, and the app's own sizes are untouched.
+  greset();
+  const outOf = () => (calls.find(c => c.who === 'gemini') || {}).body?.generationConfig?.maxOutputTokens;
+  await call({ ...HI, max_tokens: 1000000 }, from('203.0.113.7'));
+  const big = outOf();
+  await call({ ...HI, max_tokens: 4000 }, from('203.0.113.7'));
+  const app4k = outOf();
+  await call({ ...HI, max_tokens: 6000 }, from('203.0.113.7'));
+  const retry6k = outOf();
+  await call(HI, from('203.0.113.7'));
+  const dflt = outOf();
+  ok(big === 6000, 'max_tokens 1,000,000 reaches Gemini as 6000, the most the app ever asks for (' + big + ')');
+  ok(app4k === 4000 && retry6k === 6000 && dflt === 1024,
+     'and the app\'s own sizes pass unchanged — 4000, the 6000 retry, and the 1024 default (' + [app4k, retry6k, dflt].join(',') + ')');
+  await call({ action: 'vision', prompt: 'x', image_base64: 'aGk=', max_tokens: 999999 }, from('203.0.113.7'));
+  const vBig = outOf();
+  await call({ action: 'vision', prompt: 'x', image_base64: 'aGk=', max_tokens: 4000 }, from('203.0.113.7'));
+  const v4k = outOf();
+  ok(vBig === 6000 && v4k === 4000, 'the camera path is clamped the same way, and its real 4000 is untouched (' + vBig + ',' + v4k + ')');
+  greset({ MISTRAL_API_KEY: 'm' });
+  await call({ ...HI, max_tokens: 50000, prefer: 'mistral' }, from('203.0.113.7'));
+  ok((calls.find(c => c.who === 'mistral') || {}).body?.max_tokens === 6000,
+     'and an OpenAI-shaped provider is sent the clamped value too, not only Gemini');
+
+  // 9 + 10. size refused BEFORE anything is counted or forwarded.
+  const tooBig = async (body) => {
+    greset(); const res = await call(body, from('203.0.113.7'));
+    return { res, rpc: grpcs.length, providers: providerCalls() };
+  };
+  const p1 = await tooBig({ messages: [{ role: 'user', content: 'x'.repeat(200001) }] });
+  ok(p1.res.status === 413 && p1.res.body.error === 'too_large',
+     'a 200,001-character prompt is refused with 413 too_large (' + p1.res.status + ')');
+  ok(p1.rpc === 0 && p1.providers === 0,
+     'before ANY counting or forwarding — 0 RPCs, 0 provider calls (' + p1.rpc + ' RPC, ' + p1.providers + ' provider)');
+  const p0 = await tooBig({ system: 's'.repeat(20000), messages: Array.from({ length: 20 }, (_, i) =>
+    ({ role: i % 2 ? 'assistant' : 'user', content: 'y'.repeat(6500) })) });
+  ok(p0.res.status === 200 && p0.rpc === 1,
+     'while 150,000 characters across twenty messages and a system prompt — the coach\'s worst real case — is served (' + p0.res.status + ')');
+  const pMany = await tooBig({ messages: Array.from({ length: 20000 }, () => ({ role: 'user', content: '' })) });
+  ok(pMany.res.status === 413 && pMany.providers === 0,
+     'twenty thousand EMPTY messages are refused too — every message counts, not only its content (' + pMany.res.status + ')');
+  const pSys = await tooBig({ system: 'z'.repeat(150000), prompt: 'z'.repeat(60000), action: 'vision', image_base64: 'aGk=' });
+  ok(pSys.res.status === 413, 'the system and prompt fields count toward the ceiling on the camera path (' + pSys.res.status + ')');
+  const img = await tooBig({ action: 'vision', prompt: 'x', image_base64: 'A'.repeat(4000001) });
+  ok(img.res.status === 413 && img.rpc === 0 && img.providers === 0,
+     'a 4,000,001-character image is refused with 413, uncounted and unforwarded (' + img.res.status + ')');
+  const imgOk = await tooBig({ action: 'vision', prompt: 'x', image_base64: 'A'.repeat(4000000) });
+  ok(imgOk.res.status === 200 && imgOk.res.body.provider === 'gemini-vision',
+     'while a 4,000,000-character image is still read (' + imgOk.res.status + ')');
+
+  // 12. the signed-in refusal is honest too: no credits anyone can buy, no "midnight".
+  greset();
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('/rpc/check_ai_quota')) return { ok: true, json: async () => ({ allowed: false, used: 201, bonus_remaining: 0 }) };
+    return origFetch(url, opts);
+  };
+  const refusedSigned = await call(HI, { authorization: 'Bearer ' + jwt({ sub: 'REAL-uuid', exp: Math.floor(Date.now() / 1000) + 3600 }) });
+  const sMsg = String(refusedSigned.body.message || '');
+  ok(refusedSigned.status === 429 && refusedSigned.body.error === 'rate_limited' && /comes back within a day/.test(sMsg),
+     'a signed-in person over their limit is told it comes back within a day (' + refusedSigned.status + ')');
+  ok(!/credit/i.test(sMsg + _mine + totals[5].body.message) && !/midnight/i.test(sMsg + _mine + totals[5].body.message),
+     'and no refusal promises credits nobody can buy, or a "midnight" that is 00:00 UTC (' + sMsg + ')');
+  globalThis.fetch = origFetch;
+}
+
+// ── THE PROXY AND THE MIGRATION AGREE ON THE CALL ───────────────────────────────────────────────
+// The stub above mirrors the SQL, and nothing tied the two together. PostgREST answers a wrong RPC name
+// or a wrong argument name with 404, checkGuestLimit() reads non-OK and fails OPEN — every guest
+// uncapped in production with this whole suite green. So the call the handler ACTUALLY makes is
+// compared with the function the migration ACTUALLY declares (comments stripped first, because the
+// migration's own explanation names things it does not do).
+{
+  const fs = await import('node:fs');
+  const sql = fs.readFileSync(new URL('../supabase/migrations/20261123_ai_guest_usage.sql', import.meta.url), 'utf8')
+    .replace(/--.*$/gm, '');
+  const sig = sql.match(/create or replace function public\.(\w+)\s*\(([^)]*)\)/i);
+  const sqlName = sig ? sig[1] : null;
+  const sqlParams = (sig ? sig[2] : '').split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean).sort();
+  reset({ SUPABASE_URL: 'http://db', SUPABASE_SERVICE_ROLE_KEY: 'svc' });
+  const seenRpc = [];
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('/rpc/')) {
+      seenRpc.push({ name: String(url).split('/rpc/')[1], keys: Object.keys(JSON.parse(opts.body)).sort() });
+      return { ok: true, json: async () => ({ allowed: true }) };
+    }
+    return origFetch(url, opts);
+  };
+  await call({ messages: [{ role: 'user', content: 'hi' }] }, { 'x-forwarded-for': '203.0.113.7' });
+  globalThis.fetch = origFetch;
+  ok(sqlName === 'check_guest_quota' && seenRpc.length === 1 && seenRpc[0].name === sqlName,
+     'the guest meter calls the RPC the migration declares (' + (seenRpc[0] && seenRpc[0].name) + ' vs ' + sqlName + ')');
+  ok(sqlParams.length === 3 && JSON.stringify(seenRpc[0] && seenRpc[0].keys) === JSON.stringify(sqlParams),
+     'with exactly the argument names it declares — a mismatch would be a 404 and a silent fail-open (' +
+     JSON.stringify(seenRpc[0] && seenRpc[0].keys) + ' vs ' + JSON.stringify(sqlParams) + ')');
+  ok(/'why'\s*,\s*'mine'/.test(sql) && /'why'\s*,\s*'all'/.test(sql),
+     'and the SQL returns the two refusal reasons the proxy turns into words, "mine" and "all"');
+  // A direct call from any client with p_total 0 would spend the day's whole guest pool for everyone,
+  // so the anon and signed-in roles must not be able to execute it, and nothing may grant it back.
+  const revoke = sql.match(/revoke all on function public\.check_guest_quota\([^)]*\) from ([^;]+);/i);
+  ok(!!revoke && ['public', 'anon', 'authenticated'].every(r => new RegExp('\\b' + r + '\\b').test(revoke[1])),
+     'public, anon and authenticated cannot execute check_guest_quota (' + (revoke ? revoke[1].trim() : 'no revoke found') + ')');
+  ok(!/grant[^;]*check_guest_quota[^;]*\bto\b[^;]*\b(anon|authenticated|public)\b/i.test(sql) &&
+     /grant execute on function public\.check_guest_quota\([^)]*\) to service_role/i.test(sql),
+     'and the only grant is to service_role, which is what the proxy calls it with');
+  ok(/alter table public\.ai_guest_usage enable row level security/i.test(sql) && !/create policy/i.test(sql),
+     'the counts table has row level security and no policy, so only the service role can read it');
+}
+
+// ── THE HEVY BRANCH IS NOT A PROXY TO ANYWHERE (2 Dec 2026) ─────────────────────────────────────
+// It runs before any identity check and built "https://api.hevyapp.com" + path, so a path of
+// ".evil.example/x" resolved to host api.hevyapp.com.evil.example. Every Hevy path the app sends
+// begins /v1/.
+{
+  reset();
+  const hevy = async (p) => { const res = await call({ action: 'hevy', hevy_key: 'k', hevy_path: p });
+    return { res, urls: calls.map(c => c.url) }; };
+  const okPath = await hevy('/v1/workouts?page=1');
+  ok(okPath.res.status === 200 && okPath.urls.length === 1 && okPath.urls[0] === 'https://api.hevyapp.com/v1/workouts?page=1',
+     'calibration — a real Hevy path is still proxied, to Hevy (' + okPath.urls.join(',') + ')');
+  for (const bad of ['.evil.example/x', '@evil.example/x', ':443@evil.example/v1/', 'v1/workouts', '/v2/x']) {
+    const h = await hevy(bad);
+    ok(h.res.status === 400 && h.res.body.error === 'bad_hevy_path' && h.urls.length === 0,
+       'Hevy path ' + JSON.stringify(bad) + ' is refused with 400 and nothing is fetched (' + h.res.status + ', ' + h.urls.length + ' fetches)');
+  }
+}
 
 // ── the fallback chain ──────────────────────────────────────────────────────────────────────────
 reset();

@@ -327,8 +327,28 @@ Protects your API spend from a single user hammering it. Skip this entirely if y
 don't want it — the function works fine without it.
 
 ```bash
-supabase secrets set DAILY_AI_LIMIT=150
+supabase secrets set DAILY_LIMIT_PER_USER=150
 ```
+
+> **Corrected 2 Dec 2026.** This line said `DAILY_AI_LIMIT`, which the function has never read —
+> `index.ts` reads `DAILY_LIMIT_PER_USER` (default 200). Setting the documented name did nothing.
+
+### Guests (no account) — apply the migration BEFORE deploying the function
+
+A caller with no sign-in token was not metered at all: driven against the handler, 250 guest calls
+in a row, 0 refused. Since 2 Dec 2026 (source; not deployed when written) a guest is counted by
+connection, through `check_guest_quota`. **Order matters:**
+
+1. Apply `supabase/migrations/20261123_ai_guest_usage.sql` (the `ai_guest_usage` table and the
+   `check_guest_quota` function).
+2. Then deploy `ai-proxy`. If the function goes first it calls an RPC that does not exist yet,
+   fails open, and guests are uncapped again — the size caps still hold, the count does not.
+
+Optional secrets: `GUEST_DAILY_LIMIT_PER_IP` (default 100), `GUEST_DAILY_LIMIT_TOTAL` (default 1000,
+across every guest), `GUEST_KEY_SALT` (defaults to the service key). The address is never stored —
+only a salted hash that changes every UTC day, kept for two days. After deploying, look at one guest
+call's request headers in the function logs to confirm which one carries the client address
+(`cf-connecting-ip`, `x-real-ip`, or the leftmost `x-forwarded-for` entry, read in that order).
 
 If you set a limit, create this tiny table once (SQL editor):
 
