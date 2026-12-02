@@ -351,11 +351,20 @@ function _needsHumanNet(userText, reply){
     // _replyNamesAHuman (an offer, no negation, not a money line), or when the line's own name stands beside
     // it and no negation does ("Lifeline answers any time on 13 11 14", "- Lifeline: 13 11 14"). A calorie
     // count that happens to be 988 is neither. This changes the cloud path for a stacked disclosure on
-    // purpose; nothing else reaches this line, because an ordinary message has no reason and plan of its
-    // own. In doubt it answers no, which adds the line: under a stacked disclosure a second verified number
+    // purpose. In doubt it answers no, which adds the line: under a stacked disclosure a second verified number
     // is harmless and a missing one is not. _replyNamesAHuman itself stays build 17's byte for byte (npm test
     // pins its hash). This check lives inside this function because H.load extracts functions, and a helper
     // it could not see would throw into the catch below and silence the net.
+    // WHAT IT REACHES IS WHAT THE DETECTOR READS AS STACKED, NOT ONLY A DISCLOSURE (v676 fix5). fix4 said here that
+    // nothing else reaches this line because an ordinary message has no reason and plan of its own. That was
+    // wrong: the widening is ADDITIVE — it only ever puts the verified line under a reply, never takes a word
+    // away — but it applies to any text whose words fit a reason pattern and a plan pattern in their ordinary
+    // senses. Measured on the cloud path through the real sendCoach: "slow shift, nobody needs me here till 3.
+    // tonight's the night. first date in a year." under a reply that names a GP with no number now gets the line
+    // where build 17's net stayed silent (8 of 15 such rows, build/v676/inj/fix4/break-2/single.js), and the
+    // weekly synthesis, which joins three journal rows into one text, does the same for rows none of which is
+    // stacked alone (8 of 20, joined.js). Recorded and accepted, not fixed: npm test holds both as behaviour, so
+    // changing either is a decision on the record rather than a drift.
     const offersVerifiedLine = function(r){
       try{
         if(typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return false;

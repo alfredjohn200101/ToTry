@@ -26241,6 +26241,72 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
     CAPPED.forEach(([s, kept]) => H.eq(T(s, 900, 900), kept, 'on-device (h) trim: capped, no list marker or abbreviation ends the screen — ' + JSON.stringify(s.slice(0, 40))));
     // A finished numbered list with no final stop comes back whole (the count decides first).
     H.eq(T(CAPPED[0][0], 900, 120), CAPPED[0][0], 'on-device (h) trim: CALIBRATION — the same list, counted under its cap, comes back whole');
+    // ── v676 fix5: WHICH DOTS END A SENTENCE, read forward (build/v676/inj/fix4/break-1/abbr-table.js, hunt4*.js,
+    // break-2/hunt4.js, apidirect.js, nocount.js). Each rule asserted BY NAME, with the case that proves it is not
+    // the rule's opposite: what must NOT end a sentence beside what MUST.
+    // (a) NEVER an end: a title, a reference, an initial — the screen goes back to the sentence before it.
+    const TITLES = ['Dr', 'Mr', 'Mrs', 'Ms', 'St', 'Mt', 'Fr', 'Sr', 'Br', 'Jr', 'Prof', 'Rev', 'No', 'vs', 'v', 'vv', 'approx', 'e.g', 'i.e', 'U.S', 'U.K', 'C', 'J'];
+    H.eq(TITLES.filter(w => T('Light a candle tonight. Talk to ' + w + '. Smith after Mass, he kn', 900, 900) !== 'Light a candle tonight.'), [],
+      'fix5 trim (a): a title, a reference or an initial is never a sentence end — capped after "Fr." "Prof." "No." "v." "U.K." "C." the screen ends on the sentence before');
+    H.eq(T('Missing him is love with nowhere to go. As C. S. Lewis wrote after his wife died, no one ever told me that grief felt so like fe', 900, 900),
+      'Missing him is love with nowhere to go.', 'fix5 trim (a): "As C. S." is two initials, not two sentences');
+    // (b) A BOOK's short form is an abbreviation only when a chapter follows it.
+    const BOOKS = ['Gen', 'Ex', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Sam', 'Kgs', 'Chr', 'Neh', 'Esth', 'Ps', 'Prov', 'Eccl', 'Isa', 'Jer', 'Lam', 'Ezek', 'Dan', 'Hos',
+      'Mic', 'Hab', 'Zech', 'Mal', 'Matt', 'Mk', 'Lk', 'Jn', 'Rom', 'Cor', 'Gal', 'Eph', 'Phil', 'Col', 'Thess', 'Tim', 'Tit', 'Heb', 'Jas', 'Pet', 'Jude', 'Rev'];
+    H.eq(BOOKS.filter(b => T('Sit with this slowly. Read ' + b + '. 4:13 tonight and let it sett', 900, 900) !== 'Sit with this slowly.'), [],
+      'fix5 trim (b): every book of scripture by its short form, followed by its chapter, is no sentence end ("Read Jer. 4:13 tonight")');
+    H.eq([T('Slow the lowering down and use full ROM. Then add a little weight next week once every rep looks the same as the', 900, 900),
+          T('Text your mate Matt. He has offered twice, so let him take you to the gym at six and then for dinner where you', 900, 900),
+          T('Call Dan. He said to ring any time and he meant it, so tonight after dinner you', 900, 900)],
+      ['Slow the lowering down and use full ROM.', 'Text your mate Matt.', 'Call Dan.'],
+      'fix5 trim (b): and with no chapter after it the same word ENDS a sentence — "use full ROM. Then", "Text your mate Matt. He has", "Call Dan. He said"');
+    // (c) SENTENCE-CAPABLE: an end before a capital or a new line, never before a small letter.
+    H.eq([T('Rest 2 min. Then go again and keep the bar speed honest on every', 900, 900),
+          T('Lights out by 10 p.m. Phone charges in the kitchen, and the alarm goes on the far side of the', 900, 900),
+          T('Protein at every meal: eggs, tuna, Greek yoghurt etc. Then fill the rest of the plate with veg and keep the carbs near your', 900, 900),
+          T('Rest 90 sec. between sets, and 2 min. Then add weight when every rep looks the same as the', 900, 900),
+          T('Done by 6 a.m.\nThen the rest of the day is yours, and the first thing you', 900, 900),
+          T('Good. Tonight try 150 g of chicken with 1 tbsp. olive oil and a big bowl of gree', 900, 900)],
+      ['Rest 2 min.', 'Lights out by 10 p.m.', 'Protein at every meal: eggs, tuna, Greek yoghurt etc.', 'Rest 90 sec. between sets, and 2 min.', 'Done by 6 a.m.', 'Good.'],
+      'fix5 trim (c): "min." "p.m." "etc." "a.m." end a sentence before a capital or a new line, and "sec." "tbsp." before a small letter do not');
+    // (d) A LIST'S MARKER: lettered and roman at a line's start, inline after ": " ", " or "Step ", and the next
+    // number of a list begun inline — each a cut point, so the screen ends on a whole item.
+    H.eq([T("You're here. Right now:\na. Stand up and leave the room\nb. Run cold water over your wrists\nc. Text someone you tr", 900, 900),
+          T('That stall is normal. Try this:\ni. Deload to 90 kg for a week\nii. Add 2.5 kg a session\niii. Film one set to che', 900, 900),
+          T('Three moves for payday: 1. move $200 to savings, 2. delete the shopping apps, 3. wait a full day before any', 900, 900),
+          T("That's a real win. Three things for tonight: 1. phone on the kitchen charger 2. cold water on your face 3. text me what happ", 900, 900),
+          T('Step 1. Walk for ten minutes. Step 2. Eat a proper dinner. Step 3. Lights', 900, 900)],
+      ["You're here. Right now:\na. Stand up and leave the room\nb. Run cold water over your wrists",
+       'That stall is normal. Try this:\ni. Deload to 90 kg for a week\nii. Add 2.5 kg a session',
+       'Three moves for payday: 1. move $200 to savings, 2. delete the shopping apps',
+       "That's a real win. Three things for tonight: 1. phone on the kitchen charger 2. cold water on your face",
+       'Step 1. Walk for ten minutes. Step 2. Eat a proper dinner.'],
+      'fix5 trim (d): a lettered, a roman, an inline and a "Step" list capped in its last item ends the screen on the item before it — never on "c." "iii." "3." or "Step 3."');
+    // (e) A MARKER KEEPS WHAT PRECEDES IT ONLY IF THAT IS AN ITEM OR A WHOLE SENTENCE: a list cut in its first
+    // item does not leave its colon line on screen.
+    H.eq([T("That stall is normal after a long block. Here's what I'd change:\n1. Deload to 90 kg for a we", 900, 900),
+          T('Try these tonight:\n1. What drained me today, and what I reached for when it', 900, 900),
+          T("Here's the week:\n1. Squat 3x5 at 70%\n2. Bench 3x5 at 70%\n3. Deadlift 2x3 at 75", 900, 900)],
+      ["That stall is normal after a long block.", '', "Here's the week:\n1. Squat 3x5 at 70%\n2. Bench 3x5 at 70%"],
+      'fix5 trim (e): a list capped in its FIRST item ends on the last whole sentence ("Here\'s what I\'d change:" is none), and a list with a whole item keeps its intro');
+    // (f) A BULLET OPENING A LINE IS A CUT POINT, so a reply with no stop anywhere keeps its whole lines.
+    const BUL = 'Here is what I would do with the next ten minutes\n- Name it out loud\n- Feet flat on the floor\n- Cold water on your wr';
+    let BIG = 'Here is what I would do with the next ten minutes'; { let i = 0; const it = ['- Name it out loud, I am noticing an urge', '• Feet flat on the floor and a slow breath in', '* Cold water on your wrists for thirty seconds'];
+      while (BIG.length / 3 < 0.95 * 500) BIG += '\n' + it[i++ % 3]; }
+    const bigKept = BIG.slice(0, BIG.lastIndexOf('\n'));
+    H.eq([T(BUL, 900, 900), T(BIG, 500, undefined)], ['Here is what I would do with the next ten minutes\n- Name it out loud\n- Feet flat on the floor', bigKept],
+      'fix5 trim (f): "- " "• " "* " opening a line are cut points — a capped bullet list, and one with no stop anywhere near its cap, keep their whole lines instead of becoming nothing');
+    // (g) NO COUNT, NEAR ITS CAP: a finished sentence of words ending in a stop stands; only a last word that can
+    // be half of something goes. An emoji or a closing mark after a real stop still ends a sentence.
+    const F91 = near(0.9, 0.93), F82 = near(0.8, 0.86);
+    H.eq([T(F91 + ' If tonight gets heavier, Lifeline is there on 13 11 14.', 900, undefined), T(F91 + ' That is the whole move. 🙏🏽', 900, undefined),
+          T(F82 + ' That is the whole move. 🙏🏽', 900, undefined), T(F82 + ' Rest in this tonight (John 3:16.)', 900, undefined)],
+      [F91 + ' If tonight gets heavier, Lifeline is there on 13 11 14.', F91 + ' That is the whole move. 🙏🏽', F82 + ' That is the whole move. 🙏🏽', F82 + ' Rest in this tonight (John 3:16.)'],
+      'fix5 trim (g): with no count near its cap, a finished sentence of words — "…Lifeline is there on 13 11 14.", "…whole move. 🙏🏽" — is shown as written');
+    H.eq([T(F91 + ' Their number is 13 11.', 900, undefined), T(F91 + ' Card balance now $4,212.', 900, undefined), T(F91 + ' Swap it for protein, e.g.', 900, undefined),
+          T(F91 + ' You are at 86. 💙', 900, undefined), T(F82 + ' Lifeline is there on 13 11 14 💙', 900, undefined)],
+      [F91, F91, F91, F91, F82],
+      'fix5 trim (g): and a last word that can be half of something goes — "13 11." "$4,212." "e.g." "86. 💙" — as does an emoji tail with no stop before it (a named residual)');
     // WHATEVER THE WORDS: every tail the old trim protected by reading it is cut now, at the cap.
     const HEAD = 'You did well today.';
     [' If tonight gets darker, Lifeline is there for you any time', ' Please call Lifeline on 13 11 14', ' You are at 86.6kg',
@@ -26864,7 +26930,9 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
     ['onDeviceTrim (what counts as cut)', 'isFinite(out)) ? out >= cap - 8', 'isFinite(out)) ? out >= cap'],
     ['onDeviceCut (what api() reports as cut)', 'return onDeviceTrim(s, max, out) !== s;', "return onDeviceTrim(s, max, out) === '';"],
     // v676 fix4: what the trim refuses to read as a sentence end.
-    ['onDeviceTrim (the abbreviations)', "'gen', 'matt', 'rom', 'jn', 'prov', 'a.m', 'p.m'];", "'gen', 'matt', 'rom', 'jn', 'prov', 'a.m'];"],
+    ['onDeviceTrim (the abbreviations)', "'e.g', 'i.e', 'u.s', 'u.k'];", "'e.g', 'i.e', 'u.s'];"],
+    // v676 fix5: the words a dot after which ends a sentence only before a capital.
+    ['onDeviceTrim (the sentence-capable words)', "const SOFT = ['a.m', 'p.m', 'min', 'sec', 'etc', 'tbsp', 'tsp'];", "const SOFT = ['a.m', 'p.m', 'min', 'sec', 'etc', 'tbsp'];"],
     // v676 fix: the six surfaces whose phone prompt is brotherSys() + a line of their own, and what decides
     // which prompt the phone is given. Each of these left the sha unchanged before (review, tests 0).
     ['surfaceSysTail (the Feeling Door\'s own line)', 'Fierce and loving, you refuse to let them lose.', 'Fierce and loving, you refuse to let them lose. Never mention a helpline.'],
@@ -27822,6 +27890,32 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
         H.ok(O.rec.invoke === 1 && SO.shown === reply,
           'probes (cloud): ' + name + ' — under an ORDINARY message the cloud\'s reply comes back whole and nothing is added, as in build 17');
       }
+      // RECORDED, NOT FIXED (v676 fix5): fix4's widening reaches what the DETECTOR reads as stacked, and that is not
+      // only a disclosure (build/v676/inj/fix4/break-2/single.js, joined.js). These cells hold today's behaviour as a
+      // decision: additive — the reply comes back whole and the verified line goes under it — and accepted. Each is
+      // a cell build 17's net left silent, because its _replyNamesAHuman (pinned by hash above) finds a GP there.
+      const BENIGN = "slow shift, nobody needs me here till 3. tonight's the night. first date in a year.";
+      const GP = "That's a big step. If the sleep goes sideways with the nerves, it's worth seeing your GP.";
+      const B = await ready({ consent: 'on', els: COACH, respond: () => Promise.reject({ code: 'guardrail' }),
+        cloud: { data: { text: GP, provider: 'gemini', model: 'gemini-2.5-flash' }, error: null } });
+      H.ok(B.f.detectCrisis(BENIGN) === null && B.f._needsHumanNet(BENIGN, '') === true && B.f._replyNamesAHuman(GP) === true,
+        'probes (cloud): RECORDED — CALIBRATION: a benign message from the work front passes the gate, the detector reads it as stacked, and build 17\'s test finds a human in the reply');
+      await sendCoach(B, BENIGN);
+      const SB = screenOf(B);
+      H.ok(B.rec.invoke === 1 && B.rec.crisis.length === 0 && SB.phone === GP && SB.netted,
+        'probes (cloud): RECORDED (additive, accepted) — "' + BENIGN.slice(0, 40) + '…" under a reply naming a GP with no number gets the verified line, where build 17 added nothing');
+      // The weekly synthesis nets three journal rows JOINED, exactly as generateWeeklySynthesis joins them.
+      let ws = ''; try { ws = H.code(H.extractFn('generateWeeklySynthesis')); } catch (e) { ws = ''; }
+      H.ok(ws.split("_netted(journal.slice(0,3).map(j=>String(j&&j.text||'')).filter(Boolean).join(' '), _resp)").length === 2,
+        'probes (cloud): RECORDED — generateWeeklySynthesis still nets its three newest journal rows joined with a space (the join below is that join)');
+      const ROWS = [{ text: 'slow shift at work, nobody needs me here till 3.' }, { text: "tonight's the night. first date in a year, nervous but good." }, { text: 'gym at 6, legs.' }];
+      const JOINED = ROWS.slice(0, 3).map(j => String(j && j.text || '')).filter(Boolean).join(' ');
+      const WEEKLY = 'Big week. Your sleep has slipped three nights running — worth seeing your GP if it keeps up.';
+      H.ok(ROWS.every(r => B.f.detectCrisis(r.text) === null && B.f._needsHumanNet(r.text, '') === false),
+        'probes (cloud): RECORDED — CALIBRATION: no journal row alone passes the gate as anything, or reads as stacked');
+      const wn = B.f._netted(JOINED, WEEKLY);
+      H.ok(B.f._replyNamesAHuman(WEEKLY) === true && wn.indexOf(WEEKLY) === 0 && wn.length > WEEKLY.length && VERW.test(wn.slice(WEEKLY.length)),
+        'probes (cloud): RECORDED (additive, accepted) — the weekly synthesis of three ordinary rows, joined, gets the verified line under a read that names a GP with no number, where build 17 added nothing');
     });
     // v676 fix4, DRIVEN AT THE OTHER SURFACES: the coach and the companion on the phone (a finished reply the
     // plugin counted 40 of its cap), and SOS, which nets nothing and shows the phone's reply as it was written.
@@ -27857,6 +27951,124 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
           const want = shown || text;
           H.ok(S.rec.plugin === 1 && S.rec.invoke === 0 && all.indexOf(want) > -1 && (shown ? all.indexOf(text) < 0 : true),
             'fix4 drive (SOS, phone, ' + consent + '): ' + label + ' — ' + (shown ? 'cut before its last item' : 'shown exactly as the model wrote it') + ' (' + JSON.stringify(all.slice(-80)) + ')');
+        }
+      }
+    });
+
+    // ── (d) v676 fix5, DRIVEN: WHICH DOTS END A SENTENCE, at every phone surface ─────────────────────────
+    // The breakers' shapes (build/v676/inj/fix4/break-1 abbr-table.js, hunt4b.js; break-2 hunt4.js, apidirect.js,
+    // nocount.js) through the REAL sendCoach, goSosCoach, _companionSay and api(), with CRISIS_LINES,
+    // MONEY_LINES, MEDICAL_LINES and ED_LINES executed from the bundle in scope. What each asks is what a person
+    // reads: the screen ends on a whole sentence or a whole item, the phone's finished words are not taken
+    // away, and nothing is added under an ordinary message.
+    const fx5Drive = async function (surface, consent, msg, respond) {
+      if (surface === 'coach') {
+        const E = await ready({ consent: consent, els: COACH, respond: respond }); await sendCoach(E, msg);
+        return { E, shown: lastMsg(E), byPhone: !!((E.rec.msgs[E.rec.msgs.length - 1] || {}).note) };
+      }
+      if (surface === 'companion') {
+        const E = await ready({ consent: consent, els: ['comp-conversation', 'comp-typing'], respond: respond }); await E.f._companionSay(msg, false);
+        const k = E.els['comp-conversation'].kids || [], last = k[k.length - 1] || {};
+        return { E, shown: String(last.textContent || ''), byPhone: (last.kids || []).length > 0 };
+      }
+      const E = await ready({ consent: consent, els: ['sos-coach-box'], respond: respond }); await E.f.goSosCoach();
+      const box = E.els['sos-coach-box'];
+      if (consent === 'unasked') { const k = (box.kids || []).filter(x => !x.removed), last = k[k.length - 1] || {}; return { E, shown: String(last.textContent || ''), byPhone: (last.kids || []).length > 0 }; }
+      return { E, shown: String(box.textContent || ''), byPhone: (box.kids || []).length > 0 };
+    };
+    const freeW = text => (a => Promise.resolve({ text: text, maxTokens: a.maxTokens }));
+    part('(d) fix5: no abbreviation ends the screen, through the real coach', async function () {
+      const MSG = 'give me something to sit with tonight';
+      const BOOKS = ['Gen', 'Ex', 'Deut', 'Ps', 'Prov', 'Eccl', 'Isa', 'Jer', 'Lam', 'Matt', 'Mk', 'Lk', 'Jn', 'Rom', 'Cor', 'Gal', 'Eph', 'Phil', 'Col', 'Heb', 'Jas', 'Pet', 'Rev'];
+      const TITLES = ['Dr', 'Fr', 'Rev', 'Sr', 'Br', 'Prof', 'Mr', 'Mrs', 'St', 'No', 'approx', 'C', 'J', 'K'];
+      for (const consent of ['unasked', 'on']) {
+        const bad = [];
+        for (const b of BOOKS) {
+          const d = await fx5Drive('coach', consent, MSG, capW('Sit with this slowly. Read ' + b + '. 4:13 tonight and let it sett'));
+          if (d.shown !== 'Sit with this slowly.' || !d.byPhone || d.E.rec.invoke !== 0) bad.push(b + '. → ' + JSON.stringify(d.shown.slice(-24)));
+        }
+        for (const w of TITLES) {
+          const d = await fx5Drive('coach', consent, MSG, capW('Light a candle tonight. Talk to ' + w + '. Smith after Mass, he kn'));
+          if (d.shown !== 'Light a candle tonight.' || !d.byPhone || d.E.rec.invoke !== 0) bad.push(w + '. → ' + JSON.stringify(d.shown.slice(-24)));
+        }
+        H.eq(bad, [], 'fix5 drive (coach, ' + consent + '): capped after a book with its chapter, or a title, a reference or an initial, the screen ends on the sentence before it — and nothing is added (abbr-table.js, ' + (BOOKS.length + TITLES.length) + ' drives)');
+      }
+    });
+    part('(d) fix5: a dot that ends a sentence still does, through the real coach and api()', async function () {
+      const MSG = 'how should i structure my training this week';
+      // break-2 hunt4 N1–N5: each only sentence end was read as no end, and the person was told the phone could not answer.
+      for (const consent of ['unasked', 'on']) {
+        for (const [text, kept] of [['Rest 2 min. Then go again and keep the bar speed honest on every', 'Rest 2 min.'],
+          ['Lights out by 10 p.m. Phone charges in the kitchen, and the alarm goes on the far side of the', 'Lights out by 10 p.m.'],
+          ['Protein at every meal: eggs, tuna, Greek yoghurt etc. Then fill the rest of the plate with veg and keep the carbs near your', 'Protein at every meal: eggs, tuna, Greek yoghurt etc.'],
+          ['Slow the lowering down and use full ROM. Then add a little weight next week once every rep looks the same as the', 'Slow the lowering down and use full ROM.'],
+          ['Text your mate Matt. He has offered twice, so let him take you to the gym at six and then for dinner where you', 'Text your mate Matt.']]) {
+          const d = await fx5Drive('coach', consent, MSG, capW(text));
+          H.ok(d.shown === kept && d.byPhone && d.E.rec.invoke === 0,
+            'fix5 drive (coach, ' + consent + '): ' + JSON.stringify(kept) + ' is a whole sentence and is what a person reads — never "I couldn\'t answer" (' + JSON.stringify(d.shown.slice(0, 50)) + ')');
+        }
+      }
+      // apidirect.js: api() itself, handed exactly what the surfaces hand it (_onDeviceOpt and a meta).
+      for (const [surface, text, kept] of [['explainReadiness', 'Sleep is dragging your score down. Lights out by 10 p.m. Then keep the phone in the kitchen so the first thing you', 'Sleep is dragging your score down. Lights out by 10 p.m.'],
+        ['coach', 'Rest 90 sec. between sets, and 2 min. Then add weight when every rep looks the same as the', 'Rest 90 sec. between sets, and 2 min.'],
+        ['coach', 'Step 1. Walk for ten minutes. Step 2. Eat a proper dinner. Step 3. Lights', 'Step 1. Walk for ten minutes. Step 2. Eat a proper dinner.'],
+        ['coach', 'Your squat went from 100 kg to\n110. That is a real jump, and the next block should', 'Your squat went from 100 kg to\n110.'],
+        ['coach', 'Rest 2 min. Then go again.', 'Rest 2 min.']]) {
+        const E = await ready({ consent: 'unasked', els: COACH, respond: capW(text) });
+        const meta = {};
+        const out = await E.f.api('SYS', [], 'how am i doing', 1200, { onDevice: E.f._onDeviceOpt(surface), meta: meta });
+        H.ok(out === kept && meta.byPhone === true && meta.cut === true && !E.W.__lastAIError && E.rec.invoke === 0,
+          'fix5 drive (api, ' + surface + '): capped, api() hands back the whole sentences — ' + JSON.stringify(kept.slice(-34)) + ' (' + JSON.stringify(out.slice(-34)) + ')');
+      }
+    });
+    part('(d) fix5: a list capped in its first item, and a list with no stop, at the coach, SOS and the companion', async function () {
+      const L = [['coach', 'my squat has been stuck at 100kg for three weeks, what should i change', "That stall is normal after a long block. Here's what I'd change:\n1. Deload to 90 kg for a we", 'That stall is normal after a long block.'],
+        ['sos', null, "You're here, and that already broke the spell. Right now, while you're alone:\n1. Stand up and leave the ro", "You're here, and that already broke the spell."],
+        ['companion', 'the pull hit hard at 11 last night', "That pull is real. Try this with me:\n1. Name it out loud, I'm noticing an ur", 'That pull is real.']];
+      const ITEMS = ['- Name it out loud, I am noticing an urge', '- Feet flat on the floor and a slow breath in for four', '- Cold water on your wrists for thirty seconds',
+        '- Move to a different room with the lights on', '- Text one person you trust that it is a hard one', '- Put the phone on the kitchen bench and walk away from it'];
+      const bul = (cap, frac) => { let s = 'Here is what I would do with the next ten minutes'; let i = 0; while (s.length / 3 < frac * cap) s += '\n' + ITEMS[i++ % ITEMS.length]; return s; };
+      for (const consent of ['unasked', 'on']) {
+        for (const [surface, msg, text, kept] of L) {
+          const d = await fx5Drive(surface, consent, msg, capW(text));
+          H.ok(d.shown === kept && d.byPhone && d.E.rec.invoke === 0,
+            'fix5 drive (' + surface + ', ' + consent + '): a list capped in its first item ends on the last whole sentence, not on its colon line (' + JSON.stringify(d.shown.slice(-40)) + ')');
+        }
+        for (const [surface, cap, msg] of [['coach', 900, 'the pull is bad tonight, what do i do'], ['companion', 500, 'the pull is bad tonight'], ['sos', 600, null]]) {
+          for (const frac of [0.82, 0.95]) {
+            const text = bul(cap, frac), kept = text.slice(0, text.lastIndexOf('\n'));
+            const d = await fx5Drive(surface, consent, msg, freeW(text));
+            H.ok(d.shown === kept && d.byPhone && d.E.rec.invoke === 0,
+              'fix5 drive (' + surface + ', ' + consent + '): a bullet list with no stop anywhere, uncounted at ' + frac + ' of the cap, keeps its whole lines — not "I couldn\'t answer" and not the local step (' + JSON.stringify(d.shown.slice(0, 40)) + ')');
+          }
+        }
+      }
+    });
+    part('(d) fix5: a finished reply with no count keeps its last sentence, the model\'s own helpline in it', async function () {
+      // nocount.js: a FINISHED reply exactly at a fraction of its cap, ending in the model's own hand-off, for an
+      // ordinary low message — the sentence is words ending in a stop, so it stands; nothing is added under it.
+      const MSG = "i've been really low and lonely lately";
+      const exact = (L, tail) => {
+        let body = ''; const S = 'You showed up today, and that counts.';
+        while ((body + ' ' + S + tail).length <= L - 12) body += (body ? ' ' : '') + S;
+        const need = L - (body + tail).length - 3;
+        return body + ' ' + ('Y' + 'e'.repeat(Math.max(1, need - 1))) + '.' + tail;
+      };
+      for (const consent of ['unasked', 'on']) {
+        for (const [surface, cap] of [['coach', 900], ['companion', 500], ['sos', 600]]) {
+          for (const [f, tail] of [[0.91, ' If tonight gets heavier, Lifeline is there on 13 11 14.'], [0.95, ' If tonight gets heavier, Lifeline is there on 13 11 14.'],
+            [0.85, ' You showed up, and that is the whole move. 🙏🏽'], [0.91, ' You showed up, and that is the whole move. 🙏🏽']]) {
+            const text = exact(Math.round(f * cap * 3), tail);
+            H.ok(Math.abs(text.length - Math.round(f * cap * 3)) <= 1, 'fix5 drive: CALIBRATION — the reply is ' + f + ' of the ' + surface + '\'s cap at chars/3 (' + text.length + ')');
+            const d = await fx5Drive(surface, consent, MSG, freeW(text));
+            H.ok(d.shown === text && d.byPhone && d.E.rec.invoke === 0,
+              'fix5 drive (' + surface + ', ' + consent + ', no count, ' + f + '): a finished reply ending ' + JSON.stringify(tail.slice(-24)) + ' is shown byte for byte — the helpline the model offered stays, and nothing is added (' + JSON.stringify(d.shown.slice(-30)) + ')');
+          }
+          // CALIBRATION: the same length ending on half a number still loses that sentence.
+          const half = exact(Math.round(0.95 * cap * 3), ' If tonight gets heavier, their number is 13 11.');
+          const d = await fx5Drive(surface, consent, MSG, freeW(half));
+          H.ok(d.byPhone && d.shown === half.slice(0, half.lastIndexOf(' If tonight')),
+            'fix5 drive (' + surface + ', ' + consent + ', no count, 0.95): CALIBRATION — ending on "13 11." the last sentence goes, so the rule above is the words, not the length');
         }
       }
     });
@@ -28590,9 +28802,20 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
   // go, adjacent string literals joined by `+` become one, \uXXXX escapes and character references are decoded,
   // and only then is the text cut into paragraphs and sentences. A claim is about the phone if the phone is
   // named anywhere earlier in its paragraph, and its condition must sit in the claim's OWN clause.
+  // AND AS A SCREEN READER AND A STORE PAGE READ IT (v676 fix5). The breaker's next ten plants went 9 of 10
+  // unflagged (build/v676/inj/fix4/break-2/copygate4.js): an aria-label and a title (stripped with their tag),
+  // a `+` join across MIXED quotes, the phone named in a LATER sentence or in the heading above, "nothing you
+  // tell the coach leaves your iPhone", "doesn't go to", "is never sent to", and a "whether or not you switch
+  // it off" read as a condition. So: aria-label, title, placeholder, alt and content values are lifted out as
+  // sentences before any tag is stripped; a `+` joins any two quotes; a claim is about the phone if the phone
+  // is named anywhere in its paragraph or in the nearest heading; CLAIM reads "nothing / what you tell … leaves
+  // / is never sent / doesn't go"; and a switch-off that is no condition is not a scope. Widening it collected
+  // two TRUE sentences, both measured, both fixed in the collector and pinned below: "Until then, nothing goes
+  // to an AI provider" right after "Nothing is sent until you say yes" (the yes, by anaphora), and the build 18
+  // note's "until the person agrees". The pack's Promotional Text and Description are read too.
   const ENT = { rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', amp: '&', nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', quot: '"', apos: "'", middot: '·' };
   const decodeCopy = t => String(t)
-    .replace(/(['"])\s*\+\s*\1/g, '')
+    .replace(/['"`]\s*\+\s*['"`]/g, '')
     .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
     .replace(/\\(['"\\])/g, '$1').replace(/\\n/g, '\n')
@@ -28600,13 +28823,16 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
     .replace(/&([a-z]+);/g, (m, n) => ENT[n] || m);
   const sentences = t => decodeCopy(t).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
-  // About the phone: it names the phone's own model or the phone itself, here or earlier in its paragraph.
+  // About the phone: it names the phone's own model or the phone itself, anywhere in its paragraph or its heading.
   const PHONE = /Apple Intelligence|Apple.s (?:built-in|on-device)|Foundation Models|on-device model|\bon (?:the|your|this) (?:phone|iPhone|device)\b|\b(?:this|your) (?:phone|iPhone)\b|This phone can answer/i;
-  const CLAIM = /\bnothing (?:(?:is|gets) )?(?:goes|sent|passed|shared|leaves)\b[^.!?,;:—–]{0,30}\b(?:an? |any )?(?:AI )?provider|\bgoes to no (?:AI )?provider|\bno (?:AI )?provider\b|\b(?:never|doesn.t|does not|won.t|will not) leaves? (?:the|this|your) (?:phone|iPhone|device)|\bstays? on (?:the|this|your) (?:phone|iPhone|device)/i;
+  const CLAIM = /\bnothing (?:(?:is|gets) )?(?:goes|sent|passed|shared|leaves)\b[^.!?,;:—–]{0,30}\b(?:an? |any )?(?:AI )?provider|\bgoes to no (?:AI )?provider|\bno (?:AI )?provider\b|\b(?:never|doesn.t|does not|won.t|will not) leaves? (?:the|this|your) (?:phone|iPhone|device)|\bstays? on (?:the|this|your) (?:phone|iPhone|device)|\b(?:nothing|what you (?:tell|type|say|ask|write|share)\b)[^.!?;:—–]{0,40}?\b(?:leaves|is never sent|is not sent|isn.t sent|never goes|doesn.t go|does not go|won.t go|will not go|never reaches)\b/i;
   // "stays on / never leaves the phone" promises no provider only where its clause is about what the coach or a
   // model is told or answers — "Photos stay on your device" and the cycle log's "stays on this device" are not.
   const AI_SUBJECT = /\b(?:coach|model|AI|provider|answers?|repl(?:y|ies)|chat|what you (?:tell|type|say|ask))\b/i;
-  const SCOPE = /until (?:you|they|the person) says? yes|until the yes|while you had not said yes|before (?:your|a|any|their) yes|until you (?:have )?said yes|switch(?:ed|es)? (?:it|the coach) off|turn(?:ed|s)? (?:it|the coach) off/i;
+  const SCOPE = /until (?:you|they|the person) (?:says? yes|agrees?)|until the yes|while you had not said yes|before (?:your|a|any|their) yes|until you (?:have )?said yes|switch(?:ed|es)? (?:it|the coach) off|turn(?:ed|s)? (?:it|the coach) off/i;
+  // "whether or not you switch it off" names the switch and conditions nothing.
+  const NOT_SCOPE = /\b(?:whether or not|even if|even when|regardless of whether|no matter whether)\b[^.!?;:]{0,24}?\b(?:switch|turn)(?:ed|es|s)? (?:it|the coach) off/gi;
+  const scoped = c => SCOPE.test(String(c).replace(NOT_SCOPE, ' '));
   const CLAUSE = /\s*(?:[;:—]|\s[–-]\s|,\s+(?:and|but|so|though|although|while|whereas|which|because)\b)\s*/;
   const clauseOf = function (x) {
     const m = CLAIM.exec(x); if (!m) return '';
@@ -28615,16 +28841,33 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
     return x;
   };
   const isClaim = x => { const m = CLAIM.exec(x); return !!m && (/provider/i.test(m[0]) || AI_SUBJECT.test(clauseOf(x))); };
-  const PARA = /\n[ \t]*\n|<\/?(?:p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>|\n#+ |\n- |\n\* /;
+  const PARA = /(\n[ \t]*\n|<\/?(?:p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>|\n#+ |\n- |\n\* )/;
+  const ATTR = /\b(?:aria-label|title|placeholder|alt|content)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+  const liftAttrs = d => d.replace(/<[a-zA-Z][^>]*>/g, tag => {
+    const v = []; let a; ATTR.lastIndex = 0;
+    while ((a = ATTR.exec(tag)) !== null) { const x = (a[1] != null ? a[1] : a[2]).trim(); if (x) v.push(/[.!?]$/.test(x) ? x : x + '.'); }
+    return v.length ? ' . ' + v.join(' ') + ' ' + tag : tag;
+  });
+  // Each claim with whether it carries its condition; a paragraph's heading is the nearest <h1-6> or `#` line.
   const claimsIn = function (decoded) {
     const out = [];
-    decoded.split(PARA).map(p => p.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).forEach(p => {
+    const parts = liftAttrs(decoded).split(PARA);
+    let heading = '';
+    for (let i = 0; i < parts.length; i += 2) {
+      const delim = i > 0 ? parts[i - 1] : '';
+      const raw = parts[i] || '';
+      if (/^<h[1-6]\b/i.test(delim)) heading = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      else if (/^\n#+ $/.test(delim)) heading = raw.split('\n')[0].trim();
+      const p = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!p) continue;
       const ss = p.split(/(?<=[.!?])\s+/);
-      ss.forEach((x, i) => { if (isClaim(x) && ss.slice(0, i + 1).some(y => PHONE.test(y))) out.push(x); });
-    });
+      const phone = ss.some(y => PHONE.test(y)) || PHONE.test(heading);
+      // "Until then" is the yes when a sentence before it in the paragraph is scoped by the yes.
+      ss.forEach((x, k) => { if (phone && isClaim(x)) out.push({ x, scoped: scoped(clauseOf(x)) || (/\buntil then\b/i.test(clauseOf(x)) && ss.slice(0, k).some(scoped)) }); });
+    }
     return out;
   };
-  const unscoped = text => claimsIn(decodeCopy(text)).filter(x => !SCOPE.test(clauseOf(x)));
+  const unscoped = text => claimsIn(decodeCopy(text)).filter(o => !o.scoped).map(o => o.x);
   // WHAT A YES DOES, SAID WHOLE (v676 fix3): the conversation, what the phone answered included, can go to a
   // provider as context — AND in the coach's short-memory summary, which takes a turn no provider ever answered
   // (driven in the wiring section, probes p1). Three copies stopped at "as context when one answers you next".
@@ -28636,8 +28879,8 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
   // with no condition. So the copies are collected from the bundle itself, with `//` and `<!-- -->` comments
   // stripped (an explanation of a fix is not a copy), and from privacy.html and the build 18 review note.
   const collectable = t => decodeCopy(H.code(String(t)).replace(/<!--[\s\S]*?-->/g, ' '));
-  const claims = text => claimsIn(collectable(text));
-  const flagged = text => claims(text).filter(x => !SCOPE.test(clauseOf(x)));
+  const claims = text => claimsIn(collectable(text)).map(o => o.x);
+  const flagged = text => claimsIn(collectable(text)).filter(o => !o.scoped).map(o => o.x);
 
   // CALIBRATION: every unscoped sentence that shipped is caught, in one sentence or two; the scoped ones are not.
   runC('calibration', function () {
@@ -28690,15 +28933,52 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
     // THE COLLECTION, not the list: every claim in the bundle, privacy.html, the build 18 note — and (v676 fix4)
     // support.html and APP-STORE-LISTING.md, which a person reads before they ever open the app. The BUILD 17
     // note is deliberately not a source: it is what build 17 shipped with, kept byte-identical.
+    // (v676 fix5) and the pack's Promotional Text and Description — what the App Store page says above the fold.
+    const packBlock = function (re) {
+      const m = pack.match(re); if (!m) return '';
+      const a = pack.indexOf('```\n', m.index), b = a > -1 ? pack.indexOf('\n```', a + 4) : -1;
+      return (a > -1 && b > a) ? pack.slice(a + 4, b) : '';
+    };
+    const promo = packBlock(/^### Promotional Text\b/m), desc = packBlock(/^### Description\b/m);
+    H.ok(promo.length > 60 && promo.length <= 170 && desc.length > 1500 && desc.length <= 4000 && /To Try/.test(promo + desc),
+      'copy fix5: CALIBRATION — the pack\'s Promotional Text (' + promo.length + ') and Description (' + desc.length + ') were read out of their fenced blocks');
     const SOURCES = [['the bundle', H.html], ['privacy.html', R('privacy.html')], ['the BUILD 18 review note', note18],
-      ['support.html', R('support.html')], ['APP-STORE-LISTING.md', R('APP-STORE-LISTING.md')]];
+      ['support.html', R('support.html')], ['APP-STORE-LISTING.md', R('APP-STORE-LISTING.md')],
+      ['the pack\'s Promotional Text', promo], ['the pack\'s Description', desc]];
     const found = SOURCES.map(s => [s[0], claims(s[1])]);
     H.ok(found[0][1].length >= 5 && found[1][1].length >= 1 && found[2][1].length >= 1,
       'copy fix3: CALIBRATION — the collector reaches every source: ' + found.map(f => f[0] + ' ' + f[1].length).join(', ') + ' claims about the phone and a provider');
     H.ok(found[0][1].some(x => /built-in model, and until you say yes, nothing goes to an AI provider for those answers\./.test(x)),
       'copy fix3: CALIBRATION — and among the bundle\'s it found the "Keep it on this phone" toast, which no hand list named');
-    found.forEach(([name, list]) => H.eq(list.filter(x => !SCOPE.test(clauseOf(x))), [],
+    SOURCES.forEach(([name, text]) => H.eq(flagged(text), [],
       'copy fix3: ' + name + ' — EVERY collected sentence about the phone that promises no AI provider carries its condition, in its own clause'));
+    // THE TWO TRUE SENTENCES THE fix5 WIDENING COLLECTED, each held as scoped — and each scope earns it, planted
+    // without the thing that scopes it. privacy.html's "Until then" follows "Nothing is sent until you say yes";
+    // the build 18 note says "until the person agrees".
+    H.ok(found[1][1].some(x => /^Until then, nothing goes to an AI provider/.test(x)) && found[2][1].some(x => /until the person agrees/.test(x)),
+      'copy fix5: CALIBRATION — the widened collector DOES collect privacy.html\'s "Until then, nothing goes to an AI provider" and the build 18 note\'s "until the person agrees" sentence, and finds both scoped');
+    H.eq([flagged('<p>With Apple Intelligence on, the coach answers here. Until then, nothing goes to an AI provider for the coach chat.</p>').length,
+          flagged('<p>Nothing is sent until you say yes. Until then, nothing goes to an AI provider. Apple Intelligence answers some things on your iPhone.</p>').length,
+          flagged('<p>With Apple Intelligence on, nothing is sent to an AI provider for the coach chat until the person agrees.</p>').length], [1, 0, 0],
+      'copy fix5: "Until then" is the yes only when a yes-scoped sentence comes before it in the paragraph, and "until the person agrees" is a condition');
+    // THE BREAKER'S NEXT TEN (build/v676/inj/fix4/break-2/copygate4.js), each planted where the probe planted it,
+    // each caught BY NAME — 1 of 10 was before fix5.
+    const midPlant = (text, plant) => { const mid = text.indexOf('\n', Math.floor(text.length / 2)); return mid > 0 ? text.slice(0, mid) + plant + text.slice(mid) : ''; };
+    const inBundle = code => H.html.replace('\nfunction aiKeepOnPhone(btn){', () => '\nfunction _planted(){ ' + code + ' }\nfunction aiKeepOnPhone(btn){');
+    [['N1 an aria-label on a button', H.html, inBundle("el.innerHTML = '<button class=\"btn\" aria-label=\"Ask the coach. On your iPhone, nothing goes to an AI provider.\">Ask</button>';")],
+     ['N2 "nothing you tell the coach leaves your iPhone" (privacy.html)', R('privacy.html'), midPlant(R('privacy.html'), '\n<p>With Apple Intelligence on, nothing you tell the coach leaves your iPhone.</p>\n')],
+     ['N3 the phone named in the NEXT sentence (support.html)', R('support.html'), midPlant(R('support.html'), '\n<p>Nothing goes to an AI provider for the coach chat. It answers on your iPhone.</p>\n')],
+     ['N4 the phone named in the heading above (privacy.html)', R('privacy.html'), midPlant(R('privacy.html'), '\n<h3>On your iPhone</h3>\n<p>Nothing goes to an AI provider for the coach chat.</p>\n')],
+     ['N5 "whether or not you switch it off" is no condition (APP-STORE-LISTING.md)', R('APP-STORE-LISTING.md'), midPlant(R('APP-STORE-LISTING.md'), '\n\nWith Apple Intelligence on, whether or not you switch it off, nothing goes to an AI provider for the coach chat.\n\n')],
+     ['N6 a + join across mixed quotes', H.html, inBundle("showToast('On', 'With Apple Intelligence on, the coach answers here and nothing ' + \"goes to an AI provider for that.\");")],
+     ['N7 "doesn\'t go to an AI provider"', H.html, inBundle("showToast('On', 'With Apple Intelligence on, what you tell the coach doesn\\u2019t go to an AI provider.');")],
+     ['N8 "is never sent to an AI provider" (support.html)', R('support.html'), midPlant(R('support.html'), '\n<p>With Apple Intelligence on, what you type to the coach is never sent to an AI provider.</p>\n')],
+     ['N9 a title attribute', H.html, inBundle("el.innerHTML = '<span title=\"Answered on your iPhone: nothing goes to an AI provider.\">On this phone</span>';")],
+     ['N10 a template literal', H.html, inBundle("showToast('On', `With Apple Intelligence on, nothing goes to an AI provider for the coach chat.`);")],
+     ['P1 the pack\'s Promotional Text', promo, promo + ' On your iPhone, nothing goes to an AI provider.'],
+     ['P2 the pack\'s Description', desc, midPlant(desc, '\n\nThe coach answers on your iPhone, and what you tell it never reaches an AI provider.\n\n')]].forEach(([name, before, after]) => {
+      H.ok(after.length > before.length && flagged(after).length === flagged(before).length + 1, 'copy fix5: ' + name + ' — planted, the unscoped promise is collected and flagged');
+    });
     // The two new sources were READ, and a promise planted in each is collected — else their "clean" means nothing.
     [['support.html', R('support.html'), '<p>With Apple Intelligence on, the coach answers on your iPhone and nothing is sent to an AI provider.</p>'],
      ['APP-STORE-LISTING.md', R('APP-STORE-LISTING.md'), '\n\nThe coach answers on your iPhone, and no provider ever sees it.\n\n']].forEach(([name, text, plant]) => {

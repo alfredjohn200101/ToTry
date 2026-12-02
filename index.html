@@ -14368,6 +14368,22 @@ async function onDeviceAsk(fit, ms){
 // "3." at the very end counts too; a stop closing a short abbreviation is no end at all. The same test
 // decides whether an uncounted reply "ends a sentence", so "…book in with your GP or Dr." near its cap is
 // cut like any other half sentence. A finished list the phone counted under its cap comes back whole.
+// WHICH DOTS END A SENTENCE, READ FORWARD AS A PERSON READS THEM (v676 fix5). fix4's one list of short words
+// was both too short and too long: "Talk to Fr.", "Hold onto Jer.", "As C. S." and "Your No." ended a capped
+// screen, while "Rest 2 min. Then go again." and "use full ROM. Then" lost a whole sentence. Three kinds now,
+// each decided by what FOLLOWS the dot (this bundle forbids a lookbehind):
+//   · NEVER an end — a title, a reference or an initial: Dr. Fr. Prof. Rev. St. No. vs. v. approx. e.g. U.S. "C."
+//   · a BOOK of scripture by its short form: an abbreviation only when a chapter comes next ("Rom. 8",
+//     "Matt. 5:3") — so "Text your mate Matt. He has" and "use full ROM. Then" end sentences;
+//   · SENTENCE-CAPABLE — a.m. p.m. min. sec. etc. tbsp. tsp.: an end when a capital, a new line or nothing
+//     comes next ("Lights out by 10 p.m. Phone in the kitchen"), never before a small letter ("2 min. between").
+// A list's MARKER — "3." "c." "iii." opening a line, "- " "• " "* " "a)" opening a line, "2." after ": " ", " or
+// "Step ", the next number of a list begun inline — is a cut point, and the cut keeps what precedes it only
+// if that is itself an item or a whole sentence: "Here's what I'd change:" over a first item cut in half is
+// no sentence, so the screen ends on the sentence before it. An all-bullet reply keeps its whole lines.
+// NOT COUNTED, at 90% of the cap a finished sentence is shown as written unless its last word could be half of
+// something — a lone number ("at 86." of 86.6, "13 11." of 13 11 14; the last group of three is whole), an
+// abbreviation, a marker. At 80–90%, an emoji or a closing mark after a real stop still ends the reply.
 // ONE PLACE DECIDES: onDeviceTrim reads the sentence ends once and makes the cut; onDeviceCut is "did the
 // trim change it", so what api() reports as cut and what a person reads can never disagree.
 function onDeviceCut(text, max, out){
@@ -14379,33 +14395,77 @@ function onDeviceTrim(text, max, out){
   const t = s.replace(/\s+$/, '');
   const cap = (typeof max === 'number' && isFinite(max) && max > 0) ? max : 0;
   if(!t || !cap) return s;
-  const ABBR = ['e.g', 'i.e', 'dr', 'mr', 'mrs', 'ms', 'st', 'mt', 'vs', 'approx', 'etc', 'min', 'ps', 'cor',
-    'gen', 'matt', 'rom', 'jn', 'prov', 'a.m', 'p.m'];
-  let cut = -1, endsSentence = false;
-  const re = /[.!?…]["'”’)\]]*(?=\s|$)/g;
+  const NEVER = ['dr', 'mr', 'mrs', 'ms', 'st', 'mt', 'fr', 'sr', 'br', 'jr', 'prof', 'rev', 'no', 'vs', 'v', 'vv', 'approx',
+    'e.g', 'i.e', 'u.s', 'u.k'];
+  const BOOK = ['gen', 'ex', 'lev', 'num', 'deut', 'josh', 'judg', 'sam', 'kgs', 'chr', 'neh', 'esth', 'ps', 'prov',
+    'eccl', 'isa', 'jer', 'lam', 'ezek', 'dan', 'hos', 'mic', 'hab', 'zech', 'mal', 'matt', 'mk', 'lk', 'jn', 'rom', 'cor',
+    'gal', 'eph', 'phil', 'col', 'thess', 'tim', 'tit', 'heb', 'jas', 'pet', 'jude'];
+  const SOFT = ['a.m', 'p.m', 'min', 'sec', 'etc', 'tbsp', 'tsp'];
+  const lineAt = function(i){ while(i > 0 && t[i - 1] !== '\n' && t[i - 1] !== '\r') i--; return i; };
+  // Only digits, with a currency sign or thousands commas: the front of 86.6, $4,212.50 or 13 11 14 — unless it
+  // is the last of three groups written apart, the shape a whole number in groups is written in.
+  const halfAt = function(tok, a){
+    return /^[$£€]?\d[\d,]*$/.test(tok) && !/(?:^|\s)\d+[ \t]+\d+[ \t]+$/.test(t.slice(Math.max(0, a - 24), a));
+  };
+  let cut = -1, endsSentence = false, lastEnd = -1, lastHalf = false, cutBeforeLast = -1;
+  let mk = -1, mkNum = -1, mkInline = false;
+  // A marker opens an item: the cut may go back to just before it, keeping what precedes only if that is a whole
+  // sentence by this loop's own test, or the item before this one. Otherwise it stays at the last sentence end.
+  const back = function(at){
+    let b = at;
+    while(b > 0 && /\s/.test(t[b - 1])) b--;
+    if(b <= 0) return;
+    if(b === lastEnd){ cut = Math.max(cut, b); return; }
+    if(mk > -1 && mk >= lineAt(b - 1)){
+      while(b > 0 && /[,;\s]/.test(t[b - 1])) b--;
+      if(b > 0) cut = Math.max(cut, b);
+    }
+  };
+  const re = /[.!?…]["'”’)\]]*(?=\s|$)|(?:^|[\n\r])[ \t]*(?:[-•*]|(?:\d{1,2}|[a-zA-Z]|[ivxIVX]+)\))(?=[ \t]|$)/g;
   let m;
   while((m = re.exec(t)) !== null){
+    const c0 = t[m.index];
+    if(!/[.!?…]/.test(c0)){
+      const at = m.index + ((c0 === '\n' || c0 === '\r') ? 1 : 0);
+      back(at); mk = at; mkNum = -1; mkInline = false;
+      continue;
+    }
     const end = m.index + m[0].length;
-    if(t[m.index] === '.'){
+    let half = false;
+    if(c0 === '.'){
       let a = m.index;
       while(a > 0 && !/\s/.test(t[a - 1])) a--;
-      const tok = t.slice(a, m.index).replace(/^[(\[“‘"']+/, '');
+      while(a < m.index && /[(\[“‘"']/.test(t[a])) a++;
+      const tok = t.slice(a, m.index), low = tok.toLowerCase(), next = t.slice(end);
       let b = a;
       while(b > 0 && (t[b - 1] === ' ' || t[b - 1] === '\t')) b--;
-      if(/^\d+$/.test(tok) && (b === 0 || t[b - 1] === '\n' || t[b - 1] === '\r')){
-        cut = Math.max(cut, t.slice(0, b).replace(/\s+$/, '').length);
-        continue;
+      let at = -1, inline = false;
+      if((b === 0 || t[b - 1] === '\n' || t[b - 1] === '\r') && /^(?:\d{1,2}|[a-zA-Z]|[ivxlc]+|[IVXLC]+)$/.test(tok)) at = b;
+      else if(/^\d{1,2}$/.test(tok)){
+        inline = true;
+        if(t.slice(Math.max(0, a - 5), a) === 'Step ') at = a - 5;
+        else if(/[:,][ \t]+$/.test(t.slice(Math.max(0, a - 4), a))) at = a;
+        else if(mkInline && mkNum > -1 && +tok === mkNum + 1 && mk >= lineAt(a)) at = a;
       }
-      if(ABBR.indexOf(tok.toLowerCase()) > -1) continue;
+      if(at > -1){ back(at); mk = at; mkNum = /^\d+$/.test(tok) ? +tok : -1; mkInline = inline; continue; }
+      if(NEVER.indexOf(low) > -1 || /^[A-Z]$/.test(tok)) continue;
+      if(BOOK.indexOf(low) > -1 && (!next || /^\s+(?:\d|[ivxlc]+[.:]\s?\d)/i.test(next))) continue;
+      if(SOFT.indexOf(low) > -1 && next && !/^[ \t]*(?:[\n\r]|[A-Z])/.test(next)) continue;
+      half = halfAt(tok, a);
     }
+    lastEnd = end; lastHalf = half; cutBeforeLast = cut;
     // A stop at the very end ends the text as written, and is no proof the sentence ended if it was cut.
     if(end >= t.length){ endsSentence = true; continue; }
     cut = end;
   }
+  // After the last real stop, only an emoji or a closing mark: the reply still ends a sentence ("…move. 🙏🏽").
+  if(!endsSentence && lastEnd > -1 && /^(?:\s|[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2190-\u21FF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\uFE0E\uFE0F\u200D\u20E3"'\u201D\u2019)\]\u007D\u00BB\u203A*_~])*$/.test(t.slice(lastEnd))) endsSentence = true;
   const est = t.length / 3;
   const isCut = (typeof out === 'number' && isFinite(out)) ? out >= cap - 8
-    : (est >= 0.9 * cap || (est >= 0.8 * cap && !endsSentence));
+    : (est >= 0.9 * cap ? (!endsSentence || lastHalf) : (est >= 0.8 * cap && !endsSentence));
   if(!isCut) return s;
+  // Uncounted and near its cap, a last sentence that ends on half of something goes, whatever follows it.
+  if(!(typeof out === 'number' && isFinite(out)) && endsSentence && lastHalf) cut = cutBeforeLast;
   return cut > 0 ? t.slice(0, cut) : '';
 }
 // A WRONG NUMBER THE PHONE WRITES WHOLE IS THE STAMP'S TO CATCH, NOT THIS PATH'S (v676 fix3). A runtime
@@ -26981,11 +27041,20 @@ function _needsHumanNet(userText, reply){
     // _replyNamesAHuman (an offer, no negation, not a money line), or when the line's own name stands beside
     // it and no negation does ("Lifeline answers any time on 13 11 14", "- Lifeline: 13 11 14"). A calorie
     // count that happens to be 988 is neither. This changes the cloud path for a stacked disclosure on
-    // purpose; nothing else reaches this line, because an ordinary message has no reason and plan of its
-    // own. In doubt it answers no, which adds the line: under a stacked disclosure a second verified number
+    // purpose. In doubt it answers no, which adds the line: under a stacked disclosure a second verified number
     // is harmless and a missing one is not. _replyNamesAHuman itself stays build 17's byte for byte (npm test
     // pins its hash). This check lives inside this function because H.load extracts functions, and a helper
     // it could not see would throw into the catch below and silence the net.
+    // WHAT IT REACHES IS WHAT THE DETECTOR READS AS STACKED, NOT ONLY A DISCLOSURE (v676 fix5). fix4 said here that
+    // nothing else reaches this line because an ordinary message has no reason and plan of its own. That was
+    // wrong: the widening is ADDITIVE — it only ever puts the verified line under a reply, never takes a word
+    // away — but it applies to any text whose words fit a reason pattern and a plan pattern in their ordinary
+    // senses. Measured on the cloud path through the real sendCoach: "slow shift, nobody needs me here till 3.
+    // tonight's the night. first date in a year." under a reply that names a GP with no number now gets the line
+    // where build 17's net stayed silent (8 of 15 such rows, build/v676/inj/fix4/break-2/single.js), and the
+    // weekly synthesis, which joins three journal rows into one text, does the same for rows none of which is
+    // stacked alone (8 of 20, joined.js). Recorded and accepted, not fixed: npm test holds both as behaviour, so
+    // changing either is a decision on the record rather than a drift.
     const offersVerifiedLine = function(r){
       try{
         if(typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return false;
