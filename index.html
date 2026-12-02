@@ -12975,6 +12975,10 @@ function getLifeState(){
     // `function` hoists across the one shared top-level scope and this is only ever called at
     // runtime, so that is safe — but the typeof guard is this codebase's own pattern and is kept.
     giving: (typeof givingState==='function') ? givingState() : null,
+    // THE MEAL PLAN THEY SAVED (v675). Only the fuel-plan module ever read it, so nothing that speaks
+    // to the person knew what they had planned to eat or whether it fits their budget. planState()
+    // lives in 17-fuelplan.js; names and counts only, never a calorie figure.
+    mealPlan: (typeof planState==='function') ? planState() : null,
     activity: { daysQuiet, everActive: (evenings.length + workouts.length) >= 5 }
   };
   // Pre-formatted text block for AI context — the whole person in a compact, honest brief.
@@ -13032,6 +13036,35 @@ function lifeStateBrief(s){
       lines.push('Nutrition: avg '+(n.avgCal7||'?')+' cal / '+(n.avgPro7||'?')+'g protein over '+n.daysLogged7+' logged days; today '+n.todayCal+' cal / '+n.todayPro+'g');
     }
   }
+  // THE PLAN THEY MADE, AS AN INTENTION (v675). Names by slot, what they have eaten from it today,
+  // and what its shopping list costs against their budget — by the plan screen's own rule: OVER is
+  // certain even with rows unpriced (the missing ones can only add), WITHIN is only said of a list
+  // that is whole, and otherwise the model is told it is not known yet. No calorie figure, so
+  // numbers-off holds. During a fast season it is not something to hold them to at all.
+  try{
+    const mp = s.mealPlan;
+    if(mp && mp.meals && mp.meals.length){
+      const _pmMoney = function(v){ return curSym() + (Number.isInteger(v) ? String(v) : (Math.round(v*100)/100).toFixed(2)); };
+      let pl = 'Their saved meal plan' + (mp.fresh ? '' : (mp.ageDays != null
+          ? ' (made ' + mp.ageDays + ' days ago, so likely not this week’s)'
+          : ' (its date is unknown, so it may not be this week’s)')) + ': '
+        + mp.meals.map(function(m){ return m.slot + ' ' + m.name; }).join('; ') + '.';
+      pl += mp.fasting ? ' A fast season is on, so do NOT hold them to it.'
+                       : (' Eaten from it today: ' + mp.logged + ' of ' + mp.meals.length + '.');
+      if(mp.cost > 0){
+        pl += ' Its weekly shopping list comes to ' + (mp.complete ? '' : 'at least ') + _pmMoney(mp.cost)
+          + (mp.live ? ' (prices looked up)' : ' (prices are estimates)');
+        if(mp.budget > 0){
+          if(mp.cost > mp.budget) pl += ', over their ' + _pmMoney(mp.budget) + ' weekly food budget';
+          else if(mp.complete) pl += ', within their ' + _pmMoney(mp.budget) + ' weekly food budget';
+          else pl += ', and not all of it is priced, so whether it fits their ' + _pmMoney(mp.budget) + ' weekly food budget is not known yet';
+        }
+        pl += '.';
+      }
+      pl += ' It is an intention, not a rule: never scold a meal that went another way; help them use it.';
+      lines.push(pl);
+    }
+  }catch(_){ }
   if(b.currentWeight) lines.push('Weight: '+wFmt(b.currentWeight)+(b.recomp&&b.recomp.dFat!=null?' (last stretch: '+wDelta(b.recomp.dWeight)+' scale, '+wDelta(b.recomp.dFat)+' fat'+(b.recomp.dMuscle!=null?', '+wDelta(b.recomp.dMuscle)+' muscle':'')+')':''));
   const soulBits = [];
   if(soul.spiritual!=null) soulBits.push('spiritual '+soul.spiritual.toFixed(1)+'/10');
@@ -13875,6 +13908,14 @@ async function api(sys, hist, msg, tok, opts){
   // not be counted as one — and it returns '' rather than throwing, because that is what api()
   // already returns when every provider fails, so no caller needs a new shape.
   opts = opts || {};
+  // WHERE AN ANSWER CAME FROM, for the caller that asks (v675). ai-proxy says whether a web_search
+  // answer was actually LOOKED UP or composed from training data, and api() threw that away at all
+  // three of its success returns — so the live-price pass marked a list "live", stored the model's
+  // invented citations and said "Live prices from Coles" over prices nobody looked up. An
+  // OUT-PARAMETER, not a window global: other web_search calls run concurrently (a protocol lookup,
+  // a recovery timeline, a food lookup) and one of them finishing grounded must not vouch for this
+  // one. False until a success return says otherwise; the return value is unchanged for everyone.
+  if(opts.meta) opts.meta.grounded = false;
   if(aiOff()){
     const _unasked = aiConsent() === 'unasked';
     window.__lastAIError = { error: _unasked ? 'ai_unasked' : 'ai_off' };
@@ -13965,6 +14006,7 @@ async function api(sys, hist, msg, tok, opts){
                   window.__lastAIProvider = _d.provider;
                   window.__lastAIModel = _d.model || null;
                   window.__lastAIError = null;
+                  if(opts.meta) opts.meta.grounded = _d.grounded === true;
                   return _d.text;
                 }
               }catch(_){ }
@@ -13976,6 +14018,7 @@ async function api(sys, hist, msg, tok, opts){
           window.__lastAIProvider = data.provider;
           window.__lastAIModel = data.model || null;
           window.__lastAIError = null;
+          if(opts.meta) opts.meta.grounded = data.grounded === true;
           return data.text;
         }
         // Server-side daily limit reached — surface the friendly message, don't keep retrying
@@ -14018,6 +14061,7 @@ async function api(sys, hist, msg, tok, opts){
     if(r && r.ok && d.text){
       window.__lastAIProvider = d.provider;
       window.__lastAIError = null;
+      if(opts.meta) opts.meta.grounded = d.grounded === true;
       return d.text;
     }
     lastError = d.error ? d : {error: 'HTTP ' + (r ? r.status : '?'), body: d};
@@ -42363,6 +42407,65 @@ function _fuelTotals(plan){
   return { sum: Math.round(sum * 100) / 100, unpriced: unpriced, complete: unpriced === 0 };
 }
 
+// LIVE MEANS LOOKED UP, row by row (v675). `_estimated = false` used to be set by the price pass
+// whatever came back, so an answer the model composed from memory marked the whole list live —
+// including rows the answer never priced, which still carried their first guess. A row is live only
+// when a grounded search returned a price for it (`looked`), and the list is live only when every
+// priced row is. Recipe rows carry no price and are not counted either way.
+function _fuelPricesLive(plan){
+  const rows = (plan && Array.isArray(plan.shopping)) ? plan.shopping : [];
+  const priced = rows.filter(function(s){ const v = parseFloat(s && s.price); return isFinite(v) && v > 0; });
+  return priced.length > 0 && priced.every(function(s){ return !!s.looked; });
+}
+
+// A MEAL NAME WITH NO FIGURE IN IT. The planner is told not to put numbers in a name for somebody
+// who has them turned off, but a plan made before they turned them off can still read "Salmon and
+// rice (600 kcal)". The brain and Today only ever need the dish, so the figure goes for everyone.
+function _planMealName(n){
+  let s = String(n == null ? '' : n);
+  s = s.replace(/\s*[(\[][^)\]]*\d\s*(?:k?cals?|calories|kj|g)\b[^)\]]*[)\]]/gi, '');
+  s = s.replace(/[~≈]?\d[\d,.]*\s*(?:k?cals?|calories|kj|g)\b(?:\s*(?:of\s+)?(?:protein|carbs?|fat))?/gi, '');
+  s = s.replace(/\s\s+/g, ' ').replace(/^[\s,;:·|—–-]+|[\s,;:·|—–-]+$/g, '').trim();
+  return (s || 'Meal').slice(0, 60);
+}
+
+// THE PLAN, FOR THE BRAIN (v675). Only this module read totry_meal_plan, so the coach, the companion
+// and Today knew nothing of what somebody had planned to eat, what they had eaten from it, or
+// whether the week's food fits their budget — in an app whose soul statement is that integration IS
+// the product. Names and counts only, never a calorie figure, so numbers-off holds wherever this is
+// read. Money is the plan's own shopping list, priced the way the plan screen prices it.
+function planState(){
+  try{
+    const plan = ls('totry_meal_plan');
+    if(!plan || !Array.isArray(plan.meals) || !plan.meals.length) return null;
+    const today = dayKeyOf(), n = plan.meals.length;
+    const meals = plan.meals.slice(0, 8).map(function(m, i){
+      return { name: _planMealName(m && m.name), slot: _fuelMealSlot(m && m.name, i, n),
+               logged: !!(m && m.ateOn && m.ateOn === today) };
+    });
+    const dn = meals.filter(function(m){ return m.slot === 'dinner'; });
+    const t = _fuelTotals(plan);
+    const gen = Number(plan.generatedAt);
+    const age = (isFinite(gen) && gen > 0) ? Math.max(0, Math.floor((Date.now() - gen) / 86400000)) : null;
+    const bud = Number(plan.budget);
+    let fasting = false;
+    try{ fasting = !!(typeof fastSeasonNow === 'function' && fastSeasonNow()); }catch(_){ fasting = false; }
+    return { meals: meals, logged: meals.filter(function(m){ return m.logged; }).length,
+             tonight: dn.length ? dn[dn.length - 1] : null,
+             cost: t.sum, complete: t.complete, live: _fuelPricesLive(plan),
+             budget: (isFinite(bud) && bud > 0) ? bud : 0,
+             ageDays: age, fresh: age !== null && age <= 7, fasting: fasting };
+  }catch(_){ return null; }
+}
+
+// TONIGHT'S DINNER, OFFERED ON TODAY — or nothing. Five o'clock is the moment the takeaway app opens,
+// so the plan they made is offered then: between 16:00 and 20:00, only for a plan made this week,
+// never during a fast, and never once that dinner is already logged. A name, never a number.
+function _tonightFromPlan(mp, hr){
+  return (mp && mp.fresh && !mp.fasting && mp.tonight && !mp.tonight.logged && hr >= 16 && hr < 20)
+    ? mp.tonight.name : null;
+}
+
 function _fuelMergeRecipeShopping(plan){
   try{
     if(!plan || !Array.isArray(plan.meals)) return plan;
@@ -42505,6 +42608,11 @@ function _fuelSetLead(delta){
 }
 
 function _fuelRenderPlan(plan){
+  // RE-DERIVED ON EVERY RENDER (v675), never trusted from the store. A plan priced before the price
+  // pass learned to ask whether its search actually ran was marked live from an answer nobody looked
+  // up, and it still says so on every device it synced to. It reads as estimates now, and the button
+  // that puts that right is back on it — one tap.
+  plan._estimated = !_fuelPricesLive(plan);
   const p = getMealPrefs();
   const R = Math.round;
   const money = function(v){ return curSym()+(R((v||0)*100)/100).toFixed(2); };
@@ -42589,7 +42697,7 @@ function _fuelRenderPlan(plan){
     (overBudget?'<div style="font-size:var(--t-cap);color:var(--re);margin-top:6px;line-height:1.5">A bit over budget — tap Regenerate for a leaner version, or nudge your budget up.</div>':'')+
     (_budgetUnknown?'<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:6px;line-height:1.5">Under budget on what is priced so far \u2014 but not all of it is, so this is not the final answer yet.</div>':'')+
     ((plan._estimated && _t.complete)?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:10px">Prices are estimates — tap “Get live prices”, or confirm in-store.</div>':'')+
-    ((plan.citations&&plan.citations.length)?'<div style="font-size:var(--t-mini);color:var(--tx3);line-height:1.6;margin-top:8px">Prices checked: '+plan.citations.map(_esc).join(' · ')+'</div>':'')+
+    ((!plan._estimated && plan.citations&&plan.citations.length)?'<div style="font-size:var(--t-mini);color:var(--tx3);line-height:1.6;margin-top:8px">Prices checked: '+plan.citations.map(_esc).join(' · ')+'</div>':'')+
     (plan.note?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.6;margin-top:12px;font-style:italic">'+_esc(plan.note)+'</div>':'')+
     '<button class="btn primary" style="margin-top:16px" onclick="_fuelLogPlan(this)">Log today’s meals</button>'+
     (plan._estimated?'<button class="btn" style="margin-top:8px;background:var(--bg3);color:var(--go)" onclick="_fuelLivePrices()">Get live prices →</button>':'')+
@@ -42864,20 +42972,33 @@ async function _fuelLivePrices(){
   const items = plan.shopping.map(function(s){ return s.item; }).filter(Boolean);
   const sys = "You look up CURRENT real supermarket prices via web search and return ONLY JSON. Be honest; if unsure, give your best estimate.";
   const prompt = "In "+(p.country||'Australia')+", at these stores: "+shopsStr+", find the current price of each grocery item below and pick the cheapest of those stores that stocks it. Items: "+items.join('; ')+". Return ONLY JSON: {\"prices\":[{\"item\":\"\",\"price\":0,\"shop\":\"\"}],\"total\":0,\"citations\":[\"\"]}.";
-  let txt=''; try{ txt = await api(sys, [], prompt, 1500, { web_search:true, timeout:40000 }); }catch(e){ txt=''; }
+  // ASK WHETHER THE SEARCH RAN (v675). The free chain answers a web_search request from training data
+  // whenever the searching provider is down or rate-limited, and that answer is a confident list of
+  // prices with citations the model wrote. Measured before this: an ungrounded answer overwrote the
+  // prices, stored those citations as "Prices checked: …", hid the estimates caveat and the button,
+  // and said "Live prices from Coles" — for rows the answer never priced, too. Per call, never global.
+  const _meta = {};
+  let txt=''; try{ txt = await api(sys, [], prompt, 1500, { web_search:true, timeout:40000, meta:_meta }); }catch(e){ txt=''; }
   let data=null; try{ let c=(txt||'').replace(/```json|```/g,'').trim(); c=c.slice(c.indexOf('{'),c.lastIndexOf('}')+1); c=c.replace(/}\s*=\s*{/g,'},{').replace(/}\s*{/g,'},{').replace(/,\s*([}\]])/g,'$1'); data=JSON.parse(c); }catch(_){ data=null; }
   if(!data || !data.prices){ if(typeof showToast==='function') showToast('Hmm','Couldn’t fetch live prices just now — try again shortly.'); return; }
+  // NOT LOOKED UP, NOTHING CHANGES. Swapping one guess for another moves the total without any new
+  // information and reads as a lookup, so the list they have stays exactly as it was.
+  if(_meta.grounded !== true){ if(typeof showToast==='function') showToast('Still estimates','I couldn’t look these up just now, so your list is unchanged. Try again shortly, or check in-store.'); return; }
   const byItem = {}; data.prices.forEach(function(pr){ if(pr && pr.item) byItem[String(pr.item).toLowerCase().trim()] = pr; });
-  plan.shopping.forEach(function(s){ const mm = byItem[String(s.item||'').toLowerCase().trim()]; if(mm){ if(typeof mm.price==='number' && mm.price>0) s.price=mm.price; if(mm.shop) s.shop=mm.shop; } });
+  let _found = 0;
+  plan.shopping.forEach(function(s){ const mm = byItem[String(s.item||'').toLowerCase().trim()]; if(mm){ if(typeof mm.price==='number' && mm.price>0){ s.price=mm.price; s.looked=Date.now(); _found++; } if(mm.shop) s.shop=mm.shop; } });
+  if(!_found){ if(typeof showToast==='function') showToast('Still estimates','The search didn’t find these at '+(shopsStr||'your shops')+', so your list is unchanged.'); return; }
   // The model's own `total` is a CLAIM about the list; the list is the fact. They disagree whenever
   // an item could not be matched, and taking the claim hid exactly those.
   plan.total = _fuelTotals(plan).sum;
-  plan.citations = data.citations||[]; plan._estimated = false;
+  plan.citations = Array.isArray(data.citations) ? data.citations.slice(0, 8) : []; plan._estimated = !_fuelPricesLive(plan);
   ls('totry_meal_plan', plan); if(typeof syncToCloud==='function') syncToCloud();
   if(typeof haptic==='function') haptic('success');
   const mm2=document.getElementById('fuel-plan-modal'); if(mm2) mm2.remove();
   _fuelRenderPlan(plan);
-  if(typeof showToast==='function') showToast('Prices updated','Live prices from '+(shopsStr||'your shops')+'.');
+  // The rows the search did not find keep their first guess, and the toast says how many.
+  const _miss = plan.shopping.filter(function(s){ const v = parseFloat(s && s.price); return isFinite(v) && v > 0 && !s.looked; }).length;
+  if(typeof showToast==='function') showToast('Prices updated','Looked up at '+(shopsStr||'your shops')+'.'+(_miss ? (' '+(_miss === 1 ? 'One is still an estimate' : plural(_miss, 'price')+' are still estimates')+' — the search didn’t find '+(_miss === 1 ? 'it' : 'them')+'.') : ''));
 }
 
 async function parseCalendarAI(){
@@ -56892,7 +57013,7 @@ function showPrivacyPolicy(){
     '<h3>Privacy policy</h3>' +
     // Sentence case under the title. It was 11px caps in the third grey, and at phone width the one
     // line wrapped to two — the caps-that-wrap shape, on the page a reviewer reads.
-    '<p class="modal-sub">ToTry · Last updated November 2026 · Plain English</p>' +
+    '<p class="modal-sub">ToTry · Last updated December 2026 · Plain English</p>' +
     '<div class="legal">' +
     
       '<p>This is a one-person project, not a corporation. I (Alfred) built this and I run it. I will not pretend the app does more privacy work than it does. Here is exactly what happens to your data.</p>' +
@@ -56915,7 +57036,7 @@ function showPrivacyPolicy(){
       // body weight, calories and protein, debt remaining, money in/out, average day rating, sleep
       // (HealthKit-sourced included) and up to FOUR journal entries word for word.
       // The old sentence was the basis on which somebody would judge the risk, and it was false.
-      '<li><strong>Coach &amp; AI features</strong> — two kinds of send, and the second one was not disclosed until 30 Oct 2026. FIRST: when you write to the coach, your message goes with relevant context (recent state from your logs). SECOND, once you have turned the coach on: on your first open of the day — and again when it writes the weekly reflection — the app sends that context <strong>on its own, with no message from you</strong>, to write the day’s sentence. That context is a summary of your whole day: sleep, recent training, your weight, calories and protein, your clean-day counts for each thing you are fighting, money in and out, how you have rated your days, the sentence you wrote about who you are becoming and why this matters to you, what you wrote that you set out to do this week and last week, the values you chose and what you wrote about the first one, the feeling that most often brings you to the app, your biological sex if you have given it (it sets your targets and how the coach speaks to you), and <strong>the text of your few most recent journal entries, word for word</strong>. It goes to whichever AI provider responds first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare, or Anthropic. These companies have their own privacy policies. Many retain prompts for safety review for around 30 days, and some may use prompts to improve models unless an enterprise tier is used. I use standard API tiers — assume both your messages <em>and that daily context</em> may be reviewed by automated systems and retained briefly by the provider. Some answers are looked up on the web by the provider’s own search tool. <strong>Nothing is sent until you say yes.</strong> The first time you use a coach feature, the app tells you what is sent and asks. Until then — and whenever you switch it off again in Settings → Your data → “Let the coach read my data” — nothing goes to a model at all, including the two sends above, and everything else keeps working: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</li>' +
+      '<li><strong>Coach &amp; AI features</strong> — two kinds of send, and the second one was not disclosed until 30 Oct 2026. FIRST: when you write to the coach, your message goes with relevant context (recent state from your logs). SECOND, once you have turned the coach on: on your first open of the day — and again when it writes the weekly reflection — the app sends that context <strong>on its own, with no message from you</strong>, to write the day’s sentence. That context is a summary of your whole day: sleep, recent training, your weight, calories and protein, the meal plan you saved (its meals, which of them you have eaten today, and what its shopping list costs against your budget), your clean-day counts for each thing you are fighting, money in and out, how you have rated your days, the sentence you wrote about who you are becoming and why this matters to you, what you wrote that you set out to do this week and last week, the values you chose and what you wrote about the first one, the feeling that most often brings you to the app, your biological sex if you have given it (it sets your targets and how the coach speaks to you), and <strong>the text of your few most recent journal entries, word for word</strong>. It goes to whichever AI provider responds first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare, or Anthropic. These companies have their own privacy policies. Many retain prompts for safety review for around 30 days, and some may use prompts to improve models unless an enterprise tier is used. I use standard API tiers — assume both your messages <em>and that daily context</em> may be reviewed by automated systems and retained briefly by the provider. Some answers are looked up on the web by the provider’s own search tool. <strong>Nothing is sent until you say yes.</strong> The first time you use a coach feature, the app tells you what is sent and asks. Until then — and whenever you switch it off again in Settings → Your data → “Let the coach read my data” — nothing goes to a model at all, including the two sends above, and everything else keeps working: your logs, reminders, backups, your reading plan and saved verses, the fight, food search and barcodes. What stops is anything the coach writes for you: a searched verse, a written prayer, a meal plan, a photo read.</li>' +
         '<li><strong>Photos you send to the coach</strong> \u2014 six things can send an image, and all of them go to whichever vision model answers first (Google Gemini, then OpenRouter, Mistral or Cloudflare as fallbacks): a <strong>form check</strong> (a photo of you doing the movement \u2014 your body is in it), a <strong>meal photo</strong>, a <strong>barcode or package photo</strong> when the scanner cannot read the code, a <strong>workout screenshot</strong>, a <strong>smart-scale screenshot</strong> (your weight and body composition are in it), and a <strong>recipe screenshot</strong> (a photo of a recipe card or page, or a screenshot of one \u2014 whatever is in that picture goes with it). Each is sent when you choose that action, never in the background, and is not stored by me.</li>' +
         '<li><strong>Food search</strong> — when you type a food name, that text goes to <strong>four</strong> nutrition databases at once, and the first useful answers are merged: USDA (api.nal.usda.gov), FatSecret, Open Food Facts (au.openfoodfacts.org) and Nutritionix. FatSecret and Nutritionix are reached through my own server, which holds the keys, so they see the words you typed and not you. This used to be described as "the barcode is sent to OpenFoodFacts", which was true of scanning and understated searching — corrected 30 Oct 2026.</li><li><strong>Barcode scanning</strong> — the barcode number is sent to Open Food Facts. If the camera cannot read the code, the photo path above applies instead.</li>' +
         
@@ -60570,6 +60691,22 @@ function computeProactiveNudge(){
       text: hi + 'this week you trained your body ' + wo7 + ' times and won ' + wins7 + ' fights against the urge. These aren\u2019t two separate disciplines \u2014 they\u2019re one person learning to govern themselves. The strength you build under the bar is the same strength that holds in the hard moment. Keep stewarding both.',
       actions: [{label:(typeof faithAssent==='function'?faithAssent():'Noted'), ghost:true, onclick:'dismissNudge(\'twofights'+dayKey(now)+'\')'}] };
   }
+
+  // RULE 4.5 — TONIGHT'S DINNER, FROM THE PLAN THEY MADE (v675). Below people, streaks and care, so
+  // a dinner never outranks any of them. Between 16:00 and 20:00, once a day, dismissible, only for a
+  // plan made this week, never during a fast, never once it is logged. A meal NAME, never a figure,
+  // and it goes in text position only through _escFew — it never enters the onclick.
+  try{
+    const _pn = (typeof _tonightFromPlan==='function') ? _tonightFromPlan(life && life.mealPlan, hr) : null;
+    if(_pn && typeof _escFew==='function'){
+      const _pid = 'plannight'+dayKey(now);
+      return { id:_pid, tone:'nudge',
+        eyebrow:'From your plan',
+        text: hi + 'tonight’s planned dinner is <b>' + _escFew(_pn) + '</b>. If the evening goes another way, that’s fine too.',
+        actions: [{label:'Open my plan', onclick:'go(\'nourish\');setTimeout(function(){if(typeof _fuelViewPlan===\'function\')_fuelViewPlan();},350);dismissNudge(\''+_pid+'\')'},
+                  {label:'Not tonight', ghost:true, onclick:'dismissNudge(\''+_pid+'\')'}] };
+    }
+  }catch(_){}
 
   // RULE 5 — MOMENTUM WORTH NAMING. Strong fight-win week → encouragement (celebration, lowest priority).
   if(wins7 >= 3){

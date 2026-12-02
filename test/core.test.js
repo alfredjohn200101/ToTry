@@ -24145,4 +24145,372 @@ H.section('start.html lets a reel visitor in with no account; a guest can make o
   H.ok(/(?:any|another|other) phone/.test(rel3), 'it names what an account adds: another phone');
 }
 
+// v675. THE MEAL PLAN REACHES THE BRAIN, AND "LIVE" MEANS SOMEBODY LOOKED THE PRICE UP.
+//   Measured before this: api() threw `grounded` away at all three of its success returns, so the
+//   live-price pass could not tell a searched answer from one the model composed — an ungrounded
+//   answer overwrote the prices, stored the model's own citations as "Prices checked", hid the
+//   estimates caveat and said "Live prices from Coles", including for rows the answer never priced.
+//   And only the fuel-plan module ever read totry_meal_plan: the brief, the coach and Today knew
+//   nothing of what somebody had planned to eat. Every part below is EXECUTED, and every call into a
+//   loaded function runs inside a named part, so a throw is a red line rather than the end of the run.
+H.section('the meal plan reaches the brain, and "live" means somebody looked the price up');
+{
+  const fs = require('fs'), path = require('path');
+  const part = function (name, fn) {
+    try { fn(); } catch (e) { H.ok(false, name + ' threw instead of asserting (a dependency this fixture does not pass?): ' + (e && e.message)); }
+  };
+
+  // ── (a) api() hands `grounded` to the caller that asks, per call, and changes nothing else ──────
+  const apiWith = function (responses, o) {
+    o = o || {};
+    const W = {};
+    const store = o.off ? { totry_ai_off: '1' } : { totry_ai_consent: 'v1' };
+    const fetchRes = o.fetchRes;
+    const e = H.load(['api', 'aiConsentVersion', 'aiConsent', 'aiOff'], {
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: () => {}, removeItem: () => {} },
+      window: W,
+      sb: o.sbNull ? null : { functions: {}, auth: { getSession: () => Promise.resolve({ data: { session: null } }) } },
+      aiInvoke: () => Promise.resolve(responses.shift() || { data: null, error: { message: 'no more answers' } }),
+      aiOffNotice: () => {}, trackAPIUsage: () => {},
+      // Timers that never fire: the real path races every call against one, and a pending 30s timer
+      // would hold the suite open. Nothing here depends on a timeout firing.
+      setTimeout: () => 0, clearTimeout: () => {},
+      fetch: () => Promise.resolve(fetchRes
+        ? { ok: true, status: 200, json: () => Promise.resolve(fetchRes) }
+        : { ok: false, status: 503, json: () => Promise.resolve({}) }),
+      AbortController, SUPABASE_ANON_KEY: 'anon', API: 'https://example.invalid/ai-proxy',
+      console: { warn() {}, log() {}, error() {} },
+    });
+    return { api: e.api, W: W };
+  };
+  const ok1 = (text, extra) => ({ data: Object.assign({ text: text, provider: 'gemini' }, extra || {}), error: null });
+  const drives = [];
+  const drive = function (name, responses, o, opts, check) {
+    try {
+      const A = apiWith(responses, o);
+      const meta = opts && opts.meta;
+      drives.push(Promise.resolve(A.api('sys', [], 'msg', 900, opts)).then(
+        txt => check(txt, meta, A.W),
+        err => H.ok(false, '(a) ' + name + ': api() rejected — ' + (err && err.message))));
+    } catch (e) { H.ok(false, '(a) ' + name + ' could not be driven: ' + (e && e.message)); }
+  };
+  drive('grounded:true', [ok1('T', { grounded: true })], {}, { meta: {} }, function (txt, m, W) {
+    H.ok(txt === 'T' && m.grounded === true, '(a) a searched answer reports grounded:true to the caller that asked (got ' + JSON.stringify([txt, m.grounded]) + ')');
+    H.ok(!Object.keys(W).some(k => /ground/i.test(k)), '(a) and it is an out-parameter, never a window global another web_search call could set');
+  });
+  drive('grounded:"true"', [ok1('T', { grounded: 'true' })], {}, { meta: {} }, function (txt, m) {
+    H.ok(m.grounded === false, '(a) only a real boolean true counts: the string "true" reads as not looked up (got ' + JSON.stringify(m.grounded) + ')');
+  });
+  drive('grounded missing', [ok1('T')], {}, { meta: { grounded: 'stale' } }, function (txt, m) {
+    H.ok(m.grounded === false, '(a) an answer that does not say reads as not looked up, and a stale value is overwritten (got ' + JSON.stringify(m.grounded) + ')');
+  });
+  drive('grounded:false', [ok1('T', { grounded: false })], {}, { meta: {} }, function (txt, m) {
+    H.ok(txt === 'T' && m.grounded === false, '(a) an answer composed from memory reports grounded:false (got ' + JSON.stringify(m.grounded) + ')');
+  });
+  drive('truncation retry', [ok1('fr', { note: 'best available (truncated)', grounded: false }), ok1('FULL', { grounded: true })], {}, { meta: {} }, function (txt, m) {
+    H.ok(txt === 'FULL' && m.grounded === true, '(a) the truncation retry reports ITS OWN grounded, not the fragment\'s (got ' + JSON.stringify([txt, m.grounded]) + ')');
+  });
+  drive('truncation retry, ungrounded', [ok1('fr', { note: 'best available (truncated)', grounded: true }), ok1('FULL', { grounded: false })], {}, { meta: {} }, function (txt, m) {
+    H.ok(txt === 'FULL' && m.grounded === false, '(a) a retry composed from memory reports false even when the fragment was searched (got ' + JSON.stringify(m.grounded) + ')');
+  });
+  drive('direct fetch, grounded', [], { sbNull: true, fetchRes: { text: 'D', grounded: true } }, { meta: {} }, function (txt, m) {
+    H.ok(txt === 'D' && m.grounded === true, '(a) the direct-fetch path reports grounded too (got ' + JSON.stringify([txt, m.grounded]) + ')');
+  });
+  drive('direct fetch, ungrounded', [], { sbNull: true, fetchRes: { text: 'D' } }, { meta: {} }, function (txt, m) {
+    H.ok(txt === 'D' && m.grounded === false, '(a) and false there when the answer does not say (got ' + JSON.stringify(m.grounded) + ')');
+  });
+  drive('coach off', [ok1('T', { grounded: true })], { off: true }, { meta: { grounded: 'stale' } }, function (txt, m) {
+    H.ok(txt === '' && m.grounded === false, '(a) with the coach off nothing is sent and nothing is vouched for (got ' + JSON.stringify([txt, m.grounded]) + ')');
+  });
+  drive('every provider fails', [{ data: { error: 'all_failed' }, error: null }], {}, { meta: { grounded: 'stale' } }, function (txt, m) {
+    H.ok(txt === '' && m.grounded === false, '(a) when every provider fails, grounded is false, not left as it was (got ' + JSON.stringify(m.grounded) + ')');
+  });
+  drive('no opts', [ok1('T', { grounded: true })], {}, undefined, function (txt) {
+    H.ok(txt === 'T', '(a) a caller that passes no opts gets the identical string back — the return is unchanged for everyone (got ' + JSON.stringify(txt) + ')');
+  });
+  H.defer(Promise.all(drives));
+
+  // ── (b) the live-price pass, driven on the real function ────────────────────────────────────────
+  // SLICED BY ANCHOR, not extracted: _fuelLivePrices repairs JSON with regexes full of braces, and
+  // H.extractFn's naive matcher ends it at `data=JSON.parse(c); }` — before every line under test.
+  const bundle = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const LA = 'async function _fuelLivePrices(', LZ = 'async function parseCalendarAI(';
+  const la = bundle.indexOf(LA), lz = bundle.indexOf(LZ);
+  H.ok(la > -1 && bundle.indexOf(LA, la + 1) === -1 && lz > la && bundle.indexOf(LZ, lz + 1) === -1,
+    '(b) calibration: both anchors are unique and in order, so the slice is the whole function');
+  const lpSrc = (la > -1 && lz > la) ? bundle.slice(la, lz) : '';
+  H.ok(/_fuelRenderPlan\(plan\)/.test(lpSrc) && lpSrc.length > 2000, '(b) calibration: the slice reaches the render and the toast at the end');
+  const PLAN0 = {
+    meals: [{ name: 'Oats' }, { name: 'Wrap' }, { name: 'Salmon and rice' }],
+    shopping: [{ item: 'Chicken breast 1kg', price: 11, shop: 'Coles' }, { item: 'Rice 2kg', price: 4, shop: 'Coles' },
+               { item: 'Garlic', price: 0, shop: 'From your recipes', fromRecipe: 'My curry' }],
+    _estimated: true, total: 15,
+  };
+  const FULLANS = { prices: [{ item: 'Chicken breast 1kg', price: 13.5, shop: 'Coles' }, { item: 'Rice 2kg', price: 4.2, shop: 'Coles' }], total: 99, citations: ['coles.com.au/rice'] };
+  const PARTANS = { prices: [{ item: 'Chicken breast 1kg', price: 13.5, shop: 'Coles' }], total: 99, citations: ['coles.com.au/chicken'] };
+  const NOANS = { prices: [{ item: 'Something else', price: 2, shop: 'Coles' }], total: 2, citations: ['x'] };
+  const livePass = function (G, answer) {
+    const store = { totry_meal_plan: JSON.parse(JSON.stringify(PLAN0)) };
+    const toasts = []; const seen = { meta: null, renders: 0 };
+    const g = {
+      ls: (k, v) => { if (v === undefined) return store[k] == null ? null : JSON.parse(JSON.stringify(store[k])); store[k] = JSON.parse(JSON.stringify(v)); },
+      aiOffNotice: () => false, getMealPrefs: () => ({ chains: ['Coles'], country: 'Australia' }),
+      showToast: (t, m) => toasts.push(String(t) + ' :: ' + String(m)),
+      // The stub answers as the proxy would and sets grounded ONLY on the meta it is handed — so a
+      // pass that stops asking can never read a grounded answer, and fails the complete case below.
+      api: (s, h, p, t, o) => { seen.meta = o && o.meta; if (o && o.meta) o.meta.grounded = G; return Promise.resolve(JSON.stringify(answer)); },
+      syncToCloud: () => {}, haptic: () => {}, document: { getElementById: () => null },
+      _fuelRenderPlan: () => { seen.renders++; },
+    };
+    const src = ['_fuelTotals', '_fuelPricesLive', '_fuelShopChains', 'plural'].map(H.extractFn).join('\n\n')
+      + '\n\n' + lpSrc + '\n\nreturn _fuelLivePrices;';
+    const keys = Object.keys(g);
+    const fn = new Function(...keys, src)(...keys.map(k => g[k]));
+    // The "Checking prices…" toast fires before the call either way; what is asserted is what it SAYS after.
+    return Promise.resolve(fn()).then(() => ({ plan: store.totry_meal_plan, toasts: toasts.filter(t => !/^Checking prices/.test(t)), seen: seen }));
+  };
+  const lp = function (name, G, answer, check) {
+    try {
+      H.defer(livePass(G, answer).then(r => { try { check(r); } catch (e) { H.ok(false, '(b) ' + name + ' threw: ' + e.message); } },
+        e => H.ok(false, '(b) ' + name + ' rejected: ' + (e && e.message))));
+    } catch (e) { H.ok(false, '(b) ' + name + ' could not be driven: ' + (e && e.message)); }
+  };
+  lp('ungrounded', false, FULLANS, function (r) {
+    H.ok(!!r.seen.meta && typeof r.seen.meta === 'object', '(b) the price pass hands api() a meta object to fill');
+    H.eq(r.plan, PLAN0, '(b) NOT LOOKED UP, NOTHING CHANGES: an answer composed from memory leaves the stored list exactly as it was');
+    H.ok(r.toasts.length === 1 && /^Still estimates :: /.test(r.toasts[0]) && !/Live prices|Prices updated/.test(r.toasts.join(' ')),
+      '(b) and says so — "Still estimates", never "Live prices" (' + r.toasts.join(' | ') + ')');
+    H.ok(r.seen.renders === 0, '(b) and nothing is re-rendered as if it had been');
+  });
+  lp('grounded as a string', 'true', FULLANS, function (r) {
+    H.eq(r.plan, PLAN0, '(b) only grounded === true counts at the price pass too');
+  });
+  lp('grounded, one row not found', true, PARTANS, function (r) {
+    const s = r.plan.shopping;
+    H.ok(s[0].price === 13.5 && typeof s[0].looked === 'number' && s[0].looked > 0, '(b) a row the search priced takes the price and is marked looked up (' + JSON.stringify(s[0]) + ')');
+    H.ok(s[1].price === 4 && !s[1].looked, '(b) a row the search did not find keeps its guess and is NOT marked looked up');
+    H.ok(r.plan._estimated === true, '(b) so the list is still estimates: live means every priced row was looked up');
+    H.ok(r.toasts.length === 1 && /^Prices updated :: Looked up at Coles\. One is still an estimate/.test(r.toasts[0]),
+      '(b) and the toast names what was not found (' + r.toasts.join(' | ') + ')');
+    H.ok(r.plan.total === 13.5 + 4, '(b) the total is still the rows\' sum, never the model\'s claim (got ' + r.plan.total + ')');
+  });
+  lp('grounded, complete', true, FULLANS, function (r) {
+    const s = r.plan.shopping;
+    H.ok(s[0].looked && s[1].looked && !s[2].looked, '(b) both priced rows are looked up; the recipe row is not counted either way');
+    H.ok(r.plan._estimated === false, '(b) a fully looked-up list is live (got ' + r.plan._estimated + ')');
+    H.eq(r.plan.citations, ['coles.com.au/rice'], '(b) and keeps the citations of the search that ran');
+    H.ok(r.toasts.length === 1 && r.toasts[0] === 'Prices updated :: Looked up at Coles.', '(b) and says only that (' + r.toasts.join(' | ') + ')');
+    H.ok(r.seen.renders === 1, '(b) and re-renders the plan once');
+  });
+  lp('grounded, nothing matched', true, NOANS, function (r) {
+    H.eq(r.plan, PLAN0, '(b) a search that found none of the list leaves it unchanged');
+    H.ok(r.toasts.length === 1 && /^Still estimates :: The search didn.t find these at Coles/.test(r.toasts[0]),
+      '(b) and says the search did not find them (' + r.toasts.join(' | ') + ')');
+  });
+
+  // ── (b2) the render re-derives "live" from the rows, so an older plan marked live reads honestly ─
+  let rend = '';
+  try { rend = H.code(H.extractFn('_fuelRenderPlan')); } catch (e) { rend = ''; }
+  H.ok(rend.length > 300, '(b2) _fuelRenderPlan was found by name');
+  const firstStmt = rend.slice(rend.indexOf('{') + 1).trim().split(';')[0];
+  H.ok(/^plan\._estimated = !_fuelPricesLive\(plan\)$/.test(firstStmt),
+    '(b2) its FIRST statement re-derives _estimated from the rows, before anything reads it (got ' + JSON.stringify(firstStmt.slice(0, 80)) + ')');
+  part('(b2) _fuelPricesLive on the shapes it meets', function () {
+    const { _fuelPricesLive } = H.load(['_fuelPricesLive']);
+    H.ok(_fuelPricesLive({ shopping: [{ price: 11 }, { price: 4 }], _estimated: false }) === false,
+      '(b2) an OLD plan stored as live, with no row looked up, reads as estimates');
+    H.ok(_fuelPricesLive({ shopping: [{ price: 11, looked: 1 }, { price: 4, looked: 2 }, { price: 0, fromRecipe: 'R' }] }) === true,
+      '(b2) every priced row looked up is live, whatever the unpriced recipe rows');
+    H.ok(_fuelPricesLive({ shopping: [{ price: 11, looked: 1 }, { price: '4.00' }] }) === false, '(b2) one priced row not looked up is not live');
+    H.ok(_fuelPricesLive({ shopping: [{ price: 0, fromRecipe: 'R' }] }) === false && _fuelPricesLive({}) === false && _fuelPricesLive(null) === false,
+      '(b2) nothing priced is not "live"');
+  });
+
+  // ── (c) planState: names and counts, never a figure ─────────────────────────────────────────────
+  const PSTORE = {};
+  let FAST = null;
+  let P = null;
+  try {
+    P = H.load(['planState', '_planMealName', '_fuelMealSlot', '_fuelTotals', '_fuelPricesLive', 'dayKeyOf'], {
+      ls: k => (PSTORE[k] == null ? null : JSON.parse(JSON.stringify(PSTORE[k]))), fastSeasonNow: () => FAST,
+    });
+  } catch (e) { H.ok(false, '(c) planState and its helpers could not be loaded by name: ' + e.message); }
+  const DAY = 86400000;
+  const mkPlan = function (o) {
+    o = o || {};
+    const today = P ? P.dayKeyOf() : '';
+    return {
+      // Two meals carry an OLD ateOn, so "eaten today" counted backwards would read 2 rather than 1.
+      meals: [{ name: 'Overnight oats (420 kcal)', ateOn: today }, { name: 'Chicken wrap', ateOn: '02/02/2021' }, { name: 'Greek yoghurt & berries' },
+              { name: 'Salmon, rice & greens — 610 cal, 42g protein', ateOn: o.dinnerToday ? today : '01/01/2020' }],
+      shopping: o.shopping || [{ item: 'a', price: 50, looked: 1 }, { item: 'b', price: 30.5 }],
+      generatedAt: Date.now() - (o.age == null ? 2 : o.age) * DAY, budget: o.budget == null ? 120 : o.budget,
+    };
+  };
+  if (P) {
+    part('(c) planState over an ordinary plan', function () {
+      PSTORE.totry_meal_plan = mkPlan(); FAST = null;
+      const mp = P.planState();
+      H.ok(!!mp && mp.meals.length === 4, '(c) calibration: planState read the seeded plan (' + JSON.stringify(mp && mp.meals) + ')');
+      H.eq(mp.meals.map(m => m.slot), ['breakfast', 'lunch', 'snack', 'dinner'], '(c) each meal carries the slot the plan screen gives it');
+      H.ok(mp.logged === 1 && mp.meals[0].logged === true && mp.meals[1].logged === false,
+        '(c) what was eaten from it TODAY is counted, and a meal logged on another day is not (got ' + mp.logged + ')');
+      H.ok(!!mp.tonight && mp.tonight.slot === 'dinner' && mp.tonight.name === 'Salmon, rice & greens' && mp.tonight.logged === false,
+        '(c) tonight is the dinner, by name, with its figures gone (' + JSON.stringify(mp.tonight) + ')');
+      H.ok(mp.meals[0].name === 'Overnight oats', '(c) a parenthesised calorie figure is cut from a name (' + mp.meals[0].name + ')');
+      H.ok(!mp.meals.some(m => /\d/.test(m.name)), '(c) no meal name planState hands on carries a figure');
+      H.ok(mp.cost === 80.5 && mp.complete === true && mp.live === false && mp.budget === 120,
+        '(c) cost, completeness, live and budget come from the plan\'s own rows (' + JSON.stringify([mp.cost, mp.complete, mp.live, mp.budget]) + ')');
+      H.ok(mp.fresh === true && mp.ageDays === 2 && mp.fasting === false, '(c) a plan made two days ago is this week\'s');
+    });
+    part('(c) planState: stale, fasting, live, absent', function () {
+      PSTORE.totry_meal_plan = mkPlan({ age: 10 }); FAST = null;
+      const st = P.planState();
+      H.ok(st.fresh === false && st.ageDays === 10, '(c) a plan made ten days ago is not this week\'s');
+      PSTORE.totry_meal_plan = mkPlan(); FAST = { name: 'Lent', dayN: 3 };
+      H.ok(P.planState().fasting === true, '(c) a fast season is carried, so nothing holds them to the plan');
+      FAST = null;
+      PSTORE.totry_meal_plan = mkPlan({ shopping: [{ item: 'a', price: 50, looked: 1 }, { item: 'b', price: 30.5, looked: 2 }] });
+      H.ok(P.planState().live === true, '(c) every priced row looked up is live');
+      PSTORE.totry_meal_plan = mkPlan({ dinnerToday: true });
+      H.ok(P.planState().tonight.logged === true, '(c) a dinner already logged today is marked so');
+      delete PSTORE.totry_meal_plan;
+      H.ok(P.planState() === null, '(c) no plan is null');
+      PSTORE.totry_meal_plan = { meals: 'see below' };
+      H.ok(P.planState() === null, '(c) a plan whose meals are not a list is null, never a throw');
+    });
+    part('(c) _planMealName', function () {
+      H.eq(['Oats — 450 cal, 30g protein', 'Chicken wrap 450cal', 'Salmon (600 kcal) with greens', '2 eggs on toast', '1200 kJ', 'Protein oats']
+        .map(P._planMealName), ['Oats', 'Chicken wrap', 'Salmon with greens', '2 eggs on toast', 'Meal', 'Protein oats'],
+        '(c) figures leave a name and the dish stays — "2 eggs" is not a figure');
+    });
+  }
+
+  // ── (d) the brief line, built by the REAL lifeStateBrief from the REAL planState ────────────────
+  let GENTLE = false;
+  let BR = null;
+  try {
+    BR = H.load(['lifeStateBrief'], {
+      _unitsNote: () => '', nutGentle: () => GENTLE, _gentleWord: () => null,
+      wFmt: x => x + 'kg', wDelta: x => x + 'kg', curSym: () => '$', feelingPattern: () => null, fastSeasonNow: () => FAST,
+    });
+  } catch (e) { H.ok(false, '(d) lifeStateBrief could not be loaded by name: ' + e.message); }
+  const planLine = function (plan) {
+    PSTORE.totry_meal_plan = plan;
+    const mp = plan ? P.planState() : null;
+    const b = BR.lifeStateBrief({ training: {}, nutrition: {}, body: {}, soul: {}, fight: {}, activity: { daysQuiet: 0 }, mealPlan: mp });
+    return b.split('\n').filter(l => l.indexOf('Their saved meal plan') === 0);
+  };
+  if (P && BR) {
+    part('(d) the brief line', function () {
+      FAST = null; GENTLE = false;
+      const L = planLine(mkPlan());
+      H.ok(L.length === 1, '(d) the brief carries exactly ONE plan line (' + L.length + ')');
+      const l = L[0] || '';
+      H.ok(/^Their saved meal plan: breakfast Overnight oats; lunch Chicken wrap; snack Greek yoghurt & berries; dinner Salmon, rice & greens\./.test(l),
+        '(d) it names the meals by slot (' + l.slice(0, 140) + ')');
+      H.ok(/Eaten from it today: 1 of 4\./.test(l), '(d) and what was eaten from it today');
+      H.ok(/comes to \$80\.50 \(prices are estimates\), within their \$120 weekly food budget\./.test(l),
+        '(d) a whole list under budget is WITHIN it, and says its prices are estimates (' + l.slice(l.indexOf('Its weekly')) + ')');
+      H.ok(/It is an intention, not a rule: never scold a meal that went another way/.test(l), '(d) and it is an intention, not a rule');
+    });
+    part('(d) numbers off', function () {
+      FAST = null; GENTLE = true;
+      try {
+        const l = planLine(mkPlan())[0] || '';
+        H.ok(l.length > 100, '(d) calibration: with numbers off the plan line is still there');
+        H.ok(!/\d+\s*(?:k?cals?|calories|kj|g)\b/i.test(l), '(d) and it carries no calorie or gram figure (' + l + ')');
+      } finally { GENTLE = false; }
+    });
+    part('(d) a fast season', function () {
+      FAST = { name: 'Ramadan', dayN: 5 };
+      try {
+        const l = planLine(mkPlan())[0] || '';
+        H.ok(/do NOT hold them to it/.test(l) && !/Eaten from it/.test(l), '(d) in a fast season it is not something to hold them to, and nothing is counted (' + l.slice(0, 200) + ')');
+      } finally { FAST = null; }
+    });
+    part('(d) the budget verdict follows the plan screen', function () {
+      const inc = planLine(mkPlan({ shopping: [{ item: 'a', price: 50 }, { item: 'b', price: 0, fromRecipe: 'R' }] }))[0] || '';
+      H.ok(/at least \$50 /.test(inc) && /not known yet/.test(inc) && !/within/.test(inc),
+        '(d) an incomplete list under budget is NOT within it — not known yet (' + inc.slice(inc.indexOf('Its weekly')) + ')');
+      const over = planLine(mkPlan({ shopping: [{ item: 'a', price: 150 }, { item: 'b', price: 0, fromRecipe: 'R' }] }))[0] || '';
+      H.ok(/at least \$150 \(prices are estimates\), over their \$120 weekly food budget/.test(over),
+        '(d) over budget is certain even with rows unpriced (' + over.slice(over.indexOf('Its weekly')) + ')');
+      const live = planLine(mkPlan({ shopping: [{ item: 'a', price: 50, looked: 1 }] }))[0] || '';
+      H.ok(/\(prices looked up\)/.test(live), '(d) a looked-up list says so');
+      const stale = planLine(mkPlan({ age: 12 }))[0] || '';
+      H.ok(/^Their saved meal plan \(made 12 days ago, so likely not this week.s\):/.test(stale), '(d) a stale plan is named as probably not this week\'s');
+      H.eq(planLine(null), [], '(d) no plan, no line');
+    });
+  }
+
+  // ── (d2) getLifeState carries it, end to end over the store ─────────────────────────────────────
+  part('(d2) getLifeState().mealPlan and its brief line', function () {
+    const SEED = { totry_meal_plan: mkPlan() };
+    const lsS = k => (SEED[k] == null ? null : JSON.parse(JSON.stringify(SEED[k])));
+    FAST = null;
+    const GL = H.load(['getLifeState', 'lifeStateBrief', 'planState', '_planMealName', '_fuelMealSlot', '_fuelTotals', '_fuelPricesLive'], {
+      ls: lsS, crisisInAny: () => null, getValues: () => null, valLabel: id => id,
+      _unitsNote: () => '', nutGentle: () => false, wFmt: x => x + 'kg', wDelta: x => x + 'kg', curSym: () => '$',
+      fastSeasonNow: () => FAST,
+    });
+    const st = GL.getLifeState();
+    H.ok(!!st.mealPlan && !!st.mealPlan.tonight && st.mealPlan.tonight.name === 'Salmon, rice & greens',
+      '(d2) getLifeState carries the plan they saved (' + JSON.stringify(st.mealPlan && st.mealPlan.tonight) + ')');
+    H.ok(st.brief.split('\n').filter(l => l.indexOf('Their saved meal plan') === 0).length === 1, '(d2) and the brief every AI surface reads names it once');
+  });
+
+  // ── (e) Today offers tonight's planned dinner — at the right hour, below people and streaks ────
+  part('(e) _tonightFromPlan', function () {
+    const { _tonightFromPlan } = H.load(['_tonightFromPlan']);
+    const mp = o => Object.assign({ fresh: true, fasting: false, tonight: { name: 'Salmon', logged: false } }, o || {});
+    H.ok(_tonightFromPlan(mp(), 16) === 'Salmon' && _tonightFromPlan(mp(), 19) === 'Salmon', '(e) 16:00 and 19:59 offer it');
+    H.ok(_tonightFromPlan(mp(), 15) === null && _tonightFromPlan(mp(), 20) === null, '(e) 15:59 and 20:00 do not');
+    H.ok(_tonightFromPlan(mp({ tonight: { name: 'Salmon', logged: true } }), 17) === null, '(e) a dinner already logged is not offered');
+    H.ok(_tonightFromPlan(mp({ fresh: false }), 17) === null, '(e) a plan from another week is not offered');
+    H.ok(_tonightFromPlan(mp({ fasting: true }), 17) === null, '(e) never during a fast');
+    H.ok(_tonightFromPlan(mp({ tonight: null }), 17) === null && _tonightFromPlan(null, 17) === null, '(e) no dinner, no plan: nothing');
+  });
+  const nudgeAt = function (hour, mp, stores) {
+    const FIX = new Date(2026, 11, 2, hour, 30).getTime();
+    class FD extends Date { constructor(...a) { if (a.length) super(...a); else super(FIX); } static now() { return FIX; } }
+    const S = Object.assign({ totry_name: 'Sam' }, stores || {});
+    const N = H.load(['computeProactiveNudge', '_tonightFromPlan', '_escFew'], {
+      Date: FD, ls: k => (S[k] == null ? null : S[k]), getLifeState: () => ({ mealPlan: mp, sleep: null }),
+    });
+    return N.computeProactiveNudge();
+  };
+  part('(e) the Today nudge, driven', function () {
+    const mp = { fresh: true, fasting: false, tonight: { name: 'Fish & chips <b>', logged: false } };
+    const n = nudgeAt(17, mp);
+    H.ok(!!n && /^plannight/.test(n.id), '(e) at 17:30 Today offers tonight\'s planned dinner (' + (n && n.id) + ')');
+    H.ok(!!n && n.text.indexOf('<b>Fish &amp; chips &lt;b&gt;</b>') > -1, '(e) the name is ESCAPED in text position (' + (n && n.text) + ')');
+    H.ok(!!n && n.actions.every(a => a.onclick.indexOf('Fish') < 0 && a.onclick.indexOf('chips') < 0), '(e) and never enters an onclick');
+    H.ok(!!n && n.actions.some(a => a.ghost && /dismissNudge\('plannight/.test(a.onclick)), '(e) and it is dismissible for the day');
+    H.ok(!!n && !/\d/.test(n.text), '(e) a meal name only — no figure in the nudge');
+    H.ok(nudgeAt(20, mp) === null && nudgeAt(15, mp) === null, '(e) and outside 16:00-20:00 it says nothing');
+    const now = new Date(2026, 11, 2, 17, 30).getTime();
+    const wins = [1, 2, 3].map(i => ({ won: true, ts: new Date(now - i * 3600000).toISOString() }));
+    const two = nudgeAt(17, mp, { totry_fight_log: wins.slice(0, 2), totry_workouts: [{ ts: new Date(now - 7200000).toISOString() }, { ts: new Date(now - 90000000).toISOString() }] });
+    H.ok(!!two && /^twofights/.test(two.id), '(e) a dinner never outranks the two-fights word (' + (two && two.id) + ')');
+    const mom = nudgeAt(17, mp, { totry_fight_log: wins });
+    H.ok(!!mom && /^plannight/.test(mom.id), '(e) and sits above momentum, the lowest rule (' + (mom && mom.id) + ')');
+    const momNo = nudgeAt(17, null, { totry_fight_log: wins });
+    H.ok(!!momNo && /^momentum/.test(momNo.id), '(e) calibration: with no plan, momentum still speaks (' + (momNo && momNo.id) + ')');
+  });
+
+  // ── (f) both privacy copies name it in what is sent ────────────────────────────────────────────
+  let pol2 = '';
+  try { pol2 = H.code(H.extractFn('showPrivacyPolicy')); } catch (e) { pol2 = ''; }
+  let page2 = '';
+  try { page2 = fs.readFileSync(path.join(__dirname, '..', 'privacy.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, ''); } catch (e) { page2 = ''; }
+  const enum2 = function (src) {
+    const A = 'That context is a summary', a = src.indexOf(A);
+    const b = src.indexOf('word for word</strong>', a);
+    return (a > -1 && b > a) ? src.slice(a, b) : '';
+  };
+  H.ok(/the meal plan you saved/.test(enum2(pol2)), '(f) the in-app privacy policy names the saved meal plan in the context the coach is sent');
+  H.ok(/the meal plan you saved/.test(enum2(page2)), '(f) privacy.html names it too');
+}
+
 H.report();

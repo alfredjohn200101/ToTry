@@ -244,6 +244,22 @@ function computeProactiveNudge(){
       actions: [{label:(typeof faithAssent==='function'?faithAssent():'Noted'), ghost:true, onclick:'dismissNudge(\'twofights'+dayKey(now)+'\')'}] };
   }
 
+  // RULE 4.5 — TONIGHT'S DINNER, FROM THE PLAN THEY MADE (v675). Below people, streaks and care, so
+  // a dinner never outranks any of them. Between 16:00 and 20:00, once a day, dismissible, only for a
+  // plan made this week, never during a fast, never once it is logged. A meal NAME, never a figure,
+  // and it goes in text position only through _escFew — it never enters the onclick.
+  try{
+    const _pn = (typeof _tonightFromPlan==='function') ? _tonightFromPlan(life && life.mealPlan, hr) : null;
+    if(_pn && typeof _escFew==='function'){
+      const _pid = 'plannight'+dayKey(now);
+      return { id:_pid, tone:'nudge',
+        eyebrow:'From your plan',
+        text: hi + 'tonight’s planned dinner is <b>' + _escFew(_pn) + '</b>. If the evening goes another way, that’s fine too.',
+        actions: [{label:'Open my plan', onclick:'go(\'nourish\');setTimeout(function(){if(typeof _fuelViewPlan===\'function\')_fuelViewPlan();},350);dismissNudge(\''+_pid+'\')'},
+                  {label:'Not tonight', ghost:true, onclick:'dismissNudge(\''+_pid+'\')'}] };
+    }
+  }catch(_){}
+
   // RULE 5 — MOMENTUM WORTH NAMING. Strong fight-win week → encouragement (celebration, lowest priority).
   if(wins7 >= 3){
     return { id:'momentum'+dayKey(now), tone:'win',

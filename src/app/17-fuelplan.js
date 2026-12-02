@@ -650,6 +650,65 @@ function _fuelTotals(plan){
   return { sum: Math.round(sum * 100) / 100, unpriced: unpriced, complete: unpriced === 0 };
 }
 
+// LIVE MEANS LOOKED UP, row by row (v675). `_estimated = false` used to be set by the price pass
+// whatever came back, so an answer the model composed from memory marked the whole list live —
+// including rows the answer never priced, which still carried their first guess. A row is live only
+// when a grounded search returned a price for it (`looked`), and the list is live only when every
+// priced row is. Recipe rows carry no price and are not counted either way.
+function _fuelPricesLive(plan){
+  const rows = (plan && Array.isArray(plan.shopping)) ? plan.shopping : [];
+  const priced = rows.filter(function(s){ const v = parseFloat(s && s.price); return isFinite(v) && v > 0; });
+  return priced.length > 0 && priced.every(function(s){ return !!s.looked; });
+}
+
+// A MEAL NAME WITH NO FIGURE IN IT. The planner is told not to put numbers in a name for somebody
+// who has them turned off, but a plan made before they turned them off can still read "Salmon and
+// rice (600 kcal)". The brain and Today only ever need the dish, so the figure goes for everyone.
+function _planMealName(n){
+  let s = String(n == null ? '' : n);
+  s = s.replace(/\s*[(\[][^)\]]*\d\s*(?:k?cals?|calories|kj|g)\b[^)\]]*[)\]]/gi, '');
+  s = s.replace(/[~≈]?\d[\d,.]*\s*(?:k?cals?|calories|kj|g)\b(?:\s*(?:of\s+)?(?:protein|carbs?|fat))?/gi, '');
+  s = s.replace(/\s\s+/g, ' ').replace(/^[\s,;:·|—–-]+|[\s,;:·|—–-]+$/g, '').trim();
+  return (s || 'Meal').slice(0, 60);
+}
+
+// THE PLAN, FOR THE BRAIN (v675). Only this module read totry_meal_plan, so the coach, the companion
+// and Today knew nothing of what somebody had planned to eat, what they had eaten from it, or
+// whether the week's food fits their budget — in an app whose soul statement is that integration IS
+// the product. Names and counts only, never a calorie figure, so numbers-off holds wherever this is
+// read. Money is the plan's own shopping list, priced the way the plan screen prices it.
+function planState(){
+  try{
+    const plan = ls('totry_meal_plan');
+    if(!plan || !Array.isArray(plan.meals) || !plan.meals.length) return null;
+    const today = dayKeyOf(), n = plan.meals.length;
+    const meals = plan.meals.slice(0, 8).map(function(m, i){
+      return { name: _planMealName(m && m.name), slot: _fuelMealSlot(m && m.name, i, n),
+               logged: !!(m && m.ateOn && m.ateOn === today) };
+    });
+    const dn = meals.filter(function(m){ return m.slot === 'dinner'; });
+    const t = _fuelTotals(plan);
+    const gen = Number(plan.generatedAt);
+    const age = (isFinite(gen) && gen > 0) ? Math.max(0, Math.floor((Date.now() - gen) / 86400000)) : null;
+    const bud = Number(plan.budget);
+    let fasting = false;
+    try{ fasting = !!(typeof fastSeasonNow === 'function' && fastSeasonNow()); }catch(_){ fasting = false; }
+    return { meals: meals, logged: meals.filter(function(m){ return m.logged; }).length,
+             tonight: dn.length ? dn[dn.length - 1] : null,
+             cost: t.sum, complete: t.complete, live: _fuelPricesLive(plan),
+             budget: (isFinite(bud) && bud > 0) ? bud : 0,
+             ageDays: age, fresh: age !== null && age <= 7, fasting: fasting };
+  }catch(_){ return null; }
+}
+
+// TONIGHT'S DINNER, OFFERED ON TODAY — or nothing. Five o'clock is the moment the takeaway app opens,
+// so the plan they made is offered then: between 16:00 and 20:00, only for a plan made this week,
+// never during a fast, and never once that dinner is already logged. A name, never a number.
+function _tonightFromPlan(mp, hr){
+  return (mp && mp.fresh && !mp.fasting && mp.tonight && !mp.tonight.logged && hr >= 16 && hr < 20)
+    ? mp.tonight.name : null;
+}
+
 function _fuelMergeRecipeShopping(plan){
   try{
     if(!plan || !Array.isArray(plan.meals)) return plan;
@@ -792,6 +851,11 @@ function _fuelSetLead(delta){
 }
 
 function _fuelRenderPlan(plan){
+  // RE-DERIVED ON EVERY RENDER (v675), never trusted from the store. A plan priced before the price
+  // pass learned to ask whether its search actually ran was marked live from an answer nobody looked
+  // up, and it still says so on every device it synced to. It reads as estimates now, and the button
+  // that puts that right is back on it — one tap.
+  plan._estimated = !_fuelPricesLive(plan);
   const p = getMealPrefs();
   const R = Math.round;
   const money = function(v){ return curSym()+(R((v||0)*100)/100).toFixed(2); };
@@ -876,7 +940,7 @@ function _fuelRenderPlan(plan){
     (overBudget?'<div style="font-size:var(--t-cap);color:var(--re);margin-top:6px;line-height:1.5">A bit over budget — tap Regenerate for a leaner version, or nudge your budget up.</div>':'')+
     (_budgetUnknown?'<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:6px;line-height:1.5">Under budget on what is priced so far \u2014 but not all of it is, so this is not the final answer yet.</div>':'')+
     ((plan._estimated && _t.complete)?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:10px">Prices are estimates — tap “Get live prices”, or confirm in-store.</div>':'')+
-    ((plan.citations&&plan.citations.length)?'<div style="font-size:var(--t-mini);color:var(--tx3);line-height:1.6;margin-top:8px">Prices checked: '+plan.citations.map(_esc).join(' · ')+'</div>':'')+
+    ((!plan._estimated && plan.citations&&plan.citations.length)?'<div style="font-size:var(--t-mini);color:var(--tx3);line-height:1.6;margin-top:8px">Prices checked: '+plan.citations.map(_esc).join(' · ')+'</div>':'')+
     (plan.note?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.6;margin-top:12px;font-style:italic">'+_esc(plan.note)+'</div>':'')+
     '<button class="btn primary" style="margin-top:16px" onclick="_fuelLogPlan(this)">Log today’s meals</button>'+
     (plan._estimated?'<button class="btn" style="margin-top:8px;background:var(--bg3);color:var(--go)" onclick="_fuelLivePrices()">Get live prices →</button>':'')+
@@ -1151,20 +1215,33 @@ async function _fuelLivePrices(){
   const items = plan.shopping.map(function(s){ return s.item; }).filter(Boolean);
   const sys = "You look up CURRENT real supermarket prices via web search and return ONLY JSON. Be honest; if unsure, give your best estimate.";
   const prompt = "In "+(p.country||'Australia')+", at these stores: "+shopsStr+", find the current price of each grocery item below and pick the cheapest of those stores that stocks it. Items: "+items.join('; ')+". Return ONLY JSON: {\"prices\":[{\"item\":\"\",\"price\":0,\"shop\":\"\"}],\"total\":0,\"citations\":[\"\"]}.";
-  let txt=''; try{ txt = await api(sys, [], prompt, 1500, { web_search:true, timeout:40000 }); }catch(e){ txt=''; }
+  // ASK WHETHER THE SEARCH RAN (v675). The free chain answers a web_search request from training data
+  // whenever the searching provider is down or rate-limited, and that answer is a confident list of
+  // prices with citations the model wrote. Measured before this: an ungrounded answer overwrote the
+  // prices, stored those citations as "Prices checked: …", hid the estimates caveat and the button,
+  // and said "Live prices from Coles" — for rows the answer never priced, too. Per call, never global.
+  const _meta = {};
+  let txt=''; try{ txt = await api(sys, [], prompt, 1500, { web_search:true, timeout:40000, meta:_meta }); }catch(e){ txt=''; }
   let data=null; try{ let c=(txt||'').replace(/```json|```/g,'').trim(); c=c.slice(c.indexOf('{'),c.lastIndexOf('}')+1); c=c.replace(/}\s*=\s*{/g,'},{').replace(/}\s*{/g,'},{').replace(/,\s*([}\]])/g,'$1'); data=JSON.parse(c); }catch(_){ data=null; }
   if(!data || !data.prices){ if(typeof showToast==='function') showToast('Hmm','Couldn’t fetch live prices just now — try again shortly.'); return; }
+  // NOT LOOKED UP, NOTHING CHANGES. Swapping one guess for another moves the total without any new
+  // information and reads as a lookup, so the list they have stays exactly as it was.
+  if(_meta.grounded !== true){ if(typeof showToast==='function') showToast('Still estimates','I couldn’t look these up just now, so your list is unchanged. Try again shortly, or check in-store.'); return; }
   const byItem = {}; data.prices.forEach(function(pr){ if(pr && pr.item) byItem[String(pr.item).toLowerCase().trim()] = pr; });
-  plan.shopping.forEach(function(s){ const mm = byItem[String(s.item||'').toLowerCase().trim()]; if(mm){ if(typeof mm.price==='number' && mm.price>0) s.price=mm.price; if(mm.shop) s.shop=mm.shop; } });
+  let _found = 0;
+  plan.shopping.forEach(function(s){ const mm = byItem[String(s.item||'').toLowerCase().trim()]; if(mm){ if(typeof mm.price==='number' && mm.price>0){ s.price=mm.price; s.looked=Date.now(); _found++; } if(mm.shop) s.shop=mm.shop; } });
+  if(!_found){ if(typeof showToast==='function') showToast('Still estimates','The search didn’t find these at '+(shopsStr||'your shops')+', so your list is unchanged.'); return; }
   // The model's own `total` is a CLAIM about the list; the list is the fact. They disagree whenever
   // an item could not be matched, and taking the claim hid exactly those.
   plan.total = _fuelTotals(plan).sum;
-  plan.citations = data.citations||[]; plan._estimated = false;
+  plan.citations = Array.isArray(data.citations) ? data.citations.slice(0, 8) : []; plan._estimated = !_fuelPricesLive(plan);
   ls('totry_meal_plan', plan); if(typeof syncToCloud==='function') syncToCloud();
   if(typeof haptic==='function') haptic('success');
   const mm2=document.getElementById('fuel-plan-modal'); if(mm2) mm2.remove();
   _fuelRenderPlan(plan);
-  if(typeof showToast==='function') showToast('Prices updated','Live prices from '+(shopsStr||'your shops')+'.');
+  // The rows the search did not find keep their first guess, and the toast says how many.
+  const _miss = plan.shopping.filter(function(s){ const v = parseFloat(s && s.price); return isFinite(v) && v > 0 && !s.looked; }).length;
+  if(typeof showToast==='function') showToast('Prices updated','Looked up at '+(shopsStr||'your shops')+'.'+(_miss ? (' '+(_miss === 1 ? 'One is still an estimate' : plural(_miss, 'price')+' are still estimates')+' — the search didn’t find '+(_miss === 1 ? 'it' : 'them')+'.') : ''));
 }
 
 async function parseCalendarAI(){

@@ -841,6 +841,10 @@ function getLifeState(){
     // `function` hoists across the one shared top-level scope and this is only ever called at
     // runtime, so that is safe — but the typeof guard is this codebase's own pattern and is kept.
     giving: (typeof givingState==='function') ? givingState() : null,
+    // THE MEAL PLAN THEY SAVED (v675). Only the fuel-plan module ever read it, so nothing that speaks
+    // to the person knew what they had planned to eat or whether it fits their budget. planState()
+    // lives in 17-fuelplan.js; names and counts only, never a calorie figure.
+    mealPlan: (typeof planState==='function') ? planState() : null,
     activity: { daysQuiet, everActive: (evenings.length + workouts.length) >= 5 }
   };
   // Pre-formatted text block for AI context — the whole person in a compact, honest brief.
@@ -898,6 +902,35 @@ function lifeStateBrief(s){
       lines.push('Nutrition: avg '+(n.avgCal7||'?')+' cal / '+(n.avgPro7||'?')+'g protein over '+n.daysLogged7+' logged days; today '+n.todayCal+' cal / '+n.todayPro+'g');
     }
   }
+  // THE PLAN THEY MADE, AS AN INTENTION (v675). Names by slot, what they have eaten from it today,
+  // and what its shopping list costs against their budget — by the plan screen's own rule: OVER is
+  // certain even with rows unpriced (the missing ones can only add), WITHIN is only said of a list
+  // that is whole, and otherwise the model is told it is not known yet. No calorie figure, so
+  // numbers-off holds. During a fast season it is not something to hold them to at all.
+  try{
+    const mp = s.mealPlan;
+    if(mp && mp.meals && mp.meals.length){
+      const _pmMoney = function(v){ return curSym() + (Number.isInteger(v) ? String(v) : (Math.round(v*100)/100).toFixed(2)); };
+      let pl = 'Their saved meal plan' + (mp.fresh ? '' : (mp.ageDays != null
+          ? ' (made ' + mp.ageDays + ' days ago, so likely not this week’s)'
+          : ' (its date is unknown, so it may not be this week’s)')) + ': '
+        + mp.meals.map(function(m){ return m.slot + ' ' + m.name; }).join('; ') + '.';
+      pl += mp.fasting ? ' A fast season is on, so do NOT hold them to it.'
+                       : (' Eaten from it today: ' + mp.logged + ' of ' + mp.meals.length + '.');
+      if(mp.cost > 0){
+        pl += ' Its weekly shopping list comes to ' + (mp.complete ? '' : 'at least ') + _pmMoney(mp.cost)
+          + (mp.live ? ' (prices looked up)' : ' (prices are estimates)');
+        if(mp.budget > 0){
+          if(mp.cost > mp.budget) pl += ', over their ' + _pmMoney(mp.budget) + ' weekly food budget';
+          else if(mp.complete) pl += ', within their ' + _pmMoney(mp.budget) + ' weekly food budget';
+          else pl += ', and not all of it is priced, so whether it fits their ' + _pmMoney(mp.budget) + ' weekly food budget is not known yet';
+        }
+        pl += '.';
+      }
+      pl += ' It is an intention, not a rule: never scold a meal that went another way; help them use it.';
+      lines.push(pl);
+    }
+  }catch(_){ }
   if(b.currentWeight) lines.push('Weight: '+wFmt(b.currentWeight)+(b.recomp&&b.recomp.dFat!=null?' (last stretch: '+wDelta(b.recomp.dWeight)+' scale, '+wDelta(b.recomp.dFat)+' fat'+(b.recomp.dMuscle!=null?', '+wDelta(b.recomp.dMuscle)+' muscle':'')+')':''));
   const soulBits = [];
   if(soul.spiritual!=null) soulBits.push('spiritual '+soul.spiritual.toFixed(1)+'/10');
@@ -1741,6 +1774,14 @@ async function api(sys, hist, msg, tok, opts){
   // not be counted as one — and it returns '' rather than throwing, because that is what api()
   // already returns when every provider fails, so no caller needs a new shape.
   opts = opts || {};
+  // WHERE AN ANSWER CAME FROM, for the caller that asks (v675). ai-proxy says whether a web_search
+  // answer was actually LOOKED UP or composed from training data, and api() threw that away at all
+  // three of its success returns — so the live-price pass marked a list "live", stored the model's
+  // invented citations and said "Live prices from Coles" over prices nobody looked up. An
+  // OUT-PARAMETER, not a window global: other web_search calls run concurrently (a protocol lookup,
+  // a recovery timeline, a food lookup) and one of them finishing grounded must not vouch for this
+  // one. False until a success return says otherwise; the return value is unchanged for everyone.
+  if(opts.meta) opts.meta.grounded = false;
   if(aiOff()){
     const _unasked = aiConsent() === 'unasked';
     window.__lastAIError = { error: _unasked ? 'ai_unasked' : 'ai_off' };
@@ -1831,6 +1872,7 @@ async function api(sys, hist, msg, tok, opts){
                   window.__lastAIProvider = _d.provider;
                   window.__lastAIModel = _d.model || null;
                   window.__lastAIError = null;
+                  if(opts.meta) opts.meta.grounded = _d.grounded === true;
                   return _d.text;
                 }
               }catch(_){ }
@@ -1842,6 +1884,7 @@ async function api(sys, hist, msg, tok, opts){
           window.__lastAIProvider = data.provider;
           window.__lastAIModel = data.model || null;
           window.__lastAIError = null;
+          if(opts.meta) opts.meta.grounded = data.grounded === true;
           return data.text;
         }
         // Server-side daily limit reached — surface the friendly message, don't keep retrying
@@ -1884,6 +1927,7 @@ async function api(sys, hist, msg, tok, opts){
     if(r && r.ok && d.text){
       window.__lastAIProvider = d.provider;
       window.__lastAIError = null;
+      if(opts.meta) opts.meta.grounded = d.grounded === true;
       return d.text;
     }
     lastError = d.error ? d : {error: 'HTTP ' + (r ? r.status : '?'), body: d};
