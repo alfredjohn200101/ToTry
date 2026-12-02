@@ -1612,7 +1612,12 @@ window.addEventListener('offline', ()=>{ isOnline=false; });
 // already covers six.
 // A function, not a const: the test harness loads functions by name, and a const it cannot see would
 // make every consent read as "never asked" in the suite while working in the app.
-function aiConsentVersion(){ return 'v1'; }
+// v2 (v675, 2 Dec 2026): THE FIRST BUMP, BY THIS RULE. faithVoiceNote() has put the person's tradition
+// (and a lighter-intensity note) into every prompt since before the sheet existed, and the brief
+// carries a live fast season and their giving. The v1 sheet named none of it, and religious belief is
+// a special category — so it is a CATEGORY the sheet did not name, not more of one it did. Everybody
+// who said yes to v1 reads the sheet once more; until they do, api() returns '' and the coach is off.
+function aiConsentVersion(){ return 'v2'; }
 function aiConsent(){
   try{
     if(localStorage.getItem('totry_ai_off') === '1') return 'off';
@@ -1707,7 +1712,7 @@ function aiAskSheet(what){
     '<div id="ai-ask-title" style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:600;color:var(--tx);margin-bottom:10px">Let the coach read your data?</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">'+
       (what ? '<p style="margin:0 0 10px">' + esc(what) + ' uses the coach.</p>' : '')+
-      '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
+      '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money and any giving you have logged, your faith tradition and how strongly you want it reflected, a season of fasting if you are in one, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
       '<p style="margin:0 0 10px">A photo goes only when you choose to have one read: a meal, a form check, a package, or a workout, scale or recipe screenshot.</p>'+
       '<p style="margin:0 0 10px">It goes through ToTry\u2019s server to whichever provider answers first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare or Anthropic. Some of them, including Google\u2019s free tier, may keep what you send, have people review it, and use it to improve their models. It is never used for ads and never sold.</p>'+
       '<p style="margin:0 0 14px">Once it is on, the coach also writes you a sentence each morning and a weekly read without being asked. Settings \u2192 Your data switches all of it off.</p>'+

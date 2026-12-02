@@ -426,7 +426,7 @@ async function _purgeSyncedPhotos(){
 function metricsOff(){ try{ return localStorage.getItem('totry_no_metrics')==='1'; }catch(_){ return false; } }
 function toggleMetrics(){
   // THE SAME DEFECT AS toggleAICoach, and found there: on a full device the write throws, the catch
-  // swallows it, and the toast says "You won't be counted at all" while metricsOff() still reads
+  // swallows it, and the toast said the person was no longer counted while metricsOff() still read
   // false. Smaller stakes than the coach switch, identical shape -- and the pair is deliberately
   // matched, so fixing one and not the other is the half-applied shape.
   const want = !metricsOff();
@@ -439,7 +439,12 @@ function toggleMetrics(){
     try{ const b=document.getElementById('metrics-toggle-btn'); if(b) b.checked = !off; }catch(_){}
     return;
   }
-  try{ showToast(off?'Counting off':'Counting on', off?'You won’t be counted at all. Nothing changes about how the app works for you.':'Thank you — anonymous counts only, never what you log.'); }catch(_){}
+  // THE SWITCH IS ABOUT USAGE ANALYTICS, AND IT SAYS SO (v675). This toast said "You won't be
+  // counted at all", which this switch has never been able to make true: ai-proxy counts coach
+  // requests per account, and per connection for a guest, and nothing here reaches that. Both privacy
+  // copies name that count and say the coach switch is what stops it. The toast names what THIS
+  // switch stops: the visitor counter and the feature counts.
+  try{ showToast(off?'Counting off':'Counting on', off?'Usage analytics are off: no visitor count and no feature counts. Nothing changes about how the app works for you.':'Thank you — anonymous counts only, never what you log.'); }catch(_){}
   try{ const b=document.getElementById('metrics-toggle-btn'); if(b) b.checked = !off; }catch(_){}
 }
 // ── THE GATE WAS STILL WRITING TO PRODUCTION, THREE DAYS AFTER THE FIX FOR THAT ────────────────

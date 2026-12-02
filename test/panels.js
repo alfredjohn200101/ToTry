@@ -1641,8 +1641,10 @@ const AWKWARD = { totry_guest:true, totry_onboarded:true, totry_name:"Aisha O'Br
   // given, every provider throws (the original check). Never asked, nothing may be sent at all, and no
   // permission prompt may appear over somebody mid-craving -- the built-in steps carry it alone.
   // The consent key is written RAW: aiConsent() reads localStorage directly, and the s() helper below
-  // JSON-stringifies, which would store '"v1"' and read as never asked.
-  for (const consent of ['v1', null]) {
+  // JSON-stringifies, which would store '"v2"' and read as never asked. The version is the bundle's
+  // aiConsentVersion(), and core.test.js fails if this seed falls behind it — a stale seed would run
+  // the "permission given" leg as never-asked and pass for the wrong reason.
+  for (const consent of ['v2', null]) {
     const ctx = await browser.newContext({ viewport:{ width:414, height:896 } });
     const page = await ctx.newPage();
     await page.addInitScript(() => { const s=(k,v)=>localStorage.setItem(k,JSON.stringify(v));

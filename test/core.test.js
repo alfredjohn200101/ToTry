@@ -9699,7 +9699,7 @@ H.section('a recipe can come from a screenshot, and what comes back is still gat
     // a ReferenceError into the catch, and a null draft that reads exactly like a broken feature.
     const fns = H.load(['handleRecipeScreenshot','_recipeFromParsed','_recipeDraftGuard','_recipeDraft','closeOpenSheets','aiInvoke','aiOff','aiConsent','aiConsentVersion'], {
       // The coach must be ON for this drive: since v673 nothing is sent until the person says yes.
-      localStorage: { getItem: k => (k === 'totry_ai_consent' ? 'v1' : null), setItem(){}, removeItem(){} },
+      localStorage: { getItem: k => (k === 'totry_ai_consent' ? 'v2' : null), setItem(){}, removeItem(){} },
       document: { getElementById: () => ({ click(){} }),
                   querySelector: (sel) => (sel.indexOf('.btn.primary') > -1 ? btn : { remove(){} }),
                   // closeOpenSheets (v659) iterates, so a document stub needs this too.
@@ -21317,7 +21317,7 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
     return { fns: fns, toasts: toasts, row: row, W: W, hits: function(){ return invoked; },
              sheet: function(){ return body.kids.filter(function(k){ return k.id === 'ai-ask-sheet'; })[0] || null; } };
   };
-  const ON = { totry_ai_consent: 'v1' };
+  const ON = { totry_ai_consent: 'v2' };
 
   // 1. THE PREDICATE, EXECUTED, IN THREE STATES (v673). Apple 5.1.2(i) asks for explicit permission
   //    BEFORE personal data goes to a third-party AI, so with nothing stored the coach is OFF and
@@ -21330,7 +21330,26 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   H.eq(mkEnv(mkLS(ON)).fns.aiConsent(), 'on', 'a recorded permission at the current version is consent');
   H.eq(mkEnv(mkLS(ON)).fns.aiOff(), false, 'and only then does the coach send');
   H.eq(mkEnv(mkLS({ totry_ai_consent:'v0' })).fns.aiConsent(), 'unasked', 'a permission at an OLD version asks again');
-  H.eq(mkEnv(mkLS({ totry_ai_consent:'v1', totry_ai_off:'1' })).fns.aiConsent(), 'off', 'a refusal outranks a stale permission');
+  H.eq(mkEnv(mkLS({ totry_ai_consent:'v2', totry_ai_off:'1' })).fns.aiConsent(), 'off', 'a refusal outranks a recorded permission, even a current one');
+  // THE FIRST BUMP (v675). The v1 sheet never named the faith tradition faithVoiceNote() puts in every
+  // prompt, nor the fast season or the giving in the brief, and the rule beside aiConsentVersion() says a
+  // category the sheet did not name is a bump. So a yes given to v1 is asked again, and only the
+  // version the sheet now carries is consent.
+  H.eq(mkEnv(mkLS({ totry_ai_consent:'v1' })).fns.aiConsent(), 'unasked',
+    'a yes given to the v1 sheet, which named no faith, fast or giving, is asked again (v675 bump)');
+  {
+    let curV = '';
+    try { curV = mkEnv(mkLS({})).fns.aiConsentVersion(); } catch (e) { curV = 'threw ' + e.message; }
+    H.eq(curV, 'v2', 'aiConsentVersion() is v2, the version the sheet naming faith, fasting and giving was written for');
+    // panels.js seeds the consent key RAW for its "permission given" leg. A seed one version behind the
+    // bundle runs that leg as never-asked, where nothing is sent and nothing can throw, so it passes for
+    // the wrong reason. Read the seed out of the suite and hold it to the bundle's own version.
+    let panelsSrc = '';
+    try { panelsSrc = require('fs').readFileSync(require('path').join(__dirname, 'panels.js'), 'utf8'); } catch (e) { panelsSrc = ''; }
+    const seeds = [...panelsSrc.matchAll(/for \(const consent of \['(v\d+)', null\]\)/g)].map(m => m[1]);
+    H.ok(seeds.length === 1, 'panels.js\'s consent seed was found exactly once (' + seeds.length + ') — a rename must update this check, not drop it');
+    H.eq(seeds[0], curV, 'and panels.js seeds the CURRENT consent version, so its permission-given leg really has permission');
+  }
   H.eq(mkEnv({ getItem: function(){ throw new Error('blocked'); } }).fns.aiOff(), true,
     'a store that cannot be read fails CLOSED — consent that cannot be read has not been given');
 
@@ -21555,7 +21574,7 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   //     EXECUTED, not grepped: the toast text is built at runtime, so the assertion drives the
   //     function and reads what showToast was handed.
   {
-    const store = { totry_ai_consent: 'v1' };   // on, so the one tap below really switches it OFF
+    const store = { totry_ai_consent: 'v2' };   // on, so the one tap below really switches it OFF
     const said = [];
     const L = { getItem: k => (k in store ? store[k] : null),
                 setItem: (k, v) => { store[k] = String(v); },
@@ -21598,7 +21617,7 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
     H.ok(/Reading a meal photo/.test(said.join(' ')) && /switched it off/.test(said.join(' ')),
       'and it says which action, and that the person switched it off');
     said.length = 0;
-    const onRet = mk(null, 'v1').aiOffNotice('Reading a meal photo');
+    const onRet = mk(null, 'v2').aiOffNotice('Reading a meal photo');
     H.eq(onRet, false, 'CALIBRATION — and FALSE when the coach is on, or every guard would refuse always');
     H.eq(said.length, 0, 'and says nothing at all when the coach is on');
   }
@@ -21614,7 +21633,7 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   //     now SUCCEEDS -- asserted below. The full-phone failure moved to the one write that can fail,
   //     recording a yes (aiAllow), which section 2 above drives.
   {
-    const store = { totry_ai_consent: 'v1' };
+    const store = { totry_ai_consent: 'v2' };
     const said = [];
     const btn = { checked: true };
     const L = { getItem: k => (k in store ? store[k] : null),
@@ -23342,7 +23361,12 @@ H.section('the week\'s goal reaches the brain, the coach and the done card — s
   H.eq(ePol, ePage, '(i) the in-app policy and privacy.html enumerate the SAME context, word for word');
   [['the week\'s goal', /set out to do this week and last week/], ['the values they chose', /\bvalues\b/],
    ['what they wrote about the first value', /\bwhat you wrote about\b/], ['the feeling that most often brings them', /\bfeeling\b/],
-   ['their biological sex', /\bsex\b/], ['the journal, word for word', /most recent journal entries/]].forEach(function (it) {
+   ['their biological sex', /\bsex\b/], ['the journal, word for word', /most recent journal entries/],
+   // v675: faithVoiceNote() puts the tradition (and a lighter-intensity note) into EVERY prompt, and the
+   // brief carries a live fast season and the giving. Religious belief is a special category; neither
+   // copy named any of it.
+   ['their faith tradition', /faith tradition/], ['how strongly they want it reflected', /how strongly you want it reflected/],
+   ['a season of fasting', /season of fasting/], ['their giving', /\bgiving\b/]].forEach(function (it) {
     H.ok(it[1].test(ePol), '(i) the in-app privacy policy names ' + it[0] + ' in the context the coach is sent');
     H.ok(it[1].test(ePage), '(i) privacy.html names ' + it[0] + ' too');
   });
@@ -23356,6 +23380,78 @@ H.section('the week\'s goal reaches the brain, the coach and the done card — s
   H.ok(sentPara.length > 100, '(j) the sheet\'s what-is-sent paragraph was found by its anchor (a rename must update this check, not drop it)');
   H.ok(/goals for the week|this week\S* goals?|set out to do this week/i.test(sentPara),
     '(j) the permission sheet names the week\'s goals in what is sent (' + sentPara.slice(0, 160) + '…)');
+  // (k) v675: and it names the faith tradition, how strongly it is reflected, a fast season and giving —
+  //     the category the v1 sheet left out, which is why aiConsentVersion() went to v2.
+  [['the faith tradition', /faith tradition/i], ['how strongly it is reflected', /how strongly you want it reflected/i],
+   ['a season of fasting', /season of fasting/i], ['giving', /\bgiving\b/i]].forEach(function (it) {
+    H.ok(it[1].test(sentPara), '(k) the permission sheet names ' + it[0] + ' in what is sent');
+  });
+}
+
+H.section('the usage list is not closed: the coach counts its requests, and the analytics switch says what it is about');
+{
+  // WHAT WAS WRONG (v675 review). Both privacy copies said "Two things do count usage" — a CLOSED list —
+  // and "if you would rather not be counted at all, switch it off", and the analytics toast said "You
+  // won't be counted at all". ai-proxy counts coach requests per day: by account (check_ai_quota, older
+  // than this) and, with the guest meter, per connection for somebody without an account. The
+  // analytics switch reaches neither. Every fact the new sentence states is DERIVED from the server
+  // below, so if the server changes what it counts or keeps, this fails rather than the copy going stale.
+  const fsU = require('fs'), pathU = require('path');
+  const rootU = pathU.join(__dirname, '..');
+  const readU = f => { try { return fsU.readFileSync(pathU.join(rootU, f), 'utf8'); } catch (e) { return ''; } };
+  const proxy = H.code(readU('supabase/functions/ai-proxy/index.ts'));
+  const mig = readU('supabase/migrations/20261123_ai_guest_usage.sql');
+  H.ok(proxy.length > 5000 && mig.length > 500, 'calibration: ai-proxy and the guest-usage migration were read');
+  H.ok(/userId \? await checkRateLimit\(userId\) : await checkGuestLimit\(req\)/.test(proxy),
+    'the server meters by account when signed in and by connection otherwise — the fact the third item states');
+  H.ok(/ip \+ "\|" \+ day \+ "\|" \+ salt/.test(proxy),
+    'the guest code is a hash that includes the UTC day, so it changes every day');
+  H.ok(/delete from public\.ai_guest_usage where day < current_date - 1/.test(mig),
+    'and guest rows older than yesterday are deleted, which is the "two days" the copy states');
+
+  let pol = '';
+  try { pol = H.code(H.extractFn('showPrivacyPolicy')); } catch (e) { pol = ''; }
+  const page = readU('privacy.html').replace(/<!--[\s\S]*?-->/g, '');
+  H.ok(pol.length > 5000 && page.length > 5000, 'showPrivacyPolicy was found by name and privacy.html was read (a rename must update this check, not drop it)');
+  [['the in-app policy', pol], ['privacy.html', page]].forEach(function (c) {
+    H.ok(!/Two things do count/.test(c[1]), c[0] + ' no longer presents a closed list of two things that count usage');
+    H.ok(!/counted at all/.test(c[1]), c[0] + ' no longer promises the analytics switch stops all counting');
+  });
+  // The sentence about the coach count, anchored and UNIQUE in each copy, and the same in both.
+  const countOf = function (src) {
+    const A = 'nobody can use up the free coach', a = src.indexOf(A);
+    if (a < 0 || src.indexOf(A, a + 1) > -1) return '';
+    const Z = 'does not.', b = src.indexOf(Z, a);
+    return b > a ? src.slice(a, b + Z.length) : '';
+  };
+  const cPol = countOf(pol), cPage = countOf(page);
+  H.ok(cPol.length > 200 && cPage.length > 200, 'the coach-count sentence was found exactly once in each copy (' + cPol.length + ' / ' + cPage.length + ')');
+  H.eq(cPol, cPage, 'and the in-app policy and privacy.html say it word for word alike');
+  [['it counts per account', /each account/], ['for guests it counts per connection', /without an account[^.]*per connection/],
+   ['the code changes daily', /changes every day/], ['it is deleted within two days', /within two days/],
+   ['the address is never stored', /address itself is never stored/], ['nothing typed is attached', /Nothing you typed is attached/],
+   ['the coach switch stops it and the analytics switch does not', /switching the coach off stops it[^.]*Count my usage[^.]*does not/]
+  ].forEach(function (it) { H.ok(it[1].test(cPol), 'the coach-count sentence says ' + it[0]); });
+
+  // The analytics toast, EXECUTED, on a phone that can save: it names what the switch stops and does
+  // not claim the person is no longer counted at all.
+  const store = {}; const said = []; const btn = { checked: true };
+  let T = null;
+  try {
+    T = H.load(['toggleMetrics', 'metricsOff'], {
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+      showToast: (t, m) => said.push(String(t) + ' :: ' + String(m)),
+      document: { getElementById: id => (id === 'metrics-toggle-btn' ? btn : null) },
+    });
+  } catch (e) { T = null; }
+  H.ok(!!T, 'toggleMetrics was found by name — a rename must update this check, not silently drop it');
+  if (T) {
+    try { T.toggleMetrics(); } catch (e) { said.push('threw ' + e.message); }
+    H.eq(T.metricsOff(), true, 'calibration: one tap switched counting off and it was read back');
+    const offSaid = said.join(' | ');
+    H.ok(/analytics/i.test(offSaid) && !/at all/i.test(offSaid),
+      'the off toast says the switch is about usage analytics and never that the person is not counted at all (' + offSaid + ')');
+  }
 }
 
 H.section('about you: no sex is guessed, and the question is asked once, on Track');
@@ -24220,6 +24316,20 @@ H.section('start.html lets a reel visitor in with no account; a guest can make o
   H.eq(stTels.join(','), firstScreen.join(','),
     'and it is the SAME list as the app\'s first screen, in the same order');
   H.ok(/href="https:\/\/findahelpline\.com"/.test(st), 'with findahelpline.com for everywhere else');
+  // THE PAGE ASSUMES NO FAITH AND SPEAKS NO JARGON (v675 review). A reel visitor of no faith was told
+  // about "your faith" in the lede, two lines before "or none"; and the link preview Instagram shows a
+  // stranger said "the fight", which is the app's own word for the habits somebody is done with.
+  const metaOf = (re) => ((st.match(re) || [])[1] || '');
+  const desc = metaOf(/<meta name="description" content="([^"]*)"/), ogDesc = metaOf(/<meta property="og:description" content="([^"]*)"/);
+  const lede = metaOf(/<p class="lede">([\s\S]*?)<\/p>/);
+  H.ok(desc.length > 40 && ogDesc.length > 40 && lede.length > 40, 'start.html\'s description, og:description and lede were found');
+  H.eq(desc, ogDesc, 'the search description and the link preview say the same thing');
+  H.ok(!/\bthe fight\b/i.test(desc) && !/\bthe fight\b/i.test(ogDesc),
+    'the link preview a stranger reads does not use the app\'s own word "the fight"');
+  H.ok(!/\byour faith\b/i.test(lede) && !/\byour faith\b/i.test(desc),
+    'the lede and description do not assume the visitor has a faith');
+  H.ok(/faith if you want it/i.test(desc) && /\(if anything\)/.test(lede),
+    'and both say faith is there for whoever wants it, and only if');
 
   // ── 2. the door parameter ─────────────────────────────────────────────────────────────────────
   const mkDoor = function (search, hash) {
@@ -24435,7 +24545,7 @@ H.section('the meal plan reaches the brain, and "live" means somebody looked the
   const apiWith = function (responses, o) {
     o = o || {};
     const W = {};
-    const store = o.off ? { totry_ai_off: '1' } : { totry_ai_consent: 'v1' };
+    const store = o.off ? { totry_ai_off: '1' } : { totry_ai_consent: 'v2' };
     const fetchRes = o.fetchRes;
     const e = H.load(['api', 'aiConsentVersion', 'aiConsent', 'aiOff'], {
       localStorage: { getItem: k => (k in store ? store[k] : null), setItem: () => {}, removeItem: () => {} },

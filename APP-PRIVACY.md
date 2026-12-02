@@ -118,6 +118,14 @@ This one is easy to under-declare and must not be. Apple's "Sensitive Info" expl
 **religious belief**, and `totry_faith_tradition` syncs. So do `totry_confessions`, `totry_journal` and
 `totry_sex`. Purpose: **App Functionality**.
 
+**And once the coach is on, religious belief reaches the AI providers too (named v675).** `brotherSys()`
+appends `faithVoiceNote()` ("the person follows <tradition>", plus a note when they set faith lighter)
+to every prompt, and `lifeStateBrief()` carries a live fast season and the person's giving (amounts left
+out under quiet). Neither privacy copy nor the permission sheet named any of it until v675; all three
+do now, and `aiConsentVersion()` went `v1` → `v2` by the rule written beside it (a category the sheet
+did not name), so everybody who said yes to the v1 sheet is asked once more. This changes no answer
+here: Sensitive Info was already declared, and the question is whether it leaves the device.
+
 ### User Content → Other User Content — collected, linked
 Journal entries, prayers, letters to a future self, and `totry_coach_history` (conversations with the
 in-app coach) all sync.
@@ -146,6 +154,18 @@ Two destinations:
 Both are gated by `metricsOff()`. **Analytics is ON by default**; the opt-out is a reachable button in
 Settings (`#metrics-toggle-btn` → `toggleMetrics()`), and its label is refreshed on Settings render so
 it tells the truth about the current state.
+
+**A third count, not gated by that switch (named v675).** `ai-proxy` counts coach requests per day so
+nobody can drain the free chain: by account through `check_ai_quota` (keyed by the user id; this
+predates v675 and was undisclosed), and, once the guest meter is deployed, per connection for somebody
+without an account through `check_guest_quota` — 32 hex chars of SHA-256(address | UTC day | salt),
+never the address, with rows older than yesterday deleted on each guest call. Nothing typed is
+attached to either. Only switching the coach off stops it. Both privacy copies now list it as the
+third thing that counts usage, and the analytics toast no longer says "You won't be counted at all".
+Two honest limits, left to the owner: the bucket is pseudonymous rather than anonymous (whoever holds
+the salt can enumerate IPv4 against it), and the two-day deletion runs only when a guest call arrives.
+Whether the per-account count changes the Usage Data answer (it is keyed to the account, for
+App Functionality) is a decision to make deliberately, not one this note makes.
 
 > **Worth a decision before launch:** on-by-default analytics with a named third party is fine for the
 > App Store, but for a GDPR-region user the safer posture is opt-in, or at minimum a first-run mention.
