@@ -6928,7 +6928,7 @@ async function showAdaptivePrayer(){
   displayEl.scrollIntoView({behavior:'smooth'});
   
   // Gather user state
-  const identity=ls('totry_identity')||'';
+  const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
   const season=ls('totry_season')||'Building';
   // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
   // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the

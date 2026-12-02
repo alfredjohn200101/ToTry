@@ -18,11 +18,18 @@
 // person who\ncant go on\nkeeps his word" came back verbatim. Judged whole AND line by line now, and
 // with no detector to ask nothing is replayed — goalsForBrain's and values.why's shape. One line out,
 // because buildCtx quotes it inside a single line.
+// AND SIX MORE PROMPTS STILL READ THE RAW STORE (v675 review). buildCtx, goSosCoach and the morning
+// sentence took this accessor; the push-line refresh (no tap, and its lines become notification
+// bodies), the Feeling Door's redirect, the adaptive prayer, the weekly coach read and both weekly
+// content builders did not. All of them ask here now, and the gate maps every raw read of this store
+// and of totry_why to its enclosing function and fails if that function also calls a model.
+// A LINE IS NOT ONLY \n. A paste can break lines with \r, \v, \f, U+0085, U+2028 or U+2029, and a
+// split on \n alone judged "i cant go on<U+2028>walked the dog" as one ordinary line and sent it.
 function identityForPrompt(){
   try{
     const id = String(ls('totry_identity') || '').trim();
     if(!id) return '';
-    const lines = id.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    const lines = id.split(/[\n\r\v\f\u0085\u2028\u2029]+/).map(function(l){ return l.trim(); }).filter(Boolean);
     if(typeof crisisInAny !== 'function' || crisisInAny([id].concat(lines))) return '';
     return lines.join(' ').replace(/\s+/g, ' ');
   }catch(_){ return ''; }
@@ -35,11 +42,12 @@ function identityForPrompt(){
 // door (onboarding's why is crisis door #18) re-opens the newline false positives the owner measured
 // away, while here a false match costs only that the why is not quoted. The display sites keep the raw
 // store, as identityForPrompt's do: the person is on screen there, and the edit box must show it.
+// It splits on every line break identityForPrompt does, for the same reason (see there).
 function whyForPrompt(){
   try{
     const t = String(ls('totry_why') || '').trim();
     if(!t) return '';
-    const lines = t.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    const lines = t.split(/[\n\r\v\f\u0085\u2028\u2029]+/).map(function(l){ return l.trim(); }).filter(Boolean);
     if(typeof crisisInAny !== 'function' || crisisInAny([t].concat(lines))) return '';
     let one = lines.join(' · ').replace(/\s+/g, ' ');
     if(one.length > 400) one = one.slice(0, 400).replace(/\s+\S*$/, '') + '…';
@@ -533,7 +541,6 @@ if(typeof buildCtx==='function'){
   const _origBuildCtx=buildCtx;
   window.buildCtx=function(){
     const baseCtx=_origBuildCtx();
-    const identity=ls('totry_identity')||'';
     const season=ls('totry_season')||'Building';
     // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
   // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the
@@ -541,7 +548,8 @@ if(typeof buildCtx==='function'){
   const checkins=(ls('totry_checkins')||[]).filter(c => c && c.physical!=null);
     const recent=checkins[0];
     let extras='';
-    const _idp = (typeof identityForPrompt==='function') ? identityForPrompt() : identity;
+    // No accessor, no identity: the fallback was the raw store, which is the open door it closes.
+    const _idp = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     if(_idp)extras+='\nIDENTITY: '+_idp;   // scrubbed — see identityForPrompt
     if(season&&SEASONS[season])extras+='\nSEASON: '+season+' — '+SEASONS[season].desc;
     if(recent)extras+='\nLAST CHECK-IN ('+recent.date+'): Physical '+recent.physical+'/10, Emotional '+recent.emotional+'/10, Spiritual '+recent.spiritual+'/10';

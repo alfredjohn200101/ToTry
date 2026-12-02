@@ -483,8 +483,8 @@ function adjustCaloriesFromWeightTrend(){
 }
 
 async function generateWeeklyCoachResponse(entry){
-  // Read identity, season, recent data
-  const identity = ls('totry_identity')||'';
+  // Read identity, season, recent data. The identity through its accessor, never the raw store.
+  const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
   const season = ls('totry_season')||'Building';
   const dayCount = getDayCount();
   // Flagged check-ins never become AI context — same rule as safeJournal(). logBody gates the moment and

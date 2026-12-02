@@ -2173,7 +2173,7 @@ async function _feelingNowGo(){
   // Generate the personal redirect in the background — shaped by exactly what they said + who they are.
   try{
     const name=(ls('totry_name')||'').trim();
-    const identity=ls('totry_identity')||'';
+    const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
     const sys=brotherSys() + 'RIGHT NOW they are in the EXACT moment a compulsion is hitting \u2014 help them resist it, this second. Fierce and loving, you refuse to let them lose. Short, direct, concrete. This is the hardest moment \u2014 be all the way in it with them.';
     const prompt='Right now, in this moment, they are feeling: "'+(feeling.trim()||'a strong urge, hard to name')+'".'+(name?' Their name is '+name+'.':'')+(identity?(' They are trying to become: "'+identity+'".'):'')+'\n\nWrite 3-4 short sentences that meet them in THIS feeling and pull them out of it \u2014 name what their body is doing, remind them this wave peaks and passes in minutes if they don\u2019t feed it, point them to one tiny physical thing to do in the next 60 seconds, and remind them of who they\u2019re becoming. No scripture quote (they already have their prayer). No lists. Talk straight to them.';
     const msg=await api(sys,[],prompt,500);

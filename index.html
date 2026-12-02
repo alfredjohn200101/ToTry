@@ -19062,7 +19062,7 @@ async function showAdaptivePrayer(){
   displayEl.scrollIntoView({behavior:'smooth'});
   
   // Gather user state
-  const identity=ls('totry_identity')||'';
+  const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
   const season=ls('totry_season')||'Building';
   // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
   // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the
@@ -21591,7 +21591,7 @@ async function _feelingNowGo(){
   // Generate the personal redirect in the background — shaped by exactly what they said + who they are.
   try{
     const name=(ls('totry_name')||'').trim();
-    const identity=ls('totry_identity')||'';
+    const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
     const sys=brotherSys() + 'RIGHT NOW they are in the EXACT moment a compulsion is hitting \u2014 help them resist it, this second. Fierce and loving, you refuse to let them lose. Short, direct, concrete. This is the hardest moment \u2014 be all the way in it with them.';
     const prompt='Right now, in this moment, they are feeling: "'+(feeling.trim()||'a strong urge, hard to name')+'".'+(name?' Their name is '+name+'.':'')+(identity?(' They are trying to become: "'+identity+'".'):'')+'\n\nWrite 3-4 short sentences that meet them in THIS feeling and pull them out of it \u2014 name what their body is doing, remind them this wave peaks and passes in minutes if they don\u2019t feed it, point them to one tiny physical thing to do in the next 60 seconds, and remind them of who they\u2019re becoming. No scripture quote (they already have their prayer). No lists. Talk straight to them.';
     const msg=await api(sys,[],prompt,500);
@@ -32366,8 +32366,8 @@ function adjustCaloriesFromWeightTrend(){
 }
 
 async function generateWeeklyCoachResponse(entry){
-  // Read identity, season, recent data
-  const identity = ls('totry_identity')||'';
+  // Read identity, season, recent data. The identity through its accessor, never the raw store.
+  const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
   const season = ls('totry_season')||'Building';
   const dayCount = getDayCount();
   // Flagged check-ins never become AI context — same rule as safeJournal(). logBody gates the moment and
@@ -47051,7 +47051,7 @@ async function generateWeeklyContent(){
   try{
     const d = _disciplineThread();
     const clips = _weekProofClips();
-    const identity = ls('totry_identity') || '';
+    const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
     const sys = (typeof brotherSys==='function'?brotherSys():'') + 'You are a content producer helping someone document their self-improvement journey for TikTok/Reels. You do NOT edit video. You produce: (1) a short STORYBOARD — an ordered shot list telling this week\u2019s story using the clips and stats provided, each line "Shot N: <what to show> — <on-screen text>"; (2) a CAPTION — authentic, humble, faith-aware, not braggy, with 3-5 relevant hashtags. Return JSON: {"storyboard":["..."],"caption":"..."}. Return ONLY JSON.';
     const prompt = 'This week\u2019s real data: '+ (d.strands.join(', ')||'a quiet week') + '. '
       + (identity?('They are becoming: "'+identity+'". '):'')
@@ -47094,7 +47094,10 @@ async function generateWeeklyReflection(){
     const s = _weekStats();
     const ctx = (typeof _ptIntel==='function') ? _ptIntel() : '';
     const rd = (typeof computeReadiness==='function') ? computeReadiness() : null;
-    const identity = ls('totry_identity') || '';
+    // The PROMPT reads the scrubbed accessor. The net below keeps reading the raw store on purpose:
+    // it only decides whether to append the app's own verified line and sends nothing anywhere, so it
+    // judges everything the person wrote, including what the scrub kept out of the prompt.
+    const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = brotherSys() + 'RIGHT NOW you\u2019re reflecting their WHOLE week back to them in one honest, encouraging paragraph (4-6 sentences) \u2014 connecting body, discipline, money and spirit the way only someone who sees all of a person could. Specific, never generic. Name the effort, not just the outcomes. Then, on a new line, ask ONE real, specific question drawn from a genuine tension in their week (e.g. trained hard but slipped twice \u2014 "what was going on those nights?"). Invite honest reflection, never judgment. Format the question on its own line prefixed exactly with "Q: ".';
     const prompt = 'This week: ' + s.workouts + ' workouts, ' + s.nutDays + ' days food logged, ' + s.journalEntries + ' journal entries, ' + s.wins + ' urges resisted, ' + s.slips7 + ' slips, longest clean streak ' + s.longestStreak + ' days' + (s.reclaimed>0 ? (', '+curSym()+Math.round(s.reclaimed).toLocaleString()+' reclaimed from vices toward their freedom') : '') + '.' + (identity?' They are becoming: "'+identity+'".':'') + (rd?' Current readiness: '+rd.level+'.':'') + ' Training context:' + ctx + '\n\nWrite their weekly reflection as an older sibling who sees their whole life, then the one honest question.';
     const resp = await api(sys, [], prompt, 550);
@@ -57647,7 +57650,9 @@ async function refreshAIPushMessages(opts){
     const last = ls('totry_ai_push_at') || 0;
     if(!opts.force && (Date.now() - last) < 7*86400000) return;
     const name = (ls('totry_name')||'').trim();
-    const identity = ls('totry_identity') || '';
+    // Through the accessor, never the raw store: this runs with no tap, and what the model writes
+    // back becomes a notification body that arrives when nobody is looking at the screen.
+    const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = 'You write short, warm push-notification lines for a whole-life self-improvement app. Each line is ONE sentence, encouraging and grounding — never guilt-inducing, never nagging, never pressuring. Think a wise friend in their corner. '+((typeof faithVoiceNote==='function')?faithVoiceNote():'')+'Return ONLY JSON.';
     const prompt = 'Write notification lines for '+(name||'someone')+' on their journey of '+((typeof faithTradition==='function'&&faithTradition()==='secular')?'self-improvement':'faith and self-improvement')+''+(identity?(' (becoming: "'+identity+'")'):'')+'.\n\nReturn ONLY this JSON, no markdown:\n{"morning":["6 short morning lines — hopeful, inviting them gently into the day"],"evening":["6 short evening lines — calm, inviting honest reflection and rest"]}\nEach line under 90 characters. No guilt, no stre***-pressure, no "don\u2019t break your streak". Warm and human.';
     const raw = await api(sys, [], prompt, 700, { quiet:true });
@@ -63588,11 +63593,18 @@ function exportWorkouts(){
 // person who\ncant go on\nkeeps his word" came back verbatim. Judged whole AND line by line now, and
 // with no detector to ask nothing is replayed — goalsForBrain's and values.why's shape. One line out,
 // because buildCtx quotes it inside a single line.
+// AND SIX MORE PROMPTS STILL READ THE RAW STORE (v675 review). buildCtx, goSosCoach and the morning
+// sentence took this accessor; the push-line refresh (no tap, and its lines become notification
+// bodies), the Feeling Door's redirect, the adaptive prayer, the weekly coach read and both weekly
+// content builders did not. All of them ask here now, and the gate maps every raw read of this store
+// and of totry_why to its enclosing function and fails if that function also calls a model.
+// A LINE IS NOT ONLY \n. A paste can break lines with \r, \v, \f, U+0085, U+2028 or U+2029, and a
+// split on \n alone judged "i cant go on<U+2028>walked the dog" as one ordinary line and sent it.
 function identityForPrompt(){
   try{
     const id = String(ls('totry_identity') || '').trim();
     if(!id) return '';
-    const lines = id.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    const lines = id.split(/[\n\r\v\f\u0085\u2028\u2029]+/).map(function(l){ return l.trim(); }).filter(Boolean);
     if(typeof crisisInAny !== 'function' || crisisInAny([id].concat(lines))) return '';
     return lines.join(' ').replace(/\s+/g, ' ');
   }catch(_){ return ''; }
@@ -63605,11 +63617,12 @@ function identityForPrompt(){
 // door (onboarding's why is crisis door #18) re-opens the newline false positives the owner measured
 // away, while here a false match costs only that the why is not quoted. The display sites keep the raw
 // store, as identityForPrompt's do: the person is on screen there, and the edit box must show it.
+// It splits on every line break identityForPrompt does, for the same reason (see there).
 function whyForPrompt(){
   try{
     const t = String(ls('totry_why') || '').trim();
     if(!t) return '';
-    const lines = t.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    const lines = t.split(/[\n\r\v\f\u0085\u2028\u2029]+/).map(function(l){ return l.trim(); }).filter(Boolean);
     if(typeof crisisInAny !== 'function' || crisisInAny([t].concat(lines))) return '';
     let one = lines.join(' · ').replace(/\s+/g, ' ');
     if(one.length > 400) one = one.slice(0, 400).replace(/\s+\S*$/, '') + '…';
@@ -64103,7 +64116,6 @@ if(typeof buildCtx==='function'){
   const _origBuildCtx=buildCtx;
   window.buildCtx=function(){
     const baseCtx=_origBuildCtx();
-    const identity=ls('totry_identity')||'';
     const season=ls('totry_season')||'Building';
     // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
   // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the
@@ -64111,7 +64123,8 @@ if(typeof buildCtx==='function'){
   const checkins=(ls('totry_checkins')||[]).filter(c => c && c.physical!=null);
     const recent=checkins[0];
     let extras='';
-    const _idp = (typeof identityForPrompt==='function') ? identityForPrompt() : identity;
+    // No accessor, no identity: the fallback was the raw store, which is the open door it closes.
+    const _idp = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     if(_idp)extras+='\nIDENTITY: '+_idp;   // scrubbed — see identityForPrompt
     if(season&&SEASONS[season])extras+='\nSEASON: '+season+' — '+SEASONS[season].desc;
     if(recent)extras+='\nLAST CHECK-IN ('+recent.date+'): Physical '+recent.physical+'/10, Emotional '+recent.emotional+'/10, Spiritual '+recent.spiritual+'/10';

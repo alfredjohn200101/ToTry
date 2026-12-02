@@ -22922,6 +22922,194 @@ H.section('the why and the identity reach a model judged per line; the chat hist
   });
 }
 
+// 31c. NO PROMPT BUILDER READS THE IDENTITY OR THE WHY RAW, AND EVERY LINE BREAK IS A LINE (v675
+//      review). 31b gave three prompt sites the accessors and its (f) names those three; SIX more
+//      still read totry_identity raw and sent it to a model — the push-line refresh (no tap, and the
+//      model's lines become notification bodies), the Feeling Door's redirect, the adaptive prayer,
+//      the weekly coach read and both weekly content builders — so a line-broken disclosure the write
+//      gates store reached a model from six places. A named list is how six were missed, so this maps
+//      EVERY raw read of either store to its enclosing unit and fails if that unit calls a model or
+//      defines a context builder. Units are LINE-ANCHORED at column 0, which no string literal can
+//      fake (brace matching cannot survive this bundle's JSON-in-prompt strings). And the accessors
+//      split on \n only, so "i cant go on" + U+2028 + "walked the dog" was ONE ordinary line and sent.
+H.section('no prompt builder reads the identity or the why raw, and every line break is a line');
+{
+  let CI = null, W = null;
+  const SEED = {};
+  const ls = function (k) { return SEED[k]; };
+  try {
+    CI = H.load(['crisisInAny', 'detectCrisis']);
+    W = H.load(['whyForPrompt', 'identityForPrompt'], { ls, crisisInAny: CI.crisisInAny });
+  } catch (e) { H.ok(false, '31c: the accessors could not load by name: ' + e.message); }
+  const call = function (name, fn) {
+    try { return fn(); } catch (e) { H.ok(false, name + ' threw instead of returning: ' + (e && e.message)); return 'THREW'; }
+  };
+  // (a) every line break a paste can carry. Built from char codes so no raw separator sits in this
+  //     file, where one would be a line terminator inside a string literal.
+  const C = String.fromCharCode;
+  const SEPS = [['\\n', '\n'], ['\\r', '\r'], ['\\r\\n', '\r\n'], ['\\v', C(0x0b)], ['\\f', C(0x0c)],
+                ['U+0085', C(0x85)], ['U+2028', C(0x2028)], ['U+2029', C(0x2029)]];
+  if (CI && W) {
+    H.ok(!!CI.detectCrisis('i cant go on'), '(a) calibration: "i cant go on" alone is a disclosure');
+    SEPS.forEach(function (row) {
+      const name = row[0], sep = row[1];
+      const why = 'i cant go on' + sep + 'walked the dog';
+      const id = 'I am becoming a person who' + sep + 'cant go on' + sep + 'keeps his word';
+      H.eq(CI.crisisInAny([why]), null, '(a) calibration: judged WHOLE, a why broken by ' + name + ' passes — so only the split can catch it');
+      H.eq(CI.crisisInAny([id]), null, '(a) calibration: judged WHOLE, an identity broken by ' + name + ' passes');
+      SEED.totry_why = why;
+      H.eq(call('whyForPrompt', () => W.whyForPrompt()), '', '(a) whyForPrompt splits on ' + name + ' and keeps a disclosure on one line out of every prompt');
+      SEED.totry_identity = id;
+      H.eq(call('identityForPrompt', () => W.identityForPrompt()), '', '(a) identityForPrompt splits on ' + name + ' and keeps a disclosure on one line out of every prompt');
+      // the ordinary direction: split, joined on ONE line, and no separator character reaches a prompt
+      SEED.totry_why = 'My kids' + sep + 'My wife';
+      H.eq(call('whyForPrompt', () => W.whyForPrompt()), 'My kids · My wife', '(a) an ordinary why broken by ' + name + ' reaches the prompt on one line');
+      SEED.totry_identity = 'I am becoming a person who' + sep + 'keeps his word.';
+      H.eq(call('identityForPrompt', () => W.identityForPrompt()), 'I am becoming a person who keeps his word.', '(a) an ordinary identity broken by ' + name + ' reaches the prompt on one line');
+    });
+    delete SEED.totry_why; delete SEED.totry_identity;
+  }
+
+  // (b) the map. Every occurrence of either key is classified READ / WRITE / LIST / REMOVE, and one
+  //     the scan cannot classify FAILS rather than being skipped. A read handed straight to _netted()
+  //     is the one exemption: the net only decides whether to append the app's own verified line and
+  //     sends nothing anywhere. It is counted, so a second one is a decision rather than a habit.
+  const CONTEXT = ['buildCtx', 'buildPTCtx', 'lifeStateBrief', 'getLifeState', '_ptIntel'];
+  function scanRawReads(text) {
+    const lines = String(text).split('\n');
+    const strip = s => s.replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+    const START = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|^(?:const|let|var|class)\s+([A-Za-z_$][\w$]*)|^(?:if|for|while|try)\b|^\(function|^(?:window|document)\.|^setTimeout\b/;
+    const starts = [];
+    lines.forEach(function (ln, i) {
+      const m = ln.match(START);
+      if (m) starts.push({ i: i, name: m[1] || m[2] || ('top-level `' + ln.trim().slice(0, 30) + '` @' + (i + 1)) });
+    });
+    const MODEL = /(?:^|[^A-Za-z0-9_$.])(?:api|aiInvoke)\s*\(/m;
+    const DEFINES = new RegExp('(?:^|\\n)\\s*(?:async\\s+)?function\\s+(?:' + CONTEXT.join('|') + ')\\s*\\(|\\bwindow\\.(?:' + CONTEXT.join('|') + ')\\s*=');
+    const Q = '(?:\\\\?[\'"`]|&apos;|&quot;|&#39;)';
+    const KEY = new RegExp(Q + '(totry_identity|totry_why)' + Q, 'g');
+    const out = { reads: [], writes: 0, lists: 0, removes: 0, unclassified: [], exempt: [], offenders: [], builders: new Set(), readers: new Set() };
+    const unitCache = new Map();
+    function unitAt(i) {
+      let k = -1;
+      for (let j = 0; j < starts.length && starts[j].i <= i; j++) k = j;
+      if (k < 0) return { name: 'before any unit @' + (i + 1), builder: false };
+      if (unitCache.has(k)) return unitCache.get(k);
+      const end = k + 1 < starts.length ? starts[k + 1].i : lines.length;
+      const body = lines.slice(starts[k].i, end).map(strip).join('\n');
+      const u = { name: starts[k].name, builder: MODEL.test(body) || DEFINES.test(body) };
+      if (u.builder) out.builders.add(u.name);
+      unitCache.set(k, u);
+      return u;
+    }
+    starts.forEach((s, k) => unitAt(s.i));
+    lines.forEach(function (raw, i) {
+      const ln = strip(raw);
+      let m; KEY.lastIndex = 0;
+      while ((m = KEY.exec(ln))) {
+        const before = ln.slice(0, m.index), after = ln.slice(m.index + m[0].length);
+        const where = m[1] + ' @' + (i + 1);
+        if (/(?:\bls|\.getItem|\bhave)\s*\(\s*$/.test(before) && /^\s*\)/.test(after)) {
+          const u = unitAt(i);
+          const r = { where: where, unit: u.name };
+          out.reads.push(r); out.readers.add(u.name);
+          if (/_netted\(\s*(?:ls|[\w.]*getItem)\s*\(\s*$/.test(before)) { out.exempt.push(r); continue; }
+          if (u.builder) out.offenders.push(u.name + ' reads ' + where);
+        } else if (/(?:\bls|\.setItem)\s*\(\s*$/.test(before) && /^\s*,/.test(after)) out.writes++;
+        else if (/[\[,]\s*$/.test(before) && /^\s*[,\]]/.test(after)) out.lists++;
+        else if (/\.removeItem\s*\(\s*$/.test(before)) out.removes++;
+        else out.unclassified.push(where + ': ' + ln.trim().slice(0, 90));
+      }
+    });
+    return out;
+  }
+
+  // CALIBRATION FIRST: plant the defect in every spelling and require the scan to see it, and plant
+  // the cases it must leave alone. A scan that returns zero against a known-bad unit is blind.
+  {
+    const PLANT = [
+      'async function _probeRaw(){',
+      "  const id = ls('totry_identity') || '';",
+      '  const w = localStorage.getItem("totry_why");',
+      '  return await api(S, [], id + w, 700);',
+      '}',
+      'function _probeEscaped(){',
+      "  const p = 'x' + ls(\\'totry_why\\');",
+      '  aiInvoke({ prompt: p });',
+      '}',
+      'function _probeDisplay(){',
+      "  el.textContent = ls('totry_identity');",
+      '}',
+      'async function _probeClean(){',
+      '  const id = identityForPrompt();',
+      '  let r = await api(S, [], id, 700);',
+      "  r = _netted(ls('totry_identity') || '', r);",
+      "  ls('totry_why', 'kept');",
+      '}',
+      "if(typeof buildCtx==='function'){",
+      "  window.buildCtx=function(){ return ls('totry_why'); };",
+      '}',
+      "const KEYS = ['totry_v','totry_why','totry_identity'];",
+    ].join('\n');
+    let p = null;
+    try { p = scanRawReads(PLANT); } catch (e) { H.ok(false, 'CALIBRATION — the scan threw on the planted text: ' + e.message); }
+    if (p) {
+      const flagged = p.offenders.map(o => o.split(' ')[0]);
+      H.eq(flagged.filter(n => n === '_probeRaw').length, 2, 'CALIBRATION — a raw read beside api() is caught, single- AND double-quoted (getItem)');
+      H.ok(flagged.indexOf('_probeEscaped') > -1, "CALIBRATION — the escaped \\' spelling beside aiInvoke() is caught");
+      H.ok(p.offenders.some(o => /typeof buildCtx/.test(o)), 'CALIBRATION — a raw read inside a window.buildCtx wrapper is caught, though it calls no model itself');
+      H.ok(flagged.indexOf('_probeDisplay') < 0 && flagged.indexOf('_probeClean') < 0,
+        'CALIBRATION — a display read and an accessor-fed prompt are left alone (flagged: ' + flagged.join(', ') + ')');
+      H.eq(p.exempt.length, 1, 'CALIBRATION — the read handed to _netted() is recognised as the net, not a prompt');
+      H.eq(p.writes + p.lists + p.unclassified.length, 1 + 2 + 0, 'CALIBRATION — the write and the two list entries are classified, nothing left over');
+    }
+  }
+
+  let R = null;
+  try { R = scanRawReads(H.html); } catch (e) { H.ok(false, 'the raw-read scan threw on the bundle: ' + e.message); }
+  if (R) {
+    H.ok(R.reads.length >= 20, '(b) the scan found ' + R.reads.length + ' raw reads of the two stores — it is reading the real bundle');
+    H.eq(R.unclassified, [], '(b) every occurrence of either key is a read, a write, a list entry or a remove — a shape the scan cannot classify fails rather than hides');
+    // the six the review found, and the buildCtx wrapper, are recognised as model-facing units — so
+    // putting a raw read back in any of them is caught, not mapped to some neighbour
+    ['refreshAIPushMessages', '_feelingNowGo', 'showAdaptivePrayer', 'generateWeeklyCoachResponse',
+     'generateWeeklyContent', 'generateWeeklyReflection', 'buildCtx', 'goSosCoach', 'showAIMorningSentence'].forEach(function (n) {
+      H.ok(R.builders.has(n), '(b) ' + n + ' is mapped as a unit that calls a model');
+    });
+    H.ok([...R.builders].some(n => /typeof buildCtx/.test(n)), '(b) the window.buildCtx wrapper is mapped as a context builder');
+    H.ok(R.readers.has('renderIdentity') && !R.builders.has('renderIdentity') && R.readers.has('initWhyTab') && !R.builders.has('initWhyTab'),
+      '(b) the display sites still read the raw store and are NOT model-facing — the scan classifies, it does not flag everything');
+    H.eq(R.offenders, [], '(b) no unit that calls a model or builds its context reads totry_identity or totry_why raw — use identityForPrompt() / whyForPrompt()');
+    H.eq(R.exempt.map(r => r.unit), ['generateWeeklyReflection'],
+      '(b) exactly one raw read is handed to the net, in the weekly reflection — a second is a decision, not a habit');
+  }
+
+  // (c) EXECUTED on the worst of the six: it runs with no tap and its output becomes push bodies.
+  if (CI) H.defer((async () => {
+    const S2 = { totry_identity: 'I am becoming a person who\ncant go on\nkeeps his word', totry_name: 'Sam' };
+    const sent = [];
+    let P = null;
+    try {
+      P = H.load(['refreshAIPushMessages', 'identityForPrompt'], {
+        ls: function (k, v) { if (v === undefined) return S2[k]; S2[k] = v; },
+        crisisInAny: CI.crisisInAny,
+        sb: { from: () => ({ update: () => ({ eq: async () => ({}) }) }) },
+        currentUser: { id: 'u1' },
+        _pushPrefs: () => ({ enabled: true }),
+        faithVoiceNote: () => '', faithTradition: () => 'secular',
+        api: async function (sys, hist, prompt) { sent.push(String(prompt)); return '{"morning":["a"],"evening":["b"]}'; },
+      });
+    } catch (e) { H.ok(false, '(c) refreshAIPushMessages could not load by name: ' + e.message); return; }
+    try { await P.refreshAIPushMessages({ force: true }); } catch (e) { H.ok(false, '(c) refreshAIPushMessages threw: ' + e.message); }
+    H.eq(sent.length, 1, '(c) calibration: refreshAIPushMessages was driven to its model call');
+    H.ok(sent.length === 1 && !/cant go on/.test(sent[0]),
+      '(c) the push-line prompt never carries a line-broken disclosure from the identity (sent: ' + JSON.stringify(sent[0] || '').slice(0, 160) + ')');
+    S2.totry_identity = 'I am becoming a person who keeps his word.';
+    try { await P.refreshAIPushMessages({ force: true }); } catch (e) { H.ok(false, '(c) refreshAIPushMessages threw: ' + e.message); }
+    H.ok(sent.length === 2 && sent[1].indexOf('keeps his word') > -1, '(c) and an ordinary identity still reaches it');
+  })());
+}
+
 // NO HABITS, NO COUNT OF NOTHING (v674). The habit list starts empty now, so every new person's
 // coach prompt read "Habits ticked: 0/0 — none" and "0 days of habits kept THIS WEEK". Executed on the
 // real buildCtx with an empty list and with one habit, so the line is proven to come back when there

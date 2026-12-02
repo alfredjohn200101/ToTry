@@ -38,7 +38,7 @@ async function generateWeeklyContent(){
   try{
     const d = _disciplineThread();
     const clips = _weekProofClips();
-    const identity = ls('totry_identity') || '';
+    const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
     const sys = (typeof brotherSys==='function'?brotherSys():'') + 'You are a content producer helping someone document their self-improvement journey for TikTok/Reels. You do NOT edit video. You produce: (1) a short STORYBOARD — an ordered shot list telling this week\u2019s story using the clips and stats provided, each line "Shot N: <what to show> — <on-screen text>"; (2) a CAPTION — authentic, humble, faith-aware, not braggy, with 3-5 relevant hashtags. Return JSON: {"storyboard":["..."],"caption":"..."}. Return ONLY JSON.';
     const prompt = 'This week\u2019s real data: '+ (d.strands.join(', ')||'a quiet week') + '. '
       + (identity?('They are becoming: "'+identity+'". '):'')
@@ -81,7 +81,10 @@ async function generateWeeklyReflection(){
     const s = _weekStats();
     const ctx = (typeof _ptIntel==='function') ? _ptIntel() : '';
     const rd = (typeof computeReadiness==='function') ? computeReadiness() : null;
-    const identity = ls('totry_identity') || '';
+    // The PROMPT reads the scrubbed accessor. The net below keeps reading the raw store on purpose:
+    // it only decides whether to append the app's own verified line and sends nothing anywhere, so it
+    // judges everything the person wrote, including what the scrub kept out of the prompt.
+    const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = brotherSys() + 'RIGHT NOW you\u2019re reflecting their WHOLE week back to them in one honest, encouraging paragraph (4-6 sentences) \u2014 connecting body, discipline, money and spirit the way only someone who sees all of a person could. Specific, never generic. Name the effort, not just the outcomes. Then, on a new line, ask ONE real, specific question drawn from a genuine tension in their week (e.g. trained hard but slipped twice \u2014 "what was going on those nights?"). Invite honest reflection, never judgment. Format the question on its own line prefixed exactly with "Q: ".';
     const prompt = 'This week: ' + s.workouts + ' workouts, ' + s.nutDays + ' days food logged, ' + s.journalEntries + ' journal entries, ' + s.wins + ' urges resisted, ' + s.slips7 + ' slips, longest clean streak ' + s.longestStreak + ' days' + (s.reclaimed>0 ? (', '+curSym()+Math.round(s.reclaimed).toLocaleString()+' reclaimed from vices toward their freedom') : '') + '.' + (identity?' They are becoming: "'+identity+'".':'') + (rd?' Current readiness: '+rd.level+'.':'') + ' Training context:' + ctx + '\n\nWrite their weekly reflection as an older sibling who sees their whole life, then the one honest question.';
     const resp = await api(sys, [], prompt, 550);
