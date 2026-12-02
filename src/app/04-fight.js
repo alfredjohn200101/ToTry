@@ -2555,17 +2555,49 @@ async function goSosCoach(){
     'The proven tactic for this specific vice: '+pb.science+'\n\n'+
     'Speak directly to them in this exact moment like someone who loves them and believes they can win. 3-4 sentences. Be specific to THIS vice ('+pb.label+') and their situation ('+locLabel+') — use the tactic above, not generic advice. Acknowledge the urge is real without feeding it. Remind them who they are becoming. End with ONE concrete physical action for the next 5 minutes that fits this vice and being '+locLabel+'. No clichés.';
   
-  // The warm offline line stays for everybody the phone cannot answer for (v676). It is asked of the
-  // PHONE, not of the switch: somebody who switched the coach off, offline, keeps this line rather than
-  // the floor's "you switched it off" toast in the middle of an urge.
-  if(!navigator.onLine && !((typeof onDeviceAllowed==='function') && onDeviceAllowed())){
-    if(box)box.textContent='You showed up by getting here — that already broke the spell. Stand up, move to a different room, drink a full glass of water slowly. The urge is a wave; it peaks and it passes. You have beaten this '+(v.w||0)+' times. You can beat it now.';
+  // A turn per tap: a reply that arrives after they came back into this screen belongs to the old turn,
+  // and is never written over the new one. On the function, so it needs no new global.
+  const turn = goSosCoach._turn = (goSosCoach._turn || 0) + 1;
+  const phoneOk = (typeof onDeviceAllowed==='function') && onDeviceAllowed();
+  // On the phone first where it can answer (v676), with the coach's compact prompt and a 600-token cap.
+  // Built once: both paths below ask with it.
+  const sosOpts = { onDevice: _onDeviceOpt('sos', onDeviceCoachSys) };
+  // NOBODY MID-URGE WAITS ON THE PHONE (v676 fix). Everybody the cloud cannot serve — offline, never
+  // asked, or switched off — gets the warm line AT ONCE, exactly as v675 gave it. Where the phone can
+  // answer, its reply is ADDED BELOW when it arrives and never replaces what is already on screen, so a
+  // slow or stalled phone (api() gives a never-asked person's phone the whole 30s) costs them nothing.
+  // The offline line is asked of the PHONE, not of the switch: somebody who switched the coach off,
+  // offline, keeps this line rather than the floor's "you switched it off" toast in the middle of an urge.
+  if(!navigator.onLine || ((typeof aiOff==='function') && aiOff())){
+    if(box)box.textContent = !navigator.onLine
+      ? 'You showed up by getting here — that already broke the spell. Stand up, move to a different room, drink a full glass of water slowly. The urge is a wave; it peaks and it passes. You have beaten this '+(v.w||0)+' times. You can beat it now.'
+      : 'You showed up for yourself by asking for help. That matters more than you know. Take a breath, drink some water, move somewhere different. You already broke the moment by getting here.';
+    if(!navigator.onLine && !phoneOk) return;
+    let wait = null;
+    if(phoneOk && box){
+      wait = document.createElement('div');
+      wait.className = 'pulsing';
+      wait.style.cssText = 'margin-top:12px;font-family:var(--font-serif);font-size:var(--t-base);font-style:italic;color:var(--tx3)';
+      wait.textContent = 'Your coach is writing…';
+      box.appendChild(wait);
+    }
+    let r = '';
+    // Online and never asked or switched off, with no phone that can answer, this returns at once: '' for
+    // the never-asked, and the floor's own sentence for the switched-off, as it always has.
+    try{ r = await api(buildCtx(),[],prompt,1400,sosOpts); }catch(e){ r = ''; }
+    if(goSosCoach._turn !== turn) return;
+    try{ if(wait) wait.remove(); }catch(_){ }
+    if(r && box){
+      const said = document.createElement('div');
+      said.style.cssText = 'margin-top:12px';
+      said.textContent = r;
+      box.appendChild(said);
+    }
     return;
   }
-  
+
   try{
-    // On the phone first where it can answer (v676), with the coach's compact prompt and a 600-token cap.
-    const r=await api(buildCtx(),[],prompt,1400,{ onDevice: _onDeviceOpt('sos', onDeviceCoachSys) });
+    const r=await api(buildCtx(),[],prompt,1400,sosOpts);
     if(box)box.textContent=r||'You showed up for yourself by asking for help. That matters more than you know. Take a breath, drink some water, move somewhere different. You already broke the moment by getting here.';
   }catch(e){
     if(box)box.textContent='You showed up by getting here. That matters. Breathe. Move somewhere different. Drink water slowly. This wave will pass — they always do.';

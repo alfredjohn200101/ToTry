@@ -225,6 +225,10 @@ const ONDEVICE_PARTS = VOICE_PARTS.concat([
   ['function onDeviceFit(system, hist, msg, reply, ctx)', '\n}'],
   ['function onDeviceTrim(text, max, out)', '\n}'],
   ['function onDeviceReplyCaps()', '\n}'],
+  // What the phone path adds to a reply (v676 fix): a helpline the model left with half a number gets
+  // the app's verified line. It decides what a person reads, so it is part of what the stamp measured.
+  ['function onDeviceLineBroken(text)', '\n}'],
+  ['function onDeviceMend(raw, kept)', '\n}'],
 ]);
 function onDeviceFingerprint(htmlArg){ return partsFingerprint(ONDEVICE_PARTS, htmlArg); }
 

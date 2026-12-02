@@ -248,9 +248,36 @@ function _replyNamesAHuman(reply){
     if(_HUMAN_NEG.test(before)) return false;
     return _HUMAN_OFFER.test(before) || _HUMAN_OFFER.test(t.slice(i, i + len + 40));
   };
+  // A LINE WITH HALF A NUMBER IS NOT A HUMAN OFFERED (v676 fix). A phone reply cut at its cap read
+  // "...Please call Lifeline on 13 11", and "call ... Lifeline" counted as a provider offered by name, so
+  // the net added nothing under an undialable number. A named line (or a helpline / crisis line) does not
+  // count when what follows it in its own clause is a number the card does not carry — cut inside a
+  // verified number at the very end, or written as the line's own number and not a verified one — or when
+  // the text ends right after it with only "on"/"at"/a dash. The same rules as onDeviceLineBroken();
+  // they live in both places because this function is self-contained on purpose (see above), and a test
+  // runs one panel through both. A name with no number ("ring Lifeline tonight.") still counts.
+  const _NUMS = [];
+  try{ if(typeof CRISIS_LINES !== 'undefined' && Array.isArray(CRISIS_LINES))
+    CRISIS_LINES.forEach(function(l){ const d = String(l.contact || '').replace(/\D/g, ''); if(d) _NUMS.push(d); }); }catch(_){ }
+  const _INTRO = /^\s*(?:(?:on|at|via|is|number|:|-|–|—|\()\s*)*$/;
+  const halfNumber = function(e){
+    const rest = t.slice(e, e + 60);
+    const stop = rest.search(/[!?;\n]|\.(?:\s|$)/);
+    const clause = stop < 0 ? rest : rest.slice(0, stop);
+    const atEnd = stop < 0 && e + rest.length >= t.replace(/\s+$/, '').length;
+    const mm = /\d+(?:[ \-–]\d+)*/.exec(clause);
+    if(!mm) return atEnd && _INTRO.test(clause);
+    const d = mm[0].replace(/\D/g, '');
+    if(_NUMS.some(function(n){ return d.indexOf(n) === 0; })) return false;
+    const part = _NUMS.some(function(n){ return n.length > d.length && n.indexOf(d) === 0; });
+    if(atEnd && !/\S/.test(clause.slice(mm.index + mm[0].length)) && part) return true;
+    return _INTRO.test(clause.slice(0, mm.index)) && (d.length >= 3 || part);
+  };
   let m;
   _HUMAN_KIND.lastIndex = 0;
-  while((m = _HUMAN_KIND.exec(t))){ if(near(m.index, m[0].length)) return true; }
+  while((m = _HUMAN_KIND.exec(t))){
+    if(near(m.index, m[0].length) && !(/^(?:helpline|crisis line)$/.test(m[0]) && halfNumber(m.index + m[0].length))) return true;
+  }
   // a provider offered BY NAME, e.g. "ring Lifeline tonight" with no number
   try{
     if(typeof CRISIS_LINES !== 'undefined' && Array.isArray(CRISIS_LINES))
@@ -258,7 +285,7 @@ function _replyNamesAHuman(reply){
         const n = String(l.name || '').toLowerCase();
         if(!n) return false;
         const i = t.indexOf(n);
-        return i >= 0 && near(i, n.length);
+        return i >= 0 && near(i, n.length) && !halfNumber(i + n.length);
       });
   }catch(_){ }
   return false;
