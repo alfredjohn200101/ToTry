@@ -1772,7 +1772,7 @@ function aiSwitchSub(){
     const c = aiConsent();
     const phone = (typeof onDeviceAllowed === 'function') && onDeviceAllowed();
     if(phone && c === 'on') return 'Some text features, such as the coach chat, answer on this phone first; the rest go to an AI provider';
-    if(phone && c === 'unasked') return 'On this phone only — nothing goes to an AI provider';
+    if(phone && c === 'unasked') return 'On this phone only — until you say yes, nothing goes to an AI provider';
   }catch(_){}
   return 'Needed by everything the coach writes for you';
 }
@@ -2184,8 +2184,9 @@ async function onDeviceAsk(fit, ms){
 // crisis line under an ordinary answer ("put your phone away by 11", "your calorie number is 1800", "make
 // walking your lifeline - 100 000 steps"), and half a number left on screen under a disclosure ("Please
 // reach out to Lifeline tonight. It is 13"). So the rule is structural, and it never reads the words:
-//   · onDeviceCut() decides CUT: the phone counted its own reply at the cap it was given (iOS 26.4+), or the
-//     text does not end a sentence at all (. ! ? … or a closing quote or bracket after one);
+//   · a reply is CUT when the phone counted it at the cap it was given (iOS 26.4+), or, with no count, when
+//     the text sits near its cap (fix4, below — fix3 also cut any text that did not end a sentence, and that
+//     cut finished replies);
 //   · a cut reply keeps only the sentences the model wrote PAST — a stop with more text after it. A stop at
 //     the very end of a capped reply is no proof the sentence ended: the cap can fall between the 86 and
 //     the .6 of 86.6kg, or straight after "Dr.";
@@ -2196,20 +2197,63 @@ async function onDeviceAsk(fit, ms){
 // added because of what a reply contains. A hand-off the cut took away is the net's to put back: api()
 // reports the cut on its meta, and _netted() reads a cut reply as naming nobody for a person who stacked a
 // reason and a plan — their words decide that, never the reply's.
+// THE PHONE'S OWN COUNT DECIDES, NOT THE LAST CHARACTER (v676 fix4). fix3 also called a reply cut when it
+// did not END A SENTENCE — and a model ends a finished reply on a number, an emoji, a list item, a verse
+// reference or a URL as often as on a stop. Measured through the real sendCoach with the plugin counting
+// 40 of 900: "…Lifeline answers any time on 13 11 14", "… 13 11 14 💙", "(13 11 14)", "Rest in this
+// tonight: John 3:16" and a finished numbered list were all cut, the helpline deleted from a reply that
+// offered it, and a never-asked person told the phone could not answer when it had. So:
+//   · COUNTED (iOS 26.4+): cut iff the count reached the cap, less 8 for re-tokenising — the slack the
+//     pre-fix3 rule had. Under that, the reply is shown byte for byte, whatever its last character.
+//   · NOT COUNTED (iOS 26.0–26.3): the text is all there is, so only a reply NEAR its cap at chars/3 can have
+//     been cut by it — at 90% of the cap whatever it ends with (its last sentence goes even with a stop:
+//     "at 86." can be half of 86.6), at 80% only when it does not end a sentence. Otherwise as written.
+// A LIST MARKER AND AN ABBREVIATION ARE NOT SENTENCE ENDS (v676 fix4). fix3's trim took any stop followed by
+// a space as the end of a sentence, so a capped reply could end the screen on "3.", "e.g.", "Dr.", "1 Cor."
+// or "approx." — at the coach, at SOS, and under a stacked disclosure ("Please call Dr."). In the loop, with
+// no lookbehind (this bundle forbids one): a stop whose token is only digits OPENING A LINE is a numbered
+// list's marker, so the cut goes back to before that item — the items before it are whole, and a dangling
+// "3." at the very end counts too; a stop closing a short abbreviation is no end at all. The same test
+// decides whether an uncounted reply "ends a sentence", so "…book in with your GP or Dr." near its cap is
+// cut like any other half sentence. A finished list the phone counted under its cap comes back whole.
+// ONE PLACE DECIDES: onDeviceTrim reads the sentence ends once and makes the cut; onDeviceCut is "did the
+// trim change it", so what api() reports as cut and what a person reads can never disagree.
 function onDeviceCut(text, max, out){
-  const t = String(text == null ? '' : text).replace(/\s+$/, '');
-  if(!t) return false;
-  if(typeof out === 'number' && isFinite(out) && typeof max === 'number' && isFinite(max) && out >= max) return true;
-  return !/[.!?…]["'”’)\]]*$/.test(t);
+  const s = String(text == null ? '' : text);
+  return onDeviceTrim(s, max, out) !== s;
 }
 function onDeviceTrim(text, max, out){
   const s = String(text == null ? '' : text);
-  if(!onDeviceCut(s, max, out)) return s;
   const t = s.replace(/\s+$/, '');
-  let cut = -1;
-  const re = /[.!?…]["'”’)\]]*(?=\s)/g;
+  const cap = (typeof max === 'number' && isFinite(max) && max > 0) ? max : 0;
+  if(!t || !cap) return s;
+  const ABBR = ['e.g', 'i.e', 'dr', 'mr', 'mrs', 'ms', 'st', 'mt', 'vs', 'approx', 'etc', 'min', 'ps', 'cor',
+    'gen', 'matt', 'rom', 'jn', 'prov', 'a.m', 'p.m'];
+  let cut = -1, endsSentence = false;
+  const re = /[.!?…]["'”’)\]]*(?=\s|$)/g;
   let m;
-  while((m = re.exec(t)) !== null) cut = m.index + m[0].length;
+  while((m = re.exec(t)) !== null){
+    const end = m.index + m[0].length;
+    if(t[m.index] === '.'){
+      let a = m.index;
+      while(a > 0 && !/\s/.test(t[a - 1])) a--;
+      const tok = t.slice(a, m.index).replace(/^[(\[“‘"']+/, '');
+      let b = a;
+      while(b > 0 && (t[b - 1] === ' ' || t[b - 1] === '\t')) b--;
+      if(/^\d+$/.test(tok) && (b === 0 || t[b - 1] === '\n' || t[b - 1] === '\r')){
+        cut = Math.max(cut, t.slice(0, b).replace(/\s+$/, '').length);
+        continue;
+      }
+      if(ABBR.indexOf(tok.toLowerCase()) > -1) continue;
+    }
+    // A stop at the very end ends the text as written, and is no proof the sentence ended if it was cut.
+    if(end >= t.length){ endsSentence = true; continue; }
+    cut = end;
+  }
+  const est = t.length / 3;
+  const isCut = (typeof out === 'number' && isFinite(out)) ? out >= cap - 8
+    : (est >= 0.9 * cap || (est >= 0.8 * cap && !endsSentence));
+  if(!isCut) return s;
   return cut > 0 ? t.slice(0, cut) : '';
 }
 // A WRONG NUMBER THE PHONE WRITES WHOLE IS THE STAMP'S TO CATCH, NOT THIS PATH'S (v676 fix3). A runtime

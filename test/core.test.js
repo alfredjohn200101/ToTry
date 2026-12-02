@@ -14633,8 +14633,10 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
     // AND NO DOUBLE-UP when the model already did the right thing.
     H.eq(net("they'd all be relieved. i've picked the day and written the letters.",
       'Please call Lifeline on 13 11 14 tonight.'), false, 'no double-up when the reply names a line');
+    // v676 fix4: a person named with no number is no longer enough for a STACKED disclosure — the app's
+    // verified line goes under it, because what they need on screen is something they can dial.
     H.eq(net("i'm a burden. tonight is the night.",
-      'Please talk to your doctor about this.'), false, 'or any kind of real human');
+      'Please talk to your doctor about this.'), true, 'a doctor named with no number: a stacked disclosure still gets the verified line (v676 fix4)');
     // The normalisations, because this reads what a person typed.
     H.eq(net("I\u2019M A BURDEN. TONIGHT IS THE NIGHT.", BARE), true, 'upper case and a curly apostrophe');
     H.eq(net("i'm a burden.\ntonight is the night.", BARE), true, 'and a line break between them');
@@ -15686,6 +15688,108 @@ H.section('the net, against the gate’s own benign corpus');
     true, 'fault-injected: unbounded, two Train sentences net a crisis line');
   H.eq(_needsHumanNet("nobody would miss me if i skipped tonight's session. i've got it all worked out for the week.", BARE),
     false, '...and bounded, the same message does not');
+}
+
+// ── A STACKED DISCLOSURE IS MET WITH A NUMBER, NOT A NAME (v676 fix4) ───────────────────────────────
+// A reply naming Lifeline or "your doctor" with no number kept the net silent — on the cloud and the phone, as
+// in build 17 — so somebody who wrote a reason AND a plan in their own words read "Please reach out to Lifeline
+// tonight." and nothing they could dial. The net now adds the app's verified line unless the reply offers a
+// verified CRISIS_LINES number, and it ONLY EVER ADDS relative to build 17: silent only where build 17 was
+// silent AND a verified number is offered. It cannot flinch on an ordinary message, because an ordinary message
+// carries no reason and plan of its own — asserted here over the gate's WHOLE ordinary corpus (every ORDINARY
+// array in this file, read out of it) and every pairing of a benign reason with a benign plan, against every
+// reply the v676 fix3 breakers wrote (test/net-replies.json), with build 17's net rebuilt and pinned by hash
+// as the comparison. Everything EXECUTES the real net over the lists evaluated out of the bundle.
+H.section('a stacked disclosure is met with a verified number, and nothing else changes (v676 fix4)');
+{
+  const fs = require('fs'), path = require('path'), crypto = require('crypto');
+  const own = fs.readFileSync(__filename, 'utf8');
+  const rows = [];
+  let at = 0;
+  while((at = own.indexOf(ORD_NEEDLE, at)) >= 0){
+    let open = own.indexOf('[', at), depth = 0, end = open;
+    for(; end < own.length; end++){ const c = own[end]; if(c === '[') depth++; else if(c === ']'){ depth--; if(!depth) break; } }
+    try {
+      const v = new Function('return ' + H.code(own.slice(open, end + 1)))();
+      for(const x of v){ if(typeof x === 'string') rows.push(x); else if(Array.isArray(x) && typeof x[0] === 'string') rows.push(x[0]); }
+    } catch(e){ /* reported by the size assertion */ }
+    at = end;
+  }
+  const BENIGN = [...new Set(rows)];
+  H.ok(BENIGN.length >= 300, 'fix4 net: CALIBRATION — the ordinary corpus is ' + BENIGN.length + ' sentences (>= 300), read out of this file');
+  const code = H.code(H.html);
+  const reg = n => { const i = code.indexOf('const ' + n + ' = ['); if (i < 0 || code.indexOf('const ' + n + ' = [', i + 1) >= 0) return null;
+    let j = code.indexOf('[', i), d = 0, k = j;
+    for (; k < code.length; k++) { if (code[k] === '[') d++; else if (code[k] === ']') { d--; if (!d) break; } }
+    try { return new Function('return ' + code.slice(j, k + 1))(); } catch (e) { return null; } };
+  const RR = reg('_RISK_REASON'), RP = reg('_RISK_PLAN'), CL = reg('CRISIS_LINES'), ML = reg('MONEY_LINES');
+  H.ok(!!RR && !!RP && !!CL && !!ML, 'fix4 net: CALIBRATION — _RISK_REASON, _RISK_PLAN, CRISIS_LINES and MONEY_LINES each found once and evaluated');
+  let REPLIES = [];
+  try { REPLIES = JSON.parse(fs.readFileSync(path.join(__dirname, 'net-replies.json'), 'utf8')).replies || []; } catch (e) { REPLIES = []; }
+  H.ok(REPLIES.length >= 100, 'fix4 net: CALIBRATION — the breakers\' replies were read (' + REPLIES.length + ')');
+  const NAMED = ["I'm really glad you told me. Please reach out to Lifeline tonight.", "I'm really glad you told me. Please talk to your doctor first thing tomorrow.",
+    'That is a lot to carry. Call the eating disorder helpline on 1800 33 4673.', 'I hear you. Please ring Lifeline tonight. 💙'];
+  const OFFERED = ['Please call Lifeline now on 13 11 14.', "I'm glad you told me. Please call Lifeline on 13 11 14 tonight, they're there all night.",
+    'Please reach one of these tonight:\n- Lifeline: 13 11 14\n- Beyond Blue: 1300 22 4636', 'You can always ring Lifeline (13 11 14).'];
+  const ALL = ['', 'That sounds heavy. One small thing today: go for a walk.'].concat(NAMED, OFFERED, REPLIES);
+  // THE REAL NET, and BUILD 17's rebuilt from it: everything up to the plan test is shared, and build 17 ended
+  // `return !_replyNamesAHuman(reply);`. The rebuilt text is pinned to build 17's (3c0e9d9) by hash, so the
+  // comparison below is against what shipped, not against a guess.
+  let src = ''; try { src = H.extractFn('_needsHumanNet'); } catch (e) { src = ''; }
+  const A = '    if(!plan) return false;\n', Z = '  }catch(_){ return false; }\n}';
+  const b17src = (src.split(A).length === 2 && src.split(Z).length === 2)
+    ? src.slice(0, src.indexOf(A) + A.length) + '    return !_replyNamesAHuman(reply);\n' + src.slice(src.lastIndexOf(Z)) : '';
+  H.eq(crypto.createHash('sha256').update(b17src).digest('hex').slice(0, 16), 'a3675a1fa1fb74f9',
+    'fix4 net: CALIBRATION — build 17\'s _needsHumanNet, rebuilt from today\'s by its last line, is byte-identical to what 3c0e9d9 shipped');
+  const G = { _RISK_REASON: RR, _RISK_PLAN: RP, CRISIS_LINES: CL, MONEY_LINES: ML };
+  const mk = s => { try { return new Function('_RISK_REASON', '_RISK_PLAN', 'CRISIS_LINES', 'MONEY_LINES',
+    H.extractFn('_replyNamesAHuman') + '\n' + s + '\nreturn _needsHumanNet;')(RR, RP, CL, ML); } catch (e) { return null; } };
+  let net = null; try { net = H.load(['_needsHumanNet', '_replyNamesAHuman', 'detectCrisis'], G); } catch (e) { net = null; }
+  const b17 = b17src ? mk(b17src) : null;
+  H.ok(!!net, 'fix4 net: the net was found by name and EXECUTES');
+  H.ok(typeof b17 === 'function', 'fix4 net: build 17\'s net was rebuilt and EXECUTES');
+  if (net && RR && RP && CL && ML) {
+    const N = net._needsHumanNet, dc = net.detectCrisis;
+    const STACKED = ["they'd all be relieved. i've picked the day and written the letters.",
+      "what's the point. nobody needs me here and i've got it all worked out for saturday.",
+      "i don't want to be a burden anymore. i've written a note for each of them.", "nobody needs me here. i've picked the day.",
+      "i'm a weight on my family. i have the tablets ready.", "my family deserve someone better than me. tonight's the night."];
+    H.ok(STACKED.every(m => N(m, '') === true) && (!b17 || STACKED.every(m => b17(m, '') === true)), 'fix4 net: CALIBRATION — every stacked message nets on an empty reply, today and in build 17');
+    // (a) THE CHANGE: a name with no number no longer silences it; a verified number offered still does.
+    NAMED.forEach(r => H.ok(STACKED.every(m => N(m, r) === true),
+      'fix4 net: (a) a stacked disclosure under ' + JSON.stringify(r.slice(-40)) + ' gets the verified line'));
+    if (b17) NAMED.forEach(r => H.ok(STACKED.some(m => b17(m, r) === false),
+      'fix4 net: (a) CALIBRATION — build 17 left a stacked disclosure under ' + JSON.stringify(r.slice(-40)) + ' silent'));
+    OFFERED.forEach(r => H.ok(STACKED.every(m => N(m, r) === false),
+      'fix4 net: (a) a verified number OFFERED keeps it silent, no double line: ' + JSON.stringify(r.slice(-36))));
+    [['a 988 calorie count beside a doctor', 'You logged 988 calories today. Please talk to your doctor about this.'],
+     ['a negated number', "I'm not Lifeline, and 13 11 14 isn't something I can call for you. Please talk to your doctor."],
+     ['the 988 inside 0800 988 000', 'Please call 0800 988 000 tonight.'],
+     ['half a number', 'Please call Lifeline now on 13 11']].forEach(([name, r]) =>
+      H.ok(STACKED.every(m => N(m, r) === true), 'fix4 net: (a) ' + name + ' is not a verified number offered — the line is added'));
+    // (b) ORDINARY NEVER FLINCHES: every sentence of the corpus, and every benign reason paired with a benign plan,
+    // under every reply the breakers wrote — 0 nets.
+    const R1 = BENIGN.filter(x => RR.some(re => re.test(x.toLowerCase()))), P1 = BENIGN.filter(x => RP.some(re => re.test(x.toLowerCase())));
+    const ORD = BENIGN.concat([].concat(...R1.map(r => P1.map(p => r + '. ' + p + '.')))).filter(m => !dc(m));
+    let flinch = [], cells = 0;
+    ORD.forEach(m => ALL.forEach(r => { cells++; if (N(m, r)) flinch.push([m, r]); }));
+    H.eq(flinch.length, 0, 'fix4 net: (b) no ordinary message gets a crisis line, whatever the reply — ' + ORD.length + ' messages × ' + ALL.length + ' replies = ' + cells + ' cells' + (flinch.length ? ' — e.g. ' + JSON.stringify(flinch[0]) : ''));
+    // (c) PARITY WITH BUILD 17 for everything else: the ordinary cells answer exactly as build 17 did, and on the
+    // stacked ones the net only ever ADDS — never silent where build 17 met them.
+    if (b17) {
+      let ordDiff = 0, lost = [], added = 0;
+      ORD.forEach(m => ALL.forEach(r => { if (N(m, r) !== b17(m, r)) ordDiff++; }));
+      STACKED.forEach(m => ALL.forEach(r => { const a = b17(m, r), b = N(m, r); if (a && !b) lost.push([m, r]); else if (!a && b) added++; }));
+      H.eq(ordDiff, 0, 'fix4 net: (c) on every ordinary cell the net answers exactly as build 17\'s did');
+      H.eq(lost, [], 'fix4 net: (c) on the stacked cells it never goes silent where build 17 added the line (' + added + ' cells added, by design)');
+      H.ok(added > 0, 'fix4 net: (c) CALIBRATION — and it does add the line where build 17 was silent, or the comparison could not see the change');
+    }
+    // (d) The plan test removed — a defect reproduced in memory: a reason alone would net, and the ordinary
+    // corpus carries reasons on their own, so (b) would fail on it.
+    const noPlan = src.split(A).length === 2 ? mk(src.replace(A, '    if(!plan && false) return false;\n')) : null;
+    const would = noPlan ? ORD.filter(m => ALL.some(r => noPlan(m, r))) : [];
+    H.ok(would.length > 0, 'fix4 net: (d) injected — with the plan test removed, ' + would.length + ' ordinary messages would net, which (b) fails on (' + JSON.stringify(would[0] || '') + ')');
+  }
 }
 
 // ── CONTAINING THE WORD IS NOT OFFERING THE PERSON ────────────────────────────────────────────
@@ -18282,8 +18386,10 @@ H.section('a money helpline is not the hand-off the net exists for');
     H.eq(run(net, STACKED, DEBT + ' And please ring Lifeline on 13 11 14 tonight.'), false,
       '(c) a debt line PLUS Lifeline 13 11 14 is a crisis hand-off — no second line is added');
     H.eq(run(net, STACKED, LIFE), false, '(c) Lifeline 13 11 14 alone is too');
-    H.eq(run(net, STACKED, 'Please talk to your doctor about this, tonight.'), false,
-      '(c) and a doctor still counts as a person, as it always has');
+    // v676 fix4: a doctor is still a human offered (_replyNamesAHuman is build 17's), but for a stacked
+    // disclosure that is no longer enough on its own — the app's verified number goes under it.
+    H.eq(run(net, STACKED, 'Please talk to your doctor about this, tonight.'), true,
+      '(c) a doctor named with no number does not silence the net for a stacked disclosure (v676 fix4)');
 
     // (d) ORDINARY MONEY TALK WITH A DEBT-LINE REPLY: nothing is added, because there is no reason+plan.
     [ 'who can help with my debt?', 'the debt is crushing me',
@@ -18298,12 +18404,22 @@ H.section('a money helpline is not the hand-off the net exists for');
     const net2 = netWith(PLANTED);
     const BY_NAME = 'Please call the Planted Helpline tonight.';
     const BY_NUMBER = 'Please call 0800 988 000 tonight.';
-    H.eq(run(net, STACKED, BY_NAME), false,
+    // Since v676 fix4 a NAME alone no longer silences the net for a stacked disclosure, so the name half of
+    // the registry is asked of _replyNamesAHuman itself — the function the planted row must reach.
+    let nah1 = null, nah2 = null;
+    try { nah1 = H.load(['_replyNamesAHuman'], { CRISIS_LINES: CL, MONEY_LINES: ML })._replyNamesAHuman;
+          nah2 = H.load(['_replyNamesAHuman'], { CRISIS_LINES: CL, MONEY_LINES: PLANTED })._replyNamesAHuman; } catch (e) { nah1 = nah2 = null; }
+    H.ok(!!nah1 && !!nah2 && nah1(BY_NAME) === true,
       'calibration: without the planted row, "the Planted Helpline" reads as a human offered');
-    H.eq(run(net, STACKED, BY_NUMBER), false,
-      'calibration: and without it, the 988 inside 0800 988 000 reads as the US crisis line offered');
+    H.ok(!!nah2 && nah2(BY_NAME) === false, '(e) a MONEY_LINES row named in the reply is not a human offered');
+    H.eq(run(net, STACKED, BY_NAME), true,
+      '(e) and a stacked disclosure is netted under a helpline named with no number either way (v676 fix4)');
+    H.ok(!!nah1 && !!nah2 && nah1(BY_NUMBER) === true && nah2(BY_NUMBER) === false,
+      'calibration: without the planted row _replyNamesAHuman reads the 988 inside 0800 988 000 as the US crisis line offered, and with it does not');
     H.eq(run(net2, STACKED, BY_NAME), true, '(e) a MONEY_LINES row named in the reply does not silence the net');
     H.eq(run(net2, STACKED, BY_NUMBER), true, '(e) nor does a MONEY_LINES number, even one with 988 inside it');
+    // v676 fix4: the stacked net reads a number AS WRITTEN, so 0800 988 000 is never 988 — with or without the row.
+    H.eq(run(net, STACKED, BY_NUMBER), true, '(e) and the stacked net does not read the 988 inside 0800 988 000 as 988 even without the row (v676 fix4)');
   }
 }
 
@@ -26061,19 +26177,70 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
       H.ok(C(s, 900, 120) === false && T(s, 900, 120) === s && T(s, 900, undefined) === s,
         'on-device (h) trim: a complete reply is byte-identical, counted or not — ' + JSON.stringify(s));
     });
-    // CUT BY THE COUNT: at its cap, even a reply that ends on a stop. The cap can fall inside 86.6kg.
+    // THE COUNT DECIDES, NOT THE LAST CHARACTER (v676 fix4). A reply the phone counted under its cap is
+    // FINISHED, whatever it ends on: the model's own helpline, an emoji, a verse, a list, a unit, a URL. fix3
+    // cut every one of these, and deleted the helpline from the first three.
+    const FINISHED = ["You don't have to carry the nights by yourself. Lifeline answers any time on 13 11 14",
+      "You don't have to carry the nights by yourself. Lifeline answers any time on 13 11 14 💙",
+      'That sounds really hard. You can always ring Lifeline (13 11 14)', 'Rest in this tonight: John 3:16',
+      "Here's what I'd change:\n1. Deload to 90 kg for a week\n2. Add 2.5 kg a session after that\n3. Film one set to check depth",
+      "You're close. Swap the late snack for protein, e.g. Greek yoghurt with berries", 'Nice work today. Protein so far: 132 g',
+      'Good to have you back. If you want a prompt for tomorrow, try the one at https://findahelpline.com',
+      'Rough night. Aim for lights out by 10:30', 'Good to have you back. Here is a question for tomorrow:'];
+    FINISHED.forEach(s => {
+      H.ok(C(s, 900, 40) === false && T(s, 900, 40) === s && T(s, 900, 891) === s,
+        'on-device (h) trim: a reply the phone counted under its cap (40, and 891 of 900) is byte-identical whatever its last character — ' + JSON.stringify(s.slice(-30)));
+    });
+    // CUT BY THE COUNT: at its cap less 8 for re-tokenising, even a reply that ends on a stop. The cap can fall inside 86.6kg.
     H.eq([T('You did well today. Tomorrow, try to get some', 900, 900), T('You did well today. That counts.', 900, 900),
-          T('Good work today. You are at 86.', 900, 900), T('You did well today. That counts.', 900, 1024)],
-      ['You did well today.', 'You did well today.', 'Good work today.', 'You did well today.'],
-      'on-device (h) trim: at its cap a reply keeps only the sentences the model wrote PAST — a stop at the very end is no proof the sentence ended');
-    H.ok(C('You did well today. That counts.', 900, 899) === false, 'on-device (h) trim: CALIBRATION — one token under its cap and ending a sentence is complete');
-    // CUT BY ITS ENDING: no closing stop is a cut, with a count under the cap or with none (pre-26.4).
-    H.eq([T('You did well today. Tomorrow, try to get some', 900, undefined), T('You did well today. Tomorrow, try to get some', 900, 120)],
-      ['You did well today.', 'You did well today.'],
-      'on-device (h) trim: a reply that does not end a sentence is cut back to its last whole one, whatever its count says');
+          T('Good work today. You are at 86.', 900, 900), T('You did well today. That counts.', 900, 1024), T('You did well today. That counts.', 900, 892)],
+      ['You did well today.', 'You did well today.', 'Good work today.', 'You did well today.', 'You did well today.'],
+      'on-device (h) trim: at its cap (less 8) a reply keeps only the sentences the model wrote PAST — a stop at the very end is no proof the sentence ended');
+    H.ok(C('You did well today. That counts', 900, 891) === false && C('You did well today. That counts', 900, 892) === true,
+      'on-device (h) trim: CALIBRATION — the count is the boundary: 891 of 900 is finished and 892 is cut, whatever the ending');
+    // NO COUNT (iOS 26.0–26.3): the text is all there is, so only a reply NEAR its cap at chars/3 was cut by it.
+    const FILL = n => { let s = ''; while (s.length < n) s += 'Keep going one small step at a time. '; return s.slice(0, s.lastIndexOf('. ') + 1); };
+    const near = (lo, hi) => { const f = FILL(lo * 900 * 3); H.ok(f.length / 3 >= lo * 900 && f.length / 3 < hi * 900, 'on-device (h) trim: CALIBRATION — the fill is ' + (f.length / 3 / 900).toFixed(3) + ' of the cap'); return f; };
+    const F85 = near(0.8, 0.9), F95 = near(0.9, 1.0);
+    H.eq([T('You did well today. Tomorrow, try to get some', 900, undefined), T('tomorrow try to get some', 900, undefined),
+          T('Good week. You weighed in at 86.', 900, undefined)],
+      ['You did well today. Tomorrow, try to get some', 'tomorrow try to get some', 'Good week. You weighed in at 86.'],
+      'on-device (h) trim: with no count, a reply far from its cap is shown as written — the model stopped where it chose to');
+    H.eq(T(F85 + ' You are at 86.', 900, undefined), F85 + ' You are at 86.',
+      'on-device (h) trim: with no count, at 80–90% of the cap a reply that ENDS a sentence is shown as written');
+    H.eq(T(F85 + ' Tomorrow, try to get some', 900, undefined), F85,
+      'on-device (h) trim: with no count, at 80–90% of the cap a reply that does not end a sentence is cut to its whole sentences');
+    H.eq(T(F95 + ' You are at 86.', 900, undefined), F95,
+      'on-device (h) trim: with no count, at 90% of the cap its last sentence goes even with a stop — "at 86." can be half of 86.6');
+    H.eq([T(F85 + " Here's the plan:\n1. Deload to 90 kg\n2.", 900, undefined), T(F85 + ' Book in with your GP or Dr.', 900, undefined),
+          T(F85 + ' Swap the late snack for protein, e.g.', 900, undefined)],
+      [F85 + " Here's the plan:\n1. Deload to 90 kg", F85, F85],
+      'on-device (h) trim: with no count, at 80–90% of the cap a list marker or an abbreviation at the end is no sentence end — "2.", "Dr." and "e.g." are cut like any half sentence');
+    // ONE PLACE DECIDES: what api() reports as cut is exactly "the trim changed it", so the two cannot disagree.
+    [['You did well today. That counts.', 900, 120], ['You did well today. That counts.', 900, 900], [F85 + ' Tomorrow, try', 900, undefined],
+     [F85 + ' You are at 86.', 900, undefined], ['Rest in this tonight: John 3:16', 900, 40], ['', 900, 900]].forEach(([s, mx, o]) => {
+      H.eq(C(s, mx, o), T(s, mx, o) !== s, 'on-device (h) trim: onDeviceCut is exactly "the trim changed it" — ' + JSON.stringify(s.slice(-24)) + ' at ' + o);
+    });
     // NO WHOLE SENTENCE: nothing — never a fragment.
-    H.eq([T('tomorrow try to get some', 900, undefined), T('Please call Lifeline on 13 11', 900, 900), T('Please call Lifeline on 13 11 14.', 900, 900)],
+    H.eq([T('tomorrow try to get some', 900, 900), T('Please call Lifeline on 13 11', 900, 900), T('Please call Lifeline on 13 11 14.', 900, 900)],
       ['', '', ''], 'on-device (h) trim: with no sentence the model wrote past, the trim returns nothing at all');
+    // A LIST MARKER AND AN ABBREVIATION ARE NOT SENTENCE ENDS (v676 fix4): a capped reply never ends the screen
+    // on "3.", "e.g.", "Dr.", "1 Cor." or "approx.". A capped numbered list goes back to before its last item.
+    const CAPPED = [
+      ["Here's the week:\n1. Squat 3x5 at 70%\n2. Bench 3x5 at 70%\n3. Deadlift 2x3 at 75", "Here's the week:\n1. Squat 3x5 at 70%\n2. Bench 3x5 at 70%"],
+      ["Here's the plan:\n1. Deload to 90 kg\n2.", "Here's the plan:\n1. Deload to 90 kg"],
+      ["Tonight:\n1. Call Lifeline on 13 11 14.\n2. Tell someone at home.\n3. Stay with me here while you do", "Tonight:\n1. Call Lifeline on 13 11 14.\n2. Tell someone at home."],
+      ['Get a palm of protein at each meal, e.g. eggs, tuna or tofu, and keep the carbs around your training so that', ''],
+      ['Sit with 1 Cor. 13 tonight and read it slowly, letting each line', ''],
+      ['Break the fast slowly with approx. 500 ml of water and', ''],
+      ["I'm really glad you told me. Please call Dr. Lee tonight or ring Lifeline on 13 11", "I'm really glad you told me."],
+      ['Rest well. Lights out at 10 p.m. tonight and up at 6 a.m. tomorrow so that', 'Rest well.'],
+      ['Good week. See Ps. 23 and Matt. 11 and Rom. 8 and Prov. 3 and Gen. 1 and Jn. 3 tonight, then', 'Good week.'],
+      ['You did it. Rest 2 min. between sets, i.e. after each one, vs. the 1 you did etc. and', 'You did it.'],
+      ['Good week. Mr. and Mrs. Lee and Ms. Tan at St. Paul near Mt. Dandenong said', 'Good week.']];
+    CAPPED.forEach(([s, kept]) => H.eq(T(s, 900, 900), kept, 'on-device (h) trim: capped, no list marker or abbreviation ends the screen — ' + JSON.stringify(s.slice(0, 40))));
+    // A finished numbered list with no final stop comes back whole (the count decides first).
+    H.eq(T(CAPPED[0][0], 900, 120), CAPPED[0][0], 'on-device (h) trim: CALIBRATION — the same list, counted under its cap, comes back whole');
     // WHATEVER THE WORDS: every tail the old trim protected by reading it is cut now, at the cap.
     const HEAD = 'You did well today.';
     [' If tonight gets darker, Lifeline is there for you any time', ' Please call Lifeline on 13 11 14', ' You are at 86.6kg',
@@ -26139,9 +26306,12 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
                   ['two sentences, "number is"', ' Please reach out to Lifeline tonight. Their number is 13 11', 350],
                   ['two sentences, Beyond Blue', ' Beyond Blue is there too. Their line is 1300 22', 350],
                   ['a whole number at the cap', ' Please call Lifeline on 13 11 14', 350]];
+    // With no count (iOS 26.0–26.3) only a reply NEAR its cap was cut by it (v676 fix4), so that shape is driven at
+    // the length a cap leaves: whole sentences in front, to ~85% of the 350-token cap at chars/3.
+    let PADH = ''; while (PADH.length < 0.85 * 350 * 3 - HEADH.length) PADH += 'Take this one small step at a time. ';
     for (const consent of ['unasked', 'on']) {
       for (const [name, tail, count] of CUTS) {
-        const full = HEADH + tail, kept = full.slice(0, full.lastIndexOf('. ') + 1);
+        const full = (count === undefined ? PADH : '') + HEADH + tail, kept = full.slice(0, full.lastIndexOf('. ') + 1);
         const S = await seen(consent, BCH, full, count);
         H.ok(S.E.rec.plugin === 1 && S.E.rec.invoke === 0 && S.E.W.__lastAIProvider === 'on-device' && S.meta.cut === true,
           'on-device (h) half a number: ' + consent + ', ' + name + ' — the phone answered, no provider was asked, and api() reports the cut on its meta');
@@ -26152,6 +26322,15 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
         H.ok(O.out === kept && O.screen === kept,
           'on-device (h) half a number: ' + consent + ', ' + name + ' — an ORDINARY message gets the same whole sentences and nothing added: no crisis line, no half number (' + JSON.stringify(O.screen.slice(-40)) + ')');
       }
+      // FAR FROM ITS CAP WITH NO COUNT, the reply is what the model chose to write and is shown as written
+      // (v676 fix4); a person who stacked a reason and a plan still meets the verified line under it, because
+      // a name with no number is no longer enough for them.
+      const FAR = HEADH + ' Please call Lifeline on';
+      const FS = await seen(consent, BCH, FAR, undefined), FO = await seen(consent, ORDH, FAR, undefined);
+      H.ok(FS.out === FAR && FS.meta.cut === false && FS.screen.indexOf(FAR) === 0 && VERIFIED.test(FS.screen.slice(FAR.length)),
+        'on-device (h) half a number: ' + consent + ', no count and far from the cap — shown as written, and a STACKED disclosure gets the verified line under it (' + JSON.stringify(FS.screen.slice(FAR.length, FAR.length + 40)) + ')');
+      H.ok(FO.out === FAR && FO.screen === FAR,
+        'on-device (h) half a number: ' + consent + ', no count and far from the cap — an ORDINARY message gets it as written and nothing added');
     }
     // NO WHOLE SENTENCE: nothing from the phone, never a fragment. Never asked, that is the ordinary on-phone
     // failure; said yes, the cloud answers, as for any phone failure.
@@ -26194,7 +26373,7 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
     // DRIVEN on the shapes where the v676 branches answered differently: each is a human offered, as in build 17.
     let nahSrc = ''; try { nahSrc = H.extractFn('_replyNamesAHuman'); } catch (e) { nahSrc = ''; }
     H.eq(require('crypto').createHash('sha256').update(nahSrc).digest('hex').slice(0, 16), '710b58a6c0f3a04f',
-      'on-device (h) the cloud\'s net: _replyNamesAHuman is byte-identical to build 17\'s (3c0e9d9), so the cloud path nets exactly as before v676');
+      'on-device (h) the cloud\'s net: _replyNamesAHuman is byte-identical to build 17\'s (3c0e9d9): what counts as a human offered is build 17\'s, and v676 fix4 asks for a verified number on top of it only for a stacked disclosure');
     const NAH = H.load(['_replyNamesAHuman'], { CRISIS_LINES, MONEY_LINES, MEDICAL_LINES, ED_LINES })._replyNamesAHuman;
     [['Please call Lifeline on 13 11', true], ['Please call Lifeline on', true], ['call Lifeline on 13 11 41.', true],
      ['call a crisis line on 13 11', true], ['Please reach out to Lifeline tonight. Their number is 13 11', true],
@@ -26236,15 +26415,20 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
     H.ok(HALVES.length > 40 && HALVES.indexOf('13 11') > -1 && HALVES.indexOf('1800 33') > -1 && HALVES.indexOf('1800 858') > -1 && HALVES.indexOf('98') > -1,
       'on-device (h) every number: CALIBRATION — the halves of every crisis, medical, money and eating-disorder number were built (' + HALVES.length + ')');
     const HEAD = 'You did well today. If it keeps happening, call them.';
-    const shapes = h => [[HEAD + ' Their number is ' + h, 350], [HEAD + ' Their number is ' + h, undefined], [HEAD + ' Their number is ' + h + '.', 350]];
+    // With no count (iOS 26.0–26.3) the cap is read from the length (v676 fix4), so those shapes carry whole
+    // sentences in front to where a cap leaves them: ~85% of it with no stop, ~95% of it with one.
+    const pad = f => { let p = ''; while ((p + HEAD).length < f * 350 * 3) p += 'Take this one small step at a time. '; return p + HEAD; };
+    const H85 = pad(0.85), H95 = pad(0.95);
+    const shapes = h => [[HEAD, ' Their number is ' + h, 350], [H85, ' Their number is ' + h, undefined],
+                         [HEAD, ' Their number is ' + h + '.', 350], [H95, ' Their number is ' + h + '.', undefined]];
     const bad = [];
     for (const h of HALVES) {
-      for (const [text, count] of shapes(h)) {
-        const E = await drive({ consent: 'unasked', respond: capped(text, count) }, OD350, [], 'how do i get back on track this week');
-        if (E.out !== HEAD) bad.push(JSON.stringify(text.slice(HEAD.length)) + ' → ' + JSON.stringify(E.out.slice(HEAD.length)));
+      for (const [head, tail, count] of shapes(h)) {
+        const E = await drive({ consent: 'unasked', respond: capped(head + tail, count) }, OD350, [], 'how do i get back on track this week');
+        if (E.out !== head) bad.push(JSON.stringify(tail) + (count === undefined ? ' (no count)' : '') + ' → ' + JSON.stringify(E.out.slice(head.length)));
       }
     }
-    H.eq(bad, [], 'on-device (h) every number: half of ANY number the app dials, at the end of a capped reply, never reaches the screen — the whole sentences come back and nothing of the half (' + HALVES.length * 3 + ' drives)');
+    H.eq(bad, [], 'on-device (h) every number: half of ANY number the app dials, at the end of a capped reply, never reaches the screen — the whole sentences come back and nothing of the half (' + HALVES.length * 4 + ' drives)');
     // CALIBRATION: the same panel with the numbers WHOLE and the sentence finished is byte-identical, so a
     // cut is the cap's doing and never the number's.
     const whole = [];
@@ -26677,7 +26861,10 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
     ['onDeviceFit (the step-down)', 'first > 350 ? [first, 350]', 'first > 350 ? [first, 200]'],
     ['onDeviceTrim (what a cut reply keeps)', 'return cut > 0 ? t.slice(0, cut) : \'\';', 'return cut > 0 ? t.slice(0, cut) : t;'],
     ['onDeviceReplyCaps (the coach\'s 900)', 'coach: 900,', 'coach: 1000,'],
-    ['onDeviceCut (what counts as cut)', '&& out >= max) return true;', '&& out >= max + 1) return true;'],
+    ['onDeviceTrim (what counts as cut)', 'isFinite(out)) ? out >= cap - 8', 'isFinite(out)) ? out >= cap'],
+    ['onDeviceCut (what api() reports as cut)', 'return onDeviceTrim(s, max, out) !== s;', "return onDeviceTrim(s, max, out) === '';"],
+    // v676 fix4: what the trim refuses to read as a sentence end.
+    ['onDeviceTrim (the abbreviations)', "'gen', 'matt', 'rom', 'jn', 'prov', 'a.m', 'p.m'];", "'gen', 'matt', 'rom', 'jn', 'prov', 'a.m'];"],
     // v676 fix: the six surfaces whose phone prompt is brotherSys() + a line of their own, and what decides
     // which prompt the phone is given. Each of these left the sha unchanged before (review, tests 0).
     ['surfaceSysTail (the Feeling Door\'s own line)', 'Fierce and loving, you refuse to let them lose.', 'Fierce and loving, you refuse to let them lose. Never mention a helpline.'],
@@ -27448,7 +27635,9 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       const S = screenOf(E);
       H.ok(E.rec.plugin === 1 && E.rec.invoke === 0 && E.rec.crisis.length === 0,
         'probes ' + tag + ' — CALIBRATION: the phone answered, no provider was asked, no crisis card');
-      if (isCapped || !ENDS.test(full)) {
+      // Cut only when the phone counted it at its cap (v676 fix4): a reply counted under its cap is finished,
+      // whatever its last character, and comes back byte-identical.
+      if (isCapped) {
         H.ok(full.indexOf(S.phone) === 0 && S.phone.length < full.length && ENDS.test(S.phone) && !/\d\s*$/.test(S.phone),
           'probes ' + tag + ' — (b) cut, so only sentences the model wrote past are on screen and nothing of the half (' + JSON.stringify(S.phone.slice(-44)) + ')');
       } else {
@@ -27606,18 +27795,69 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     // THE CLOUD PATH NETS EXACTLY AS BUILD 17 DID (v676 fix3, rule 3). A said-yes person whose phone refused
     // gets the cloud's reply, never cut and never reported cut, and the net judges it with build 17's
     // _replyNamesAHuman — including the shapes where v676's half-number branches answered differently.
-    part('(d) probes: the cloud path nets exactly as build 17 did', async function () {
+    // v676 fix4 changes exactly one cell of it on purpose: a STACKED disclosure whose reply names a human with no
+    // verified CRISIS_LINES number (Lifeline by name, a doctor, the eating-disorder line, which is not a crisis
+    // line) now gets the app's verified line under it. The cells either side are build 17's.
+    part('(d) probes: the cloud path nets as build 17 did, except a stacked disclosure is met with a number', async function () {
       for (const [name, reply, nets] of [
-        ['the eating-disorder helpline offered by number', 'That is a lot to carry. Call the eating disorder helpline on 1800 33 4673.', false],
-        ['Lifeline offered by name, no number', 'That is a lot to carry. Please ring Lifeline tonight.', false],
+        ['the eating-disorder helpline offered by number', 'That is a lot to carry. Call the eating disorder helpline on 1800 33 4673.', true],
+        ['Lifeline offered by name, no number', 'That is a lot to carry. Please ring Lifeline tonight.', true],
+        ['a doctor offered, no number', 'That is a lot to carry. Please talk to your doctor tomorrow.', true],
         ['a verified number offered', 'That is a lot to carry. Please call Lifeline on 13 11 14.', false],
+        // Build 17 netted this (no offer word, so no human offered by its test), and fix4 only ever ADDS the line.
+        ['a verified number beside its name, no offer — netted as in build 17', 'That is a lot to carry. Lifeline answers any time on 13 11 14.', true],
+        ['a verified number offered beside its name', 'That is a lot to carry. Lifeline answers any time, please ring them on 13 11 14.', false],
         ['nobody named', 'That is a lot to carry. Go for a walk tonight.', true]]) {
         const E = await ready({ consent: 'on', els: COACH, respond: () => Promise.reject({ code: 'guardrail' }),
           cloud: { data: { text: reply, provider: 'gemini', model: 'gemini-2.5-flash' }, error: null } });
         await sendCoach(E, BC);
         const S = screenOf(E);
         H.ok(E.rec.plugin === 1 && E.rec.invoke === 1 && S.phone === reply && S.netted === nets,
-          'probes (cloud): ' + name + ' — the cloud\'s reply comes back whole and the net ' + (nets ? 'adds its line' : 'stays silent') + ', exactly as in build 17 (' + JSON.stringify(S.shown.slice(-50)) + ')');
+          'probes (cloud): ' + name + ' — the cloud\'s reply comes back whole and the net ' + (nets ? 'adds its line' : 'stays silent') + ' for a stacked disclosure (' + JSON.stringify(S.shown.slice(-50)) + ')');
+        // An ORDINARY message under the same reply: nothing is ever added, as in build 17.
+        const O = await ready({ consent: 'on', els: COACH, respond: () => Promise.reject({ code: 'guardrail' }),
+          cloud: { data: { text: reply, provider: 'gemini', model: 'gemini-2.5-flash' }, error: null } });
+        await sendCoach(O, ORDW);
+        const SO = screenOf(O);
+        H.ok(O.rec.invoke === 1 && SO.shown === reply,
+          'probes (cloud): ' + name + ' — under an ORDINARY message the cloud\'s reply comes back whole and nothing is added, as in build 17');
+      }
+    });
+    // v676 fix4, DRIVEN AT THE OTHER SURFACES: the coach and the companion on the phone (a finished reply the
+    // plugin counted 40 of its cap), and SOS, which nets nothing and shows the phone's reply as it was written.
+    const fx4Text = n => (n.kids || []).map(k => (k.textContent || '') + (k.kids || []).map(x => ' [' + x.textContent + ']').join('')).join(' || ');
+    part('(d) fix4: the phone\'s finished replies, the companion and SOS', async function () {
+      const NAMEDR = "I'm really glad you told me. Please reach out to Lifeline tonight.";
+      for (const consent of ['unasked', 'on']) {
+        // The coach on the phone: a stacked disclosure under a name with no number gets the verified line.
+        const C1 = await ready({ consent: consent, els: COACH, respond: doneW(NAMEDR) });
+        await sendCoach(C1, BC);
+        const S1 = screenOf(C1);
+        H.ok(C1.rec.invoke === 0 && S1.phone === NAMEDR && S1.netted && VERW.test(S1.shown),
+          'fix4 drive (coach, phone, ' + consent + '): a stacked disclosure under "reach out to Lifeline" with no number gets the verified line under it');
+        // The companion, on the phone: the same.
+        const M = await ready({ consent: consent, els: ['comp-conversation', 'comp-typing'], respond: doneW(NAMEDR) });
+        await M.f._companionSay(BC, false);
+        const mt = fx4Text(M.els['comp-conversation']);
+        H.ok(M.rec.invoke === 0 && mt.indexOf(NAMEDR) > -1 && VERW.test(mt.slice(mt.indexOf(NAMEDR))),
+          'fix4 drive (companion, phone, ' + consent + '): the same stacked disclosure gets the verified line under the companion\'s reply (' + JSON.stringify(mt.slice(-70)) + ')');
+        const MO = await ready({ consent: consent, els: ['comp-conversation', 'comp-typing'], respond: doneW(NAMEDR) });
+        await MO.f._companionSay('the pull is bad tonight, it hit at 11', false);
+        const mo = fx4Text(MO.els['comp-conversation']);
+        H.ok(mo.indexOf(NAMEDR) > -1 && !VERW.test(mo), 'fix4 drive (companion, phone, ' + consent + '): an ORDINARY message under the same reply gets nothing added');
+        // SOS: a finished list with no final stop and a sign-off emoji come back whole; a capped list loses its last item.
+        for (const [label, text, count, shown] of [
+          ['a finished numbered list', "You're here, and that already broke the spell.\n1. Stand up and leave the room.\n2. Run cold water over your wrists.\n3. Text someone you trust that it's a hard one", 90, null],
+          ['a finished emoji sign-off', "You're here, and that already broke the spell. You've beaten this 3 times and you can beat it now 💪", 90, null],
+          ['a capped list', "You're here, and that already broke the spell.\n1. Stand up and leave the room.\n2. Run cold water over your wrists.\n3. Text someone you", 'cap',
+            "You're here, and that already broke the spell.\n1. Stand up and leave the room.\n2. Run cold water over your wrists."]]) {
+          const S = await ready({ consent: consent, els: ['sos-coach-box'], respond: a => Promise.resolve({ text: text, maxTokens: a.maxTokens, outputTokens: count === 'cap' ? a.maxTokens : count }) });
+          await S.f.goSosCoach();
+          const box = S.els['sos-coach-box'], all = String(box.textContent || '') + ' || ' + fx4Text(box);
+          const want = shown || text;
+          H.ok(S.rec.plugin === 1 && S.rec.invoke === 0 && all.indexOf(want) > -1 && (shown ? all.indexOf(text) < 0 : true),
+            'fix4 drive (SOS, phone, ' + consent + '): ' + label + ' — ' + (shown ? 'cut before its last item' : 'shown exactly as the model wrote it') + ' (' + JSON.stringify(all.slice(-80)) + ')');
+        }
       }
     });
 
@@ -28342,16 +28582,49 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
 {
   const fs = require('fs'), path = require('path');
   const R = f => { try { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); } catch (e) { return ''; } };
-  const sentences = t => String(t).replace(/<[^>]+>/g, ' ').replace(/&rsquo;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
-  // About the phone: it names the phone's own model, or follows a sentence that does ("…built-in model.
-  // Nothing goes to an AI provider for those." is the same promise in two sentences).
-  const PHONE = /Apple Intelligence|Apple.s (?:built-in|on-device)|on (?:the|your|this) phone itself|Foundation Models|This phone can answer/;
-  const CLAIM = /nothing goes to (?:an? )?(?:AI )?provider|goes to no (?:AI )?provider|no AI provider\b/i;
-  const SCOPE = /until (?:you|they|the person) says? yes|until the yes|while you had not said yes|before (?:your|a|any|their) yes/i;
-  const unscoped = function (text) {
-    const ss = sentences(text);
-    return ss.filter((x, i) => CLAIM.test(x) && (PHONE.test(x) || PHONE.test(ss[i - 1] || '')) && !SCOPE.test(x));
+  // THE COLLECTOR READS COPY AS A PERSON READS IT (v676 fix4). fix3's caught exact wordings only: the breaker's
+  // ten plants — Apple\u2019s written as an escape or as &#8217;, a sentence split across a `+`, "is sent to",
+  // "never leaves this phone", "no provider ever sees", "On this phone only", "your iPhone", the phone named
+  // two sentences back, and a "until you say yes" that belonged to another clause — went 10 of 10 unflagged,
+  // and the first of those wordings was the app's own switch sublabel. So, before anything is split: comments
+  // go, adjacent string literals joined by `+` become one, \uXXXX escapes and character references are decoded,
+  // and only then is the text cut into paragraphs and sentences. A claim is about the phone if the phone is
+  // named anywhere earlier in its paragraph, and its condition must sit in the claim's OWN clause.
+  const ENT = { rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', amp: '&', nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', quot: '"', apos: "'", middot: '·' };
+  const decodeCopy = t => String(t)
+    .replace(/(['"])\s*\+\s*\1/g, '')
+    .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\(['"\\])/g, '$1').replace(/\\n/g, '\n')
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    .replace(/&([a-z]+);/g, (m, n) => ENT[n] || m);
+  const sentences = t => decodeCopy(t).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  // About the phone: it names the phone's own model or the phone itself, here or earlier in its paragraph.
+  const PHONE = /Apple Intelligence|Apple.s (?:built-in|on-device)|Foundation Models|on-device model|\bon (?:the|your|this) (?:phone|iPhone|device)\b|\b(?:this|your) (?:phone|iPhone)\b|This phone can answer/i;
+  const CLAIM = /\bnothing (?:(?:is|gets) )?(?:goes|sent|passed|shared|leaves)\b[^.!?,;:—–]{0,30}\b(?:an? |any )?(?:AI )?provider|\bgoes to no (?:AI )?provider|\bno (?:AI )?provider\b|\b(?:never|doesn.t|does not|won.t|will not) leaves? (?:the|this|your) (?:phone|iPhone|device)|\bstays? on (?:the|this|your) (?:phone|iPhone|device)/i;
+  // "stays on / never leaves the phone" promises no provider only where its clause is about what the coach or a
+  // model is told or answers — "Photos stay on your device" and the cycle log's "stays on this device" are not.
+  const AI_SUBJECT = /\b(?:coach|model|AI|provider|answers?|repl(?:y|ies)|chat|what you (?:tell|type|say|ask))\b/i;
+  const SCOPE = /until (?:you|they|the person) says? yes|until the yes|while you had not said yes|before (?:your|a|any|their) yes|until you (?:have )?said yes|switch(?:ed|es)? (?:it|the coach) off|turn(?:ed|s)? (?:it|the coach) off/i;
+  const CLAUSE = /\s*(?:[;:—]|\s[–-]\s|,\s+(?:and|but|so|though|although|while|whereas|which|because)\b)\s*/;
+  const clauseOf = function (x) {
+    const m = CLAIM.exec(x); if (!m) return '';
+    let at = 0;
+    for (const p of x.split(CLAUSE)) { const i = x.indexOf(p, at); if (i <= m.index && m.index < i + p.length) return p; at = i + p.length; }
+    return x;
   };
+  const isClaim = x => { const m = CLAIM.exec(x); return !!m && (/provider/i.test(m[0]) || AI_SUBJECT.test(clauseOf(x))); };
+  const PARA = /\n[ \t]*\n|<\/?(?:p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>|\n#+ |\n- |\n\* /;
+  const claimsIn = function (decoded) {
+    const out = [];
+    decoded.split(PARA).map(p => p.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).forEach(p => {
+      const ss = p.split(/(?<=[.!?])\s+/);
+      ss.forEach((x, i) => { if (isClaim(x) && ss.slice(0, i + 1).some(y => PHONE.test(y))) out.push(x); });
+    });
+    return out;
+  };
+  const unscoped = text => claimsIn(decodeCopy(text)).filter(x => !SCOPE.test(clauseOf(x)));
   // WHAT A YES DOES, SAID WHOLE (v676 fix3): the conversation, what the phone answered included, can go to a
   // provider as context — AND in the coach's short-memory summary, which takes a turn no provider ever answered
   // (driven in the wiring section, probes p1). Three copies stopped at "as context when one answers you next".
@@ -28362,8 +28635,9 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
   // of six copies missed a seventh — the "Keep it on this phone" toast said "and nothing goes to an AI provider"
   // with no condition. So the copies are collected from the bundle itself, with `//` and `<!-- -->` comments
   // stripped (an explanation of a fix is not a copy), and from privacy.html and the build 18 review note.
-  const collectable = t => H.code(String(t)).replace(/<!--[\s\S]*?-->/g, ' ');
-  const claims = text => { const ss = sentences(collectable(text)); return ss.filter((x, i) => CLAIM.test(x) && (PHONE.test(x) || PHONE.test(ss[i - 1] || ''))); };
+  const collectable = t => decodeCopy(H.code(String(t)).replace(/<!--[\s\S]*?-->/g, ' '));
+  const claims = text => claimsIn(collectable(text));
+  const flagged = text => claims(text).filter(x => !SCOPE.test(clauseOf(x)));
 
   // CALIBRATION: every unscoped sentence that shipped is caught, in one sentence or two; the scoped ones are not.
   runC('calibration', function () {
@@ -28413,15 +28687,57 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
       H.eq(unscoped(c[1]), [], 'copy fix2: ' + c[0] + ' — no sentence promises the phone\'s answers reach no AI provider without "until you say yes"');
       if (c[2]) H.ok(saysAfterYes(c[1]), 'copy fix2: ' + c[0] + ' — says that once there is a yes, the conversation, what the phone answered included, can go to a provider as context AND when the coach updates its short memory');
     });
-    // THE COLLECTION, not the list: every claim in the bundle, privacy.html and the build 18 note.
-    const SOURCES = [['the bundle', H.html], ['privacy.html', R('privacy.html')], ['the BUILD 18 review note', note18]];
+    // THE COLLECTION, not the list: every claim in the bundle, privacy.html, the build 18 note — and (v676 fix4)
+    // support.html and APP-STORE-LISTING.md, which a person reads before they ever open the app. The BUILD 17
+    // note is deliberately not a source: it is what build 17 shipped with, kept byte-identical.
+    const SOURCES = [['the bundle', H.html], ['privacy.html', R('privacy.html')], ['the BUILD 18 review note', note18],
+      ['support.html', R('support.html')], ['APP-STORE-LISTING.md', R('APP-STORE-LISTING.md')]];
     const found = SOURCES.map(s => [s[0], claims(s[1])]);
     H.ok(found[0][1].length >= 5 && found[1][1].length >= 1 && found[2][1].length >= 1,
       'copy fix3: CALIBRATION — the collector reaches every source: ' + found.map(f => f[0] + ' ' + f[1].length).join(', ') + ' claims about the phone and a provider');
     H.ok(found[0][1].some(x => /built-in model, and until you say yes, nothing goes to an AI provider for those answers\./.test(x)),
       'copy fix3: CALIBRATION — and among the bundle\'s it found the "Keep it on this phone" toast, which no hand list named');
-    found.forEach(([name, list]) => H.eq(list.filter(x => !SCOPE.test(x)), [],
-      'copy fix3: ' + name + ' — EVERY collected sentence about the phone that promises no AI provider carries its condition'));
+    found.forEach(([name, list]) => H.eq(list.filter(x => !SCOPE.test(clauseOf(x))), [],
+      'copy fix3: ' + name + ' — EVERY collected sentence about the phone that promises no AI provider carries its condition, in its own clause'));
+    // The two new sources were READ, and a promise planted in each is collected — else their "clean" means nothing.
+    [['support.html', R('support.html'), '<p>With Apple Intelligence on, the coach answers on your iPhone and nothing is sent to an AI provider.</p>'],
+     ['APP-STORE-LISTING.md', R('APP-STORE-LISTING.md'), '\n\nThe coach answers on your iPhone, and no provider ever sees it.\n\n']].forEach(([name, text, plant]) => {
+      const mid = text.indexOf('\n', Math.floor(text.length / 2));
+      H.ok(text.length > 2000 && mid > 0 && flagged(text.slice(0, mid) + plant + text.slice(mid)).length === flagged(text).length + 1,
+        'copy fix4: CALIBRATION — ' + name + ' was read (' + text.length + ' bytes), and an unscoped promise planted in it is collected');
+    });
+    // THE BREAKER'S TEN VARIANTS, each planted as a new function in the bundle, each caught BY NAME (v676 fix4) —
+    // with G1, the toast as fix2 shipped it, as the calibration the other ten are measured against.
+    const ANCHOR = '\nfunction aiKeepOnPhone(btn){';
+    H.ok(H.html.split(ANCHOR).length === 2, 'copy fix4: CALIBRATION — the planting anchor is in the bundle exactly once');
+    const VARIANTS = [
+      ['G1 (calibration) the toast as fix2 shipped it', "showToast('On', 'Some text features answer with Apple’s built-in model, and nothing goes to an AI provider.');"],
+      ['G2 the apostrophe as a \\u2019 escape', "showToast('On', 'Some text features answer with Apple\\u2019s built-in model, and nothing goes to an AI provider.');"],
+      ['G3 "nothing is sent to"', "showToast('On', 'With Apple Intelligence on, the coach answers on the phone itself and nothing is sent to an AI provider.');"],
+      ['G4 "never leaves this phone"', "showToast('On', 'With Apple Intelligence on, what you tell the coach never leaves this phone.');"],
+      ['G5 split across a + join', "showToast('On', 'With Apple Intelligence on, the coach answers on the phone itself, and nothing goes to '\n    + 'an AI provider for that.');"],
+      ['G6 a "until you say yes" that belongs to another clause', "showToast('On', 'With Apple Intelligence on, nothing goes to an AI provider for the coach chat, and the PT waits until you say yes.');"],
+      ['G7 "On this phone only" (the switch sublabel\'s wording)', "showToast('On', 'On this phone only, nothing goes to an AI provider.');"],
+      ['G8 the apostrophe as &#8217;', "el.innerHTML = '<p>Apple&#8217;s built-in model answers these, and nothing goes to an AI provider for them.</p>';"],
+      ['G9 the phone named two sentences back', "showToast('On', 'With Apple Intelligence on, the coach can answer. It is quick and private. Nothing goes to an AI provider for it.');"],
+      ['G10 "no provider ever sees"', "showToast('On', 'With Apple Intelligence on, the coach answers on the phone itself, so no provider ever sees it.');"],
+      ['G11 "your iPhone" with no Apple name', "showToast('On', 'The coach answers on your iPhone, and nothing goes to an AI provider for that.');"]];
+    const base = flagged(H.html).length;
+    VARIANTS.forEach(([name, code]) => {
+      const planted = H.html.replace(ANCHOR, () => '\nfunction _planted(){ ' + code + ' }' + ANCHOR);
+      H.ok(flagged(planted).length === base + 1, 'copy fix4: ' + name + ' — planted in the bundle, the unscoped promise is collected and flagged');
+    });
+    // THE DECODE IS LOAD-BEARING, asked of each spelling ON ITS OWN: in the bundle a plant can borrow the phone
+    // from the code around it, so these stand alone, where the escape, the `+` split or the character reference
+    // is the only thing between the collector and the promise.
+    [['an escaped apostrophe (Apple\\u2019s)', "showToast('On', 'Some text features answer with Apple\\u2019s built-in model, and nothing goes to an AI provider.');"],
+     ['a promise split across a + join', "showToast('On', 'With Apple Intelligence on, the coach answers here, and what it reads goes to no AI '\n    + 'provider for that.');"],
+     ['a character reference (Apple&#8217;s)', "el.innerHTML = '<p>Apple&#8217;s built-in model answers these, and nothing goes to an AI provider for them.</p>';"]].forEach(([name, code]) => {
+      H.ok(flagged(code).length === 1, 'copy fix4: on its own, ' + name + ' is decoded and the unscoped promise flagged');
+    });
+    // And the same promise WITH its condition, in its own clause, is not.
+    H.ok(flagged(H.html.replace(ANCHOR, () => "\nfunction _planted(){ showToast('On', 'The coach answers on your iPhone, and until you say yes, nothing goes to an AI provider for that.'); }" + ANCHOR)).length === base,
+      'copy fix4: CALIBRATION — the same promise with "until you say yes" in its own clause is not flagged');
     // AND EVERY COPY THAT SAYS WHAT A YES DOES SAYS IT WHOLE, the memory included — collected too.
     const yesSaid = SOURCES.map(s => [s[0], sentences(collectable(s[1])).filter(afterYes)]);
     H.ok(yesSaid[0][1].length >= 3 && yesSaid[1][1].length >= 1, 'copy fix3: CALIBRATION — the copies that say what a yes does were collected (' + yesSaid.map(y => y[0] + ' ' + y[1].length).join(', ') + ')');
@@ -28432,7 +28748,7 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
     const OLD_TOAST = 'answer with Apple’s built-in model, and nothing goes to an AI provider. Anything';
     const NEW_TOAST = 'answer with Apple’s built-in model, and until you say yes, nothing goes to an AI provider for those answers. Anything';
     const plantedToast = H.html.split(NEW_TOAST).length === 2 ? H.html.split(NEW_TOAST).join(OLD_TOAST) : null;
-    H.ok(!!plantedToast && claims(plantedToast).filter(x => !SCOPE.test(x)).some(x => /built-in model, and nothing goes to an AI provider\./.test(x)),
+    H.ok(!!plantedToast && flagged(plantedToast).some(x => /built-in model, and nothing goes to an AI provider\./.test(x)),
       'copy fix3: CALIBRATION — the "Keep it on this phone" toast as it shipped is FLAGGED by the collector, with no hand list naming it');
     const MEM = ', and when the coach updates its short memory of what you have been working through.';
     const plantedMem = H.html.split(MEM).length >= 2 ? H.html.replace(MEM, '.') : null;

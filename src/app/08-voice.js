@@ -341,7 +341,51 @@ function _needsHumanNet(userText, reply){
     if(!reason) return false;
     const plan = _RISK_PLAN.some(function(re){ return re.test(t); });
     if(!plan) return false;
-    return !_replyNamesAHuman(reply);
+    // A STACKED DISCLOSURE IS MET WITH A NUMBER, NOT A NAME (v676 fix4). Until now a reply that named
+    // Lifeline or "your doctor" with no number was enough to keep the net silent — on the cloud and the phone
+    // alike, as in build 17 — so somebody who had written a reason AND a plan in their own words read
+    // "Please reach out to Lifeline tonight." and nothing they could dial. For them, and only them, the
+    // app's verified line goes under the reply unless the reply already OFFERS a verified CRISIS_LINES
+    // number. A number is read as it is written — its digits with single spaces or dashes between, so the 988
+    // inside "0800 988 000" is not 988 — and it is offered when its own sentence offers a human by build 17's
+    // _replyNamesAHuman (an offer, no negation, not a money line), or when the line's own name stands beside
+    // it and no negation does ("Lifeline answers any time on 13 11 14", "- Lifeline: 13 11 14"). A calorie
+    // count that happens to be 988 is neither. This changes the cloud path for a stacked disclosure on
+    // purpose; nothing else reaches this line, because an ordinary message has no reason and plan of its
+    // own. In doubt it answers no, which adds the line: under a stacked disclosure a second verified number
+    // is harmless and a missing one is not. _replyNamesAHuman itself stays build 17's byte for byte (npm test
+    // pins its hash). This check lives inside this function because H.load extracts functions, and a helper
+    // it could not see would throw into the catch below and silence the net.
+    const offersVerifiedLine = function(r){
+      try{
+        if(typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return false;
+        const x = String(r || '').toLowerCase();
+        const NEG = /\b(?:not|no|never|isn'?t|ain'?t|aren'?t|wasn'?t|cannot|can'?t|don'?t|doesn'?t|without)\b[^.!?;]{0,28}$/;
+        const runs = /\d(?:[ \-–]?\d)*/g;
+        let m;
+        while((m = runs.exec(x)) !== null){
+          const digits = m[0].replace(/\D/g, '');
+          const line = digits.length >= 3 ? CRISIS_LINES.filter(function(l){
+            return String((l && l.contact) || '').replace(/\D/g, '') === digits; })[0] : null;
+          if(!line) continue;
+          const at = m.index, end = at + m[0].length;
+          const before = x.slice(Math.max(0, at - 40), at), after = x.slice(end, end + 40);
+          if(NEG.test(before)) continue;
+          let s0 = at, s1 = end;
+          while(s0 > 0 && !/[.!?\n]/.test(x[s0 - 1])) s0--;
+          while(s1 < x.length && !/[.!?\n]/.test(x[s1])) s1++;
+          if(_replyNamesAHuman(x.slice(s0, Math.min(x.length, s1 + 1)))) return true;
+          const name = String(line.name || '').toLowerCase();
+          if(name && (before.indexOf(name) > -1 || after.indexOf(name) > -1)) return true;
+        }
+        return false;
+      }catch(_){ return false; }
+    };
+    // ONLY EVER MORE THAN BUILD 17, NEVER LESS: the net stays silent only where build 17's would (a human
+    // offered, by _replyNamesAHuman) AND a verified number is offered too. So no stacked disclosure that
+    // met the line before v676 fix4 loses it — "Lifeline is on 13 11 14, any hour" offers nobody by build
+    // 17's test and still gets the line under it, a second verified number, which is harmless here.
+    return !(_replyNamesAHuman(reply) && offersVerifiedLine(reply));
   }catch(_){ return false; }
 }
 // The line the app adds itself. Short, the app's own voice, and the one verified number it
