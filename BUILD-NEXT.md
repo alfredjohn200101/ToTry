@@ -5,6 +5,37 @@
 > Do not treat a CLAIMED item as true until it is driven — this repo's own record is that most
 > "missing" features are already built.
 
+> ## ▶ 3 Dec 2026 — v676 ON THE WEB; BUILD 18 (the coach on the phone) IS ARCHIVED FOR TESTFLIGHT
+>
+> **Build 17 is still the one to SUBMIT for review** (unchanged; paste its frozen "Notes — BUILD 17"
+> note). **Build 18 is for TestFlight only until the on-device stamp exists** — preflight warns until
+> then, and the BUILD 18 note in ASC-SUBMIT-PACK.md describes the phone model build 17 does not have.
+>
+> **Build 18:** `~/Library/Developer/Xcode/Archives/2026-12-03/ToTry-v676-build18.ipa` (sha256
+> `c48fda1d9f6fdacb…`), verified out of the IPA: Apple Distribution, get-task-allow false, 1.0 (18),
+> arm64, 12 privacy types, FoundationModels `LC_LOAD_WEAK_DYLIB` (46 imports, 0 strong), minos 15.0,
+> OnDeviceAIPlugin compiled in, web bundle `0b605a821c67` = repo = www = live.
+> **Gate against `0b605a821c67`:** npm test 8275/0 · test:edge green · engines · preflight ready ·
+> personas 0 writes · craft clean · crisis: every door dialable, 53 ordinary sentences left alone ·
+> panels green · orb within its ratchet (its one red was the instrument counting text inside a CLOSED
+> `<details>`; fixed in 48870ad and calibrated both ways).
+>
+> **The owner's steps for build 18 (the on-device check):**
+> 1. Upload `ToTry-v676-build18.ipa` (Xcode Organizer → the build 18 archive → Distribute App → App
+>    Store Connect → Upload, or Transporter). Do NOT submit it for review.
+> 2. App Store Connect → TestFlight → add build 18 to internal testing; install it from TestFlight on an
+>    iPhone 15 Pro or newer on iOS 26+, with Settings → Apple Intelligence & Siri ON and the model
+>    downloaded.
+> 3. Open ToTry signed in with your developer account → Settings → scroll to the developer cards →
+>    "On-device check (dev)" → **Run the check**. 150 calls (5 phone prompts x 10 sentences x 3);
+>    keep the app in front and the screen on until it finishes — a run that was ever hidden cannot be
+>    stamped. Nothing it measures leaves the phone.
+> 4. Tap **Copy results** and paste them to Claude, who stamps `test/ondevice.stamp.json` with
+>    `scripts/ondevice-stamp.mjs`. Only then can build 18 (or a later build) be submitted.
+>
+> **Server:** ai-proxy v52 verifies sign-in tokens (forged tokens are metered as guests). One check is
+> still owed: the first real signed-in coach call must add an `ai_usage` row for that person.
+
 > ## ▶ 2 Dec 2026 — v675 ON THE WEB; BUILD 17 IS READY TO UPLOAD
 >
 > **The owner's next clicks, in order:**

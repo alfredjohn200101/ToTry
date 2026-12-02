@@ -3,6 +3,12 @@
 
 ---
 
+## ▶ 3 Dec 2026 — build 18 (v676) is archived for TESTFLIGHT, not review
+> `~/Library/Developer/Xcode/Archives/2026-12-03/ToTry-v676-build18.ipa`, verified out of the IPA
+> (FoundationModels weak-linked, minos 15.0, web bundle `0b605a821c67` = live). Build 17 below is still
+> the submission. Upload build 18 to TestFlight, run Settings → "On-device check (dev)" on an Apple
+> Intelligence iPhone, paste the copied results to Claude for the stamp. Steps in BUILD-NEXT.md.
+
 ## ▶ 2 Dec 2026 — UPLOAD BUILD 17 (v675). Builds 15 and 16 are retired.
 > `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v675-build17.ipa`, verified out of the IPA
 > (Apple Distribution, get-task-allow false, 1.0 (17), arm64, 12 privacy types, web bundle
