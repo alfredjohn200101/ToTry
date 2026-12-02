@@ -560,7 +560,7 @@ async function generateWeeklyCoachResponse(entry){
     // submitted together, so a reason in one and a plan in another is one person's sentence.
     let _resp = response.trim();
     try{ if(typeof _netted === 'function')
-      _resp = _netted([entry.win, entry.struggle, entry.focus].filter(Boolean).join(' '), _resp); }catch(_){ }
+      _resp = _netted([entry.win, entry.struggle, entry.focus].filter(Boolean).join(' '), _resp, false, _wkMeta); }catch(_){ }
       // Save and show
       const syntheses = ls('totry_syntheses')||[];
       const _syn = {

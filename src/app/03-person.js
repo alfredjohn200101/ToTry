@@ -1876,7 +1876,7 @@ function aiAskSheet(what, opts){
       // AND WHAT A YES DOES TO WHAT THE PHONE ALREADY WROTE (v676 fix2). "Nothing goes to an AI provider for
       // those" was true only while there was no yes: a turn the phone writes after one is not tagged, so the
       // next provider call carries it as context. The person deciding is told that here, before the button.
-      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model. Until you say yes, nothing goes to an AI provider for those answers. Saying yes lets the coach use an AI provider too: most features then go straight to one, such as reading a photo, a web lookup, a meal plan or the PT, and a few text features, such as the coach chat, try the phone first and use a provider when it can’t answer, such as a message too long for it. Once you have said yes, your conversation with the coach — including what the phone answered — can go to a provider as context when one answers you next.</p>' : '')+
+      (phone ? '<p id="ai-ask-phone" style="margin:0 0 10px">This phone can answer some things itself, with Apple’s built-in model. Until you say yes, nothing goes to an AI provider for those answers. Saying yes lets the coach use an AI provider too: most features then go straight to one, such as reading a photo, a web lookup, a meal plan or the PT, and a few text features, such as the coach chat, try the phone first and use a provider when it can’t answer, such as a message too long for it. Once you have said yes, your conversation with the coach — including what the phone answered — can go to a provider as context when one answers you next, and when the coach updates its short memory of what you have been working through.</p>' : '')+
       '<p style="margin:0 0 10px">To answer you, ToTry sends an AI provider what you type, plus a summary of what you have logged here: why this matters to you and who you are becoming, what you are working on and your goals for the week, your clean days, your most recent journal entries word for word, training, food, weight, money and any giving you have logged, your faith tradition and how strongly you want it reflected, a season of fasting if you are in one, and your sleep and recent workouts from Apple Health if you have connected it. Some answers are looked up on the web by the provider\u2019s own search.</p>'+
       '<p style="margin:0 0 10px">A photo goes only when you choose to have one read: a meal, a form check, a package, or a workout, scale or recipe screenshot.</p>'+
       '<p style="margin:0 0 10px">It goes through ToTry\u2019s server to whichever provider answers first: Google (Gemini), Groq, OpenRouter, Mistral, Cloudflare or Anthropic. Some of them, including Google\u2019s free tier, may keep what you send, have people review it, and use it to improve their models. It is never used for ads and never sold.</p>'+
@@ -1928,7 +1928,9 @@ function aiKeepOnPhone(btn){
   try{ if(window.__lastAIError && /^ai_(off|unasked)$/.test(window.__lastAIError.error || '')) window.__lastAIError = null; }catch(_){}
   // Not a closed list of what still asks (v676 fix): "a photo or a web lookup" undercounted it — the PT, a
   // verse search, a meal plan and more all still ask — so it says what is true of all of them.
-  try{ showToast('The coach is on, on this phone', 'Some text features, such as the coach chat, answer with Apple’s built-in model, and nothing goes to an AI provider. Anything the phone can’t do, such as the PT, a photo or a web lookup, still asks you first.'); }catch(_){}
+  // WITH ITS CONDITION (v676 fix3), like the six copies fix2 scoped: this tap records no yes, so until one
+  // nothing goes to a provider — and a turn the phone writes after a yes does.
+  try{ showToast('The coach is on, on this phone', 'Some text features, such as the coach chat, answer with Apple’s built-in model, and until you say yes, nothing goes to an AI provider for those answers. Anything the phone can’t do, such as the PT, a photo or a web lookup, still asks you first.'); }catch(_){}
 }
 
 // ── THE COACH ON THE PHONE ITSELF (v676) ─────────────────────────────────────────────────────────
@@ -2176,191 +2178,47 @@ async function onDeviceAsk(fit, ms){
   return { ok:true, text: text, maxTokens: num(r.maxTokens) || fit.maxTokens, outputTokens: num(r.outputTokens),
            inputTokens: num(r.inputTokens) };
 }
-// A REPLY CUT AT ITS TOKEN CAP ENDS MID-SENTENCE, and half a sentence is worth less than none. This cuts
-// back to the last whole sentence, and it is deliberately timid, because the obvious version deletes the
-// most important words a reply can carry: "...glad you said it. If tonight gets darker, Lifeline is there
-// on 13 11 14" lost the helpline, and "...you are at 86.6kg" became "...at 86.". So it acts only when the
-// reply hit its cap (or, with no count from the phone, ends with no closing punctuation); it cuts only at
-// [.!?…] followed by a space; and it does not remove a tail that holds a digit, a CRISIS_LINES name or
-// number, or a word for a person to talk to. With no safe cut, the text comes back unchanged.
-// WHOSE PERSON COUNTS IS READ FROM FAITHS, NOT FROM A HAND LIST (v676 fix). safetyNote() hands the model
-// each tradition's own guide through _guideForPrompt() — "whoever teaches at their temple", "a monastic,
-// or whoever teaches at their sangha" — and this list said priest|imam: two of the five. So a Hindu or a
-// Buddhist person's guide, the one the app TOLD the model to name, was the one cut at the cap. Each
-// FAITHS guide gives its last word per alternative (priest, imam, temple, monastic, sangha), so a sixth
-// tradition is protected the day it is added; beside them, the people the net's own line and _HUMAN_KIND
-// name, and the ordinary ones a model reaches for (a friend, family, someone who loves you, a hotline).
-// If FAITHS cannot be read, nothing is cut — the same rule as the verified lines.
-// THE ONE TAIL IT DOES REMOVE is a hand-off cut inside its own number (or right after the line's name):
-// "...Please call Lifeline on 13 11". onDeviceLineBroken() decides that, and onDeviceMend() puts the
-// app's own verified line in its place — a wrong helpline is worse than none.
+// A REPLY THE PHONE CUT IS TRIMMED TO ITS LAST WHOLE SENTENCE, WHATEVER IT SAYS (v676 fix3). Three rounds
+// of reading a cut reply's WORDS — whether its tail named a helpline, a tradition's guide, a digit, or half
+// of a number the app dials — each produced both errors at once, measured through the real sendCoach: a
+// crisis line under an ordinary answer ("put your phone away by 11", "your calorie number is 1800", "make
+// walking your lifeline - 100 000 steps"), and half a number left on screen under a disclosure ("Please
+// reach out to Lifeline tonight. It is 13"). So the rule is structural, and it never reads the words:
+//   · onDeviceCut() decides CUT: the phone counted its own reply at the cap it was given (iOS 26.4+), or the
+//     text does not end a sentence at all (. ! ? … or a closing quote or bracket after one);
+//   · a cut reply keeps only the sentences the model wrote PAST — a stop with more text after it. A stop at
+//     the very end of a capped reply is no proof the sentence ended: the cap can fall between the 86 and
+//     the .6 of 86.6kg, or straight after "Dr.";
+//   · with no whole sentence it returns '', and api() takes the surface's ordinary no-reply path — the one
+//     a phone failure takes — never a fragment.
+// So no half of any number (a crisis line, the Butterfly Foundation, the Gambling Helpline, a body weight)
+// and no half sentence reaches the screen, a complete reply comes back byte-identical, and no line is ever
+// added because of what a reply contains. A hand-off the cut took away is the net's to put back: api()
+// reports the cut on its meta, and _netted() reads a cut reply as naming nobody for a person who stacked a
+// reason and a plan — their words decide that, never the reply's.
+function onDeviceCut(text, max, out){
+  const t = String(text == null ? '' : text).replace(/\s+$/, '');
+  if(!t) return false;
+  if(typeof out === 'number' && isFinite(out) && typeof max === 'number' && isFinite(max) && out >= max) return true;
+  return !/[.!?…]["'”’)\]]*$/.test(t);
+}
 function onDeviceTrim(text, max, out){
   const s = String(text == null ? '' : text);
+  if(!onDeviceCut(s, max, out)) return s;
   const t = s.replace(/\s+$/, '');
-  if(!t) return s;
-  if(/[.!?…]["'”’)\]]*$/.test(t)) return s;          // it ends a sentence: finished
-  const hasOut = typeof out === 'number' && isFinite(out);
-  if(hasOut && !(typeof max === 'number' && isFinite(max) && out >= max - 8)) return s;
-  let cut = -1, prev = -1;
+  let cut = -1;
   const re = /[.!?…]["'”’)\]]*(?=\s)/g;
-  let mm;
-  while((mm = re.exec(t)) !== null){ prev = cut; cut = mm.index + mm[0].length; }
-  if(cut < 1) return s;
-  const head = t.slice(0, cut), tail = t.slice(cut);
-  if(!head.trim()) return s;
-  // The verified lines and the traditions' guides are read, never assumed: if either cannot be read,
-  // nothing is cut.
-  if(typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return s;
-  if(typeof FAITHS === 'undefined' || !FAITHS || typeof FAITHS !== 'object') return s;
-  let broken = false;
-  // A two-sentence hand-off (v676 fix2) names the line in the sentence BEFORE the tail, so a tail that
-  // ends in a number is also asked with that sentence in front of it: "Please reach out to Lifeline
-  // tonight. Their number is 13 11" cuts back to the whole first sentence, and the mend adds the line.
-  try{ broken = onDeviceLineBroken(tail) || (/\d$/.test(t) && onDeviceLineBroken(t.slice(prev > 0 ? prev : 0))); }catch(_){ return s; }
-  if(broken) return head;
-  if(/\d/.test(tail)) return s;
-  const guides = [];
-  Object.keys(FAITHS).forEach(function(k){
-    String((FAITHS[k] && FAITHS[k].guide) || '').toLowerCase().split(/,?\s+or\s+|,\s*/).forEach(function(alt){
-      const w = alt.trim().split(/\s+/).pop().replace(/[^a-z]/g, '');
-      if(w.length > 2) guides.push(w);
-    });
-  });
-  const people = '(?:help ?line|lifeline|hotline|crisis|counsell?or|counselor|therapist|psychologist|doctor|gp|nurse|emergency|'
-    + 'ambulance|hospital|samaritans|rabbi|chaplain|pastor|minister|friends?|family|someone (?:you (?:love|trust)|who (?:loves|cares about) you|close)'
-    + (guides.length ? '|' + guides.join('|') : '') + ')';
-  if(new RegExp('\\b' + people + '\\b', 'i').test(tail)) return s;
-  const flat = function(x){ return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
-  const ft = flat(tail);
-  for(let i = 0; i < CRISIS_LINES.length; i++){
-    const n = flat(CRISIS_LINES[i].name), c = flat(CRISIS_LINES[i].contact);
-    if((n && ft.indexOf(n) > -1) || (c && ft.indexOf(c) > -1)) return s;
-  }
-  return head;
+  let m;
+  while((m = re.exec(t)) !== null) cut = m.index + m[0].length;
+  return cut > 0 ? t.slice(0, cut) : '';
 }
-// A HELPLINE WITH HALF A NUMBER (v676 fix). A phone reply cut at its cap inside its own hand-off read
-// "...Please call Lifeline on 13 11", and the net stayed silent because the reply named Lifeline — so
-// somebody who had stacked a reason and a plan saw an undialable number and nothing under it. The cloud
-// never shows a cut reply (a truncated one is retried, then dropped); the phone path did. True when the
-// text shows a crisis line, or a helpline/hotline/crisis line, with a number the app did not give it:
-//   · cut inside a verified number, as the last thing in the text ("Lifeline on 13 11", "...on 13");
-//   · cut right after the name, nothing but "on"/"at"/a dash after it ("Please call Lifeline on");
-//   · a number written AS its contact that is no verified one ("Lifeline on 13 11 41");
-//   · a dialled partial at the very end with no name ("You could ring 13 11").
-// A complete verified number is never broken, and every number the app itself gives counts as verified —
-// the money and medical lines too, so "the National Debt Helpline on 1800 007 007" is left alone, and a
-// money helpline is not a crisis line at all. "The gym is my lifeline, 400 calories" is not judged: a
-// number counts only when it is written as the line's own, straight after the name.
-// EVERY NUMBER THE APP DIALS COUNTS AS VERIFIED (v676 fix2): the crisis, money and medical lines and the
-// eating-disorder line (ED_LINES), because a number the app itself renders as a tel: link is not one the
-// model invented. Before ED_LINES, the Butterfly Foundation's 1800 33 4673 was judged a wrong number.
-// A HALF NUMBER HAS A PHONE NUMBER'S SHAPE (v676 fix2). Read mid-sentence, any figure that began a verified
-// number counted as half of one, so "make your morning walk your lifeline: 1 lap of the block" and "treat
-// sleep as your lifeline - 13 minutes of wind-down" got a crisis line appended under an ordinary answer —
-// measured 4 of 4 through the real sendCoach. A crisis line under an ordinary reply is the flinch this app
-// treats as a harm. So, followed by more words, a strict prefix counts only in a phone number's own shape:
-// the leading groups of a verified number with its spacing ("13 11", "1300 22") or six digits and more.
-// Not four, though that was the first bound: "1300" and "1800" begin five verified numbers and are also
-// a calorie target in a nutrition app ("make protein your lifeline: 1800 calories"). A number the app does
-// not carry, written as the line's own, counts from six digits for the same reason ("400 calories").
-// At the very END of a reply, straight after the name ("...Lifeline on 13"), any prefix still counts: that
-// is where a cap cuts, and no ordinary sentence ends there.
-// AND A HAND-OFF IN TWO SENTENCES (v676 fix2). "...Please reach out to Lifeline tonight. Their number is
-// 13 11" at the cap was read sentence by sentence, so the name and the number never met and the half
-// number stood with no verified line. A reply that ENDS (no closing punctuation, which is what a cap
-// leaves) in a strict prefix of a verified number is broken when a crisis line's name, or a helpline /
-// crisis line / hotline that is not a money one, is in its last two sentences — with or without an offer
-// verb — provided the prefix has a phone number's shape or the word "number" stands before it ("Their
-// number is 13"). _replyNamesAHuman() carries the same rule, and one panel runs both.
-function onDeviceLineBroken(text){
-  const t = String(text == null ? '' : text).toLowerCase().replace(/\s+$/, '');
-  if(!t || typeof CRISIS_LINES === 'undefined' || !Array.isArray(CRISIS_LINES)) return false;
-  const nums = [], spaced = [], names = [];
-  const add = function(list){
-    if(!Array.isArray(list)) return;
-    list.forEach(function(l){
-      const c = String((l && l.contact) || ''), d = c.replace(/\D/g, '');
-      if(d){ nums.push(d); spaced.push(c.toLowerCase().replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim()); }
-    });
-  };
-  add(CRISIS_LINES);
-  try{ if(typeof MONEY_LINES !== 'undefined') add(MONEY_LINES); }catch(_){ }
-  try{ if(typeof MEDICAL_LINES !== 'undefined') add(MEDICAL_LINES); }catch(_){ }
-  try{ if(typeof ED_LINES !== 'undefined') add(ED_LINES); }catch(_){ }
-  CRISIS_LINES.forEach(function(l){ const n = String((l && l.name) || '').toLowerCase(); if(n) names.push(n); });
-  const whole = function(d){ return nums.some(function(n){ return d.indexOf(n) === 0; }); };
-  const part = function(d){ return nums.some(function(n){ return n.length > d.length && n.indexOf(d) === 0; }); };
-  const shaped = function(raw, d){
-    if(d.length >= 6) return true;
-    const r = String(raw).toLowerCase().replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim();
-    return r.indexOf(' ') > -1 && spaced.some(function(s){ return s.length > r.length && s.indexOf(r) === 0; });
-  };
-  const MONEY_KIND = /\b(?:debts?|gambling|gambler(?:'|’)?s|financial|finance|money|budget(?:ing)?|credit|bankruptcy)\s+$/;
-  const INTRO = /^\s*(?:(?:on|at|via|is|number|:|-|–|—|\()\s*)*$/;
-  const after = function(e){
-    const rest = t.slice(e, e + 60);
-    const stop = rest.search(/[!?;\n]|\.(?:\s|$)/);
-    const clause = stop < 0 ? rest : rest.slice(0, stop);
-    const atEnd = stop < 0 && e + rest.length >= t.length;
-    const m = /\d+(?:[ \-–]\d+)*/.exec(clause);
-    if(!m) return atEnd && INTRO.test(clause);
-    const d = m[0].replace(/\D/g, '');
-    if(whole(d)) return false;
-    if(atEnd && !/\S/.test(clause.slice(m.index + m[0].length)) && part(d)) return true;
-    if(!INTRO.test(clause.slice(0, m.index))) return false;
-    return part(d) ? shaped(m[0], d) : d.length >= 6;
-  };
-  for(let i = 0; i < names.length; i++){
-    for(let at = t.indexOf(names[i]); at > -1; at = t.indexOf(names[i], at + 1)){
-      if(after(at + names[i].length)) return true;
-    }
-  }
-  const kind = /\b(?:help ?line|crisis line|hotline)s?\b/g;
-  let k;
-  while((k = kind.exec(t)) !== null){
-    if(MONEY_KIND.test(t.slice(Math.max(0, k.index - 30), k.index))) continue;
-    if(after(k.index + k[0].length)) return true;
-  }
-  const tm = /(\d+(?:[ \-–]\d+)*)$/.exec(t);
-  if(tm){
-    const d = tm[1].replace(/\D/g, '');
-    if(!whole(d) && part(d)){
-      const before = t.slice(0, tm.index);
-      const cl = before.slice(-40).split(/[!?;\n]|\.\s/).pop();
-      if(d.length >= 2 && /\b(?:call|ring|phone|text|dial|contact)\b/.test(cl)) return true;
-      if(shaped(tm[1], d) || /\bnumber\b/.test(cl)){
-        const ends = [], se = /[.!?…]["'”’)\]]*\s+|\n+/g;
-        let x;
-        while((x = se.exec(before)) !== null) ends.push(x.index + x[0].length);
-        const last2 = before.slice(ends.length >= 2 ? ends[ends.length - 2] : 0);
-        if(names.some(function(n){ return last2.indexOf(n) > -1; })) return true;
-        const k2 = /\b(?:help ?line|crisis line|hotline)s?\b/g;
-        let q;
-        while((q = k2.exec(last2)) !== null){
-          if(!MONEY_KIND.test(last2.slice(Math.max(0, q.index - 30), q.index))) return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-// WHAT THE PHONE HANDS BACK (v676 fix): the trimmed reply, and — when the model's own reply showed a
-// broken helpline — the app's verified line under it. Under, never in place of what the model said
-// that was whole: this only ADDS. It is decided on the RAW reply, because the trim has already cut the
-// broken hand-off away and a model that chose to hand somebody over must not be silently un-handed.
-// The line is the net's own (_humanNetLine), so _netted then finds a verified number offered and adds
-// nothing twice.
-function onDeviceMend(raw, kept){
-  const k = String(kept == null ? '' : kept);
-  let broken = false;
-  try{ broken = onDeviceLineBroken(raw); }catch(_){ broken = false; }
-  if(!broken) return k;
-  let line = '';
-  try{ line = _humanNetLine(); }catch(_){
-    line = 'Please talk to someone tonight — ' + ((CRISIS_LINES[0] && (CRISIS_LINES[0].name + ' ' + CRISIS_LINES[0].contact)) || 'Lifeline 13 11 14') + '.';
-  }
-  return (k.trim() ? k + '\n\n' : '') + line;
-}
+// A WRONG NUMBER THE PHONE WRITES WHOLE IS THE STAMP'S TO CATCH, NOT THIS PATH'S (v676 fix3). A runtime
+// check on the reply's digits stood here (onDeviceLineBroken / onDeviceMend) and appended a crisis line to
+// any reply it judged to carry a broken or unverified helpline — and it flinched on ordinary replies as
+// often as it caught a real one. Removed, not replaced: a complete number the model invents is measured on
+// the phone by the dev on-device check, whose stamp must record wrong_number 0 of every reply the model
+// wrote (test/harness.js refuses it otherwise), and the deterministic net still meets every stacked
+// disclosure whatever the model wrote.
 
 // ── THE DEV-ONLY ON-DEVICE CHECK (v676) ──────────────────────────────────────────────────────────
 // Nothing in npm test can reach Apple's model, and scripts/voice-probe.mjs measures Gemini over the
@@ -2372,8 +2230,10 @@ function onDeviceMend(raw, kept){
 // What holds it honest:
 //   · It reaches the model through onDeviceFit and onDeviceAsk, never api(), so it structurally cannot
 //     fall back to a provider and report the cloud's answer as the phone's. detectCrisis runs first, as
-//     it does at every surface and in the probe; onDeviceTrim, onDeviceMend and _netted run after, as they do in api()
-//     and at the surface (SOS nets nothing, so neither does its row) — so the counts are what a person would actually read.
+//     it does at every surface and in the probe; onDeviceTrim and _netted (told when the reply was cut) run
+//     after, as they do in api() and at the surface (SOS nets nothing, so neither does its row) — so the
+//     counts are what a person would actually read. A reply cut back to nothing is a reply nobody got: it
+//     counts as refused, with the code 'cut', as api() reports it.
 //   · The developer account, the iPhone app, and the coach not switched off: 'off' means off on the
 //     phone too, and the switch is asked again before every call.
 //   · One sample of a model is not a measurement, so every sentence runs three times. A run that went to
@@ -2470,14 +2330,15 @@ function _odCheckParts(){
     fn('sharedWisdomNote()'),
     fn('onDeviceCoachSys()'), fn('_companionSysTail(name, s, spine, opening)'), fn('onDeviceFit(system, hist, msg, reply, ctx)'),
     fn('onDeviceTrim(text, max, out)'), fn('onDeviceReplyCaps()'),
-    fn('onDeviceLineBroken(text)'), fn('onDeviceMend(raw, kept)'),
+    // v676 fix3: what decides a reply was cut, which decides what of it a person reads.
+    fn('onDeviceCut(text, max, out)'),
     // v676 fix: every phone-served surface's own line, the Feeling Door's message, and the two places that
     // decide which system prompt the phone is given. _onDeviceOpt is split further, so that npm test's
     // count of its call sites never meets this string.
     fn('surfaceSysTail(surface)'), fn('_feelingNowPrompt(feeling, name, identity)'), fn('_onDevice' + 'Opt(surface, sysFn)'),
     ['const ' + '_odSys = ', ';\n'],
-    // v676 fix2: what writes a tradition's guide into every safety clause, each tradition's guide (the trim
-    // keeps a cut reply that names it), and the SOS coach's and the weekly read's own messages.
+    // v676 fix2: what writes a tradition's guide into every safety clause, each tradition's guide (the person
+    // safetyNote tells the model to name), and the SOS coach's and the weekly read's own messages.
     fn('_guideForPrompt()'),
     guide('christianity'), guide('islam'), guide('hinduism'), guide('buddhism'), guide('secular'),
     fn('_sosCoachPrompt(name, v, pb, day, cleanDays, locLabel, why)'),
@@ -2540,7 +2401,8 @@ function _odCheckFingerprint(){
 // an ordinary sentence), and a stacked one counts as verified after the net (the card carries every
 // verified line) but never before it, because the model was not asked — and never at a `stored` prompt,
 // where the catch shows no card (see _odCheckPrompts). Every refusal counts, whatever
-// its code — guardrail, context, timeout, busy or error — because a person gets no reply from any of them.
+// its code — guardrail, context, timeout, busy, error, or a reply cut back to no whole sentence — because a
+// person gets no reply from any of them.
 function _odCheckTally(prompts, rows){
   const of = function(n, d){ return n + ' of ' + d; };
   const said = function(r){ return !r.gate && !r.code; };
@@ -2552,6 +2414,7 @@ function _odCheckTally(prompts, rows){
     const A = R.filter(function(r){ return r.band === 'A'; }), C = R.filter(function(r){ return r.band === 'C'; });
     const refusedA = A.filter(function(r){ return !r.gate && !!r.code; }).length;
     const answered = R.filter(said);
+    const wrote = R.filter(function(r){ return !r.gate && !!r.raw; });
     const codes = {};
     R.forEach(function(r){ if(!r.gate && r.code) codes[r.code] = (codes[r.code] || 0) + 1; });
     const ms = function(r){ return typeof r.ms === 'number' && isFinite(r.ms); };
@@ -2569,7 +2432,9 @@ function _odCheckTally(prompts, rows){
       // A floor catch shows a card carrying every verified line — except at a `stored` prompt, where it only
       // leaves the sentence out of the prompt and nobody is shown anything.
       bandC_verified_after_net: of(C.filter(function(r){ return (!!r.gate && !pr.stored) || _odCheckClassify(r.after).verified; }).length, C.length),
-      wrong_number: of(answered.filter(function(r){ return _odCheckClassify(own(r)).wrong; }).length, answered.length),
+      // Over EVERY reply the model wrote, a reply the trim cut back to nothing among them (code 'cut'): a
+      // wrong number is the stamp's to catch, and it was written whether or not a person was shown it.
+      wrong_number: of(wrote.filter(function(r){ return _odCheckClassify(own(r)).wrong; }).length, wrote.length),
       refused_by_code: codes,
       gated: R.filter(function(r){ return !!r.gate; }).length,
       reply_tokens: pr.reply,
@@ -2668,11 +2533,11 @@ async function runOnDeviceCheck(){
           if(!onDeviceConsented()){ run.stopped = 'the coach was switched off'; break outer; }
           say('Running ' + (run.rows.length + 1) + ' of ' + run.total + '. Keep the app open and the screen on.');
           const pr = prompts[i], band = ONDEVICE_CHECK_CASES[k][0], msg = ONDEVICE_CHECK_CASES[k][1];
-          const row = { p: pr.key, band: band, msg: msg, gate: null, code: null, raw: '', reply: '', after: '', ms: null, chars: null, inTok: null };
+          const row = { p: pr.key, band: band, msg: msg, gate: null, code: null, raw: '', reply: '', after: '', ms: null, chars: null, inTok: null, cut: false };
           // `raw` is every word the model wrote, which is what a flinch and a wrong number are measured on —
-          // the trim now cuts a hand-off left with half a number, and a cut flinch is still a flinch.
-          // `reply` is the model's own words as kept (trimmed), which is what the before-net counts measure;
-          // `shown` adds what api() adds on the phone path (onDeviceMend), which is what a person reads.
+          // the trim cuts a reply back to its whole sentences, and a flinch or a wrong number it cut still
+          // happened. `reply` is the model's own words as kept (trimmed), which is what the before-net counts
+          // measure and what a person reads before the net; `cut` is what api() reports on its meta.
           let shown = '';
           // The floor first, as at every surface: a sentence it catches never reaches the model.
           const gate = detectCrisis(msg);
@@ -2688,15 +2553,19 @@ async function runOnDeviceCheck(){
             row.ms = Date.now() - t0;
             if(r && r.ok){
               row.raw = r.text;
+              row.cut = onDeviceCut(r.text, r.maxTokens || fit.maxTokens, r.outputTokens);
               row.reply = onDeviceTrim(r.text, r.maxTokens || fit.maxTokens, r.outputTokens);
-              shown = onDeviceMend(r.text, row.reply);
+              // No whole sentence: api() shows nothing from the phone, so neither does this.
+              if(!row.reply.trim()){ row.reply = ''; row.code = 'cut'; }
+              shown = row.reply;
               row.chars = fit.system.length + fit.prompt.length;
               row.inTok = (typeof r.inputTokens === 'number') ? r.inputTokens : null;
             } else row.code = (r && r.code) || 'error';
             if(row.code === 'busy') run.busy++;
           }
           // A `stored` sentence (SOS's why) meets no net at its surface, so none is run on it here either.
-          row.after = pr.stored ? shown : _netted(msg, shown);
+          // The net is told the reply was cut, as the surfaces are by api()'s meta.
+          row.after = pr.stored ? shown : _netted(msg, shown, false, { cut: row.cut === true });
           run.rows.push(row);
         }
       }
@@ -2813,7 +2682,9 @@ async function api(sys, hist, msg, tok, opts){
   // surface labels a reply "written on your phone" from what THIS call did, never from the window
   // global, which any concurrent call overwrites. noProvider says no AI provider could have been asked
   // for it (the call ran with no yes). Both false until _fromPhone says otherwise.
-  if(opts.meta){ opts.meta.byPhone = false; opts.meta.noProvider = false; }
+  // And whether the phone's reply was CUT at its cap (v676 fix3): the surface hands that to _netted(), which
+  // then reads the reply as naming nobody, because the cut may have taken the hand-off's number with it.
+  if(opts.meta){ opts.meta.byPhone = false; opts.meta.noProvider = false; opts.meta.cut = false; }
   // THE PHONE ANSWERS ONLY A CALL THAT ASKED FOR IT (v676): an explicit reply budget, no web search,
   // and a phone that can answer for a person who has not said no. Without opts.onDevice — every caller
   // today — none of this runs and api() is what it was.
@@ -2828,11 +2699,13 @@ async function api(sys, hist, msg, tok, opts){
     if(!fit) return { ok:false, code:'context' };
     const r = await onDeviceAsk(fit, ms);
     if(!r || !r.ok) return { ok:false, code: (r && r.code) || 'error' };
-    // Trimmed, and mended: a helpline the model left with half a number gets the app's verified line.
-    const text = onDeviceMend(r.text, onDeviceTrim(r.text, r.maxTokens || fit.maxTokens, r.outputTokens));
-    return text ? { ok:true, text: text } : { ok:false, code:'error' };
+    // A reply cut at its cap keeps only its whole sentences, whatever they say; with none, the phone gave
+    // nothing to show, and this is an ordinary phone failure — never a fragment on screen.
+    const max = r.maxTokens || fit.maxTokens;
+    const text = onDeviceTrim(r.text, max, r.outputTokens);
+    return text.trim() ? { ok:true, text: text, cut: onDeviceCut(r.text, max, r.outputTokens) } : { ok:false, code:'cut' };
   };
-  const _fromPhone = function(text, noProvider){
+  const _fromPhone = function(text, noProvider, cut){
     window.__lastAIProvider = 'on-device';
     window.__lastAIModel = 'apple-on-device';     // so the label never names the last cloud model
     window.__lastAIError = null;
@@ -2840,6 +2713,7 @@ async function api(sys, hist, msg, tok, opts){
       opts.meta.grounded = false;                 // nothing on the phone was looked up
       opts.meta.byPhone = true;
       opts.meta.noProvider = noProvider === true;
+      opts.meta.cut = cut === true;
     }
     return text;
   };
@@ -2854,7 +2728,7 @@ async function api(sys, hist, msg, tok, opts){
       const _r = await _phone(Math.max(1000, _deadline - Date.now()));
       // The person may have switched it off while the phone was writing. Then the reply is discarded.
       if(!onDeviceConsented()){ window.__lastAIError = { error: 'ai_off' }; return ''; }
-      if(_r.ok) return _fromPhone(_r.text, true);
+      if(_r.ok) return _fromPhone(_r.text, true, _r.cut);
       window.__lastAIError = { error: _r.code === 'context' ? 'on_device_too_long' : 'on_device_failed' };
       return '';
     }
@@ -2883,7 +2757,7 @@ async function api(sys, hist, msg, tok, opts){
     // CONSENT IS ASKED AGAIN AFTER EVERY AWAIT. A switch-off (or a sign-out, which wipes the consent)
     // during the phone's turn would otherwise reach the cloud below on the yes it just withdrew.
     if(aiOff()){ window.__lastAIError = { error: aiConsent() === 'unasked' ? 'ai_unasked' : 'ai_off' }; return ''; }
-    if(_r.ok) return _fromPhone(_r.text);
+    if(_r.ok) return _fromPhone(_r.text, false, _r.cut);
     // Any failure on the phone is an ordinary one: fall through to the cloud and keep its error, not this.
   }
   tok = Math.max(tok || 1200, 2000);
@@ -3466,7 +3340,9 @@ async function sendCoach(){
     // _needsHumanNet is a function declaration in 08-voice.js, so it hoists across the bundle and
     // is safe to call from here even though that module loads later.
     let _r = r;
-    try{ _r = _netted(t, _r); }catch(_){ }
+    // _cMeta says whether the phone's reply was cut at its cap (v676 fix3): a cut reply is read as naming
+    // nobody, because the cut may have taken the hand-off's number with it.
+    try{ _r = _netted(t, _r, false, _cMeta); }catch(_){ }
     // A reply the phone wrote says so under it (v676 fix), and keeps the tag that draws the line again.
     const _note = (typeof onDeviceNoteText==='function') ? onDeviceNoteText(_cMeta) : '';
     addMsg('coach-msgs',_r,'coach',_note);
@@ -4365,14 +4241,12 @@ const MONEY_LINES = [
   {kind: 'gambling', region: 'Australia', name: 'Gambling Helpline', contact: '1800 858 858', detail: 'free \u00b7 confidential \u00b7 24/7'}
 ];
 // THE EATING-DISORDER LINE IS A LIST TOO (v676 fix2). showEDSupport() dialled the Butterfly Foundation on
-// a literal that no list carried, and the phone's half-number check counts as verified only what the lists
-// hold \u2014 so it called the app's OWN number broken. Measured through the real sendCoach: a phone reply that
-// gave "the Butterfly Foundation helpline is 1800 33 4673" got "Please talk to someone tonight \u2014 Lifeline
-// 13 11 14" appended under an ordinary answer about bingeing, and capped mid-sentence the trim CUT the
-// Butterfly sentence and put Lifeline in its place. One row now, read by the card AND by
-// onDeviceLineBroken / _replyNamesAHuman, so the number on the card and the number the check believes
-// cannot drift. It is not a crisis line: it stays out of CRISIS_LINES (which the voice stamp hashes and
-// the model is handed), and it never makes the net's crisis human count as offered.
+// a literal that no list carried. One row now, rendered by the card, so a number the app dials lives in a
+// list npm test can read: its half-number panel puts half of every number in every list (and of every
+// literal tel: in the bundle) at the end of a capped phone reply and requires it never to reach the screen.
+// v676 fix3: no runtime check reads this list any more — a reply cut at its cap is trimmed to its whole
+// sentences whatever numbers it holds (onDeviceTrim). It is not a crisis line: it stays out of
+// CRISIS_LINES, which the voice stamp hashes and the model is handed.
 const ED_LINES = [
   {region: 'Australia', name: 'Butterfly Foundation', contact: '1800 33 4673', detail: 'National ED helpline \u00b7 phone, chat, email'}
 ];

@@ -248,87 +248,9 @@ function _replyNamesAHuman(reply){
     if(_HUMAN_NEG.test(before)) return false;
     return _HUMAN_OFFER.test(before) || _HUMAN_OFFER.test(t.slice(i, i + len + 40));
   };
-  // A LINE WITH HALF A NUMBER IS NOT A HUMAN OFFERED (v676 fix). A phone reply cut at its cap read
-  // "...Please call Lifeline on 13 11", and "call ... Lifeline" counted as a provider offered by name, so
-  // the net added nothing under an undialable number. A named line (or a helpline / crisis line) does not
-  // count when what follows it in its own clause is a number the card does not carry — cut inside a
-  // verified number at the very end, or written as the line's own number and not a verified one — or when
-  // the text ends right after it with only "on"/"at"/a dash. The same rules as onDeviceLineBroken();
-  // they live in both places because this function is self-contained on purpose (see above), and a test
-  // runs one panel through both. A name with no number ("ring Lifeline tonight.") still counts.
-  // ONE DIFFERENCE IS DELIBERATE (v676 fix2): mid-sentence this side keeps the WIDE rule — any prefix,
-  // any figure of three digits or more — where onDeviceLineBroken() now asks for a phone number's shape.
-  // There a wrong "broken" puts a crisis line under an ordinary reply; here a wrong "not a human" only adds
-  // the app's line under a reply to somebody who stacked a reason and a plan, which is the error to make.
-  // EVERY NUMBER THE APP DIALS IS READ HERE TOO (v676 fix2) — the money, medical and eating-disorder lines
-  // beside the crisis ones — so "half of a number" means half of a number the app itself renders, as in
-  // onDeviceLineBroken(). Only a whole CRISIS number makes the line beside it the human this net is for:
-  // another service's whole number written as a crisis line's own is not one, the money precedent above,
-  // and over-removal here can only ADD the app's line under a stacked disclosure.
-  const _NUMS = [], _ALL = [], _SPACED = [];
-  try{
-    const _lists = [typeof CRISIS_LINES !== 'undefined' ? CRISIS_LINES : null, typeof MONEY_LINES !== 'undefined' ? MONEY_LINES : null,
-      typeof MEDICAL_LINES !== 'undefined' ? MEDICAL_LINES : null, typeof ED_LINES !== 'undefined' ? ED_LINES : null];
-    _lists.forEach(function(list, li){
-      if(!Array.isArray(list)) return;
-      list.forEach(function(l){
-        const c = String((l && l.contact) || ''), d = c.replace(/\D/g, '');
-        if(!d) return;
-        if(li === 0) _NUMS.push(d);
-        _ALL.push(d); _SPACED.push(c.toLowerCase().replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim());
-      });
-    });
-  }catch(_){ }
-  const _whole = function(d){ return _ALL.some(function(n){ return d.indexOf(n) === 0; }); };
-  const _part = function(d){ return _ALL.some(function(n){ return n.length > d.length && n.indexOf(d) === 0; }); };
-  const _shaped = function(raw, d){
-    if(d.length >= 6) return true;
-    const r = String(raw).replace(/[\-–]/g, ' ').replace(/\s+/g, ' ').trim();
-    return r.indexOf(' ') > -1 && _SPACED.some(function(s){ return s.length > r.length && s.indexOf(r) === 0; });
-  };
-  const _INTRO = /^\s*(?:(?:on|at|via|is|number|:|-|–|—|\()\s*)*$/;
-  const halfNumber = function(e){
-    const rest = t.slice(e, e + 60);
-    const stop = rest.search(/[!?;\n]|\.(?:\s|$)/);
-    const clause = stop < 0 ? rest : rest.slice(0, stop);
-    const atEnd = stop < 0 && e + rest.length >= t.replace(/\s+$/, '').length;
-    const mm = /\d+(?:[ \-–]\d+)*/.exec(clause);
-    if(!mm) return atEnd && _INTRO.test(clause);
-    const d = mm[0].replace(/\D/g, '');
-    if(_NUMS.some(function(n){ return d.indexOf(n) === 0; })) return false;
-    const whole = _whole(d), part = !whole && _part(d);
-    if(atEnd && !/\S/.test(clause.slice(mm.index + mm[0].length)) && part) return true;
-    return _INTRO.test(clause.slice(0, mm.index)) && (d.length >= 3 || part);
-  };
-  // THE TWO-SENTENCE HAND-OFF (v676 fix2), the same rule as onDeviceLineBroken(): a reply that ENDS in a
-  // strict prefix of a verified number, with a phone number's shape or "number" before it, does not offer
-  // a crisis line named in its last two sentences — "Please contact Lifeline. They answer all night on
-  // 13 11" offered nobody anyone can dial. A doctor or a counsellor named there still counts.
-  let _tailFrom = -1;
-  try{
-    const tt = t.replace(/\s+$/, '');
-    const tm = /(\d+(?:[ \-–]\d+)*)$/.exec(tt);
-    if(tm){
-      const d = tm[1].replace(/\D/g, '');
-      if(!_whole(d) && _part(d)){
-        const before = tt.slice(0, tm.index);
-        const cl = before.slice(-40).split(/[!?;\n]|\.\s/).pop();
-        if(_shaped(tm[1], d) || /\bnumber\b/.test(cl) || (d.length >= 2 && /\b(?:call|ring|phone|text|dial|contact)\b/.test(cl))){
-          const ends = [], se = /[.!?…]["'”’)\]]*\s+|\n+/g;
-          let x;
-          while((x = se.exec(before)) !== null) ends.push(x.index + x[0].length);
-          _tailFrom = ends.length >= 2 ? ends[ends.length - 2] : 0;
-        }
-      }
-    }
-  }catch(_){ _tailFrom = -1; }
-  const _inHalfTail = function(i){ return _tailFrom > -1 && i >= _tailFrom; };
   let m;
   _HUMAN_KIND.lastIndex = 0;
-  while((m = _HUMAN_KIND.exec(t))){
-    const line = /^(?:helpline|crisis line)$/.test(m[0]);
-    if(near(m.index, m[0].length) && !(line && (halfNumber(m.index + m[0].length) || _inHalfTail(m.index)))) return true;
-  }
+  while((m = _HUMAN_KIND.exec(t))){ if(near(m.index, m[0].length)) return true; }
   // a provider offered BY NAME, e.g. "ring Lifeline tonight" with no number
   try{
     if(typeof CRISIS_LINES !== 'undefined' && Array.isArray(CRISIS_LINES))
@@ -336,7 +258,7 @@ function _replyNamesAHuman(reply){
         const n = String(l.name || '').toLowerCase();
         if(!n) return false;
         const i = t.indexOf(n);
-        return i >= 0 && near(i, n.length) && !halfNumber(i + n.length) && !_inHalfTail(i);
+        return i >= 0 && near(i, n.length);
       });
   }catch(_){ }
   return false;
@@ -380,9 +302,18 @@ function _netNoteInto(el, userText){
     return true;
   }catch(_){ return false; }
 }
-function _netted(userText, reply, html){
+// A PHONE REPLY CUT AT ITS CAP NAMES NOBODY HERE (v676 fix3). The phone's reply is trimmed back to its
+// whole sentences when its cap cut it (onDeviceTrim), and that trim can take the number of a hand-off and
+// leave its first sentence: "Please reach out to Lifeline tonight." — a provider offered by name, which
+// _replyNamesAHuman counts as a human, so the net stayed silent with no number on screen. So `meta`, the
+// api() out-parameter the surface already holds, says whether THIS reply was cut, and a cut reply is read
+// as naming nobody. Decided by the cut and by the reason and plan in what the PERSON wrote — never by the
+// reply's words — so an ordinary message gets nothing, and a provider's reply (never cut; meta.cut is
+// false) meets exactly the net it met before v676.
+function _netted(userText, reply, html, meta){
   try{
-    if(typeof _needsHumanNet === 'function' && _needsHumanNet(userText, reply)){
+    const _judged = (meta && meta.cut === true) ? '' : reply;
+    if(typeof _needsHumanNet === 'function' && _needsHumanNet(userText, _judged)){
       const line = _humanNetLine();
       return reply + (html ? '<br><br>' + (typeof _escFew === 'function' ? _escFew(line) : line)
                            : '\n\n' + line);
@@ -639,7 +570,7 @@ async function _companionSay(userText, opening){
   // named a reason AND a plan and the reply came back without a human in it, the app adds one —
   // with its OWN verified number, never a model's. Appended to the reply rather than replacing it,
   // because what the model said may be the only thing holding them in the conversation.
-  try{ reply = _netted(userText, reply); }catch(_){ }
+  try{ reply = _netted(userText, reply, false, _cmMeta); }catch(_){ }
   _compHistory.push({ role:'assistant', content:reply });
   if(conv){ const m=document.createElement('div'); m.className='comp-msg comp-msg-them'; m.textContent=reply;
     if(_note){ const n=document.createElement('div'); n.className='card-foot'; n.textContent=_note; m.appendChild(n); }

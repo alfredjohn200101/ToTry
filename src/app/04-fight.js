@@ -2197,7 +2197,7 @@ async function _feelingNowGo(){
       // The label: the phone's own line where the phone wrote it (from THIS call, as text), and the model
       // tag as before where a provider did. One line under the reply, never both.
       const _phoneWrote = fnMeta.byPhone === true && typeof onDeviceNoteInto==='function';
-      box.innerHTML='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.7">'+_netted(feeling,msg.trim().replace(/</g,'&lt;'),true)+'</div>'+((!_phoneWrote && typeof aiTag==='function')?aiTag():'');
+      box.innerHTML='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.7">'+_netted(feeling,msg.trim().replace(/</g,'&lt;'),true,fnMeta)+'</div>'+((!_phoneWrote && typeof aiTag==='function')?aiTag():'');
       if(_phoneWrote) onDeviceNoteInto(box, fnMeta);
     } else if(box){
       box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave is real, but it peaks and breaks within minutes if you don\u2019t feed it. Stand up. Walk to another room. Drink a full glass of water slowly. The feeling is not a command \u2014 you are still the one who chooses. Stay with the prayer.',true)+'</div>';

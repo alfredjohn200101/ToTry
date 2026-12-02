@@ -101,7 +101,7 @@ async function generateWeeklyReflection(){
     // It goes into innerHTML at a text position, so the escaped variant. Asked BEFORE the reply is
     // known to be empty (v676), so the one raw read the net is allowed serves both branches below.
     try{ if(typeof _netted === 'function')
-      reflection = _netted(ls('totry_identity') || '', reflection.replace(/</g,'&lt;'), true); }catch(_){ reflection = reflection.replace(/</g,'&lt;'); }
+      reflection = _netted(ls('totry_identity') || '', reflection.replace(/</g,'&lt;'), true, _m); }catch(_){ reflection = reflection.replace(/</g,'&lt;'); }
     // NO REPLY IS NOT A REFLECTION. An empty answer rendered a card with nothing in it and then stamped
     // the week, and that stamp hides the card for up to seven days (renderWeeklyReflectionCard) — so a
     // refusal on the phone, or a provider that failed, cost the person their weekly read until next week
