@@ -24955,4 +24955,272 @@ H.section('the meal plan reaches the brain, and "live" means somebody looked the
   H.ok(/the meal plan you saved/.test(enum2(page2)), '(f) privacy.html names it too');
 }
 
+// ── a server refusal is said, not blamed on the connection (v675) ──────────────────────────────────
+// ai-proxy answers a request it will not forward with a 429 (today's allowance used — a guest's per
+// connection, a signed-in person's per account) or a 413 (too big to read in one go), and puts the
+// sentence to show in its JSON body. supabase-js turns any non-2xx into {data:null, error} and leaves
+// that body UNREAD on error.context, so every photo path told a capped guest "The connection dropped
+// it", and getAIErrorMessage had no branch for the 413 at all ("Try again in a moment", which fails
+// the same way every time). A guest is how App Review signs in.
+H.section('a server refusal is said, not blamed on the connection (v675)');
+{
+  const fs = require('fs'), path = require('path');
+  // THE REAL CLIENT, NOT A RECONSTRUCTION. The fix rests on one fact about supabase-js — a non-2xx is
+  // {data:null, error} with the Response unread on error.context — so the FunctionsClient is sliced
+  // out of the vendored bundle the app ships and driven. A vendor upgrade that moves the anchors is
+  // one red line, not a test of something else.
+  let FC = null;
+  try {
+    const v = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'supabase-js.js'), 'utf8');
+    const A = 'function n(e,t,n,r){function i(e)', B = 'let u=e=>Math.min(1e3*2**e';
+    const a = v.indexOf(A), b = v.indexOf(B);
+    if (a > -1 && b > a && v.indexOf(A, a + 1) < 0) FC = new Function(v.slice(a, b) + ';return l;')();
+  } catch (e) { FC = null; }
+  H.ok(typeof FC === 'function',
+    'the vendored FunctionsClient was found by unique anchors — a supabase-js upgrade must update this check, not silently drop it');
+
+  // THE SERVER'S OWN SENTENCES, read out of the edge function rather than retyped, so the assertion
+  // that they arrive WHOLE is about the copy that ships.
+  let srv = '';
+  try { srv = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'ai-proxy', 'index.ts'), 'utf8'); } catch (e) { srv = ''; }
+  const grab = function (re) { const m = srv.match(re); return m ? m[1] : ''; };
+  const MINE = grab(/const GUEST_LIMIT_MINE = "([^"]+)"/);
+  const ALL = grab(/const GUEST_LIMIT_ALL = "([^"]+)"/);
+  const ACCT = grab(/error: "rate_limited",\s*message: "([^"]+)"/);
+  const BIG = grab(/error: "too_large",\s*message: "([^"]+)"/);
+  H.ok(MINE && ALL && ACCT && BIG,
+    'the four refusal sentences were read out of ai-proxy (guest, guests-all, account, too large)');
+
+  const NOSAY = { warn() {}, log() {}, error() {} };
+  const viaClient = function (status, body) {
+    const isText = typeof body === 'string';
+    const c = new FC('https://x.invalid/functions/v1', {
+      customFetch: async () => new Response(isText ? body : JSON.stringify(body),
+        { status: status, headers: { 'Content-Type': isText ? 'text/plain' : 'application/json' } }) });
+    return { functions: { invoke: (n, o) => c.invoke(n, o) },
+             auth: { getSession: async () => ({ data: { session: null } }) } };
+  };
+  const refused = () => viaClient(429, { error: 'rate_limited', needs_credits: false, message: MINE });
+  const broken = () => viaClient(500, { error: 'boom' });
+  const COACH_ON = { aiOff: () => false, aiConsent: () => 'on', aiOffNotice: () => false, console: NOSAY };
+  const decode = s => String(s || '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+  // (a) THE SINK READS THE BODY, executed through the real client.
+  if (FC && MINE) H.defer((async function () {
+    const call = async function (status, body) {
+      const W = {};
+      const f = H.load(['aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'],
+        Object.assign({}, COACH_ON, { window: W, sb: viaClient(status, body) }));
+      const r = await f.aiInvoke({ action: 'vision' });
+      return { r: r, W: W, line: f.aiRefusalLine(r && r.error), f: f };
+    };
+    const ok = await call(200, { text: 'one apple, 95 cal' });
+    H.ok(!!(ok.r.data && ok.r.data.text === 'one apple, 95 cal' && !ok.r.error),
+      '(a) CALIBRATION — a 200 through the real client comes back as the answer, unchanged');
+    H.ok(ok.W.__lastAIError === undefined && ok.line === null, '(a) and nothing is recorded as a refusal');
+    const CASES = [['guest', 429, 'rate_limited', MINE], ['guests-all', 429, 'rate_limited', ALL],
+                   ['account', 429, 'rate_limited', ACCT], ['too large', 413, 'too_large', BIG]];
+    for (const c of CASES) {
+      const x = await call(c[1], { error: c[2], needs_credits: false, message: c[3] });
+      H.ok(!x.r.data && !!x.r.error,
+        '(a) ' + c[0] + ': the real client still hands back {data:null, error}, the shape every call site handles');
+      H.ok(!!(x.r.error && x.r.error.refusal && x.r.error.refusal.error === c[2]),
+        '(a) ' + c[0] + ': aiInvoke read the body and carried the refusal on the error itself');
+      H.eq(x.line, c[3], '(a) ' + c[0] + ': aiRefusalLine gives the server\'s own sentence, whole');
+      H.eq(x.f.getAIErrorMessage(), c[3], '(a) ' + c[0] + ': and getAIErrorMessage() says it too');
+    }
+    const t500 = await call(500, { error: 'rate_limited', message: 'not a refusal' });
+    H.ok(!!t500.r.error && !t500.r.error.refusal && t500.line === null,
+      '(a) CALIBRATION — a 500 is not read as a refusal, whatever its body says');
+    const plain = await call(429, 'Too Many Requests');
+    H.ok(!!plain.r.error && !plain.r.error.refusal && plain.line === null,
+      '(a) a 429 whose body is not the server\'s JSON is left alone, and nothing throws');
+    const blank = await call(429, { error: 'rate_limited', message: '   ' });
+    H.ok(!!blank.r.error && !blank.r.error.refusal, '(a) a refusal with no sentence in it is not passed on as one');
+    H.eq(ok.f.aiRefusalLine(new Error('Timed out')), null, '(a) a timeout is not a refusal');
+    H.eq(ok.f.aiRefusalLine(undefined), null, '(a) nor is no error at all');
+  })());
+
+  // (b) getAIErrorMessage HAS THE 413, and describes the error it is HANDED, not whatever is left over.
+  {
+    const W = {};
+    let g = null;
+    try { g = H.load(['getAIErrorMessage'], { window: W }); } catch (e) { g = null; }
+    H.ok(!!g, '(b) getAIErrorMessage was found by name');
+    if (g) {
+      W.__lastAIError = { error: 'too_large', message: BIG };
+      H.eq(g.getAIErrorMessage(), BIG, '(b) a 413 says what to do differently, in the server\'s words');
+      W.__lastAIError = { error: 'too_large' };
+      const bare = g.getAIErrorMessage() || '';
+      H.ok(bare.length > 10 && bare !== BIG, '(b) CALIBRATION — with no sentence from the server it still says something');
+      W.__lastAIError = { error: 'rate_limited', message: 'the last call' };
+      H.eq(g.getAIErrorMessage({ error: 'too_large', message: 'this call' }), 'this call',
+        '(b) an error handed in is the one described, not whatever the last call left behind');
+      H.eq(g.getAIErrorMessage(), 'the last call', '(b) and with nothing handed in it still asks about the last call');
+    }
+  }
+
+  // (c) api() DOES NOT ASK AGAIN. Method 2 is the same request to the same server, so a refusal met
+  //     on method 1 is said at once; an ordinary failure still falls through (the calibration).
+  if (FC && MINE) H.defer((async function () {
+    const apiEnv = function (sbStub, directStatus, directBody) {
+      const W = {}; let direct = 0;
+      const f = H.load(['api', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+        trackAPIUsage: () => {}, window: W, sb: sbStub, API: 'https://x.invalid/functions/v1/ai-proxy',
+        SUPABASE_ANON_KEY: 'anon',
+        fetch: async () => { direct++; return new Response(JSON.stringify(directBody),
+          { status: directStatus, headers: { 'Content-Type': 'application/json' } }); },
+      }));
+      return { f: f, W: W, direct: () => direct };
+    };
+    const g = apiEnv(refused(), 429, { error: 'rate_limited', message: MINE });
+    const t = await g.f.api('sys', [], 'msg', 900);
+    H.eq(t, '', '(c) api(): a refusal resolves to the empty string, as every failure does');
+    H.eq(g.direct(), 0, '(c) api(): and it does NOT ask again by direct fetch — same request, same server, same answer');
+    H.eq(g.f.getAIErrorMessage(), MINE, '(c) api(): the server\'s sentence is what the surfaces show');
+    const c = apiEnv(broken(), 413, { error: 'too_large', message: BIG });
+    await c.f.api('sys', [], 'msg', 900);
+    H.eq(c.direct(), 1, '(c) CALIBRATION — an ordinary 500 does fall through to the direct fetch, so the fixture reaches it');
+    H.eq(c.f.getAIErrorMessage(), BIG, '(c) and a 413 met on that path is described in the server\'s words too');
+  })());
+
+  // (d) EVERY PATH THAT CALLS THE SINK DIRECTLY, DRIVEN. Each writes its own failure copy, and each
+  //     copy blamed the connection, the photo, the angle or the web. The calibration on every one is
+  //     an ordinary 500: the OLD copy still shows, so the fixture reaches the failure branch and the
+  //     sentence the refusal replaced is the one asserted absent.
+  const SITES = [
+    { name: 'handleMealPhoto', blame: /connection dropped/i,
+      run: async function (sbStub) {
+        const calls = [], res = {};
+        const f = H.load(['handleMealPhoto', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, document: { getElementById: () => res }, foodWorking: () => {},
+          downscaleImage: async () => 'data:image/jpeg;base64,AAAA', _mealPrompt: () => 'p', _pmPendingDescribe: '',
+          foodFailed: (r, h, s, retry) => calls.push({ text: h + ' ' + s, retry: retry }), showToast: () => {} }));
+        await f.handleMealPhoto({ target: { files: [{ type: 'image/jpeg' }], id: 'meal-photo-input', value: 'x' } });
+        const last = calls[calls.length - 1] || {};
+        return { text: last.text || '', extra: last.retry === null ? 'no-retry' : 'retry' };
+      } },
+    { name: '_pmDescribe', blame: /Could not read that back/,
+      run: async function (sbStub) {
+        const toasts = [];
+        const f = H.load(['_pmDescribe', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, document: { getElementById: id => (id === 'pm-describe' ? { value: 'gyros, large' } : {}) },
+          _photoMeal: { __img: { b64: 'AAAA', mime: 'image/jpeg' } }, _pmPendingDescribe: '', _mealPrompt: () => 'p',
+          foodWorking: () => {}, _renderPhotoMeal: () => {}, _groundItemInTable: x => x, haptic: () => {},
+          showToast: (t, m) => toasts.push(t + ' ' + m) }));
+        await f._pmDescribe();
+        return { text: toasts.join(' | ') };
+      } },
+    { name: '_pmWebLookup', blame: /web did not have it/i,
+      run: async function (sbStub) {
+        const toasts = [];
+        const f = H.load(['_pmWebLookup', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, document: { getElementById: () => ({}) },
+          _photoMeal: { describe: 'gyros, large', items: [] }, _pmWebPrompt: () => 'p', currentMealSlot: () => 'dinner',
+          foodWorking: () => {}, _renderPhotoMeal: () => {}, _groundItemInTable: x => x, haptic: () => {},
+          showToast: (t, m) => toasts.push(t + ' ' + m) }));
+        await f._pmWebLookup();
+        return { text: toasts.join(' | ') };
+      } },
+    { name: '_barcodeVisionLookup', blame: /clearer, closer photo/,
+      run: async function (sbStub) {
+        const status = { innerHTML: '' };
+        const f = H.load(['_barcodeVisionLookup', '_escFew', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, lookupBarcode: () => {} }));
+        await f._barcodeVisionLookup('AAAA', 'image/jpeg', status);
+        return { text: decode(status.innerHTML) };
+      } },
+    { name: 'handleRecipeScreenshot', blame: /No recipe in that image/,
+      run: async function (sbStub) {
+        const toasts = [], btn = { textContent: '', disabled: false };
+        const f = H.load(['handleRecipeScreenshot', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, document: { querySelector: () => btn, querySelectorAll: () => [], getElementById: () => null },
+          downscaleImage: async () => 'data:image/jpeg;base64,AAAA', showToast: (t, m) => toasts.push(t + ' ' + m) }));
+        await f.handleRecipeScreenshot({ target: { files: [{ type: 'image/png' }], value: 'x' } });
+        return { text: toasts.join(' | ') };
+      } },
+    { name: 'runFormCheck', blame: /lighting/i,
+      run: async function (sbStub) {
+        const out = { style: {}, innerHTML: '' };
+        const f = H.load(['runFormCheck', '_escFew', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, showToast: () => {},
+          FileReader: function () { const self = this; this.readAsDataURL = function () { self.onload({ target: { result: 'data:image/png;base64,AA' } }); }; },
+          Image: function () { const self = this; this.width = 100; this.height = 100;
+            Object.defineProperty(this, 'src', { set: function () { Promise.resolve().then(function () { self.onload(); }); } }); },
+          document: { getElementById: () => out,
+            createElement: () => ({ getContext: () => ({ drawImage() {} }), toDataURL: () => 'data:image/jpeg;base64,AA' }) } }));
+        await f.runFormCheck({ target: { files: [{ type: 'image/jpeg' }] } });
+        return { text: decode(out.innerHTML) };
+      } },
+    { name: 'handleWorkoutScreenshot', blame: /Couldn.?t read the screenshot|non-2xx/,
+      run: async function (sbStub) {
+        const div = { innerHTML: '' };
+        const f = H.load(['handleWorkoutScreenshot', '_escFew', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, showToast: () => {}, document: { getElementById: () => div },
+          downscaleImage: async () => 'data:image/jpeg;base64,AAAA' }));
+        await f.handleWorkoutScreenshot({ target: { files: [{ type: 'image/png' }], value: 'x' } });
+        return { text: decode(div.innerHTML) };
+      } },
+    { name: 'importScaleScreenshot', blame: /clearer screenshot/,
+      run: async function (sbStub) {
+        const toasts = [];
+        const f = H.load(['importScaleScreenshot', 'aiInvoke', 'aiRefusalLine', 'getAIErrorMessage'], Object.assign({}, COACH_ON, {
+          window: {}, sb: sbStub, downscaleImage: async () => 'data:image/jpeg;base64,AAAA',
+          showToast: (t, m) => toasts.push(t + ' ' + m) }));
+        await f.importScaleScreenshot({ target: { files: [{ type: 'image/png' }], value: 'x' } });
+        return { text: toasts.join(' | ') };
+      } },
+  ];
+  if (FC && MINE) SITES.forEach(function (s) {
+    H.defer((async function () {
+      let ref = null, cal = null, threw = '';
+      try { ref = await s.run(refused()); cal = await s.run(broken()); }
+      catch (e) { threw = String(e && e.message || e); }
+      H.ok(!threw, '(d) ' + s.name + ': the drive ran without throwing' + (threw ? ' — ' + threw : ''));
+      if (!ref || !cal) return;
+      H.ok(s.blame.test(cal.text),
+        '(d) ' + s.name + ': CALIBRATION — an ordinary failure still gets its own copy (' + cal.text.slice(0, 90) + ')');
+      H.ok(ref.text.indexOf(MINE) > -1,
+        '(d) ' + s.name + ': a refused guest reads the server\'s own sentence (' + ref.text.slice(0, 90) + ')');
+      H.ok(!s.blame.test(ref.text), '(d) ' + s.name + ': and is not told the connection, the photo or the web failed');
+      if (s.name === 'handleMealPhoto') {
+        H.eq(ref.extra, 'no-retry', '(d) handleMealPhoto: no "Try again" beside a sentence that says it comes back within a day');
+      }
+    })());
+  });
+
+  // (e) THE CENSUS: every function that calls the sink directly asks aiRefusalLine. Derived from the
+  //     files, so a ninth photo path written next month fails the day it is written; the drives in
+  //     (d) carry the behaviour, because a source check cannot see a neutered call.
+  {
+    const dir = path.join(__dirname, '..', 'src', 'app');
+    const TOP = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/;
+    const strip = s => s.replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+    const sites = [], missing = [];
+    const scan = function (file, lines) {
+      const starts = [];
+      lines.forEach((ln, i) => { if (TOP.test(ln)) starts.push(i); });
+      starts.forEach(function (st, k) {
+        const end = (k + 1 < starts.length ? starts[k + 1] - 1 : lines.length - 1);
+        const body = lines.slice(st, end + 1).map(strip).join('\n');
+        const name = lines[st].match(TOP)[1];
+        if (name === 'api' || name === 'aiInvoke' || !/[^\w$.]aiInvoke\s*\(/.test(body)) return;
+        sites.push(name);
+        if (!/aiRefusalLine\s*\(/.test(body)) missing.push(file + ' ' + name);
+      });
+    };
+    fs.readdirSync(dir).filter(f => /\.js$/.test(f)).sort()
+      .forEach(f => scan(f, fs.readFileSync(path.join(dir, f), 'utf8').split('\n')));
+    H.ok(sites.length >= 8, '(e) the census found ' + sites.length + ' direct callers of the sink — it is reading the real modules');
+    SITES.forEach(s => H.ok(sites.indexOf(s.name) > -1, '(e) the census sees ' + s.name + ', which (d) drives'));
+    H.eq(missing.length, 0, '(e) every direct caller of the sink asks aiRefusalLine before writing its own copy'
+      + (missing.length ? ' — missing: ' + missing.join(', ') : ''));
+    // CALIBRATION: a planted caller with no ask IS caught, so a zero here is not blindness.
+    const before = missing.length;
+    scan('planted.js', ['async function _probePhoto(){', '  const { data, error } = await aiInvoke({ action:\'vision\' });',
+                        '  if(error) showToast(\'The connection dropped it\');', '}']);
+    H.eq(missing.length, before + 1, '(e) CALIBRATION — a planted sink caller that never asks is caught');
+  }
+}
+
 H.report();

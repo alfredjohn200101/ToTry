@@ -640,6 +640,9 @@ async function runFormCheck(event){
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('Timed out')),35000))
     ]).catch(e=>({error:e}));
     if(error || !(data && data.text)){
+      // Refused by the server (today's allowance, or too big): lighting and angle are not why.
+      const _why=(typeof aiRefusalLine==='function') ? aiRefusalLine(error) : null;
+      if(_why){ if(out) out.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx3)">'+_escFew(_why)+'</div>'; return; }
       if(out) out.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx3)">Couldn\u2019t read that photo. Try better lighting and a side-on angle, or check your AI key is set up.</div>';
       return;
     }

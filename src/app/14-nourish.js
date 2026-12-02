@@ -1198,6 +1198,14 @@ async function handleMealPhoto(event){
         new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 25000))
       ]).catch(e => ({ error:e }));
       if(error || !data?.text){
+        // The server refused it (today's allowance, or too big), so the connection did not drop it
+        // and trying again will not help: say the server's own sentence, and leave the way to type it.
+        const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+        if(_why){
+          foodFailed(res, 'The coach did not look at this one.', _why, null,
+            'foodTypeItInstead()', 'Type what it was');
+          return;
+        }
               foodFailed(res, 'The photo did not get through.',
         'The connection dropped it. Try again, or add the meal yourself \u2014 it still counts.',
         'retryMealPhoto()',
@@ -1281,7 +1289,11 @@ async function _pmDescribe(){
         action:'vision', prompt:_mealPrompt(words), image_base64:img.b64, image_mime:img.mime, max_tokens:4000 }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 25000)),
     ]).catch(e => ({ error:e }));
-    if(error || !data?.text) throw new Error('no answer');
+    if(error || !data?.text){
+      // A refusal is not "could not read that back": nothing was read. Carry the server's sentence.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      throw (_why ? Object.assign(new Error('refused'), { why:_why }) : new Error('no answer'));
+    }
     const mm = data.text.match(/\{[\s\S]*\}/);
     const parsed = mm ? JSON.parse(mm[0]) : null;
     if(!parsed || parsed.error || !Array.isArray(parsed.items) || !parsed.items.length) throw new Error('unparsed');
@@ -1296,8 +1308,11 @@ async function _pmDescribe(){
     _photoMeal.low = Number(parsed.cal_low)||0; _photoMeal.high = Number(parsed.cal_high)||0;
     _photoMeal.describe = words;
     if(typeof haptic==='function') haptic('success');
-  }catch(_){
-    if(typeof showToast==='function') showToast('Could not read that back', 'Your words are kept — fix any item by hand and it still logs.');
+  }catch(_e){
+    if(typeof showToast==='function'){
+      if(_e && _e.why) showToast('The coach did not look again', _e.why + ' Your words are kept.');
+      else showToast('Could not read that back', 'Your words are kept — fix any item by hand and it still logs.');
+    }
     _photoMeal.describe = words;
   }
   _pmPendingDescribe = '';
@@ -1344,7 +1359,11 @@ async function _pmWebLookup(){
         messages:[{ role:'user', content:prompt }], max_tokens:4000, web_search:true }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 35000)),
     ]).catch(e => ({ error:e }));
-    if(error || !data?.text) throw new Error('no answer');
+    if(error || !data?.text){
+      // Refused by the server: nothing was looked up, so "the web did not have it" would be untrue.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      throw (_why ? Object.assign(new Error('refused'), { why:_why }) : new Error('no answer'));
+    }
     const mm = data.text.match(/\{[\s\S]*\}/);
     const parsed = mm ? JSON.parse(mm[0]) : null;
     if(!parsed || !Array.isArray(parsed.items) || !parsed.items.length) throw new Error('unparsed');
@@ -1364,8 +1383,11 @@ async function _pmWebLookup(){
     // ai-proxy reports which it was.
     _photoMeal.describe = words; _photoMeal.__web = !!data.grounded;
     if(typeof haptic==='function') haptic('success');
-  }catch(_){
-    if(typeof showToast==='function') showToast('Nothing solid came back', 'The web did not have it. Your words are kept — adjust by hand.');
+  }catch(_e){
+    if(typeof showToast==='function'){
+      if(_e && _e.why) showToast('Nothing was looked up', _e.why + ' Your words are kept — adjust by hand.');
+      else showToast('Nothing solid came back', 'The web did not have it. Your words are kept — adjust by hand.');
+    }
   }
   _renderPhotoMeal();
 }
@@ -2831,6 +2853,12 @@ async function _barcodeVisionLookup(base64, mime, statusEl){
       ]).catch(e => ({ error: e }));
       
       if(error || !data?.text){
+        // Refused by the server, so a clearer photo would not help: say why, quietly, not in red.
+        const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+        if(_why){
+          if(statusEl) statusEl.innerHTML = '<span style="color:var(--tx3)">' + _escFew(_why) + ' You can type the number below.</span>';
+          return;
+        }
         if(statusEl) statusEl.innerHTML = '<span style="color:var(--re)">Couldn\'t read it. Try a clearer, closer photo — or type the number below.</span>';
         return;
       }
@@ -3204,7 +3232,12 @@ async function handleRecipeScreenshot(event){
         image_base64: dataUrl.split(',')[1], image_mime:'image/jpeg', max_tokens:4000 }),
       new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('Timed out')); }, 30000); })
     ]).catch(function(e){ return { error:e }; });
-    if(error || !data || !data.text) throw new Error('no answer');
+    if(error || !data || !data.text){
+      // Refused by the server: the image was never read, so "no recipe in that image" would be a
+      // verdict about a picture nobody looked at. Pasting goes to the same coach, so it is not offered.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      throw (_why ? Object.assign(new Error('refused'), { why:_why }) : new Error('no answer'));
+    }
     const mm = String(data.text).match(/\{[\s\S]*\}/);
     if(!mm) throw new Error('no json');
     const recipe = _recipeFromParsed(JSON.parse(mm[0]));
@@ -3212,7 +3245,10 @@ async function handleRecipeScreenshot(event){
     _recipeDraft(recipe);
   }catch(e){
     if(btn){ btn.textContent='Build the recipe'; btn.disabled=false; }
-    if(typeof showToast==='function') showToast('No recipe in that image', 'I could not find an ingredient list. Paste the lines instead and I will take it from there.');
+    if(typeof showToast==='function'){
+      if(e && e.why) showToast('The coach did not read it', e.why);
+      else showToast('No recipe in that image', 'I could not find an ingredient list. Paste the lines instead and I will take it from there.');
+    }
   }
 }
 

@@ -152,7 +152,13 @@ async function importScaleScreenshot(event){
       aiInvoke({ action:'vision', prompt, image_base64:base64, image_mime:'image/jpeg', max_tokens:400 }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 35000))
     ]).catch(e => ({ error:e }));
-    if(error || !data?.text){ showToast('Couldn\'t read it', 'Try a clearer screenshot, or use + Log to enter manually.'); return; }
+    if(error || !data?.text){
+      // Refused by the server: a clearer screenshot would not help. + Log is still there.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      if(_why){ showToast('The coach did not read it', _why + ' + Log still works.'); return; }
+      showToast('Couldn\'t read it', 'Try a clearer screenshot, or use + Log to enter manually.');
+      return;
+    }
     const mm = data.text.match(/\{[\s\S]*\}/);
     const parsed = mm ? JSON.parse(mm[0]) : null;
     if(!parsed || parsed.error || !parsed.weight){

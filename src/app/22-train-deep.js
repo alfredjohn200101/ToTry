@@ -1694,6 +1694,13 @@ async function handleWorkoutScreenshot(event){
       ]).catch(e => ({ error: e }));
       
       if(error || !data?.text){
+        // Refused by the server: a clearer image would not help, and the raw status line below
+        // ("Edge Function returned a non-2xx status code") is not a sentence for a person.
+        const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+        if(_why){
+          resultDiv.innerHTML = '<div style="padding:12px;background:var(--bg3);border-radius:var(--rm);font-size:var(--t-sm);color:var(--tx2)">' + _escFew(_why) + '</div>';
+          return;
+        }
         const reason = error?.message ? ' (' + error.message + ')' : '';
         resultDiv.innerHTML = '<div style="padding:12px;background:var(--re-bg);border-radius:var(--rm);font-size:var(--t-base);color:var(--re)">Couldn\'t read the screenshot' + reason + '. Try a clearer image, or check Settings → Test AI connection.</div>';
         return;

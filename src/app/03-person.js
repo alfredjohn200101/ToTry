@@ -1752,7 +1752,42 @@ async function aiInvoke(body){
     return { data:null, error:{ message:'The coach is switched off in Settings → Your data.' } };
   }
   if(!(sb && sb.functions)) return { data:null, error:{ message:'Not connected yet.' } };
-  return sb.functions.invoke('ai-proxy', { body });
+  const res = await sb.functions.invoke('ai-proxy', { body });
+  // WHEN THE SERVER SAYS NO, READ WHY (v675). ai-proxy answers a request it will not forward with a
+  // 429 (today's allowance is used: a guest's per connection, a signed-in person's per account) or a
+  // 413 (too big to read in one go), and in both cases its JSON body carries the sentence to show.
+  // supabase-js turns any non-2xx into {data:null, error} and leaves that body UNREAD on
+  // error.context, so every photo path told a capped guest "The connection dropped it" — and a guest
+  // is how App Review signs in. Read once, here, and carried on the error itself rather than only on
+  // the window global, because concurrent calls overwrite that global. Bounded, because a body read
+  // is a fetch this app does not own, and a stalled one must not hold the caller's spinner.
+  try{
+    const e = res && res.error, ctx = e && e.context;
+    const st = ctx && ctx.status;
+    if((st === 429 || st === 413) && typeof ctx.json === 'function'){
+      let tid = null;
+      const b = await Promise.race([
+        (typeof ctx.clone === 'function' ? ctx.clone() : ctx).json().catch(() => null),
+        new Promise(r => { tid = setTimeout(() => r(null), 3000); }),
+      ]);
+      if(tid) clearTimeout(tid);
+      if(b && (b.error === 'rate_limited' || b.error === 'too_large') &&
+         typeof b.message === 'string' && b.message.trim()){
+        e.refusal = { error: b.error, message: b.message.trim().slice(0, 400) };
+        window.__lastAIError = e.refusal;
+      }
+    }
+  }catch(_){ }
+  return res;
+}
+
+// THE SERVER'S OWN SENTENCE WHEN IT REFUSED, or null for every other failure. For the paths that call
+// aiInvoke directly and write their own failure copy: that copy blames the connection, the photo or
+// the web, and none of those is why. Routed through getAIErrorMessage so there is still one place
+// an error becomes a sentence.
+function aiRefusalLine(error){
+  const r = error && error.refusal;
+  return r ? (getAIErrorMessage(r) || null) : null;
 }
 
 
@@ -1873,6 +1908,8 @@ async function api(sys, hist, msg, tok, opts){
                   'supabase-invoke-retry'
                 );
                 const _d = _r && _r.data;
+                // The retry is a second call, so it can be the one that meets today's limit.
+                if(_r && _r.error && _r.error.refusal){ window.__lastAIError = _r.error.refusal; return ''; }
                 if(!(_r && _r.error) && _d && _d.text && _d.note !== 'best available (truncated)'){
                   window.__lastAIProvider = _d.provider;
                   window.__lastAIModel = _d.model || null;
@@ -1902,6 +1939,10 @@ async function api(sys, hist, msg, tok, opts){
           console.warn('[ai-proxy] all providers failed:', data);
         }
       } else if(error){
+        // THE SERVER SAID NO AND SAID WHY (aiInvoke read it). Asking again by the second method below
+        // is the same request to the same server, so it gets the same answer and only spends another
+        // round trip before saying it.
+        if(error.refusal){ window.__lastAIError = error.refusal; return ''; }
         lastError = {error: error.message || String(error), context: error.context || null};
         console.warn('[ai-proxy] invoke error:', error);
       }
@@ -1982,8 +2023,10 @@ function aiUnavailableHtml(local){
 // DISTINCTIONS are kept, because they are the useful part (out for today / try in a minute / you
 // are offline / it is my fault); only the vendor names left. Raw attempts still live next door in
 // the diagnostic, which is where a developer should be reading them.
-function getAIErrorMessage(){
-  const err = window.__lastAIError;
+function getAIErrorMessage(given){
+  // `given` is for aiRefusalLine, which already holds the error of ITS call; every other caller asks
+  // about the last one.
+  const err = given || window.__lastAIError;
   if(!err) return null;
   // THE PERSON SWITCHED IT OFF, AND THIS BRANCH HAS TO COME FIRST. Every other branch below
   // describes something that went WRONG — "Your phone is not online right now", "My end is down for
@@ -1998,7 +2041,10 @@ function getAIErrorMessage(){
   // the rest of the app keeps working. api() stopped returning it as CONTENT (it was being rendered
   // as a person's prayer), so it surfaces here instead.
   if(err.error === 'rate_limited' && err.message) return err.message;
-  
+  // The size refusal says what to do differently. Falling through gave "Try again in a moment",
+  // which fails the same way every time.
+  if(err.error === 'too_large' && err.message) return err.message;
+
   // Try to extract specific failure reason from attempts
   if(err.attempts && err.attempts.length){
     const attempted = err.attempts.filter(a => !a.skipped);

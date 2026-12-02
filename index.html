@@ -13886,7 +13886,42 @@ async function aiInvoke(body){
     return { data:null, error:{ message:'The coach is switched off in Settings → Your data.' } };
   }
   if(!(sb && sb.functions)) return { data:null, error:{ message:'Not connected yet.' } };
-  return sb.functions.invoke('ai-proxy', { body });
+  const res = await sb.functions.invoke('ai-proxy', { body });
+  // WHEN THE SERVER SAYS NO, READ WHY (v675). ai-proxy answers a request it will not forward with a
+  // 429 (today's allowance is used: a guest's per connection, a signed-in person's per account) or a
+  // 413 (too big to read in one go), and in both cases its JSON body carries the sentence to show.
+  // supabase-js turns any non-2xx into {data:null, error} and leaves that body UNREAD on
+  // error.context, so every photo path told a capped guest "The connection dropped it" — and a guest
+  // is how App Review signs in. Read once, here, and carried on the error itself rather than only on
+  // the window global, because concurrent calls overwrite that global. Bounded, because a body read
+  // is a fetch this app does not own, and a stalled one must not hold the caller's spinner.
+  try{
+    const e = res && res.error, ctx = e && e.context;
+    const st = ctx && ctx.status;
+    if((st === 429 || st === 413) && typeof ctx.json === 'function'){
+      let tid = null;
+      const b = await Promise.race([
+        (typeof ctx.clone === 'function' ? ctx.clone() : ctx).json().catch(() => null),
+        new Promise(r => { tid = setTimeout(() => r(null), 3000); }),
+      ]);
+      if(tid) clearTimeout(tid);
+      if(b && (b.error === 'rate_limited' || b.error === 'too_large') &&
+         typeof b.message === 'string' && b.message.trim()){
+        e.refusal = { error: b.error, message: b.message.trim().slice(0, 400) };
+        window.__lastAIError = e.refusal;
+      }
+    }
+  }catch(_){ }
+  return res;
+}
+
+// THE SERVER'S OWN SENTENCE WHEN IT REFUSED, or null for every other failure. For the paths that call
+// aiInvoke directly and write their own failure copy: that copy blames the connection, the photo or
+// the web, and none of those is why. Routed through getAIErrorMessage so there is still one place
+// an error becomes a sentence.
+function aiRefusalLine(error){
+  const r = error && error.refusal;
+  return r ? (getAIErrorMessage(r) || null) : null;
 }
 
 
@@ -14007,6 +14042,8 @@ async function api(sys, hist, msg, tok, opts){
                   'supabase-invoke-retry'
                 );
                 const _d = _r && _r.data;
+                // The retry is a second call, so it can be the one that meets today's limit.
+                if(_r && _r.error && _r.error.refusal){ window.__lastAIError = _r.error.refusal; return ''; }
                 if(!(_r && _r.error) && _d && _d.text && _d.note !== 'best available (truncated)'){
                   window.__lastAIProvider = _d.provider;
                   window.__lastAIModel = _d.model || null;
@@ -14036,6 +14073,10 @@ async function api(sys, hist, msg, tok, opts){
           console.warn('[ai-proxy] all providers failed:', data);
         }
       } else if(error){
+        // THE SERVER SAID NO AND SAID WHY (aiInvoke read it). Asking again by the second method below
+        // is the same request to the same server, so it gets the same answer and only spends another
+        // round trip before saying it.
+        if(error.refusal){ window.__lastAIError = error.refusal; return ''; }
         lastError = {error: error.message || String(error), context: error.context || null};
         console.warn('[ai-proxy] invoke error:', error);
       }
@@ -14116,8 +14157,10 @@ function aiUnavailableHtml(local){
 // DISTINCTIONS are kept, because they are the useful part (out for today / try in a minute / you
 // are offline / it is my fault); only the vendor names left. Raw attempts still live next door in
 // the diagnostic, which is where a developer should be reading them.
-function getAIErrorMessage(){
-  const err = window.__lastAIError;
+function getAIErrorMessage(given){
+  // `given` is for aiRefusalLine, which already holds the error of ITS call; every other caller asks
+  // about the last one.
+  const err = given || window.__lastAIError;
   if(!err) return null;
   // THE PERSON SWITCHED IT OFF, AND THIS BRANCH HAS TO COME FIRST. Every other branch below
   // describes something that went WRONG — "Your phone is not online right now", "My end is down for
@@ -14132,7 +14175,10 @@ function getAIErrorMessage(){
   // the rest of the app keeps working. api() stopped returning it as CONTENT (it was being rendered
   // as a person's prayer), so it surfaces here instead.
   if(err.error === 'rate_limited' && err.message) return err.message;
-  
+  // The size refusal says what to do differently. Falling through gave "Try again in a moment",
+  // which fails the same way every time.
+  if(err.error === 'too_large' && err.message) return err.message;
+
   // Try to extract specific failure reason from attempts
   if(err.attempts && err.attempts.length){
     const attempted = err.attempts.filter(a => !a.skipped);
@@ -34764,6 +34810,14 @@ async function handleMealPhoto(event){
         new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 25000))
       ]).catch(e => ({ error:e }));
       if(error || !data?.text){
+        // The server refused it (today's allowance, or too big), so the connection did not drop it
+        // and trying again will not help: say the server's own sentence, and leave the way to type it.
+        const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+        if(_why){
+          foodFailed(res, 'The coach did not look at this one.', _why, null,
+            'foodTypeItInstead()', 'Type what it was');
+          return;
+        }
               foodFailed(res, 'The photo did not get through.',
         'The connection dropped it. Try again, or add the meal yourself \u2014 it still counts.',
         'retryMealPhoto()',
@@ -34847,7 +34901,11 @@ async function _pmDescribe(){
         action:'vision', prompt:_mealPrompt(words), image_base64:img.b64, image_mime:img.mime, max_tokens:4000 }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 25000)),
     ]).catch(e => ({ error:e }));
-    if(error || !data?.text) throw new Error('no answer');
+    if(error || !data?.text){
+      // A refusal is not "could not read that back": nothing was read. Carry the server's sentence.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      throw (_why ? Object.assign(new Error('refused'), { why:_why }) : new Error('no answer'));
+    }
     const mm = data.text.match(/\{[\s\S]*\}/);
     const parsed = mm ? JSON.parse(mm[0]) : null;
     if(!parsed || parsed.error || !Array.isArray(parsed.items) || !parsed.items.length) throw new Error('unparsed');
@@ -34862,8 +34920,11 @@ async function _pmDescribe(){
     _photoMeal.low = Number(parsed.cal_low)||0; _photoMeal.high = Number(parsed.cal_high)||0;
     _photoMeal.describe = words;
     if(typeof haptic==='function') haptic('success');
-  }catch(_){
-    if(typeof showToast==='function') showToast('Could not read that back', 'Your words are kept — fix any item by hand and it still logs.');
+  }catch(_e){
+    if(typeof showToast==='function'){
+      if(_e && _e.why) showToast('The coach did not look again', _e.why + ' Your words are kept.');
+      else showToast('Could not read that back', 'Your words are kept — fix any item by hand and it still logs.');
+    }
     _photoMeal.describe = words;
   }
   _pmPendingDescribe = '';
@@ -34910,7 +34971,11 @@ async function _pmWebLookup(){
         messages:[{ role:'user', content:prompt }], max_tokens:4000, web_search:true }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 35000)),
     ]).catch(e => ({ error:e }));
-    if(error || !data?.text) throw new Error('no answer');
+    if(error || !data?.text){
+      // Refused by the server: nothing was looked up, so "the web did not have it" would be untrue.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      throw (_why ? Object.assign(new Error('refused'), { why:_why }) : new Error('no answer'));
+    }
     const mm = data.text.match(/\{[\s\S]*\}/);
     const parsed = mm ? JSON.parse(mm[0]) : null;
     if(!parsed || !Array.isArray(parsed.items) || !parsed.items.length) throw new Error('unparsed');
@@ -34930,8 +34995,11 @@ async function _pmWebLookup(){
     // ai-proxy reports which it was.
     _photoMeal.describe = words; _photoMeal.__web = !!data.grounded;
     if(typeof haptic==='function') haptic('success');
-  }catch(_){
-    if(typeof showToast==='function') showToast('Nothing solid came back', 'The web did not have it. Your words are kept — adjust by hand.');
+  }catch(_e){
+    if(typeof showToast==='function'){
+      if(_e && _e.why) showToast('Nothing was looked up', _e.why + ' Your words are kept — adjust by hand.');
+      else showToast('Nothing solid came back', 'The web did not have it. Your words are kept — adjust by hand.');
+    }
   }
   _renderPhotoMeal();
 }
@@ -36397,6 +36465,12 @@ async function _barcodeVisionLookup(base64, mime, statusEl){
       ]).catch(e => ({ error: e }));
       
       if(error || !data?.text){
+        // Refused by the server, so a clearer photo would not help: say why, quietly, not in red.
+        const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+        if(_why){
+          if(statusEl) statusEl.innerHTML = '<span style="color:var(--tx3)">' + _escFew(_why) + ' You can type the number below.</span>';
+          return;
+        }
         if(statusEl) statusEl.innerHTML = '<span style="color:var(--re)">Couldn\'t read it. Try a clearer, closer photo — or type the number below.</span>';
         return;
       }
@@ -36770,7 +36844,12 @@ async function handleRecipeScreenshot(event){
         image_base64: dataUrl.split(',')[1], image_mime:'image/jpeg', max_tokens:4000 }),
       new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('Timed out')); }, 30000); })
     ]).catch(function(e){ return { error:e }; });
-    if(error || !data || !data.text) throw new Error('no answer');
+    if(error || !data || !data.text){
+      // Refused by the server: the image was never read, so "no recipe in that image" would be a
+      // verdict about a picture nobody looked at. Pasting goes to the same coach, so it is not offered.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      throw (_why ? Object.assign(new Error('refused'), { why:_why }) : new Error('no answer'));
+    }
     const mm = String(data.text).match(/\{[\s\S]*\}/);
     if(!mm) throw new Error('no json');
     const recipe = _recipeFromParsed(JSON.parse(mm[0]));
@@ -36778,7 +36857,10 @@ async function handleRecipeScreenshot(event){
     _recipeDraft(recipe);
   }catch(e){
     if(btn){ btn.textContent='Build the recipe'; btn.disabled=false; }
-    if(typeof showToast==='function') showToast('No recipe in that image', 'I could not find an ingredient list. Paste the lines instead and I will take it from there.');
+    if(typeof showToast==='function'){
+      if(e && e.why) showToast('The coach did not read it', e.why);
+      else showToast('No recipe in that image', 'I could not find an ingredient list. Paste the lines instead and I will take it from there.');
+    }
   }
 }
 
@@ -46227,6 +46309,9 @@ async function runFormCheck(event){
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('Timed out')),35000))
     ]).catch(e=>({error:e}));
     if(error || !(data && data.text)){
+      // Refused by the server (today's allowance, or too big): lighting and angle are not why.
+      const _why=(typeof aiRefusalLine==='function') ? aiRefusalLine(error) : null;
+      if(_why){ if(out) out.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx3)">'+_escFew(_why)+'</div>'; return; }
       if(out) out.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx3)">Couldn\u2019t read that photo. Try better lighting and a side-on angle, or check your AI key is set up.</div>';
       return;
     }
@@ -49762,6 +49847,13 @@ async function handleWorkoutScreenshot(event){
       ]).catch(e => ({ error: e }));
       
       if(error || !data?.text){
+        // Refused by the server: a clearer image would not help, and the raw status line below
+        // ("Edge Function returned a non-2xx status code") is not a sentence for a person.
+        const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+        if(_why){
+          resultDiv.innerHTML = '<div style="padding:12px;background:var(--bg3);border-radius:var(--rm);font-size:var(--t-sm);color:var(--tx2)">' + _escFew(_why) + '</div>';
+          return;
+        }
         const reason = error?.message ? ' (' + error.message + ')' : '';
         resultDiv.innerHTML = '<div style="padding:12px;background:var(--re-bg);border-radius:var(--rm);font-size:var(--t-base);color:var(--re)">Couldn\'t read the screenshot' + reason + '. Try a clearer image, or check Settings → Test AI connection.</div>';
         return;
@@ -63135,7 +63227,13 @@ async function importScaleScreenshot(event){
       aiInvoke({ action:'vision', prompt, image_base64:base64, image_mime:'image/jpeg', max_tokens:400 }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), 35000))
     ]).catch(e => ({ error:e }));
-    if(error || !data?.text){ showToast('Couldn\'t read it', 'Try a clearer screenshot, or use + Log to enter manually.'); return; }
+    if(error || !data?.text){
+      // Refused by the server: a clearer screenshot would not help. + Log is still there.
+      const _why = (typeof aiRefusalLine === 'function') ? aiRefusalLine(error) : null;
+      if(_why){ showToast('The coach did not read it', _why + ' + Log still works.'); return; }
+      showToast('Couldn\'t read it', 'Try a clearer screenshot, or use + Log to enter manually.');
+      return;
+    }
     const mm = data.text.match(/\{[\s\S]*\}/);
     const parsed = mm ? JSON.parse(mm[0]) : null;
     if(!parsed || parsed.error || !parsed.weight){
