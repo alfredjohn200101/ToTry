@@ -1254,10 +1254,20 @@ function _personKey(n){ return String(n==null?'':n).trim().toLowerCase().slice(0
 function _relPeople(){ try{ const r=ls('totry_relationships'); return Array.isArray(r)?r:[]; }catch(_){ return []; } }
 // Your Few FIRST, so its note and its mute win: someone held quietly must never come back through the
 // other list. A null-prototype map, because a plain {} already "has" a name like "constructor".
+// A NAME ON THE WHY TAB IS NOT YET SOMEBODY TO CALL. "The people I'm doing this for" can name a father
+// who has died or a child not born yet, and that list has no quiet setting — so a never-contacted name
+// there scored as the biggest gap of all, beat everybody in Your Few, and a bereaved person mid-urge
+// was told on the Release to "go message Dad". A Why-only person joins once "Connected" has been
+// tapped on their row at least once, which is the person telling us they are somebody reachable.
+// Checked BEFORE the name is marked seen, so a second row for the same person can still qualify.
+function _whyReachable(r){
+  if(!r || !r.lastContact) return false;
+  return isFinite(new Date(r.lastContact).getTime());
+}
 function reachPeople(){
   const out=[], seen=Object.create(null);
   getYourFew().forEach(function(p){ const k=p?_personKey(p.name):''; if(!k||seen[k]) return; seen[k]=1; out.push(p); });
-  _relPeople().forEach(function(r){ const k=r?_personKey(r.name):''; if(!k||seen[k]) return; seen[k]=1;
+  _relPeople().forEach(function(r){ const k=r?_personKey(r.name):''; if(!k||seen[k]) return; if(!_whyReachable(r)) return; seen[k]=1;
     out.push({ name:String(r.name).trim().slice(0,40), note:'', fromWhy:true }); });
   return out;
 }
@@ -1318,8 +1328,12 @@ function logReachOut(name){
 }
 function logReachOutCurrent(){ const s=reachOutSuggestion(); if(s&&s.person) logReachOut(s.person.name); }
 function pickReachOutPerson(){
-  const few=reachPeople().filter(function(p){ return p && !yourFewMuted(p); });
-  if(!few.length) return null;
+  const all=reachPeople().filter(function(p){ return p && !yourFewMuted(p); });
+  if(!all.length) return null;
+  // YOUR FEW ALWAYS COMES FIRST. That is the list somebody built to be reminded about; the Why tab's
+  // people are asked about only when nobody in Your Few is left to suggest.
+  const own=all.filter(function(p){ return !p.fromWhy; });
+  const few=own.length ? own : all;
   // Longest since you reached out wins; never-contacted ranks first (the biggest gap). Ties break by
   // the person added LONGEST ago rather than always naming whoever happens to sit first in the list.
   let best=null, bestScore=-1;

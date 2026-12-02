@@ -1700,10 +1700,19 @@ function openBreath(id, opts){
     // from the eating or Train breath and goes back to log a meal must not be counted as having left.
     // Not for the stillness breath (no reason), not on the still-heavy branch (afterDone never calls
     // this there), and not when a caller owns the ending. `did` is app copy plus the 0–10 integers from
-    // buildScale, never anything typed, so theRelease's raw insert of it stays safe. The three gates
-    // live HERE and nowhere else, so doneMsg calls it unconditionally and the reason gate is live.
+    // buildScale, never anything typed, so theRelease's raw insert of it stays safe. The gates live
+    // HERE and nowhere else, so doneMsg calls it unconditionally and every gate is live.
+    // NOT WHILE IT IS STILL HIGH. "Came down" was d>0, so 10 → 9 got the Release as the primary button,
+    // and the Release says "you don't need me right now" to somebody who has just told us, on the app's
+    // own scale, that they are at 9 out of 10. Their number decides, not the difference: at 6 or more
+    // the breath ends as it did in v674, with "I'm ready" and nothing telling them to put the phone down.
+    // NOT FROM THE STRESSED-EATING CHECK. That sheet says "You're allowed to eat", and the Release says
+    // "You came here instead" and logs a walk back into their life — which frames not eating as the
+    // win, in the one flow the numbers-off switch and the eating-disorder care exist for.
     function offerRelease(did){
       const more=q('.b-done-more'); if(!more || !reason || (opts && opts.onClose)) return;
+      if(reason==='eating') return;
+      if(state.after!=null && state.after>=6) return;
       more.style.display='block';
       more.innerHTML='<button class="btn primary b-done-rel" style="width:100%;margin-bottom:8px">I’ll put the phone down</button>';
       const rb=more.querySelector('.b-done-rel');

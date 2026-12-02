@@ -19693,6 +19693,45 @@ H.section('a breath that did not help never runs the caller’s ending, and a fi
     H.ok(W.releases().length === 1 && /breathed it through/.test(W.releases()[0].via),
       'and its copy names what they did without inventing a number they never gave');
   });
+
+  // (h) STILL HIGH IS NOT "CAME DOWN". The offer was gated on d>0, so 10 → 9 from the 'down' feeling
+  // got "I'll put the phone down" as the primary and the Release's "you don't need me right now" — to
+  // somebody who had just said 9 out of 10. Their number decides: at 6 or more the breath ends as it
+  // did in v674, "I'm ready" as the primary and nothing else. Measured at HEAD before the fix: offered.
+  const offered = (W) => { const m = W.more(); return !!(m && m.querySelector('.b-done-rel')); };
+  const stays = (W) => { const b = W.ov() && W.ov().querySelector('.b-done-btn');
+    return !!b && /\bprimary\b/.test(b.className) && !/\bquiet\b/.test(b.className) && b.textContent !== 'Back to the app'; };
+  tryRun('(h) still high, 10 → 9', () => {
+    const W = breathWorld(); W.L.openBreath('settle', { reason: 'down' });
+    H.ok(W.breathe(10, 9), '(h) the down breath was driven through both scales (10 → 9)');
+    H.ok(!offered(W) && stays(W) && W.more().style.display !== 'block',
+      '(h) a breath that is still at 9 of 10 offers NO Release, and "I’m ready" stays the primary as in v674');
+    H.ok(!W.more().querySelector('.b-done-bridge'), '(h) and the came-down branch is otherwise unchanged — no bridge there either');
+    W.ov().querySelector('.b-done-btn').onclick(); W.run(1200);
+    H.ok(W.releases().length === 0 && !W.release(),
+      '(h) and "I’m ready" logs no release and shows nothing that says they do not need the app');
+  });
+  tryRun('(h2) the line is their number', () => {
+    const at6 = breathWorld(); at6.L.openBreath('settle', { reason: 'hard hour' }); at6.breathe(8, 6);
+    H.ok(!offered(at6) && stays(at6), '(h2) 8 → 6 is still high: no Release offered');
+    const at5 = breathWorld(); at5.L.openBreath('settle', { reason: 'hard hour' }); at5.breathe(7, 5);
+    H.ok(offered(at5), '(h2) calibration: 7 → 5 came down and IS offered the Release, so the silence at 6 is the gate and not a dead offer');
+  });
+
+  // (i) NOT FROM THE STRESSED-EATING CHECK. _hungerPick('stressed') says "You're allowed to eat" and
+  // opens this breath with reason 'eating'; the Release would say "You came here instead" and log a
+  // walk back into their life — framing not eating as the win, in the flow the eating-disorder care
+  // exists for. Both endings are asked: the measured one and "Skip — just breathe".
+  tryRun('(i) eating', () => {
+    const W = breathWorld(); W.L.openBreath('settle', { reason: 'eating' });
+    H.ok(W.breathe(8, 3), '(i) the eating breath was driven through both scales (8 → 3)');
+    H.ok(!offered(W) && stays(W), '(i) the stressed-eating breath that came down offers NO Release, and "I’m ready" stays the primary');
+    W.ov().querySelector('.b-done-btn').onclick(); W.run(1200);
+    H.ok(W.releases().length === 0 && !W.release(), '(i) and ending it logs no release');
+    const S = breathWorld(); S.L.openBreath('settle', { reason: 'eating' });
+    S.ov().querySelector('.b-skip').onclick(); S.run(5000);
+    H.ok(!offered(S) && stays(S), '(i) nor when they skipped the scale and just breathed');
+  });
 }
 
 // ── window.open RETURNS NULL WHEN REFUSED; IT DOES NOT THROW ─────────────────────────────────────
@@ -23666,7 +23705,7 @@ H.section('the Why tab’s people reach the reach-out engine, and a contact on e
     const ls = (k, v) => { if (v === undefined) return store[k] == null ? null : JSON.parse(store[k]); store[k] = JSON.stringify(v); };
     let L = null, err = '';
     try {
-      L = H.load(['_escFew', 'getYourFew', 'saveYourFew', 'yourFewMuted', '_reachOutLog', '_personKey', '_relPeople',
+      L = H.load(['_escFew', 'getYourFew', 'saveYourFew', 'yourFewMuted', '_reachOutLog', '_personKey', '_relPeople', '_whyReachable',
         'reachPeople', 'daysSinceReachOut', 'pickReachOutPerson', 'reachOutSuggestion', 'muteCurrentReachOut'], {
         ls, getDayCount: () => 0, userSex: () => 'female', CALL_PROMPTS: ['Call {name}.'], _REACH_ACTIVITY: ['Walk with {name}.'],
         showToast: (t) => { toasts.push(t); }, renderReachOutCard: () => {},
@@ -23677,21 +23716,56 @@ H.section('the Why tab’s people reach the reach-out engine, and a contact on e
   };
   const sug = function (E) { try { return E.L.reachOutSuggestion(); } catch (e) { return { threw: e.message }; } };
 
-  // (a) Somebody named ONLY on the Why tab is the person the engine names.
-  const a = mk({ totry_relationships: [{ id: 1, name: 'Mum', role: 'parent', lastContact: null }] });
+  // (a) Somebody named ONLY on the Why tab is the person the engine names — ONCE THEY ARE REACHABLE.
+  // CHANGED for v675, and the old assertion is the defect: it pinned "a never-contacted Why name is
+  // suggested", and the review drove exactly that into "go message Dad" on the Release for a bereaved
+  // person, because the Why list ("the people I'm doing this for") can name somebody who has died or a
+  // child not born yet and has no quiet setting. "Connected" tapped once is what makes them reachable.
+  const a = mk({ totry_relationships: [{ id: 1, name: 'Mum', role: 'parent', lastContact: iso(9) }] });
   H.ok(!!a.L && !a.err, 'the reach-out engine loaded by name — a rename must update this check (' + a.err + ')');
   const as = a.L ? sug(a) : null;
-  H.ok(!!as && !!as.person && as.person.name === 'Mum' && as.days === null,
-    '(a) Mum named only on the Why tab is suggested, never contacted (got ' + JSON.stringify(as) + ')');
+  H.ok(!!as && !!as.person && as.person.name === 'Mum' && as.days === 9,
+    '(a) Mum named only on the Why tab, Connected nine days ago, is suggested at 9 days (got ' + JSON.stringify(as) + ')');
+  const aNever = mk({ totry_relationships: [{ id: 1, name: 'Dad', role: 'parent', lastContact: null }] });
+  H.ok(!!aNever.L && sug(aNever) === null,
+    '(a) a Why-only Dad who has never been marked Connected is suggested NOWHERE — not the card, the Release, the lonely path or the nudge (got ' + JSON.stringify(aNever.L && sug(aNever)) + ')');
+  const aJunk = mk({ totry_relationships: [{ id: 1, name: 'Dad', lastContact: 'not a date' }] });
+  H.ok(!!aJunk.L && sug(aJunk) === null, '(a) and an unreadable Connected date is not a Connected tap');
+  // Two rows for one person: the reachability check runs BEFORE the name is marked seen, so the
+  // never-Connected row cannot shadow the Connected one.
+  const aTwo = mk({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: null }, { id: 2, name: 'mum', lastContact: iso(4) }] });
+  const aTwoS = aTwo.L ? sug(aTwo) : null;
+  H.ok(!!aTwoS && !!aTwoS.person && String(aTwoS.person.name).toLowerCase() === 'mum',
+    '(a) a duplicate never-Connected row does not hide the same person’s Connected row (got ' + JSON.stringify(aTwoS) + ')');
   // Calibration: an empty store still suggests nobody, so the hit above is the union and not a default.
   const empty = mk({});
   H.ok(!!empty.L && sug(empty) === null, '(a) calibration: with nobody named anywhere there is no suggestion');
 
-  // (b) Your Few wins the dedupe — its mute and its note — whatever the capitals.
-  const b = mk({ totry_your_few: [{ name: 'dad', note: '', mute: true }], totry_relationships: [{ id: 2, name: 'Dad', lastContact: null }] });
+  // (a2) YOUR FEW ALWAYS RANKS FIRST. The review's own repro: Your Few holds Sarah, reached 3 days ago;
+  // the Why tab holds Dad, never Connected — the engine picked Dad (score 1e9) and said "call Dad — just
+  // to hear their voice". Even a Connected Why-tab Mum a month stale does not outrank Sarah reached today.
+  const r1 = mk({ totry_your_few: [{ name: 'Sarah', note: '' }], totry_reachouts: [{ name: 'Sarah', ts: iso(3) }],
+    totry_relationships: [{ id: 1, name: 'Dad', role: 'parent', lastContact: null }] });
+  const r1s = r1.L ? sug(r1) : null;
+  H.ok(!!r1s && !!r1s.person && r1s.person.name === 'Sarah' && r1s.days === 3,
+    '(a2) Your Few’s Sarah (3 days) is named, not the never-Connected Why-tab Dad (got ' + JSON.stringify(r1s && r1s.person) + ')');
+  const r2 = mk({ totry_your_few: [{ name: 'Sarah', note: '' }], totry_reachouts: [{ name: 'Sarah', ts: iso(0) }],
+    totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(30) }] });
+  const r2s = r2.L ? sug(r2) : null;
+  H.ok(!!r2s && !!r2s.person && r2s.person.name === 'Sarah',
+    '(a2) Sarah reached today still outranks a Connected Why-tab Mum thirty days stale — Your Few comes first (got ' + JSON.stringify(r2s && r2s.person) + ')');
+  const r3 = mk({ totry_your_few: [{ name: 'Sarah', note: '', mute: true }], totry_reachouts: [{ name: 'Sarah', ts: iso(0) }],
+    totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(30) }] });
+  const r3s = r3.L ? sug(r3) : null;
+  H.ok(!!r3s && !!r3s.person && r3s.person.name === 'Mum' && r3s.person.fromWhy === true,
+    '(a2) calibration: with nobody in Your Few left to suggest, the Connected Why-tab Mum IS named — the tiers order, they do not exclude (got ' + JSON.stringify(r3s && r3s.person) + ')');
+
+  // (b) Your Few wins the dedupe — its mute and its note — whatever the capitals. Dad is Connected here,
+  // so the null below can only be the mute, not the reachability gate.
+  const b = mk({ totry_your_few: [{ name: 'dad', note: '', mute: true }], totry_relationships: [{ id: 2, name: 'Dad', lastContact: iso(4) }] });
   H.ok(!!b.L && sug(b) === null,
     '(b) "dad" held quietly in Your Few stays held when the Why tab names "Dad" — he never comes back through the other list');
-  const bCal = mk({ totry_relationships: [{ id: 2, name: 'Dad', lastContact: null }] });
+  const bCal = mk({ totry_relationships: [{ id: 2, name: 'Dad', lastContact: iso(4) }] });
   const bcs = bCal.L ? sug(bCal) : null;
   H.ok(!!bcs && !!bcs.person && bcs.person.name === 'Dad',
     '(b) calibration: without the quiet Your Few row the same Why-tab Dad IS suggested, so the null above is the mute');
@@ -23741,23 +23815,26 @@ H.section('the Why tab’s people reach the reach-out engine, and a contact on e
   const e = mk({ totry_your_few: [null, { name: '' }, 7], totry_relationships: [null, {}, { name: '   ' }, 'x', 5] });
   let eLen = -1; try { eLen = e.L.reachPeople().length; } catch (_) {}
   H.ok(eLen === 0 && sug(e) === null, '(e) junk rows on either list make nobody to suggest (got ' + eLen + ')');
-  const e2 = mk({ totry_relationships: [{ id: 1, name: 'Constructor', lastContact: null }] });
+  const e2 = mk({ totry_relationships: [{ id: 1, name: 'Constructor', lastContact: iso(2) }] });
   let e2Len = -1; try { e2Len = e2.L.reachPeople().length; } catch (_) {}
   H.ok(e2Len === 1, '(e) the dedupe map has no prototype — a person named "Constructor" is not mistaken for already-seen (got ' + e2Len + ')');
 
   // (f) "Not this one" on a Why-only person holds them quietly in Your Few, where the bell can undo it.
-  const f = mk({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: null }] });
+  const f = mk({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(5) }] });
   try { f.L.muteCurrentReachOut(); } catch (err) { f.toasts.push('threw ' + err.message); }
   const fFew = f.read('totry_your_few') || [];
   H.ok(fFew.length === 1 && fFew[0].name === 'Mum' && fFew[0].mute === true,
     '(f) Not this one on a Why-only Mum leaves Your Few holding her quietly (got ' + JSON.stringify(fFew) + ')');
   H.ok(sug(f) === null && f.toasts.indexOf('Held quietly') >= 0,
     '(f) and she is not suggested again — the toast that says "Held quietly" is now true (' + JSON.stringify(f.toasts) + ')');
-  const twelve = []; const fresh = [];
-  for (let i = 0; i < 12; i++) { twelve.push({ name: 'P' + i, note: '' }); fresh.push({ name: 'P' + i, ts: iso(0) }); }
-  const ff = mk({ totry_your_few: twelve, totry_reachouts: fresh, totry_relationships: [{ id: 1, name: 'Mum', lastContact: null }] });
+  // CHANGED for v675: Your Few now always ranks first, so a Why-tab person reaches this branch only
+  // when every one of the twelve is held quietly. Twelve fresh, un-muted people used to lose to a
+  // never-contacted Why name; now they win, which is the fix, so the fixture holds all twelve quietly.
+  const twelve = [];
+  for (let i = 0; i < 12; i++) twelve.push({ name: 'P' + i, note: '', mute: true });
+  const ff = mk({ totry_your_few: twelve, totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(5) }] });
   const ffs = ff.L ? sug(ff) : null;
-  H.ok(!!ffs && !!ffs.person && ffs.person.name === 'Mum', '(f) calibration: with a full Your Few the never-contacted Why-tab Mum is the one suggested');
+  H.ok(!!ffs && !!ffs.person && ffs.person.name === 'Mum', '(f) calibration: with all twelve in Your Few held quietly, the Connected Why-tab Mum is the one suggested');
   try { ff.L.muteCurrentReachOut(); } catch (err) { ff.toasts.push('threw ' + err.message); }
   const ffFew = ff.read('totry_your_few') || [];
   H.ok(ffFew.length === 12 && ff.toasts.indexOf('Your few is full') >= 0 && ff.toasts.indexOf('Held quietly') < 0,
@@ -23819,18 +23896,24 @@ H.section('the Why tab’s people reach the reach-out engine, and a contact on e
     const document = { createElement: mkEl, addEventListener() {}, getElementById: () => null, body: { appendChild: (el) => { appended.push(el); } } };
     let err = '';
     try {
-      const S = H.load(['_escFew', 'getYourFew', 'yourFewMuted', '_reachOutLog', '_personKey', '_relPeople', 'reachPeople', 'daysSinceReachOut', 'openYourFew'],
+      const S = H.load(['_escFew', 'getYourFew', 'yourFewMuted', '_reachOutLog', '_personKey', '_relPeople', '_whyReachable', 'reachPeople', 'daysSinceReachOut', 'openYourFew'],
         { ls, document, svgIcon: () => '', setTimeout: () => 0, closeYourFew: () => {} });
       S.openYourFew();
     } catch (e) { err = e.message; }
     return { html: appended.length ? String(appended[0].innerHTML) : '', err };
   };
-  const s1 = sheet({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: null }, { id: 2, name: '<b>Jo</b>', lastContact: null }] });
+  const s1 = sheet({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(2) }, { id: 2, name: '<b>Jo</b>', lastContact: iso(6) }] });
   H.ok(!s1.err && /From your Why tab: Mum, &lt;b&gt;Jo&lt;\/b&gt;\./.test(s1.html) && !/No one yet/.test(s1.html),
-    '(i) with Mum and Jo only on the Why tab the sheet names them, escaped, and does not say "No one yet" (' + s1.err + ')');
+    '(i) with Mum and Jo only on the Why tab, both Connected, the sheet names them, escaped, and does not say "No one yet" (' + s1.err + ')');
+  // That line says "I keep them in mind too", which is a promise to nudge — so it names only the Why-tab
+  // people the engine will actually suggest, never a name that has not been Connected.
+  const s1n = sheet({ totry_relationships: [{ id: 1, name: 'Mum', lastContact: iso(2) }, { id: 2, name: 'Dad', lastContact: null }] });
+  H.ok(!s1n.err && /From your Why tab: Mum\./.test(s1n.html) && !/Dad/.test(s1n.html),
+    '(i) a never-Connected Why-tab Dad is not on the "I keep them in mind too" line (' + s1n.err + ')');
   const s2 = sheet({});
   H.ok(!s2.err && /No one yet/.test(s2.html) && !/From your Why tab/.test(s2.html), '(i) calibration: with nobody anywhere it still says "No one yet"');
-  const s3 = sheet({ totry_your_few: [{ name: 'Mum', note: '' }], totry_relationships: [{ id: 1, name: 'mum', lastContact: null }] });
+  // Connected, so the absence below is the dedupe and not the reachability gate.
+  const s3 = sheet({ totry_your_few: [{ name: 'Mum', note: '' }], totry_relationships: [{ id: 1, name: 'mum', lastContact: iso(1) }] });
   H.ok(!s3.err && !/From your Why tab/.test(s3.html) && !/No one yet/.test(s3.html),
     '(i) and somebody on both lists is a row in the sheet, not named twice');
 
