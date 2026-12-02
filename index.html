@@ -26339,12 +26339,12 @@ function commitMassAddLosses(){
   const v = vices[curVice];
   dates.forEach(whenStr => {
     const when = new Date(whenStr);
-    // Clean days from the current startDate up to this relapse moment.
+    // Clean days from the current startDate up to this relapse moment — in CALENDAR days, which is
+    // what logLoss credits through viceCleanDays. Elapsed milliseconds floored gave a backfilled run a
+    // day less than the same run logged live whenever the slip came earlier in its day than the start
+    // had, and across every daylight-saving start.
     let cleanBeforeReset = 0;
-    if(v.startDate){
-      const ms = when.getTime() - new Date(v.startDate).getTime();
-      cleanBeforeReset = ms > 0 ? Math.floor(ms / 86400000) : 0;
-    }
+    if(v.startDate) cleanBeforeReset = _calDaysSince(v.startDate, when);
     v.total = (v.total||0) + 1;
     v.cleanDaysTotal = (v.cleanDaysTotal||0) + cleanBeforeReset;
     v.relapseCount = (v.relapseCount||0) + 1;
@@ -26884,7 +26884,9 @@ function renderVices(){
       const _n30 = _in(30).reduce((a,u)=>a+(parseInt(u.qty,10)||1),0);
       const _days30 = new Set(_in(30).map(u=>dayKeyOf(u.ts))).size;
       const _lastT = _uses.length ? Math.max.apply(null, _uses.map(u=>new Date(u.ts).getTime()).filter(t=>!isNaN(t))) : 0;
-      const _since = _lastT ? Math.floor((_now-_lastT)/86400000) : null;
+      // Calendar days, because the line says "today" and "yesterday": elapsed 24-hour blocks called a
+      // use at 11pm last night "today" until 11pm tonight.
+      const _since = _lastT ? _calDaysSince(_lastT) : null;
       // The offer, once they have enough of their own data to be looking at something real — and
       // never again once they have answered it. An offer that repeats is a nag.
       const _enough = _uses.length >= 6 && _days30 >= 3;
@@ -27719,11 +27721,19 @@ function viceStreakAnchor(v){
 // a day short every morning until 10am for anyone who backdated their start, which the app actively
 // invites them to do. It is the headline number of this pillar and the one people screenshot.
 // Elapsed time is still what the sub-7-day live clock means, so that keeps using it.
-function _calDaysSince(ts){
+//
+// `asOf` is the day to count TO, and it defaults to today. A run that has already ENDED — the clean
+// stretch between two slips — is measured with it, in the same calendar days the live streak used.
+// The Fight's "past your old best of N" measured that stretch in elapsed milliseconds and floored
+// it, so a run across the spring clock change read a day short: 13 Sep to 4 Oct 2026 in Melbourne
+// is 21 calendar days and 21 days minus an hour elapsed, which floored to 20.
+function _calDaysSince(ts, asOf){
   if(ts === null || ts === undefined) return 0;
   const s = new Date(ts); if(isNaN(s.getTime())) return 0;
   const a = new Date(s.getFullYear(), s.getMonth(), s.getDate());
-  const n = new Date(); const t = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  const n = (asOf === null || asOf === undefined) ? new Date() : new Date(asOf);
+  if(isNaN(n.getTime())) return 0;
+  const t = new Date(n.getFullYear(), n.getMonth(), n.getDate());
   return Math.max(0, Math.round((t - a) / 86400000));   // round, so a DST shift cannot lose a day
 }
 // ── HOW YOU ARE WINNING IT ──
@@ -27803,9 +27813,12 @@ function fightEvidenceLine(){
           .filter(t => !isNaN(t))
           .sort((a,b) => a - b);
         if(uses.length < 3) return;                    // fewer than two completed runs tells us nothing
+        // CALENDAR days between the two slips, the unit `current` is counted in. Elapsed milliseconds
+        // floored read one short across a daylight-saving start (a 21-day run became "20"), and short
+        // whenever the later slip came earlier in its day than the first one did.
         let prevBest = 0;
         for(let k = 1; k < uses.length; k++){
-          const gap = Math.floor((uses[k] - uses[k-1]) / 86400000);
+          const gap = _calDaysSince(uses[k-1], uses[k]);
           if(gap > prevBest) prevBest = gap;
         }
         if(prevBest < 7) return;                       // a "record" of a few days is a logging artefact

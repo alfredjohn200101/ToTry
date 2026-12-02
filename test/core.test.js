@@ -50,6 +50,99 @@ H.section('viceCleanDays — the streak counter');
   H.eq(viceCleanDays({ lastLoss: daysAgo(3) }), 3, 'falls back to lastLoss when no startDate');
 }
 
+// ── A PAST CLEAN RUN IS COUNTED IN CALENDAR DAYS, THE SAME UNIT AS THE LIVE ONE ──────────────────
+H.section('the Fight’s old best: a past run in calendar days, across a clock change');
+{
+  // fightEvidenceLine measured the run between two logged slips as Math.floor(elapsed ms / a day).
+  // Across the spring clock change that is 21 days minus an hour, so a 21-day run read "your old
+  // best of 20" beside a live streak counted in CALENDAR days. npm run panels caught it on 2 Dec 2026
+  // ("a real record, named" — slips 80/59/40 days back, which straddle 4 Oct 2026). PINNED to
+  // Melbourne, because on a UTC host there is no clock change and this block could not fail.
+  const _tzWas = process.env.TZ;
+  process.env.TZ = 'Australia/Melbourne';
+  try {
+    const at = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi || 0);
+    const sep13 = at(2026, 9, 13, 12), oct4 = at(2026, 10, 4, 12), oct18 = at(2026, 10, 18, 12);
+    H.ok(sep13.getTimezoneOffset() === -600 && oct4.getTimezoneOffset() === -660,
+      'calibration: the zone is pinned to Melbourne and the seed straddles its 4 Oct 2026 clock change (' +
+      sep13.getTimezoneOffset() + ' then ' + oct4.getTimezoneOffset() + ' min)');
+    H.ok(Math.floor((oct4 - sep13) / 86400000) === 20,
+      'calibration: the old elapsed arithmetic really does read this run as 20 here, so the block can tell the two apart');
+    const mar1 = at(2026, 3, 1, 23, 30), mar22 = at(2026, 3, 22, 0, 30), apr2 = at(2026, 4, 2, 12);
+    H.ok(Math.round((mar22 - mar1) / 86400000) === 20,
+      'calibration: 11:30pm 1 Mar to 12:30am 22 Mar is 20 days elapsed even ROUNDED, so a round-the-milliseconds fix cannot pass the second case');
+
+    let _uses = [];
+    const seedUses = ds => { _uses = ds.map(d => ({ v: 'Porn', ts: d.toISOString() })); };
+    let L = null;
+    try {
+      L = H.load(['_calDaysSince', 'plural', 'fightEvidenceLine'], {
+        ls: k => (k === 'totry_vice_uses' ? _uses : []),
+        loadV: () => {}, vices: [{ n: 'Porn', mode: 'quit' }],
+        viceIsAbstinence: () => true, viceCleanDays: () => 40,
+        totalReclaimed: () => 0, curSym: () => '$'
+      });
+    } catch (e) { L = null; }
+    H.ok(!!L, 'fightEvidenceLine and _calDaysSince were found by name — a rename must update this block, not silently drop it');
+    const oldBest = () => {
+      let bits = [];
+      try { bits = L.fightEvidenceLine() || []; } catch (e) { bits = ['threw: ' + e.message]; }
+      const line = bits.find(b => /your longest yet/.test(b)) || '';
+      const m = line.match(/past your old best of (\d+)/);
+      return m ? Number(m[1]) : null;
+    };
+    if (L) {
+      seedUses([sep13, oct4, oct18]);
+      H.eq(oldBest(), 21,
+        'slips at noon on 13 Sep and 4 Oct 2026 in Melbourne were 21 days apart, and the Fight says "your old best of 21", not 20');
+      seedUses([mar1, mar22, apr2]);
+      H.eq(oldBest(), 21,
+        'and slips at 11:30pm on 1 Mar and 12:30am on 22 Mar were 21 calendar days apart, though only 20 days of clock time');
+      H.ok(L._calDaysSince(sep13, oct4) === 21, '_calDaysSince(from, asOf) counts calendar days to a day that is not today');
+      H.ok(L._calDaysSince(oct4, sep13) === 0, 'a span that runs backwards is 0, never negative');
+      H.ok(L._calDaysSince(sep13, 'not a date') === 0, 'an unreadable asOf is 0, not NaN');
+      H.ok(L._calDaysSince(Date.now()) === 0, 'and with no asOf it still counts to today, which every live streak relies on');
+    }
+
+    // THE BACKFILL PATH RECORDS A RUN THE WAY THE LIVE PATH DOES. commitMassAddLosses says its runs
+    // "come out exactly as if logged at the time", and logLoss credits viceCleanDays — calendar days —
+    // while this floored elapsed milliseconds. Its streakLength is what "longest streak" reads later.
+    const _vs = [{ n: 'Porn', mode: 'quit', startDate: sep13.toISOString() }];
+    const _rows = [['2026-10-04', '12:00'], ['2026-10-25', '08:00']].map(([d, t]) => ({
+      querySelector: s => (s === '.mal-date' ? { value: d } : s === '.mal-time' ? { value: t } : null)
+    }));
+    let M = null;
+    try {
+      M = H.load(['_calDaysSince', 'commitMassAddLosses'], {
+        loadV: () => {}, saveV: () => {}, curVice: 0, vices: _vs,
+        document: { querySelectorAll: s => (s === '#mal-rows .mal-row' ? _rows : []) },
+        ls: () => [], showToast: () => {}, haptic: () => {}, syncToCloud: () => {},
+        renderVices: () => {}, renderScoreboard: () => {}, renderDayCounter: () => {}
+      });
+    } catch (e) { M = null; }
+    H.ok(!!M, 'commitMassAddLosses was found by name — a rename must update this block');
+    if (M) {
+      let threw = '';
+      try { M.commitMassAddLosses(); } catch (e) { threw = e.message; }
+      H.eq(threw, '', 'backfilling two slips runs to the end without throwing');
+      H.eq((_vs[0].relapseHistory || []).map(r => r.streakLength), [21, 21],
+        'backfilled slips at noon 4 Oct and 8am 25 Oct after a noon 13 Sep start record two 21-day runs, as logging them live would have');
+      H.eq(_vs[0].cleanDaysTotal, 42, 'and bank 42 clean days, not 40');
+    }
+
+    // The watch card says "Last: today / yesterday / N days ago" — calendar words, so calendar days.
+    let rv = '';
+    try { rv = H.code(H.extractFn('renderVices')); } catch (e) { rv = ''; }
+    H.ok(rv.length > 1000, 'renderVices was found by name');
+    H.eq((rv.match(/_since\s*=\s*_lastT\s*\?\s*_calDaysSince\(\s*_lastT\s*\)/g) || []).length, 1,
+      'the watch card counts "Last: yesterday" in calendar days — elapsed 24-hour blocks called 11pm last night "today"');
+    H.ok(!/_now\s*-\s*_lastT\)\s*\/\s*86400000/.test(rv), 'and no elapsed-millisecond count of that span is left in it');
+  } finally {
+    if (_tzWas === undefined) delete process.env.TZ; else process.env.TZ = _tzWas;
+  }
+  H.ok(process.env.TZ === _tzWas, 'the pinned zone is restored after the block');
+}
+
 // ── FOOD SCALING (applyFoodOverride) — guards the double-scale trust bug ──────────────────────────
 H.section('food serving scaling — the 404→1290 double-scale guard');
 {
