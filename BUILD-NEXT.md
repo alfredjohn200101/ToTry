@@ -5,6 +5,34 @@
 > Do not treat a CLAIMED item as true until it is driven — this repo's own record is that most
 > "missing" features are already built.
 
+> ## ▶ 2 Dec 2026 — v675 ON THE WEB; BUILD 17 IS READY TO UPLOAD
+>
+> **The owner's next clicks, in order:**
+> 1. **Top up the Gemini project's prepaid credit** (ai.studio/projects → the app's project →
+>    billing; set a spend cap first). Still HTTP 402 on 2 Dec. The coach works without it, on Groq,
+>    Mistral and Cloudflare. About $5 covers ~2,000 coach messages at 3.5-flash-lite's paid price.
+> 2. **Upload build 17** (`~/Library/Developer/Xcode/ToTry-current-build/ToTry-v675-build17.ipa`) and
+>    submit with manual release, every field from `ASC-SUBMIT-PACK.md`.
+> 3. **Decide C1–C3** in `ASC-SUBMIT-PACK.md` (Location, Product Interaction and Purchase History —
+>    linked or not; each has a recommendation).
+> 4. OpenRouter's "Allow provisional providers" is still ON (training is off everywhere): turn it
+>    off if you want only established providers to see free-model traffic.
+>
+> **Done since the last banner:** P2 closed (Mistral training off, OpenRouter's four data-use
+> switches off, both re-read after saving). v675: the let-go breath keeps the helpline sheet; the
+> review's 13 findings fixed in six commits (Release not offered at 9/10 or from the eating check;
+> Why-tab names not offered until Connected; identity/why scrubbed on every prompt and every line
+> separator; the faith tradition, fasting and giving named in both policies and the sheet, consent
+> v2; the usage list made true; capped guests told why; the hand-logged dinner respected). The guest
+> meter is LIVE: table + `check_guest_quota` + an hourly cleanup applied first, then `ai-proxy` v51,
+> byte-verified; one live guest call metered under a 32-hex bucket, a 413 and a bad Hevy path refused
+> without counting.
+>
+> **Next (v676):** the coach on the phone itself (Apple's on-device model, `build/v676-on-device-spec.md`,
+> design workflow running); the Fight's "old best" DST off-by-one (pre-existing, found by panels on
+> 2 Dec, fix with calendar days and a pinned-zone test); the text and vision Gemini lists still end
+> with the retired `gemini-2.5-flash`; verify the JWT before trusting `sub` in ai-proxy.
+
 > ## ▶ 23 Nov 2026 — v674 ON THE WEB; THE AI SERVER IS DEPLOYED; GEMINI NEEDS A TOP-UP
 >
 > **The owner's next clicks, in order:**

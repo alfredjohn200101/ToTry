@@ -1,5 +1,42 @@
 # App Store Connect — submission pack
 
+> ## ▶ 2 Dec 2026 — UPLOAD BUILD 17 (v675). BUILDS 15 AND 16 ARE RETIRED.
+>
+> **The IPA:** `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v675-build17.ipa` (sha256
+> `0ea78119e861…`; the same file is beside its archive in `Archives/2026-12-02/`). Verified out of
+> the IPA itself, never the archive: `Apple Distribution: Alfred John (L4BD53PLVF)`,
+> `get-task-allow = false`, 1.0 (17), arm64 only, `PrivacyInfo.xcprivacy` with 12 collected types,
+> the corrected Health usage string, and a web bundle byte-identical (`ed4d6aa8f7ce`) to `www/`, the
+> repo and the live site. Organizer holds exactly one ToTry archive.
+>
+> **Why not 16:** in the letting-go breath, somebody who rated their distress no better and tapped
+> "Let someone in" got the helpline sheet and then, 220ms later, the Release tore it down and logged
+> a release (live since v527). Fixed in v675 and DRIVEN on the live site on 2 Dec: the sheet is still
+> up 1.5s later, no release is logged, all six numbers reachable on a 375x812 screen.
+>
+> **The gate against `ed4d6aa8f7ce`:** npm test 6561/0 · test:edge green · engines · preflight ready ·
+> personas 566/0 · craft clean (0 under 13px, 0 wrapping caps, 0 neighbours, 3 greys) · orb within
+> its ratchet · crisis: a helpline dialable at all 58 doors and 53 of 53 ordinary sentences left
+> alone · **panels: 2 findings, both one PRE-EXISTING defect, not a v675 regression** — the Fight's
+> "past your old best of N" measures a past run in elapsed milliseconds, so a run crossing the
+> daylight-saving start (4 Oct 2026) reads one day short in Melbourne (20, not 21). Reproduced in
+> two time zones; the code dates from 24 Aug. Not a crisis path and not a rejection risk, so it does
+> not hold the build; fixed in v676. The test will read red until 22 Dec on any machine in a DST
+> zone, which is the date artefact, not drift.
+>
+> **The server is already what build 17 describes:** `ai-proxy` v51 (deployed 2 Dec from the repo's
+> bytes, downloaded back, `cmp`-identical, `verify_jwt` still off) — the guest meter is live with its
+> table, its hourly cleanup and service-role-only grants; NVIDIA is in no chain; web search no longer
+> asks the removed `gemini-2.5-flash`. **Gemini still answers HTTP 402** (prepaid credit depleted):
+> the coach runs on Groq, Mistral and Cloudflare until the top-up, which is BUILD-NEXT's first click.
+>
+> What changed in this file for build 17: this banner, the review note (NVIDIA out; one sentence on
+> where account creation and deletion live; 3901/4000), and the NVIDIA explanation under it.
+> The consent version moved to `v2` because the permission sheet now names the faith tradition,
+> fasting and giving; that is behaviour, not a field in App Store Connect.
+
+<details><summary>Build 16 and 15 banners (history)</summary>
+
 > ## ⛔ 23 Nov 2026 — DO NOT UPLOAD BUILD 16 EITHER. BUILD 17 WILL CARRY THE FIX.
 >
 > A broken crisis path, reproduced deterministically (and live since v527, so build 16 has it): in the
@@ -21,6 +58,8 @@
 > `ToTry-superseded-archives/`. **Before you submit, read the provider items P1–P3 in
 > `BUILD-NEXT.md`** — they are account settings, not the binary. The sections below were re-derived
 > for build 16 where they changed (the review note, §3 availability, §7, §8); the rest is unchanged.
+
+</details>
 
 **Derived from the code and the shipped binary. Re-measured 1 Nov 2026 at v672 / build 15, not
 from the other submission docs.**

@@ -3,6 +3,12 @@
 
 ---
 
+## ▶ 2 Dec 2026 — UPLOAD BUILD 17 (v675). Builds 15 and 16 are retired.
+> `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v675-build17.ipa`, verified out of the IPA
+> (Apple Distribution, get-task-allow false, 1.0 (17), arm64, 12 privacy types, web bundle
+> `ed4d6aa8f7ce` = repo = live). Fill every field from `ASC-SUBMIT-PACK.md`; its top banner has the
+> gate results and the one pre-existing panels finding that does not hold the build.
+
 ## ⛔ 23 Nov 2026 — DO NOT UPLOAD BUILD 16. Build 17 is coming.
 > The letting-go breath tears down the helpline sheet 220ms after "Let someone in" (since v527). See
 > the top of `ASC-SUBMIT-PACK.md`. Fixed in v675; build 17 carries it.
