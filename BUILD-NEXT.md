@@ -17,6 +17,22 @@
 > crisis line to 6 of 17 ordinary messages (0 of 18 with the fix), and an account with no credit is now asked
 > once. Server only: no new build, and it does not hold the upload.
 
+> **v677, the owner's direction (4 Dec): Apple's on-device model is the MAIN one, every other provider is the
+> fallback.** Counted from the code, 39 text call sites plus the photo paths:
+> - **9 already ask the phone first** (coach, companion, SOS, Feeling Door, weekly read, three explain cards,
+>   weekly reflection). Build 18.
+> - **11 plain-writing sites can move with today's plugin:** the morning sentence, the weekly synthesis and the
+>   coach's memory first (they run for everybody without a tap, so they are most of the traffic), then the
+>   trainer, four prayer writers and the progression suggestion.
+> - **14 want structured answers** (typed meals, pasted rosters, CSV columns, goal routines). The SDK has
+>   DynamicGenerationSchema, which guarantees the shape; the plugin does not use it yet. NOT the three
+>   scripture searches: a small model misquoting scripture is worse than a slow answer. NOT the week's meal
+>   plan: it does not fit a 4,096-token window.
+> - **Stay in the cloud:** 5 that look things up on the web, every photo (no image input in SDK 26.5), the web
+>   app, and any iPhone older than a 15 Pro.
+> **Gate:** the owner's on-device check on build 18. Nobody has measured what Apple's model writes for this app
+> yet, and moving more onto it before that is guessing.
+
 > ## ▶ 3 Dec 2026 — v676 ON THE WEB; BUILD 18 (the coach on the phone) IS ARCHIVED FOR TESTFLIGHT
 >
 > **Build 17 is still the one to SUBMIT for review** (unchanged; paste its frozen "Notes — BUILD 17"
