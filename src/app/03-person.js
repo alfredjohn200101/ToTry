@@ -6567,17 +6567,70 @@ function _renderIslamToday(el){
     '</div></div><div id="salah-box">'+_readLoading()+'</div>';
   _loadSalah();
 }
-// THE CARD NAMED A METHOD THE APP DOES NOT ASK FOR. Every prayer-time request sends Aladhan's
-// method=2, which is the Islamic Society of North America — and the card underneath read "Muslim World
-// League method". They are not the same calculation: MWL and ISNA use different twilight angles, so the
-// Fajr and Isha printed were ISNA's while the line beneath claimed MWL's. Verified against the live API
-// on the same date and coordinates: method=2 returns meta.method.name "Islamic Society of North America
-// (ISNA)", Fajr 05:08 / Isha 18:44 — exactly what the app displayed.
-// Changing the METHOD would move a person's prayer times without being asked; changing the LABEL tells
-// them the truth about the times they already have. Both now come from one constant, so a future change
-// to either cannot leave the other behind. A method picker is the honest next step, not a silent shift.
-const SALAH_METHOD = 2;
-const SALAH_METHOD_NAME = 'Islamic Society of North America (ISNA)';
+// How prayer times are worked out. The ids are Aladhan's own (api.aladhan.com/v1/methods, read 4 Dec 2026), and the
+// name shown is always the method asked for: the rows, the sheet and every request read salahChoice().
+const SALAH_METHODS = [
+  { id:3,  t:'Muslim World League', s:'Where no local authority is listed' },
+  { id:2,  t:'North America (ISNA)', s:'Islamic Society of North America' },
+  { id:15, t:'Moonsighting Committee', s:'Moonsighting Committee Worldwide' },
+  { id:4,  t:'Umm al-Qura', s:'Umm al-Qura University, Makkah' },
+  { id:5,  t:'Egypt', s:'Egyptian General Authority of Survey' },
+  { id:1,  t:'Karachi', s:'University of Islamic Sciences, Karachi' },
+  { id:13, t:'Türkiye (Diyanet)', s:'Diyanet İşleri Başkanlığı' },
+  { id:20, t:'Indonesia (Kemenag)', s:'Kementerian Agama Republik Indonesia' },
+  { id:17, t:'Malaysia (JAKIM)', s:'Jabatan Kemajuan Islam Malaysia' },
+  { id:11, t:'Singapore (MUIS)', s:'Majlis Ugama Islam Singapura' },
+  { id:8,  t:'Gulf region' }, { id:16, t:'Dubai' }, { id:9, t:'Kuwait' }, { id:10, t:'Qatar' },
+  { id:23, t:'Jordan', s:'Ministry of Awqaf, Islamic Affairs and Holy Places' },
+  { id:21, t:'Morocco' }, { id:19, t:'Algeria' }, { id:18, t:'Tunisia' },
+  { id:12, t:'France', s:'Union des organisations islamiques de France' },
+  { id:22, t:'Portugal', s:'Comunidade Islâmica de Lisboa' },
+  { id:14, t:'Russia', s:'Spiritual Administration of Muslims of Russia' },
+  { id:7,  t:'Tehran', s:'Institute of Geophysics, University of Tehran' },
+  { id:0,  t:'Jafari (Qum)', s:'Shia Ithna-Ashari, Leva Institute, Qum' }
+];
+const SALAH_SCHOOLS = [
+  { id:0, t:'Standard', s:'Shafi’i, Maliki and Hanbali' },
+  { id:1, t:'Hanafi', s:'Asr begins later in the afternoon' }
+];
+// Where the phone's clock says it is, for somebody who has not chosen. A country whose own authority Aladhan lists
+// gets that one; the UK and Ireland get Moonsighting, which the Adhan library recommends there; the rest, the Muslim World League.
+const SALAH_ZONES = [
+  [2,  /^(?:US|Canada)\/|^Pacific\/Honolulu$|^America\/(?:(?:Indiana|Kentucky|North_Dakota)\/|(?:New_York|Detroit|Indianapolis|Louisville|Chicago|Menominee|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|St_Johns|Halifax|Glace_Bay|Moncton|Goose_Bay|Blanc-Sablon|Toronto|Montreal|Nipigon|Thunder_Bay|Iqaluit|Pangnirtung|Atikokan|Coral_Harbour|Winnipeg|Rainy_River|Resolute|Rankin_Inlet|Regina|Swift_Current|Edmonton|Cambridge_Bay|Yellowknife|Inuvik|Creston|Dawson_Creek|Fort_Nelson|Whitehorse|Dawson|Vancouver)$)/],
+  [15, /^Europe\/(?:London|Belfast|Guernsey|Jersey|Isle_of_Man|Dublin)$/],
+  [4,  /^Asia\/Riyadh$/], [5, /^Africa\/Cairo$/], [1, /^Asia\/(?:Karachi|Kolkata|Calcutta|Dhaka|Dacca|Kabul)$/],
+  [13, /^(?:Europe|Asia)\/Istanbul$/], [20, /^Asia\/(?:Jakarta|Pontianak|Makassar|Ujung_Pandang|Jayapura)$/],
+  [17, /^Asia\/(?:Kuala_Lumpur|Kuching)$/], [11, /^Asia\/Singapore$/], [8, /^Asia\/(?:Bahrain|Muscat)$/],
+  [16, /^Asia\/Dubai$/], [9, /^Asia\/Kuwait$/], [10, /^Asia\/Qatar$/], [23, /^Asia\/Amman$/],
+  [21, /^Africa\/(?:Casablanca|El_Aaiun)$/], [19, /^Africa\/Algiers$/], [18, /^Africa\/Tunis$/],
+  [12, /^Europe\/(?:Paris|Monaco)$/], [22, /^(?:Europe\/Lisbon|Atlantic\/(?:Madeira|Azores))$/],
+  [14, /^(?:Europe\/(?:Moscow|Kaliningrad|Samara|Saratov|Astrakhan|Ulyanovsk|Volgograd|Kirov)|Asia\/(?:Yekaterinburg|Omsk|Novosibirsk|Barnaul|Tomsk|Novokuznetsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Khandyga|Vladivostok|Ust-Nera|Magadan|Sakhalin|Srednekolymsk|Kamchatka|Anadyr))$/],
+  [7,  /^Asia\/Tehran$/]
+];
+function _salahDefaults(zone){
+  if(zone === undefined){ try{ zone = Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(_){ } }
+  zone = String(zone || '');
+  const hit = SALAH_ZONES.find(z => z[1].test(zone));
+  // Most Muslims in these four countries pray Asr at the Hanafi time.
+  return { method: hit ? hit[0] : 3, school: /^Asia\/(?:Karachi|Kolkata|Calcutta|Dhaka|Dacca|Kabul)$/.test(zone) ? 1 : 0 };
+}
+function salahChoice(){
+  const c = ls('totry_salah') || {}, d = _salahDefaults();
+  return { method: SALAH_METHODS.some(m => m.id === c.method) ? c.method : d.method,
+           school: SALAH_SCHOOLS.some(m => m.id === c.school) ? c.school : d.school };
+}
+// Every request for times is this address, and it is also the key saved times are kept under, so a change of day,
+// place, calculation or Asr can never show the old ones.
+function _salahPlace(){
+  const g = geoCoarse(); if(g) return g;
+  const c = ls('totry_city'); return c ? { city: String(c) } : null;
+}
+function _salahUrl(place){
+  const c = salahChoice(), how = 'method=' + c.method + '&school=' + c.school, day = _salahDateStr();
+  return 'https://api.aladhan.com/v1/' + (place.city
+    ? 'timingsByCity/' + day + '?city=' + encodeURIComponent(place.city) + '&country=&' + how
+    : 'timings/' + day + '?latitude=' + place.lat + '&longitude=' + place.lng + '&' + how);
+}
 function _salahDateStr(){ const d=new Date(); return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear(); }
 // EVERY read of a stored location is coarsened, not just the fresh fetch.
 // v437 rounded coordinates to ~1km, but the rounding sat INSIDE the `if(!coords)` branch — it only
@@ -6596,29 +6649,28 @@ function geoCoarse(){
 
 async function _loadSalah(){
   const box=document.getElementById('salah-box'); if(!box) return;
-  let coords = geoCoarse();                      // never the raw stored value
-  if(!coords){
-    try{ coords=await new Promise((res,rej)=>{ if(!navigator.geolocation) return rej(); navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}), ()=>rej(), {timeout:8000,maximumAge:3600000}); }); if(coords){ try{ ls('totry_geo',coords); }catch(_){} } }catch(_){ coords=null; }
-    // COARSENED TO ~1km BEFORE IT LEAVES THE DEVICE. Prayer times shift by a few seconds over a
-    // kilometre, so two decimal places is every bit as accurate for this purpose — and it is the
-    // difference between telling a third party the suburb someone prays in and telling it their address.
-    // The full-precision fix reads badly in a URL query string too, which is where these coordinates go.
-    try{ if(coords && coords.lat!=null){ coords={ lat:Math.round(coords.lat*100)/100, lng:Math.round(coords.lng*100)/100 }; } }catch(_){}
+  const place=_salahPlace();
+  if(place) return _loadSalahFrom(place);
+  // Nothing is asked for until one of these is tapped.
+  box.innerHTML='<div class="ios-empty">'+svgIcon('map',44)+'<div class="ios-empty-title">Where are you?</div><div class="ios-empty-body">Prayer times depend on the place. Use your location, or type your city.</div></div>'+
+    '<button class="btn primary" onclick="_salahUseLocation(this)">Use my location</button><button class="btn" onclick="_promptCity()">Type my city</button>';
+}
+// The phone asks for permission here, on this tap, and nowhere else. Only the rounded place is kept.
+async function _salahUseLocation(btn){
+  const words = btn && (btn.querySelector('.ios-row-title') || btn), was = words && words.textContent;
+  if(words){ words.textContent = 'Finding you…'; btn.disabled = true; }
+  const at = await new Promise(res => {
+    if(!navigator.geolocation) return res({ err:'none' });
+    navigator.geolocation.getCurrentPosition(p => res({ lat:p.coords.latitude, lng:p.coords.longitude }), e => res({ err:(e && e.code === 1) ? 'denied' : 'failed' }), { timeout:15000, maximumAge:3600000 });
+  });
+  if(words){ words.textContent = was; btn.disabled = false; }
+  if(at.err){
+    if(at.err === 'denied') showToast('Location is off for To Try', 'You can turn it on in your phone’s Settings, or type your city.');
+    else showToast('I could not find where you are', 'Try again, or type your city.');
+    return;
   }
-  // A saved city is as good as coordinates, and the app already stores one (Settings writes totry_city
-  // for fasting times). Without this, someone who declines location — and plenty of people do — had to
-  // retype their city on EVERY visit to see prayer times, the most-used feature of their tradition.
-  if(!coords){
-    try{ const _c = ls('totry_city'); if(_c){ return _loadSalahByCity(_c); } }catch(_){}
-  }
-  // The empty state leads with its title, like every other one in the app. Without it not a word on
-  // this panel was in the label ink. The button stays a plain .btn: it is the "or" path, and the ayah
-  // card above it already carries controls, so this screen has no one main action to fill.
-  if(!coords){ box.innerHTML='<div class="ios-empty">'+svgIcon('map',44)+'<div class="ios-empty-title">Location needed</div><div class="ios-empty-body">Allow location to see today’s prayer times.</div></div><button class="btn" onclick="_promptCity()">Or enter your city</button>'; return; }
-  try{
-    const r=await _fetchT('https://api.aladhan.com/v1/timings/'+_salahDateStr()+'?latitude='+coords.lat+'&longitude='+coords.lng+'&method='+SALAH_METHOD+'');
-    const j=await r.json(); if(j.code!==200||!j.data) throw new Error('n'); box.innerHTML=_salahCard(j.data.timings,j.data.date.hijri);
-  }catch(e){ box.innerHTML=_readErr('Couldn’t load prayer times right now.'); }
+  ls('totry_geo', { lat:Math.round(at.lat*100)/100, lng:Math.round(at.lng*100)/100 });
+  _loadSalah();
 }
 async function _promptCity(){ try{ const c=await askText('Your city', 'Used only to work out prayer times where you are.', {confirmLabel:'Set city'}); if(c&&c.trim()) _loadSalahByCity(c.trim()); }catch(_){} }
 // A city name safe to sit inside onclick="...('HERE')" — backslash and apostrophe escaped for the JS
@@ -6628,40 +6680,55 @@ function _salahCityArg(c){
     .replace(/\\/g, '\\\\').replace(/'/g, "\\'")
     .replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-async function _loadSalahByCity(city){
+function _loadSalahByCity(city){ return _loadSalahFrom({ city:city }); }
+async function _loadSalahFrom(place){
   const box=document.getElementById('salah-box'); if(box) box.innerHTML=_readLoading();
-  // NB: the city is saved further down, only after the API confirms it resolved — so a typo is never
-  // persisted and then silently reused. The bug was never the write; it was that _loadSalah() did not
-  // READ it, so the saved city sat there unused and people retyped it every visit.
-  try{ const r=await _fetchT('https://api.aladhan.com/v1/timingsByCity/'+_salahDateStr()+'?city='+encodeURIComponent(city)+'&country=&method='+SALAH_METHOD+''); const j=await r.json(); if(j.code!==200||!j.data) throw new Error('c'); try{ ls('totry_city',city); }catch(_){} if(box) box.innerHTML=_salahCard(j.data.timings,j.data.date.hijri,iosRow({ title:'Change city', tint:true, onclick:'_promptCity()', chevron:false })); }
-  // A STALL IS NOT A TYPO. v567's 9s abort throws into this same catch, so a real city on a slow line
-  // was answered with "Couldn't find that city" — the app blaming the person's typing for the network.
-  // And _readErr renders a card with no controls at all ("Change city" exists only on the success path),
-  // so there was then no way to try again without leaving the tab. Both halves fixed here.
-  catch(e){
-    const _stalled = !!(e && (e.name === 'AbortError' || /abort|network|failed to fetch/i.test(String(e.message || e))));
-    if(box) box.innerHTML = _readErr(_stalled
-      ? 'The connection stalled before the times came back \u2014 the city is fine.'
-      : 'Couldn\u2019t find that city \u2014 try a larger nearby one.') +
-      iosList([
-        // JSON.stringify wraps the city in DOUBLE quotes, and this is a double-quoted HTML attribute —
-        // so the attribute terminated at the first quote and the browser parsed the rest as a junk
-        // attribute literally named `sydney")`. onclick came out as the string `_loadSalahByCity(`,
-        // btn.onclick was null, and a real tap fired nothing. It was inert for EVERY city, not just
-        // awkward ones. Escaped for a single-quoted JS string inside a double-quoted attribute, so an
-        // apostrophe city ("St John's") survives too.
-        // iosRow writes onclick verbatim apart from a double quote, and _salahCityArg has already turned
-        // every double quote into &quot; — so this attribute is byte-for-byte the one it always was.
-        iosRow({ title:'Try again', tint:true, chevron:false, onclick:"_loadSalahByCity('" + _salahCityArg(city) + "')" }),
-        iosRow({ title:'Change city', tint:true, chevron:false, onclick:'_promptCity()' })
-      ]);
+  try{
+    const r=await _fetchT(_salahUrl(place)); const j=await r.json(); if(j.code!==200||!j.data) throw new Error('c');
+    // A city is kept only once it has been found, and then it is the place: an older location must not outrank it.
+    if(place.city){ try{ ls('totry_city',place.city); localStorage.removeItem('totry_geo'); }catch(_){} }
+    if(box) box.innerHTML=_salahCard(j.data.timings,j.data.date.hijri,place);
   }
+  // A stall is not a typo, and either way there has to be a way on.
+  catch(e){
+    const _stalled = !!(e && (e.name === 'AbortError' || /abort|network|failed to fetch|load failed/i.test(String(e.message || e))));
+    if(box) box.innerHTML = _readErr(!place.city ? 'Couldn’t load prayer times right now.' : _stalled
+      ? 'The connection stalled before the times came back — the city is fine.'
+      : 'Couldn’t find that city — try a larger nearby one.') +
+      // _salahCityArg escapes the city for a single-quoted JS string inside a double-quoted attribute, so "St John's" works.
+      iosList([
+        iosRow({ title:'Try again', tint:true, chevron:false, onclick: place.city ? "_loadSalahByCity('" + _salahCityArg(place.city) + "')" : '_loadSalah()' })
+      ].concat(_salahPlaceRows(place)));
+  }
+}
+function _salahPlaceRows(place){
+  return [ iosRow({ title: place.city ? 'Use my location' : 'Update my location', tint:true, chevron:false, onclick:'_salahUseLocation(this)' }),
+           iosRow({ title: place.city ? 'Change city' : 'Type a city instead', tint:true, chevron:false, onclick:'_promptCity()' }) ];
+}
+// Which calculation, and which Asr: the one their mosque uses.
+function _salahPick(kind){
+  const all = kind === 'school' ? SALAH_SCHOOLS : SALAH_METHODS, on = salahChoice()[kind];
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal"><div class="modal-handle"></div><h3>' + (kind === 'school' ? 'Asr' : 'Calculation') + '</h3>'+
+    '<p class="modal-sub">' + (kind === 'school' ? 'When Asr begins. Choose the one you follow.' : 'Choose the one your mosque uses.') + '</p>'+
+    iosList(all.map(o => iosRow({ title:o.t, sub:o.s, cls:(o.id === on ? 'active' : ''), chevron:false, label:o.t + (o.s ? ', ' + o.s : '') + (o.id === on ? ', chosen' : ''),
+      onclick:"_salahSet('" + kind + "'," + o.id + ",this)", trailing:'<span class="ios-row-check">' + svgIcon('check',16) + '</span>' })))+
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
+  document.body.appendChild(m);
+}
+function _salahSet(kind, id, btn){
+  const c = ls('totry_salah') || {}; c[kind] = id; ls('totry_salah', c);
+  closeModal(btn);
+  if(salahChoice()[kind] !== id){ showToast('I could not save that', 'This phone is out of space.'); return; }
+  if(typeof syncToCloud==='function') syncToCloud();
+  _loadSalah();
+  if(typeof renderFastSeason==='function') renderFastSeason();   // suhoor and iftar follow the same choice
 }
 // The day's prayers as a grouped list with the next one called out above it. It was one card holding an
 // 12px caps date, a centred "NEXT PRAYER" in 13px caps at .05em, the prayer name in the display face at
 // weight 700 in the TINT, six hand-drawn rows in 15px secondary and tertiary greys with "· next"
-// appended, and a centred 13px tertiary footnote. `extra` is a row the caller adds under the times.
-function _salahCard(t,h,extra){
+// appended, and a centred 13px tertiary footnote. The rows under the times say how they were worked out.
+function _salahCard(t,h,place){
   const order=[['Fajr',t.Fajr],['Sunrise',t.Sunrise],['Dhuhr',t.Dhuhr],['Asr',t.Asr],['Maghrib',t.Maghrib],['Isha',t.Isha]];
   const now=new Date(); const nowM=now.getHours()*60+now.getMinutes();
   const toM=s=>{const m=/(\d+):(\d+)/.exec(s||''); return m?(+m[1]*60+ +m[2]):9999;};
@@ -6673,11 +6740,14 @@ function _salahCard(t,h,extra){
   // Times are third-party API text: iosRow escapes title and value.
   const rows=order.map(o=>{ const isNext=(o[0]===nextName); const dim=(o[0]==='Sunrise');
     return iosRow({ title:o[0], value:String(o[1]||''), cls:(isNext?'is-next':dim?'is-dim':'') }); }).join('');
-  const hijri=_escFew(h.day+' '+h.month.en+' '+h.year);
+  const hijri=_escFew(h.day+' '+h.month.en+' '+h.year), how=salahChoice();
   return '<div class="ios-section"><div class="ios-header">Today · '+hijri+' AH</div>'+
     '<div class="card"><div class="ios-stat-label">Next prayer</div><div class="salah-next-name">'+_escFew(nextName)+'</div><div class="salah-next-in">in '+cd+'</div></div>'+
-    '<div class="ios-list">'+rows+(extra||'')+'</div>'+
-    '<div class="ios-footnote">Times for your location · '+SALAH_METHOD_NAME+'</div></div>';
+    '<div class="ios-list">'+rows+'</div></div>'+
+    iosList([
+      iosRow({ title:'Calculation', value:(SALAH_METHODS.find(m=>m.id===how.method)||{}).t, onclick:"_salahPick('method')" }),
+      iosRow({ title:'Asr', value:(SALAH_SCHOOLS.find(m=>m.id===how.school)||{}).t, onclick:"_salahPick('school')" })
+    ].concat(_salahPlaceRows(place)), { footer:'Times for '+(place.city||'your location')+'. If your mosque’s times differ, follow your mosque.' });
 }
 
 // ── PRACTICE (Dhikr / Japa bead counters + the 99 Names) ───────────────────────

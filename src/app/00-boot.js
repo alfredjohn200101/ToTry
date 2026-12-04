@@ -1358,7 +1358,7 @@ const SYNC_KEYS = [
   // in the same feature, has always synced. So a Muslim keeping Ramadan changed phone, found the
   // season still there, and found the times it depends on gone.
   'totry_currency','totry_weight_unit','totry_distance_unit','totry_theme',
-  'totry_haptics','totry_city',
+  'totry_haptics','totry_city','totry_salah',
   'totry_tombstones',   // deletions, so a union cannot resurrect what someone removed
   // Late additions — real state that should survive a reinstall
   'totry_notif_enabled','totry_user_email','totry_last_synthesis','totry_usage_log','totry_reminder_times','totry_reminder_morning','totry_reminder_evening',// v30: conversation memory + share preferences + reading position

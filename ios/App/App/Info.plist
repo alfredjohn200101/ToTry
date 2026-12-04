@@ -35,7 +35,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>To Try can record activity you log here back to Apple Health, so your data stays in one place.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>To Try uses your location only to work out prayer times where you are. It is rounded to about a kilometre before it is used, never stored on my server, and never used for anything else. You can skip it and type your city instead.</string>
+	<string>To Try asks for your location only when you tap “Use my location”, to work out prayer times where you are. It is rounded to about a kilometre and sent to a prayer-times service (aladhan.com). It is never stored on my server and never used for anything else. You can type your city instead.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>To Try asks for this only when you choose "Save Image" while sharing something it made for you — your day card or a progress collage. Nothing is written to your library on its own.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
