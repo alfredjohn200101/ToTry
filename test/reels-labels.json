@@ -118,6 +118,12 @@
   },
   {
    "script": 2,
+   "label": "Breathe with me — 1 min",
+   "needle": "breathe with me - 1 min",
+   "kind": "whole"
+  },
+  {
+   "script": 2,
    "label": "Go well",
    "needle": "go well",
    "kind": "whole"
@@ -196,9 +202,9 @@
   },
   {
    "script": 2,
-   "label": "This morning you said who you’d be today: ‘…’. This is the exact moment that meant",
-   "needle": "this morning you said who you'd be today:",
-   "kind": "fragment"
+   "label": "This is a wave. It rises and it passes. You only have to outlast this one",
+   "needle": "this is a wave. it rises and it passes. you only have to outlast this one",
+   "kind": "whole"
   },
   {
    "script": 2,
@@ -234,12 +240,6 @@
    "script": 2,
    "label": "Your life, woven",
    "needle": "your life, woven",
-   "kind": "whole"
-  },
-  {
-   "script": 2,
-   "label": "the gold",
-   "needle": "the gold",
    "kind": "whole"
   },
   {
@@ -886,6 +886,12 @@
   },
   {
    "script": 9,
+   "label": "Hungry, angry, lonely or tired?",
+   "needle": "hungry, angry, lonely or tired?",
+   "kind": "whole"
+  },
+  {
+   "script": 9,
    "label": "I reached out",
    "needle": "i reached out",
    "kind": "whole"
@@ -918,12 +924,6 @@
    "script": 9,
    "label": "This one matters most",
    "needle": "this one matters most",
-   "kind": "whole"
-  },
-  {
-   "script": 9,
-   "label": "Wait — am I hungry, angry, lonely or tired?",
-   "needle": "wait - am i hungry, angry, lonely or tired?",
    "kind": "whole"
   },
   {
@@ -1048,8 +1048,8 @@
   },
   {
    "script": 11,
-   "label": "Stay with me — full SOS",
-   "needle": "stay with me - full sos",
+   "label": "Stay with me",
+   "needle": "stay with me",
    "kind": "whole"
   },
   {

@@ -2050,11 +2050,9 @@ function _planCardHTML(i){
     const v=(typeof vices!=='undefined'&&vices[i])?vices[i]:null; if(!v||!v.plan) return '';
     const why=v.plan.why, move=v.plan.move;
     if(!why && !move) return '';
-    let inner='';
-    if(why) inner+='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.6;font-style:italic;margin-bottom:'+(move?'8px':'0')+'">“'+String(why).replace(/</g,'&lt;')+'”</div>';
-    if(move) inner+='<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5"><span style="color:var(--go)">Your move:</span> '+String(move).replace(/</g,'&lt;')+'</div>';
-    return '<div style="background:var(--go-bg);border-radius:var(--rm);padding:13px 14px;margin-bottom:14px;text-align:left">'+
-      '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:6px">Your plan — in your words</div>'+inner+'</div>';
+    return '<div class="card moment-plan"><div class="eyebrow">Your plan — in your words</div>'+
+      (why ? '<div class="moment-plan-text">“'+_escFew(why)+'”</div>' : '')+
+      (move ? '<div class="moment-note" style="margin:'+(why?'6px':'0')+' 0 0">Your move: '+_escFew(move)+'</div>' : '')+'</div>';
   }catch(_){ return ''; }
 }
 

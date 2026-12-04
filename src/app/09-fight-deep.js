@@ -2805,9 +2805,18 @@ function _wholeLifeReframe(){
 }
 function _reframeHTML(){
   const r=_wholeLifeReframe(); if(!r.length) return '';
-  return '<div style="background:var(--bg3);border-radius:var(--rm);padding:12px 14px;margin-bottom:14px">'+
-    r.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6">'+s.text+'</span></div>').join('')+
+  return '<div class="card moment-plan">'+
+    r.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span class="moment-note" style="margin:0">'+s.text+'</span></div>').join('')+
   '</div>';
+}
+// Help first, in the same order on both urge sheets: a breath, then a hand, then someone to talk to.
+function _momentHelpHTML(i, talk){
+  return '<button class="btn primary" onclick="closeModal(this);openBreath(\'sigh\',{reason:\'the pull\'})">Breathe with me — 1 min</button>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'shield', tone:'green', title:'Stay with me', sub:'One small step at a time', onclick:'closeModal(this);startLiveIntervention('+i+')' }),
+      iosRow({ icon:'utensils', tone:'orange', title:'Hungry, angry, lonely or tired?', sub:'Sometimes that’s what it really is', onclick:'closeModal(this);openHALT()' }),
+      iosRow({ icon:'users', tone:'indigo', title:talk, sub:'Me now, or a real person', onclick:'closeModal(this);openCompanionForUrge()' })
+    ])+'</div>';
 }
 
 // The gambling intervention he asked for, whole: the honest total first (from the bank, not a
@@ -2819,34 +2828,33 @@ function openGambleMoment(i){
   closeOpenSheets();
   const bank=viceSpendFromBank('gambling');
   const lost = bank && bank.total>0 ? bank.total : null;
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto">'+
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:6px">Before you put it on</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:16px">You came here first. That’s the whole game, right there — you already did the hard part.</div>'+
+    '<h3>Before you put it on</h3>'+
+    '<div class="moment-body">You came here first. That’s the whole game, right there — you already did the hard part.</div>'+
+    _planCardHTML(i)+
+    _momentHelpHTML(i,'I just need to talk it out')+
+    // A verified free line where there is one for their currency; otherwise the playbook's own move, tell a person.
+    (function(){ const r=(typeof _moneyLineFor==='function') ? _moneyLineFor('gambling') : null;
+      return '<div class="moment-note moment-then">Rather say it to a person? '+
+        (r ? _moneyLineHTML(r) : 'Text one person who knows you’re fighting this.')+'</div>'; })()+
     _reframeHTML()+
     (lost
-      ? '<div style="background:var(--re-bg);border-radius:var(--rm);padding:14px;margin-bottom:14px;text-align:center">'+
-          '<div style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx3);letter-spacing:0.01em;margin-bottom:4px">THE BANK’S RECORD, NOT A GUESS</div>'+
-          '<div style="font-family:var(--font-rounded);font-variant-numeric:tabular-nums;font-size:var(--t-2xl);color:var(--re);line-height:1">−'+curSym()+Math.round(lost).toLocaleString()+'</div>'+
-          '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-top:8px">That’s what it has already taken from you. Not a story — '+bank.count+' transactions it can’t erase. You have never once walked away up. Neither has anyone.</div>'+
+      ? '<div class="card moment-plan">'+
+          '<div class="eyebrow">The bank’s record, not a guess</div>'+
+          '<div style="font-family:var(--font-rounded);font-variant-numeric:tabular-nums;font-size:var(--t-2xl);color:var(--re);line-height:1.1;margin-bottom:6px">−'+curSym()+Math.round(lost).toLocaleString()+'</div>'+
+          '<div class="moment-note" style="margin:0">That’s what it has already taken from you. Not a story — '+bank.count+' transactions it can’t erase. You have never once walked away up. Neither has anyone.</div>'+
         '</div>'
-      : '<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:14px;font-size:var(--t-sm);color:var(--tx2);line-height:1.65">The house is built to win over time — that’s not bad luck, it’s the maths it’s made of. Import a statement sometime and I’ll show you your real number. For now, let’s deal with right now.</div>')+
-    '<div style="font-size:var(--t-base);color:var(--tx);line-height:1.6;margin-bottom:8px;text-align:center">Be straight with me — how much have you actually got on you right now?</div>'+
-    '<input type="number" inputmode="decimal" id="gm-cash" placeholder="'+curSym()+' on hand" style="font-size:var(--t-hd);padding:14px;text-align:center;margin-bottom:12px">'+
-    '<button class="btn" onclick="_gambleStakes('+i+')" style="margin-bottom:8px">Show me the truth about this money</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openCompanionForUrge()" style="margin-bottom:8px">I just need to talk it out</button>'+
-    // A PERSON, NOT ONLY THE APP (v674). "Talk it out" opens the app itself, and this is the moment
-    // somebody is closest to the edge. A verified free line where there is one for their currency,
-    // and otherwise the one move the gambling playbook already teaches: tell a person who knows.
-    (function(){ const r=(typeof _moneyLineFor==='function') ? _moneyLineFor('gambling') : null;
-      return '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;text-align:center;margin:2px 0 10px">Rather say it to a person? '+
-        (r ? _moneyLineHTML(r) : 'Text one person who knows you’re fighting this.')+'</div>'; })()+
+      : '<div class="card moment-plan"><div class="moment-note" style="margin:0">The house is built to win over time — that’s not bad luck, it’s the maths it’s made of. Import a statement sometime and I’ll show you your real number. For now, let’s deal with right now.</div></div>')+
+    '<label class="moment-body" for="gm-cash" style="display:block;margin-bottom:8px">Be straight with me — how much have you actually got on you right now?</label>'+
+    '<input type="number" inputmode="decimal" id="gm-cash" placeholder="'+curSym()+' on hand" style="margin-bottom:10px">'+
+    '<button class="btn" onclick="_gambleStakes('+i+')">Show me the truth about this money</button>'+
+    '<button class="btn quiet" onclick="_momentWin('+i+')">The wave’s passing — I’m good</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
     '</div>';
   document.body.appendChild(m);
   try{ if(typeof haptic==='function') haptic('tap'); }catch(_){}
-  setTimeout(()=>{ const el=document.getElementById('gm-cash'); if(el) el.focus(); }, 300);
 }
 function _gambleStakes(i){
   const cash=parseFloat(document.getElementById('gm-cash')?.value||'')||0;
@@ -2859,18 +2867,18 @@ function _gambleStakes(i){
   let stakesHTML = stakes.length
     ? stakes.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--bd)"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.55">'+s.text+'</span></div>').join('')
     : '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6">'+money(cash)+' kept is '+money(cash)+' you still have at breakfast. Gambled, it’s almost certainly gone — that’s not pessimism, it’s the maths. Keeping it is the only move that’s ever up.</div>';
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
+  const m=document.createElement('div'); m.className='modal-bg open';
   let actionBtns='';
   if(debt){ actionBtns+='<button class="btn primary" onclick="_bookRedirect('+i+','+cash+',\'debt\')" style="margin-bottom:8px">I’ll put it at '+String(debt.n).replace(/'/g,'').replace(/</g,'&lt;').slice(0,24)+' instead</button>'; }
-  if(goal){ actionBtns+='<button class="btn'+(debt?'':' primary')+'" onclick="_bookRedirect('+i+','+cash+',\'goal\')" style="margin-bottom:8px'+(debt?';background:var(--bg3);color:var(--tx)':'')+'">Into '+String(goal.name).replace(/'/g,'').replace(/</g,'&lt;').slice(0,24)+' instead</button>'; }
+  if(goal){ actionBtns+='<button class="btn'+(debt?'':' primary')+'" onclick="_bookRedirect('+i+','+cash+',\'goal\')" style="margin-bottom:8px">Into '+String(goal.name).replace(/'/g,'').replace(/</g,'&lt;').slice(0,24)+' instead</button>'; }
   if(!debt && !goal){ actionBtns+='<button class="btn primary" onclick="closeModal(this);go(\'money\')" style="margin-bottom:8px">Start a fund with it</button>'; }
-  m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto">'+
+  m.innerHTML='<div class="modal moment-sheet">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:4px">'+money(cash)+' — here’s what it really is</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.55;margin-bottom:14px">Same money. One of these you keep. The other, the house keeps.</div>'+
+    '<h3>'+money(cash)+' — here’s what it really is</h3>'+
+    '<div class="modal-sub">Same money. One of these you keep. The other, the house keeps.</div>'+
     '<div style="margin-bottom:16px">'+stakesHTML+'</div>'+
     actionBtns+
-    '<button class="btn" onclick="_gambleWin('+i+','+cash+')" style="background:var(--gr-bg);color:var(--gr);margin-bottom:8px;font-size:var(--t-base)">I’m keeping it in my pocket — done</button>'+
+    '<button class="btn" onclick="_gambleWin('+i+','+cash+')">I’m keeping it in my pocket — done</button>'+
     '<button class="btn quiet" onclick="closeModal(this);openCompanionForUrge()">Still shaky — talk to me</button>'+
     '</div>';
   document.body.appendChild(m);
@@ -2935,54 +2943,25 @@ function _confirmRedirect(i, cash, target){
   showToast('Moved — and it counts', curSym()+Math.round(cash).toLocaleString()+' where it builds you instead of the house. Your freedom date just moved.');
 }
 
-// The router: the right door for the right vice, always reachable BEFORE the crisis. Money vices get
-// their stakes; behaviour vices get theirs (time, clarity, self-respect — never dollars).
+// The sheet behind the red button. It opens on help; nothing here argues, counts or warns.
 function openMomentStakes(i){
   loadV(); const v=vices[i]; if(!v){ return; }
   const kind=_viceStakeKind(v);
   if(kind==='gambling'){ openGambleMoment(i); return; }
   window.__momentOpenedAt = Date.now();  // the true moment the pull hit — for risk-window learning
   closeOpenSheets();
-  // Only an abstinence goal HAS a clean streak — see viceIsAbstinence. Watch mode has made no
-  // promise, so there is nothing here to keep or end, and saying otherwise is the one thing that
-  // mode exists to prevent.
-  const clean = viceIsAbstinence(v) ? viceCleanDays(v) : 0;
-  let body='', extra='';
-  if(kind==='substance'){
-    // What NOT buying right now is worth, plus where it's already going instead.
-    const pic=viceSpendPicture(v);
-    const saved=pic?Math.max(0,pic.net):0;
-    const nextBuy=pic&&pic.nextBuyInDays!=null?pic.nextBuyInDays:null;
-    body='This craving is a wave — it peaks and falls whether or not you feed it — often inside twenty minutes or so, sometimes longer. You don’t have to win forever right now. Just outlast this one.';
-    const bits=[];
-    if(clean>0) bits.push({icon:'leaf', text:clean+' day'+(clean===1?'':'s')+' clean. This is the moment that keeps it, or ends it — nothing else does.'});
-    if(saved>0) bits.push({icon:'wallet', text:curSym()+Math.round(saved).toLocaleString()+' already reclaimed by not buying. Falling now spends the streak AND restarts the meter.'});
-    if(nextBuy!=null) bits.push({icon:'clock', text:'You don’t need to buy for another '+nextBuy+' day'+(nextBuy===1?'':'s')+'. This urge is trying to move that up. It’s lying about how much you need it.'});
-    bits.push({icon:'bulb', text:'What’s this really about right now — tired, bored, stressed, alone? The urge is usually managing something else. Name that, and it loosens.'});
-    extra=bits.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--bd)"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.55">'+s.text+'</span></div>').join('');
-  } else {
-    // Behaviour: never money. Time, clarity, self-respect, and what the urge is managing.
-    body='This is a wave, not a command. It rises and it passes — often fifteen or twenty minutes, sometimes longer — and it passes faster when you don’t argue with it. You’re not fighting forever. Just this one.';
-    const bits=[
-      {icon:'leaf', text:(clean>0?clean+' day'+(clean===1?'':'s')+' clean — this exact moment is the whole streak. ':'')+'Ten minutes from now this feeling is smaller. You just have to still be standing then.'},
-      {icon:'shield', text:'What you’re protecting here doesn’t show up on any balance sheet — the clear head tomorrow, the self-respect, being able to look people in the eye. That’s the real reward, and it’s only earned in moments exactly like this one.'},
-      {icon:'bulb', text:'What’s underneath it — lonely, understimulated, avoiding something? This is almost never about the thing itself. Name what it’s managing and it loses its grip.'},
-    ];
-    extra=bits.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--bd)"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.55">'+s.text+'</span></div>').join('');
-  }
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto">'+
+  // Somebody keeping it in check still has what they bought. It is the one fact worth saying here.
+  const pic=(kind==='substance' && !viceIsAbstinence(v)) ? viceSpendPicture(v) : null;
+  const next=(pic && pic.nextBuyInDays!=null) ? pic.nextBuyInDays : null;
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:6px">You came here first</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:16px">'+body+'</div>'+
+    '<h3>You came here first</h3>'+
+    '<div class="moment-body">This is a wave. It rises and it passes. You only have to outlast this one.'+
+      (next>0 ? ' And you don’t need to buy for another '+plural(next,'day')+'.' : '')+'</div>'+
     _planCardHTML(i)+
-    _reframeHTML()+
-    '<div style="margin-bottom:16px">'+extra+'</div>'+
-    '<button class="btn primary" onclick="_momentWin('+i+')" style="margin-bottom:8px">The wave’s passing — I’m good</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openBreath(\'sigh\',{reason:\'the pull\'})" style="margin-bottom:8px">'+svgIcon("droplet")+' Breathe through it — 1 min</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openHALT()" style="margin-bottom:8px">'+svgIcon("utensils")+' Wait — am I hungry, angry, lonely or tired?</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);startLiveIntervention('+i+')" style="margin-bottom:8px">Stay with me — full SOS</button>'+
-    '<button class="btn quiet" onclick="closeModal(this);openCompanionForUrge()">I need to talk</button>'+
+    _momentHelpHTML(i,'I need to talk to someone')+
+    '<button class="btn quiet" onclick="_momentWin('+i+')">The wave’s passing — I’m good</button>'+
     '</div>';
   document.body.appendChild(m);
   try{ if(typeof haptic==='function') haptic('tap'); }catch(_){}
