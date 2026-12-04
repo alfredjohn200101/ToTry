@@ -61,11 +61,8 @@ function renderIdentity(){
   if(!el)return;
   if(id){
     // Identity set - show with highlighted "becoming" phrase
-    let txt=id;
-    if(txt.toLowerCase().startsWith('i am becoming a person who')){
-      const rest=txt.substring(26);
-      txt='I am becoming a person who<em>'+rest+'</em>';
-    }
+    const _idp=_identityParts(id);
+    const txt=_escFew(_idp.lead)+'<em>'+_escFew(_idp.words)+'</em>';
     // Evidence: reflect his own actions back as proof he's living into this identity.
     // Identity isn't just a sentence — it's reinforced by what he's actually done.
     const evEl=document.getElementById('identity-evidence');
@@ -124,7 +121,7 @@ function renderIdentity(){
       const idx=Math.abs(hashStr(today))%affirms.length;
       const affirm=affirms[idx];
       if(labelEl)labelEl.textContent='Today\u2019s affirmation';
-      el.innerHTML='<span style="color:var(--tx)">'+affirm+'</span>';
+      el.innerHTML='<span style="color:var(--tx)">'+_escFew(affirm)+'</span>';
     }else{
       if(labelEl)labelEl.textContent='Who you are becoming';
       el.innerHTML='<span class="id-empty">You already know the person you want to be. Name them \u2014 then we build the system to get you there.</span>';

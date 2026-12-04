@@ -31,6 +31,18 @@ module.exports = H => {
   H.eq(ID._identitySentence(mangled), 'I am becoming someone who shows up', 'and repaired without losing their words');
   H.ok(!ID._identityNeedsRepair('I am becoming a person who keeps their word'), 'a good sentence is left exactly as it is');
 
+  // Home's own line of it, through the same two pieces, and as text: they typed this.
+  const strip = stored => {
+    const el = { innerHTML: '' };
+    const g = { ls: k => k === 'totry_identity' ? stored : null, loadV() {}, vices: [], viceIsAbstinence: () => false, getDayCount: () => 1,
+      document: { getElementById: id => id === 'identity-text' ? el : null, querySelector: () => null } };
+    H.load(['renderIdentity', '_identitySentence', '_identityLead', '_identityParts', '_escFew'], g).renderIdentity();
+    return el.innerHTML;
+  };
+  H.eq(strip('I am becoming a person who keeps their word'), 'I am becoming a person who <em>keeps their word</em>', 'the strip on Home: the frame, then their words');
+  H.eq(strip('I am becoming someone who shows up'), 'I am becoming <em>someone who shows up</em>', 'and the same for "someone who"');
+  H.ok(strip('I am becoming a person who is <img src=x onerror=alert(1)> calm').indexOf('<img') === -1, 'and a tag typed into it is read back as text');
+
   H.section('the morning never counts what was not done');
   const DAY = 86400000;
   const morning = (src, o) => {
