@@ -447,6 +447,15 @@ function detectPlateau(){
   }
   return null;
 }
+function _explainPlateauPrompt(p, ctx){
+  return 'This person seems to have hit a plateau: ' + p.detail + '\n\nTheir recent training data:' + ctx + '\n\nIn a short, encouraging paragraph plus 2-3 specific bullet actions, explain likely reasons and what to try next.';
+}
+function _explainPatternsPrompt(p){
+  return 'A person fighting a vice has these patterns in when they slip: ' + p.patterns.join(' ') + ' (' + p.count + ' slips logged). Compassionately reflect this back and suggest 2-3 specific, doable strategies for those high-risk moments. Hopeful, never shaming.';
+}
+function _explainReadinessPrompt(r){
+  return 'Readiness today is ' + r.score + '/100 (' + r.level + '). Inputs: ' + (r.sleep!=null?'sleep '+r.sleep+'/10, ':'') + (r.stress!=null?'stress '+r.stress+'/10, ':'') + (r.energy!=null?'energy '+r.energy+'/10, ':'') + 'reasons: ' + (r.reasons.join(', ')||'recent days') + '. Explain why it\u2019s here and 2 things that would raise it.';
+}
 async function explainPlateau(){
   const box = document.getElementById('plateau-explain-out');
   const btn = document.getElementById('plateau-explain-btn');
@@ -456,7 +465,7 @@ async function explainPlateau(){
   try{
     const ctx = (typeof _ptIntel==='function') ? _ptIntel() : '';
     const sys = (typeof brotherSys==='function'?brotherSys():'') + surfaceSysTail('explainPlateau');
-    const prompt = 'This person seems to have hit a plateau: ' + p.detail + '\n\nTheir recent training data:' + ctx + '\n\nIn a short, encouraging paragraph plus 2-3 specific bullet actions, explain likely reasons and what to try next.';
+    const prompt = _explainPlateauPrompt(p, ctx);
     const _m = {};   // whether THIS reply came from the phone (v676 fix)
     const resp = await api(sys, [], prompt, 700, { onDevice: _onDeviceOpt('explainPlateau'), meta: _m });   // the phone first where it can (v676)
     if(box){
@@ -524,7 +533,7 @@ async function explainVicePatterns(){
   try{
     if(!p){ if(box){ box.style.display='block'; box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6">There\u2019s no clear pattern in your slips yet \u2014 and that\u2019s okay. Keep logging honestly; if a pattern emerges, I\u2019ll help you see it gently.</div>'; } return; }
     const sys = brotherSys() + surfaceSysTail('explainPatterns');
-    const prompt = 'A person fighting a vice has these patterns in when they slip: ' + p.patterns.join(' ') + ' (' + p.count + ' slips logged). Compassionately reflect this back and suggest 2-3 specific, doable strategies for those high-risk moments. Hopeful, never shaming.';
+    const prompt = _explainPatternsPrompt(p);
     const _m = {};   // whether THIS reply came from the phone (v676 fix)
     const resp = await api(sys, [], prompt, 600, { onDevice: _onDeviceOpt('explainPatterns'), meta: _m });   // the phone first where it can (v676)
     if(box){
@@ -578,7 +587,7 @@ async function explainReadiness(){
     // See readinessForAI() in 19-workout.js — asking "why is my readiness low?" was posting her cycle
     // to an AI provider with the sharing toggle off.
     const _rAI = (typeof readinessForAI==='function') ? readinessForAI(r) : r;
-    const prompt = 'Readiness today is ' + _rAI.score + '/100 (' + _rAI.level + '). Inputs: ' + (_rAI.sleep!=null?'sleep '+_rAI.sleep+'/10, ':'') + (_rAI.stress!=null?'stress '+_rAI.stress+'/10, ':'') + (_rAI.energy!=null?'energy '+_rAI.energy+'/10, ':'') + 'reasons: ' + (_rAI.reasons.join(', ')||'recent days') + '. Explain why it\u2019s here and 2 things that would raise it.';
+    const prompt = _explainReadinessPrompt(_rAI);
     const _m = {};   // whether THIS reply came from the phone (v676 fix)
     const resp = await api(sys, [], prompt, 400, { onDevice: _onDeviceOpt('explainReadiness'), meta: _m });   // the phone first where it can (v676)
     if(body) body.innerHTML = '<div style="white-space:pre-wrap">'+(resp||r.advice).replace(/</g,'&lt;')+'</div>';

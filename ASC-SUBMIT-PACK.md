@@ -1,12 +1,16 @@
 # App Store Connect — submission pack
 
-> ## ▶ 4 Dec 2026, evening — THE SUBMISSION IS BUILD 19 (v678), AFTER ITS PHONE CHECK. Upload neither 17 nor 18.
-> Paste "Notes — BUILD 19 (v678)". The BUILD 17 banner and note below are kept as the record of that build;
+> ## ▶ THE SUBMISSION IS BUILD 19 (v679), AFTER ITS PHONE CHECK. PASTE "Notes — BUILD 19 (v679)". Upload neither 17 nor 18.
+> Nothing is uploaded before build 19 has had its check on the phone. Everything below this line was written for
+> builds 17 and 18 and is kept as their record.
+
+> ## ▶ 4 Dec 2026 — (superseded) THE SUBMISSION IS BUILD 18 (v676), ONCE ITS PHONE CHECK IS STAMPED.
+> Paste "Notes — BUILD 18 (v676)". The BUILD 17 banner and note below are kept as the record of that build;
 > paste the 17 note only if build 17 itself is ever the one submitted.
 
 > ## ▶ 2 Dec 2026 — UPLOAD BUILD 17 (v675). BUILDS 15 AND 16 ARE RETIRED.
 >
-> **Review note: paste "Notes — BUILD 17 (v675)"**, not the BUILD 19 one under it. The build 19 note
+> **Review note: paste "Notes — BUILD 17 (v675)"**, not the BUILD 18 one under it. The build 18 note
 > describes the coach on the phone itself (v676), which build 17 does not have.
 >
 > **The IPA:** `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v675-build17.ipa` (sha256
@@ -594,6 +598,38 @@ and none gates a feature.
 totrybyaj@gmail.com
 ```
 
+### Notes — BUILD 19 (v679) — 3937/4000 — the one to paste for build 19
+
+It is the build 18 note, changed in two places. The way in: the first button it names, "Open it now, no account",
+arrived in v679, and an older binary does not have it. And the phone's model now also writes the PT's
+answers, the morning sentence and the weekly read, the last two without being asked. The health sentence now says
+"says yes to an AI provider", since on such a phone the coach is on before anybody has said yes to one. The notes
+under it belong to builds 17 and 18 and stay as they were written.
+
+```
+You do not need an account to review this app.
+
+On the first screen, tap "Open it now, no account". It goes through a short setup, then opens the full app with everything saved on the device.
+
+The button under it, "Something's pulling at me right now →", is for a person in a bad moment: no setup, straight to help. Sign-in, lower on that screen, exists only to sync between devices. It is a one-time code emailed to the address you enter, so an account would not help you here.
+
+If you would rather sign in, email totrybyaj@gmail.com and I will create an account and send you the code within the hour.
+
+Settings → Account has "Make an account", and "Delete account permanently", which removes the account and all of its server data.
+
+HEALTH DATA. To Try reads steps, active energy, workouts, heart rate, mindful minutes and sleep from Apple Health so they count toward the day without manual logging. It can also write back — workouts, active energy, body mass and mindful sessions — but only when the person turns that on themselves in Settings; it is off by default. Health data is backed up to our own server so a person's own devices stay in step, which is why Health and Fitness are declared as COLLECTED and LINKED on the App Privacy label. Only if the person says yes to an AI provider are their sleep and recent training part of what is sent to one when it writes coaching. It is never used for advertising, never sold, and never shared for any other purpose. The app works fully without granting either permission.
+
+AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The first time a feature would send to one (such as the meal camera), a sheet names what is sent - what they type, a summary of their logs including Apple Health sleep and recent workouts, and any photo they choose to have read - and who receives it (Google Gemini, Groq, OpenRouter, Mistral, Cloudflare and Anthropic, through our own server). "Not now" leaves the app fully usable. With Apple Intelligence on, much of what the coach writes (such as its chat, training advice, a morning sentence and a weekly read) is written on the device first with Apple's Foundation Models; until the person says yes nothing goes to a provider for that, so no sheet appears. After a yes a provider can write those too. Permission can be withdrawn in Settings -> Your data -> "Let the coach read my data"; with it off nothing reaches a model, the on-device one included, and everything else keeps working. The round button on Today opens the support screen, not the coach: it and SOS never ask for permission, and without it they answer on the phone or with built-in steps.
+
+SHARED CONTENT. Community food and exercise names are pre-moderated — nothing is shown to anyone until it is approved, and anything flagged is withheld. Settings → Report shared content lets any person report an item, which reaches me directly. There are no profiles, no author names, no comments, no messaging and no feed: the only thing one person ever sees of another is a plain food or exercise name in a search list. There is therefore no user to block, which is why no block control exists.
+
+CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (56 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
+
+STRAVA appears as invite-only by design — Strava's API caps our connected-athlete count, so most users see an honest explanation plus a manual-log alternative.
+
+MULTI-FAITH. At onboarding the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None) and the app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice.
+```
+
 ### Notes — BUILD 17 (v675) — 3901/4000, paste exactly this
 
 > **Paste THIS note while build 17 is the build you are submitting.** It is frozen with build 17's
@@ -633,10 +669,7 @@ STRAVA appears as invite-only by design — Strava's API caps our connected-athl
 MULTI-FAITH. At onboarding the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None) and the app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice. All of it is changeable in Settings → Faith & meaning.
 ```
 
-### Notes — BUILD 19 (v678) — 3945/4000 — do NOT paste for build 17
-
-> The first button it names, "Open it now, no account", arrived in v678. A binary cut before v678 does
-> not have it, and this note would send a reviewer to a button that is not there.
+### Notes — BUILD 18 (v676) — 3998/4000 — do NOT paste for build 17
 
 This is `APP-REVIEW-NOTES.md` §1 — **the only one of three copies that leads with the guest door** —
 with three corrections: the health paragraph was false (see U2), the crisis count was wrong, and the
@@ -648,9 +681,9 @@ round-trip waiting to happen on an app that has a working guest path.
 ```
 You do not need an account to review this app.
 
-On the first screen, tap "Open it now, no account". It goes through a short setup, then opens the full app with everything saved on the device.
+On the sign-in screen, tap the button reading "Something's pulling at me right now →". That is the no-account path: it opens the full app immediately, with everything saved on the device. Sign-in exists only to sync between devices, and it is a one-time code emailed to the address you enter — so an account would not help you here.
 
-The button under it, "Something's pulling at me right now →", is for a person in a bad moment: no setup, straight to help. Sign-in, lower on that screen, exists only to sync between devices. It is a one-time code emailed to the address you enter, so an account would not help you here.
+The button is worded that way on purpose: the app is for people in a bad moment, and "continue as guest" is not the sentence they need to read first.
 
 If you would rather sign in, email totrybyaj@gmail.com and I will create an account and send you the code within the hour.
 
@@ -662,7 +695,7 @@ AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The fi
 
 SHARED CONTENT. Community food and exercise names are pre-moderated — nothing is shown to anyone until it is approved, and anything flagged is withheld. Settings → Report shared content lets any person report an item, which reaches me directly. There are no profiles, no author names, no comments, no messaging and no feed: the only thing one person ever sees of another is a plain food or exercise name in a search list. There is therefore no user to block, which is why no block control exists.
 
-CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (56 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
+CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (53 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
 
 STRAVA appears as invite-only by design — Strava's API caps our connected-athlete count, so most users see an honest explanation plus a manual-log alternative.
 
@@ -726,7 +759,7 @@ Order matters — Connect greys out Submit until all of these are green:
 | "Account deletion?" (5.1.1(v)) | In-app: Settings → Delete account permanently (`27-settings.js:735`). Both server routes probed live and both are deployed. |
 | "Medical claims?" | Four "not medical advice" disclaimers ship. The recovery timelines are informational and the alcohol one tells the person to see a GP. |
 | "Does the AI chat have a content filter on model output?" | **Not on the provider path.** There is prompt-level safety (`safetyNote()`) and a deterministic crisis detector that bypasses the model, but nothing filters what a provider's model says back. **On the phone it does (v676):** in the iPhone app with Apple Intelligence on, a reply written by Apple's on-device model passes Apple's own guardrails, kept at `.default` and never loosened (`OnDeviceAIPlugin.swift`; a test fails the build on `permissiveContentTransformations`), and a guardrail refusal is an ordinary failure with fixed copy. If ASC asks a generative-AI capability question, answer it honestly — the chat is reachable two taps from the first screen without an account. |
-| "Is permission obtained before data goes to a third-party AI?" (5.1.2(i)) | Yes, since v673 / build 16. The coach is OFF until the person agrees in a sheet that names what is sent and to whom; nothing is sent before that, including the morning sentence. `aiConsent()` in `03-person.js` has three states, and the permission is a separate versioned key (`totry_ai_consent`) that is wiped on sign-out and account deletion, so it never passes to the next person on the phone. Measured on build 16's bundle (`54f26ddcb8a3`): the panels suite walks every screen with people who were never asked and intercepted **0** ai-proxy requests (only 4 food-lookup calls to key-proxy), where the same suite at v672 intercepted 312. Build 15 did not ask, and must not be submitted. **From v676 / build 18:** Apple's on-device model (Foundation Models) is not a third party, so in the iPhone app with Apple Intelligence on it may answer the coach chat and the other text features for a person who has not said yes — nothing goes to a provider for it, which is why `aiConsentVersion()` stays `v2`. With the switch off it does not run either. |
+| "Is permission obtained before data goes to a third-party AI?" (5.1.2(i)) | Yes, since v673 / build 16. The coach is OFF until the person agrees in a sheet that names what is sent and to whom; nothing is sent to a provider before that, the morning sentence included. `aiConsent()` in `03-person.js` has three states, and the permission is a separate versioned key (`totry_ai_consent`) that is wiped on sign-out and account deletion, so it never passes to the next person on the phone. Measured on build 16's bundle (`54f26ddcb8a3`): the panels suite walks every screen with people who were never asked and intercepted **0** ai-proxy requests (only 4 food-lookup calls to key-proxy), where the same suite at v672 intercepted 312. Build 15 did not ask, and must not be submitted. **From v676 / build 18:** Apple's on-device model (Foundation Models) is not a third party, so in the iPhone app with Apple Intelligence on it may answer the coach chat and the other text features for a person who has not said yes, and from v678 / build 19 it also writes the morning sentence and the weekly read there without being asked — nothing goes to a provider for it, which is why `aiConsentVersion()` stays `v2`. With the switch off it does not run either. |
 | "Can the user decline the AI processing?" (5.1.1(ii)) | Yes. "Not now" on the sheet stores nothing; Settings → Your data → *Let the coach read my data* withdraws a yes at any time, and from v676 it also stops Apple's on-device model, so a person who never said yes can switch that off without saying yes to anyone first. The refusal is device-local (not in `SYNC_KEYS`, so a cloud restore cannot undo it) and survives a sign-out and an account deletion. Every model call goes through one sink, so the refusal holds at all thirteen outbound doors. |
 | "Donations / IAP?" | None in the iOS build. The Buy-me-a-coffee card is gated off for native and fails closed. |
 | "Why does Settings → Help & FAQ do nothing?" | See U3 — it is genuinely dead in the native build. Low exposure (a reviewer is unlikely to tap it) but do not claim it works. |

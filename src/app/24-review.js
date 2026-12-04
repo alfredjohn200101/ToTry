@@ -139,22 +139,26 @@ async function generateWeeklySynthesis(){
       const shownKey = 'totry_synthesis_shown_' + thisWeekKey;
       if(!ls(shownKey)){
         const syntheses = ls('totry_syntheses') || [];
-        const existing = syntheses.find(s => s.weekKey === thisWeekKey);
-        if(existing) showWeeklySynthesisModal(existing);
-        ls(shownKey, true);
+        const existing = syntheses.find(s => s.weekKey === thisWeekKey && s.type !== 'weekly_checkin');
+        // Marked as shown only once it is on the screen: a read that met a busy Home waits for the next one.
+        if(existing && _homeIsClear()){ showWeeklySynthesisModal(existing); ls(shownKey, true); }
       }
     }
     return;
   }
   
-  // The other unprompted POST. Silent for the same reason, and placed BELOW the show-an-existing-one
-  // branch above on purpose: a synthesis generated while the coach was on is the person's own stored
-  // data, and hiding it would be taking something away rather than declining to send.
-  if(typeof aiOff==='function' && aiOff()) return;
+  if(window.__synthesisBusy) return;            // two quick visits to Home must not both ask
+  window.__synthesisBusy = true;
+  const t0 = Date.now();
+  try{
+  await onDeviceKnown();
+  // Silent, because nobody asked, and placed BELOW the show-an-existing-one branch above on purpose: a
+  // synthesis already written is the person's own stored data, and hiding it would be taking it away.
+  if(!aiTextReady('synthesis')) return;
 
-  // Don't retry the AI on every tab switch if it failed — once per session only.
-  if(window.__synthesisAttempted) return;
-  window.__synthesisAttempted = true;
+  // Don't retry on every tab switch if it failed: once a session, and once a day where the phone is what failed.
+  const dayNow = dayKeyOf(today);
+  if(window.__synthesisAttempted === thisWeekKey || ls('totry_synthesis_tried') === dayNow) return;
   
   // Gather week's data — much richer now
   const sevenDaysAgo=new Date(today.getTime()-7*86400000);
@@ -273,12 +277,22 @@ async function generateWeeklySynthesis(){
   trend += 'Emotional check-in: '+[w3,w2,w1,w0].map(w=>fmtN(w.emotional)).join(' → ')+'\n';
   summary += trend;
   
-  try{
-    const prompt='You are looking at one person\'s week across their whole life — body, mind, and soul — plus how the last 4 weeks have trended. Write a warm, honest reflection under 280 words that does what a real coach does and no tracking app can:\n\n1. Name the TURN in the trend — what changed this week versus the weeks before (a stream that rose, fell, or went quiet).\n2. Connect ACROSS domains causally. If training stalled the same week reflection or the evening check-in went quiet, say the depletion is spiritual/mental, not physical. If fight-wins rose alongside spiritual check-ins, name that their inner life (their prayer, practice, or reflection) is holding the fight. Look for these links explicitly — they are the whole point.\n3. Celebrate one specific win with its real number.\n4. End with ONE thing to focus on next week, grounded in what you diagnosed — not generic advice.\n\nSpeak as their mentor, not a dashboard. Plain, grounded, faith-aware without being preachy. Their week and trend:\n'+summary;
-    // brotherSys() carries sexNote() and faithVoiceNote(). Every other AI surface builds on it; this
-  // one did not, so the weekly synthesis was the single place that could call a woman brother and
-  // speak Christian framing to a Muslim or secular person.
-  const response=await api((typeof brotherSys==='function'?brotherSys():'')+'You are this person\'s wise mentor, the personal coach inside ToTry. You see their body, mind, and soul as one life — never as separate trackers.',[],prompt,800);
+    const onPhone = onDeviceAllowed();
+    const prompt=_synthesisPrompt(summary, false);
+    // brotherSys() carries sexNote() and faithVoiceNote(), so this read never calls a woman brother or
+    // speaks Christian framing to a Muslim or secular person.
+    const sys=(typeof brotherSys==='function'?brotherSys():'')+surfaceSysTail('synthesis');
+    const meta={};
+    let response=await onDeviceBackground(function(){
+      return api(sys,[],prompt,800,{ quiet:true, onDevice: _onDeviceOpt('synthesis', null, function(){ return _synthesisPrompt(summary, true); }), meta:meta });
+    });
+    if(meta.waiting) return null;
+    // The phone's numbers have to be the app's, or a provider writes it, or nobody does. Not where the journal
+    // names a reason and a plan: that read is kept, and the net below puts a number under it.
+    const said = journal.slice(0,3).map(j=>String(j&&j.text||'')).filter(Boolean).join(' ');
+    const stacked = !!_netted(said, '');
+    if(response && meta.byPhone && !stacked && !_phoneWordsOk(response, summary, 10))
+      response = aiConsent()==='on' ? await api(sys,[],prompt,800,{ quiet:true, meta:meta }) : '';
     if(response&&response.trim()){
       // THE NET, 9 Oct 2026. Three journal rows go into this prompt verbatim and the reply is
       // persisted AND shown in a modal, with no net on it. The net reads the FULL j.text, not the
@@ -286,7 +300,7 @@ async function generateWeeklySynthesis(){
       // full text catches and the slice loses.
       let _resp = response.trim();
       try{ if(typeof _netted === 'function')
-        _resp = _netted(journal.slice(0,3).map(j=>String(j&&j.text||'')).filter(Boolean).join(' '), _resp); }catch(_){ }
+        _resp = _netted(journal.slice(0,3).map(j=>String(j&&j.text||'')).filter(Boolean).join(' '), _resp, false, meta); }catch(_){ }
       const synthesis = {
         weekKey:thisWeekKey,
         date:dayKeyOf(today),
@@ -306,25 +320,52 @@ async function generateWeeklySynthesis(){
           earned: Math.round(earnedThisWeek)
         }
       };
+      if(meta.byPhone) synthesis.ph = meta.noProvider ? 'np' : 'p';      // so its line is drawn wherever it is read
       const syntheses=ls('totry_syntheses')||[];
       syntheses.unshift(synthesis);
       ls('totry_syntheses',syntheses.slice(0,52));
       ls('totry_last_synthesis',thisWeekKey);
       
-      // If Sunday, show the modal immediately
+      // On a Sunday it opens, but never over something they are doing: it lands many seconds after Home.
       if(isSunday){
         const shownKey = 'totry_synthesis_shown_' + thisWeekKey;
-        if(!ls(shownKey)){
+        if(!ls(shownKey) && _homeIsClear()){
           showWeeklySynthesisModal(synthesis);
           ls(shownKey, true);
         }
       }
+      window.__synthesisAttempted = thisWeekKey;
       return _resp;   // the caller gets the netted copy too, not the raw one
     }
+    // Stopped because the app was away, or switched off meanwhile: not a try that failed.
+    if(onDeviceWasAway(t0) || !aiTextReady('synthesis')) return null;
+    window.__synthesisAttempted = thisWeekKey;
+    if(onPhone) ls('totry_synthesis_tried', dayNow);
   }catch(e){
+    window.__synthesisAttempted = thisWeekKey;
     console.error('Synthesis failed:',e);
+  }finally{
+    window.__synthesisBusy = false;
   }
   return null;
+}
+// The weekly read's message. A phone is asked for a shorter one: its window is small, and a read cut off
+// halfway is worse than a short one.
+function _synthesisPrompt(summary, phone){
+  return 'You are looking at one person\'s week across their whole life — body, mind, and soul — plus how the last 4 weeks have trended. Write a warm, honest reflection under '+(phone ? '200' : '280')+' words that does what a real coach does and no tracking app can:\n\n1. Name the TURN in the trend — what changed this week versus the weeks before (a stream that rose, fell, or went quiet).\n2. Connect ACROSS domains causally. If training stalled the same week reflection or the evening check-in went quiet, say the depletion is spiritual/mental, not physical. If fight-wins rose alongside spiritual check-ins, name that their inner life (their prayer, practice, or reflection) is holding the fight. Look for these links explicitly — they are the whole point.\n3. Celebrate one specific win with its real number.\n4. End with ONE thing to focus on next week, grounded in what you diagnosed — not generic advice.\n\nSpeak as their mentor, not a dashboard. Plain, grounded, faith-aware without being preachy. Their week and trend:\n'+summary;
+}
+// Is the person on Home with nothing open over it? A read nobody asked for opens only then.
+function _homeIsClear(){
+  try{
+    const tab = document.getElementById('tab-home');
+    if(document.visibilityState === 'hidden' || !tab || !tab.classList.contains('active')) return false;
+    if(document.querySelector('.modal-bg.open,.companion-overlay.open,.feel-door.open,.sos-overlay.open,.breath-overlay,.totry-release-ov,.tm-overlay,#rosary-overlay,' +
+      '[aria-label="Urgent: real people you can contact right now"]')) return false;
+    return !['auth-container', 'onboard', 'app-lock'].some(function(id){
+      const el = document.getElementById(id);
+      return !!el && getComputedStyle(el).display !== 'none';
+    });
+  }catch(_){ return false; }
 }
 
 function showWeeklySynthesisModal(synthesis){
@@ -353,9 +394,10 @@ function showWeeklySynthesisModal(synthesis){
     '<h3 style="margin-bottom:4px">Your week, reflected</h3>' +
     '<p style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:14px;font-style:italic">From your coach. Take a minute with this.</p>' +
     statsHtml +
-    '<div style="font-family:var(--font-serif);font-size:var(--t-base);color:var(--tx);line-height:1.75;font-style:italic;background:var(--go-bg);border-left:3px solid var(--go);padding:14px;border-radius:0 10px 10px 0;margin-bottom:14px">' + synthesis.text.replace(/\n/g, '<br>') + '</div>' +
+    '<div style="font-family:var(--font-serif);font-size:var(--t-base);color:var(--tx);line-height:1.75;font-style:italic;background:var(--go-bg);border-left:3px solid var(--go);padding:14px;border-radius:0 10px 10px 0;margin-bottom:14px" class="synth-said">' + _escFew(String(synthesis.text || '')).replace(/\n/g, '<br>') + '</div>' +
     '<button class="btn" onclick="closeModal(this)">Close</button>' +
   '</div>';
+  onDeviceNoteInto(m.querySelector('.synth-said'), { byPhone: !!synthesis.ph, noProvider: synthesis.ph === 'np' });
   document.body.appendChild(m);
 }
 

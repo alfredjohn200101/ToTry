@@ -213,13 +213,15 @@ v671 the AI row had no equivalent sentence.
 **v672 corrected the switch itself.** Its confirmation toast said "What you log stays on this phone and in your own backup", which is FALSE for a signed-in person: `totry_journal`, `totry_v`, `totry_identity` and `totry_why` are all in `SYNC_KEYS`, so every journal entry is upserted to Supabase exactly as before. The switch governs what a MODEL is shown and has never governed cloud sync, which is the Supabase row above. On a full device the write threw, the catch swallowed it, and the row still rendered OFF while `aiOff()` read false — measured, so the toggle reads the write back now. Neither changes an answer on this page; both changed what the person was told.
 
 **v676: IN THE iPHONE APP, WITH APPLE INTELLIGENCE ON, SOME ANSWERS ARE WRITTEN ON THE PHONE ITSELF —
-AND NO ANSWER ON THIS PAGE CHANGES.** Nine text surfaces (the coach chat, the SOS coach, the companion,
-the Feeling Door, the weekly check-in reply, the three explain cards and the weekly reflection) ask
-Apple's on-device model first (FoundationModels, through `ios/App/App/OnDeviceAIPlugin.swift`). It runs
+AND NO ANSWER ON THIS PAGE CHANGES.** Twelve text surfaces (the coach chat, the PT, the SOS coach, the
+companion, the Feeling Door, the weekly check-in reply, the three explain cards, the weekly reflection, and
+the morning sentence and weekly read; nine until v678, which added the PT and the last two) ask
+Apple's on-device model first (FoundationModels, through `ios/App/App/OnDeviceAIPlugin.swift`). The morning
+sentence and the weekly read are written there with nobody tapping. It runs
 for a person who was never asked, because nothing goes to a third party for it: Apple's built-in model
 is not a recipient, so the AI-provider row above is unchanged and `aiConsentVersion()` stays `v2` by its
 own rule (a bump is for a new recipient, or a category the sheet does not name). With the switch off it
-does not run either. The coach conversation it has is saved in `totry_coach_history` like every other
+does not run either. The coach and PT conversations it has are saved in `totry_coach_history` and `totry_pt_history` like every other
 turn — already declared under User Content → Other User Content, collected and linked — and the turns
 it writes while nobody has said yes are tagged so `api()` never sends them to a provider, even after a
 later yes (one residual: a copy of the
@@ -238,9 +240,11 @@ conversation, what the phone answered included, can go to a provider as context.
 unchanged by it: that is the coach conversation reaching the AI-provider row above, which a yes
 already covers. Every reply the phone writes carries a line under it saying so — "Written on your phone
 by Apple's on-device model", plus "nothing was sent to an AI provider" where no yes existed — because the
-sheet that told a never-asked person a model would answer never opens on such a phone. Photos, web lookups, the PT,
-every scripture and prayer surface, and the two unprompted sends stay on the provider path and still
-wait for the yes. The label asks what leaves the device; this only reduces it, so every answer above
+sheet that told a never-asked person a model would answer never opens on such a phone. Photos, web lookups,
+meal numbers and plans, prayers, and every surface that finds or quotes scripture stay on the provider path and
+still wait for the yes; the two unprompted writes go to a provider only after a yes, and then only when the phone
+could not write them. In the iPhone app nothing is sent to a provider for reminder wording any more (v678): those
+reminders are fixed lines, and what came back was never read there. The label asks what leaves the device; this only reduces it, so every answer above
 stands. The copy says "until you say yes, nothing goes to an AI provider" for the phone's answers —
 never the promise without its condition, and never "nothing is sent", because the conversation still
 syncs.

@@ -43,6 +43,8 @@ function _publicSafe(line){
   return !named.some(n => { n = String(n || '').trim().toLowerCase(); return n.length > 2 && s.includes(n); });
 }
 async function refreshAIPushMessages(opts){
+  // The iPhone app's reminders are its own fixed lines: what this writes is only ever read by web push.
+  if(typeof Notify !== 'undefined' && Notify.isNative && Notify.isNative()) return;
   opts = opts || {};
   try{
     if(!sb || !currentUser) return;
