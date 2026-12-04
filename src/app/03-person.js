@@ -3608,7 +3608,7 @@ async function sendCoach(){
   // a reason and a plan used to read "I'm not on yet" and nothing else.
   const _phoneOk = (typeof onDeviceAllowed==='function') && onDeviceAllowed();
   if(typeof aiConsent==='function' && aiConsent()==='unasked' && !_phoneOk){
-    el.value = t;
+    el.value = t; ar(el);
     addMsg('coach-msgs',_netted(t,'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.'),'coach');
     if(typeof aiAskSheet==='function') aiAskSheet('Talking with the coach');
     return;
@@ -3682,7 +3682,7 @@ async function sendCoach(){
     try{
       _back = _tooLong && !String(el.value || '').trim();
       if(_back){
-        el.value = t;
+        el.value = t; ar(el);   // before the line below is added: a taller box makes the thread shorter
         if(cH.length && cH[cH.length-1].role === 'user' && cH[cH.length-1].content === t) cH.pop();
       }
     }catch(_){ }
@@ -3713,6 +3713,7 @@ async function sendCoach(){
         ask.onclick = () => { try{ aiAskSheet('A message this long', { provider: true }); }catch(_){} };
         msgs.appendChild(ask);
       }
+      msgs.scrollTop = msgs.scrollHeight;   // addMsg scrolled before these buttons were here
     }
   }
 }
@@ -4931,7 +4932,7 @@ async function sendPT(){
   // that can answer needs no yes (v678), so the question is asked only where it cannot.
   const _ptPhone = (typeof aiTextReady==='function') && aiTextReady('pt');
   if(typeof aiConsent==='function' && aiConsent()==='unasked' && !_ptPhone){
-    el.value = t;
+    el.value = t; ar(el);
     // On a phone whose row reads ON but whose PT is named in ONDEVICE_OFF, "turn me on" would contradict it.
     const _rowOn = (typeof aiTextReady==='function') && aiTextReady() && (typeof aiOffLine==='function');
     const _ptLine = _rowOn
@@ -4971,7 +4972,7 @@ async function sendPT(){
     try{
       _back = _tooLong && !String(el.value || '').trim();
       if(_back){
-        el.value = t;
+        el.value = t; ar(el);
         if(ptH.length && ptH[ptH.length-1].role === 'user' && ptH[ptH.length-1].content === t) ptH.pop();
       }
     }catch(_){ }
@@ -4983,6 +4984,7 @@ async function sendPT(){
       ask.className = 'btn row-btn'; ask.textContent = 'Let an AI provider answer all of it';
       ask.onclick = () => { try{ aiAskSheet('A message this long', { provider: true }); }catch(_){} };
       msgs.appendChild(ask);
+      msgs.scrollTop = msgs.scrollHeight;   // addMsg scrolled before this button was here
     }
   }
 }

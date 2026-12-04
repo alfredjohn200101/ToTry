@@ -27472,7 +27472,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     'aiOffLine', 'aiOffNotice', 'aiOffHtml', 'aiUnavailableHtml', 'aiAskSheet', 'aiAllow', 'aiKeepOnPhone', 'toggleAICoach', 'aiSwitchSub', 'aiSwitchReflect', 'updatePartnerBtn',
     '_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine', '_escFew', 'detectCrisis',
     'sendCoach', 'maybeUpdateCoachMemory', 'goSosCoach', '_companionSay', '_feelingNowGo', 'generateWeeklyCoachResponse',
-    'explainPlateau', 'explainVicePatterns', 'explainReadiness', 'generateWeeklyReflection', 'sendPT',
+    'explainPlateau', 'explainVicePatterns', 'explainReadiness', 'generateWeeklyReflection', 'sendPT', 'ar',
     'surfaceSysTail', '_feelingNowPrompt', '_sosCoachPrompt', '_weeklyCoachPrompt', '_explainPlateauPrompt', '_explainPatternsPrompt',
     '_explainReadinessPrompt', '_weeklyReflectionPrompt'];
   let SRC = '';
