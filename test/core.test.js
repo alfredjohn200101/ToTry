@@ -28649,7 +28649,7 @@ H.section('the copy says where the coach runs: a provider needs the yes, the pho
       return { hdr: m[1], note: (a > -1 && b > a) ? pack.slice(a + 4, b) : '' };
     };
     H.ok((pack.match(/^### Notes — /gm) || []).length === 2, 'copy (review note): exactly two notes, one per build');
-    const n17 = noteFor(17), n18 = noteFor(18);
+    const n17 = noteFor(17), n18 = noteFor(19);   // the later note is build 19's now: 18 is never uploaded, and it names a button v678 added
     const sha = t => require('crypto').createHash('sha256').update(t).digest('hex').slice(0, 16);
     H.ok(sha(n17.note) === '2af357b0772fb3ea',
       'copy (review note): BUILD 17\'s note is byte-for-byte the one written for its IPA — it cannot drift to describe a later build (' + sha(n17.note) + ')');
@@ -28658,7 +28658,7 @@ H.section('the copy says where the coach runs: a provider needs the yes, the pho
     H.ok(n17.hdr !== null && parseInt(n17.hdr, 10) === Array.from(n17.note).length,
       'copy (review note): build 17\'s heading states its MEASURED length (' + n17.hdr + ')');
     const note = n18.note, hdr = n18.hdr;
-    H.ok(note.length > 2000, 'copy (review note): the BUILD 18 note is found under its heading');
+    H.ok(note.length > 2000, 'copy (review note): the BUILD 19 note is found under its heading');
     const n = Array.from(note).length;
     H.ok(n <= 4000, 'copy (review note): it fits App Review\'s 4000-character field (' + n + ')');
     H.ok(hdr !== null && parseInt(hdr, 10) === n, 'copy (review note): the heading states the MEASURED length — it says ' + hdr + ', measured ' + n);
@@ -28919,7 +28919,7 @@ H.section('the phone\'s answers reach no provider UNTIL the yes, and every copy 
     const hi = H.html.indexOf(HDR), fj = hi > -1 ? H.html.indexOf('<div class="ios-footnote">', hi) : -1;
     const legal = fj > -1 ? H.html.slice(fj, H.html.indexOf('</div>', fj)) : '';
     const pack = R('ASC-SUBMIT-PACK.md');
-    const nm = pack.match(/^### Notes — BUILD 18 \(v\d+\) — \d+\/4000/m);
+    const nm = pack.match(/^### Notes — BUILD 19 \(v\d+\) — \d+\/4000/m);   // build 19 carries this note; 18 is never uploaded
     const na = nm ? pack.indexOf('```\n', nm.index) : -1, nb = na > -1 ? pack.indexOf('\n```', na + 4) : -1;
     const note18 = (na > -1 && nb > na) ? pack.slice(na + 4, nb) : '';
     const COPIES = [['the switch footnote', H.footnoteAfter('ai-toggle-btn'), true], ['Privacy & legal', legal, true],

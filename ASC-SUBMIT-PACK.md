@@ -1,12 +1,12 @@
 # App Store Connect — submission pack
 
-> ## ▶ 4 Dec 2026 — THE SUBMISSION IS BUILD 18 (v676), ONCE ITS PHONE CHECK IS STAMPED.
-> Paste "Notes — BUILD 18 (v676)". The BUILD 17 banner and note below are kept as the record of that build;
+> ## ▶ 4 Dec 2026, evening — THE SUBMISSION IS BUILD 19 (v678), AFTER ITS PHONE CHECK. Upload neither 17 nor 18.
+> Paste "Notes — BUILD 19 (v678)". The BUILD 17 banner and note below are kept as the record of that build;
 > paste the 17 note only if build 17 itself is ever the one submitted.
 
 > ## ▶ 2 Dec 2026 — UPLOAD BUILD 17 (v675). BUILDS 15 AND 16 ARE RETIRED.
 >
-> **Review note: paste "Notes — BUILD 17 (v675)"**, not the BUILD 18 one under it. The build 18 note
+> **Review note: paste "Notes — BUILD 17 (v675)"**, not the BUILD 19 one under it. The build 19 note
 > describes the coach on the phone itself (v676), which build 17 does not have.
 >
 > **The IPA:** `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v675-build17.ipa` (sha256
@@ -584,7 +584,8 @@ to a real inbox.
 
 ### Demo account: **leave blank**
 
-Guest mode is the full app, not a restricted preview — only 3 `isGuest()` call sites exist in `src/`
+Two ways in, both with no account: `#auth-open-btn` ("Open it now, no account") goes through setup,
+`#auth-guest-btn` goes straight to the Feeling Door. Guest mode is the full app, not a restricted preview — only 3 `isGuest()` call sites exist in `src/`
 and none gates a feature.
 
 ### Contact email
@@ -632,7 +633,10 @@ STRAVA appears as invite-only by design — Strava's API caps our connected-athl
 MULTI-FAITH. At onboarding the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None) and the app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice. All of it is changeable in Settings → Faith & meaning.
 ```
 
-### Notes — BUILD 18 (v676) — 3998/4000 — do NOT paste for build 17
+### Notes — BUILD 19 (v678) — 3945/4000 — do NOT paste for build 17
+
+> The first button it names, "Open it now, no account", arrived in v678. A binary cut before v678 does
+> not have it, and this note would send a reviewer to a button that is not there.
 
 This is `APP-REVIEW-NOTES.md` §1 — **the only one of three copies that leads with the guest door** —
 with three corrections: the health paragraph was false (see U2), the crisis count was wrong, and the
@@ -644,9 +648,9 @@ round-trip waiting to happen on an app that has a working guest path.
 ```
 You do not need an account to review this app.
 
-On the sign-in screen, tap the button reading "Something's pulling at me right now →". That is the no-account path: it opens the full app immediately, with everything saved on the device. Sign-in exists only to sync between devices, and it is a one-time code emailed to the address you enter — so an account would not help you here.
+On the first screen, tap "Open it now, no account". It goes through a short setup, then opens the full app with everything saved on the device.
 
-The button is worded that way on purpose: the app is for people in a bad moment, and "continue as guest" is not the sentence they need to read first.
+The button under it, "Something's pulling at me right now →", is for a person in a bad moment: no setup, straight to help. Sign-in, lower on that screen, exists only to sync between devices. It is a one-time code emailed to the address you enter, so an account would not help you here.
 
 If you would rather sign in, email totrybyaj@gmail.com and I will create an account and send you the code within the hour.
 
@@ -686,7 +690,7 @@ What matters in that text:
   NVIDIA on purpose because build 16's sheet did; that reason is gone.
 - **The account sentence is there because a reviewer checks 5.1.1(v) whenever an app CAN make an
   account.** The guest path stays first; this only tells them where creation and deletion live.
-- **The button's rendered text uses a curly apostrophe (U+2019) and a real arrow (U+2192)** —
+- **The second button's rendered text uses a curly apostrophe (U+2019) and a real arrow (U+2192)** —
   `src/shell-head.html:4060` renders `&rsquo;` and `&#8594;`. The block above has them. The markdown
   in `APP-REVIEW-NOTES.md` uses a straight apostrophe; a reviewer searching for the literal string
   would not find it.

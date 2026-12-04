@@ -3987,7 +3987,7 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
 .auth-container{position:fixed;inset:0;z-index:200;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;
   flex-direction:column;align-items:center;justify-content:flex-start;
   padding:max(24px, calc(var(--st) + 8px)) 20px max(24px, calc(var(--sb) + 16px))}
-.auth-brand{margin-top:auto;padding:8px 0 28px;text-align:center}
+.auth-brand{margin-top:auto;text-align:center}
 /* Where a sheet's "Not now" sits: the leading edge, in the tint, the size of a tap. */
 #auth-not-now{align-self:flex-start;width:auto;padding-left:0;padding-right:16px}
 .auth-brand .logo-main{font-size:44px}
@@ -4004,6 +4004,21 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
 .auth-or{display:flex;align-items:center;gap:12px;margin:26px 0 16px;font-size:13px;letter-spacing:.045em;text-transform:uppercase;color:var(--tx2)}
 .auth-or::before,.auth-or::after{content:'';flex:1;height:.5px;background:var(--bd)}
 .auth-quiet{display:flex;flex-direction:column;margin-top:6px}
+/* Held tight so the first helpline sits no lower than it did when this screen was one email box. */
+.auth-brand{padding:0 0 16px}
+.auth-door .auth-title{font-size:min(34px,8.5vw);margin-bottom:6px}
+.auth-door .auth-sub{margin-bottom:14px}
+.auth-door .btn+.btn{margin-top:8px}
+.auth-door .auth-foot{margin-top:8px}
+.auth-rest .auth-help{margin-top:18px}
+@media(max-width:380px){ .auth-door .auth-sub{font-size:15px} }
+/* For somebody who has an account already: level with the status bar, so it costs the helplines no height. */
+#auth-mail-btn{position:absolute;top:calc(var(--st) + 4px);right:8px;width:auto;margin:0}
+/* Opened by a guest from inside the app: they are already in, so only the account is asked for, and it goes first. */
+.auth-container.auth-keep .auth-door{display:none}
+.auth-container.auth-keep .auth-rest{display:flex;flex-direction:column-reverse}
+.auth-container.auth-keep .auth-or{margin-top:0}
+.auth-container.auth-keep #auth-send-otp-btn{background:var(--go-fill) !important;color:var(--on-tint) !important}
 .auth-step .auth-quiet .btn+.btn{margin-top:0}
 /* No headline or centred footnote ends on one orphaned word: "app?", "for?", "later." each sat alone
    on a line of their own. Balance the short lines; let paragraphs avoid a lone last word. */
@@ -4117,23 +4132,20 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
 
   <!-- AUTH STEP 1: Email Entry -->
   <div class="auth-step active" id="auth-email">
-    <div class="auth-title">Welcome.</div>
-    <input type="email" id="auth-email-input" placeholder="your.email@example.com" autocomplete="email" inputmode="email" autofocus>
-    <button class="btn primary" id="auth-send-otp-btn" onclick="authSendOtp()">Send verification code</button>
-    <!-- Shown only by bootWithoutCloud() when the app opened with no connection. The button stays
-         enabled on purpose: signal can return between reading this and tapping it, and a dead control
-         is worse than a failed request that explains itself. -->
-    <div id="auth-offline-note" class="auth-note" style="display:none">No connection right now, so the code can&rsquo;t reach you. You can still come in below — everything saves on this phone, and you can make an account whenever you&rsquo;re back on.</div>
+    <!-- WHAT THIS IS, THEN THE TWO WAYS IN. No account is needed for either: the help is the product, and
+         a sign-up wall in front of it hides it from the person who needs it most. The first goes to setup,
+         the second straight to the Feeling Door. Hidden (.auth-keep) when a guest opens this screen from
+         inside the app to make an account: they are already in. -->
+    <div class="auth-door">
+      <button class="btn quiet" id="auth-mail-btn" onclick="document.getElementById('auth-email-input').focus()" aria-label="Sign in with email">Sign in</button>
+      <div class="auth-title">Meet yourself the moment you feel something.</div>
+      <div class="auth-sub">One home for your whole life &mdash; your body, your money, what you believe (if anything), and the habits you&rsquo;re done with &mdash; so it can counsel you, instead of just counting.</div>
+      <button class="btn primary" id="auth-open-btn" onclick="enterAsGuest({setup:true})">Open it now, no account</button>
+      <button class="btn" id="auth-guest-btn" onclick="enterAsGuest()">Something&rsquo;s pulling at me right now &#8594;</button>
+      <div class="auth-foot">No account, no setup. Just help, right now.</div>
+    </div>
 
-    <!-- THE DOOR BEFORE THE WALL. A person in a hard moment should never have to make an account
-         first — the help IS the product, and the evidence is blunt that a signup wall in front of the
-         first real value both loses people and hides the thing that actually helps. So: one real move,
-         no account. Signing up is offered afterwards as "keep this", never as the toll to get in.
-         The "kept on this device only" warning appears in enterAsGuest(), after the tap. -->
-    <div class="auth-or" aria-hidden="true">or</div>
-    <button class="btn" id="auth-guest-btn" onclick="enterAsGuest()">Something&rsquo;s pulling at me right now &#8594;</button>
-    <div class="auth-foot">No account, no setup. Just help, right now.</div>
-
+    <div class="auth-rest">
     <!-- Crisis help must never sit behind a login. If someone opens this app at their worst moment
          and can't get in, the numbers still have to be right here, one tap, on the first screen. They
          were a strip of 15px links joined by middots; each is a 44pt row now, which is the size a
@@ -4149,6 +4161,18 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
         <a class="ios-row" href="tel:116123"><span class="ios-row-body"><span class="ios-row-title">Samaritans</span><span class="ios-row-sub">United Kingdom</span></span><span class="ios-row-value">116 123</span></a>
         <a class="ios-row" href="https://findahelpline.com" target="_blank" rel="noopener"><span class="ios-row-body"><span class="ios-row-title">findahelpline.com</span><span class="ios-row-sub">Anywhere in the world</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></a>
       </div>
+    </div>
+
+    <div class="auth-mail">
+      <div class="auth-or">Sign in with email</div>
+      <input type="email" id="auth-email-input" placeholder="your.email@example.com" autocomplete="email" inputmode="email" aria-label="Your email">
+      <button class="btn" id="auth-send-otp-btn" onclick="authSendOtp()">Send verification code</button>
+      <div class="auth-foot">We only use your email to sign you in and keep your things safe.</div>
+      <!-- Shown only by bootWithoutCloud() when the app opened with no connection. The button stays
+           enabled on purpose: signal can return between reading this and tapping it, and a dead control
+           is worse than a failed request that explains itself. -->
+      <div id="auth-offline-note" class="auth-note" style="display:none">No connection right now, so the code can&rsquo;t reach you. You can still come in without an account &mdash; everything saves on this phone, and you can make one whenever you&rsquo;re back on.</div>
+    </div>
     </div>
   </div>
 

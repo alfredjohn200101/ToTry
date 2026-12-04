@@ -25,13 +25,12 @@ times now.
 
 > **You do not need an account to review this app.**
 >
-> On the sign-in screen, tap the button reading **"Something's pulling at me right now →"**.
-> That is the no-account path: it opens the full app immediately with everything saved on the
-> device. Sign-in exists only to sync between devices, and it is a code emailed to the address
-> you enter — so an account would not help you here.
+> On the first screen, tap **"Open it now, no account"**. It goes through a short setup, then opens
+> the full app with everything saved on the device. Sign-in exists only to sync between devices, and
+> it is a code emailed to the address you enter — so an account would not help you here.
 >
-> The button is worded that way on purpose: the app is for people in a bad moment, and
-> "continue as guest" is not the sentence they need to read first.
+> The button under it, **"Something's pulling at me right now →"**, is for a person in a bad moment:
+> no setup, straight to help, and no account either.
 >
 > If you would rather sign in, email **totrybyaj@gmail.com** and I will create an account and
 > send you the code within the hour.
