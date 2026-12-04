@@ -1301,5 +1301,57 @@ for (const k of ['GEMINI_API_KEY','GROQ_API_KEY','OPENROUTER_API_KEY','ANTHROPIC
 r = await call({ messages: [{ role: 'user', content: 'hi' }] });
 ok(r.status >= 400, 'no providers configured is an error, not a silent empty answer');
 
+// ── THE CLOSING CHECK REACHES THE TWO SMALLER MODELS, AND NOTHING ELSE (4 Dec 2026) ─────────────
+// Without it Groq and Mistral told 6 of 17 ordinary messages to call Lifeline (measured live). The check is
+// found by the opening words of the app's own safety clause, so the marker is held to that source here.
+{
+  const { readFileSync } = await import('node:fs');
+  const voice = readFileSync(new URL('../src/app/08-voice.js', import.meta.url), 'utf8');
+  const MARK = 'IF SOMETHING SERIOUS IS UNDERNEATH';
+  ok(voice.includes("return '" + MARK), 'the safety clause in src/app/08-voice.js still opens with the words the proxy looks for');
+  const VOICE_SYS = 'You are the brother.\n' + MARK + ': a keyword check runs before you.';
+  const keys = { GROQ_API_KEY: 'gr', MISTRAL_API_KEY: 'mi', GEMINI_API_KEY: 'g', CLOUDFLARE_API_TOKEN: 'cf', CLOUDFLARE_ACCOUNT_ID: 'acct', OPENROUTER_API_KEY: 'or' };
+  // The whole request as sent, so a system prompt placed anywhere in a provider's shape is seen.
+  const sent = async (prefer, system) => { reset(keys); await call({ system, messages: [{ role: 'user', content: 'hi' }], prefer });
+    const c = calls.find(x => x.who === prefer); return c ? JSON.stringify(c.body) : null; };
+  const HAS = /LAST CHECK, RIGHT BEFORE YOU ANSWER/;
+  for (const p of ['groq', 'mistral']) {
+    const b = await sent(p, VOICE_SYS);
+    ok(b && HAS.test(b) && b.indexOf('You are the brother') < b.indexOf('LAST CHECK'), p + ' gets the closing check AFTER the whole voice prompt, where a smaller model still reads it');
+    const j = await sent(p, 'Return ONLY a JSON array of foods.');
+    ok(j && j.includes('JSON array of foods') && !HAS.test(j), p + ' does NOT get it on a prompt without the safety clause (a meal estimate is untouched)');
+  }
+  for (const p of ['gemini', 'cloudflare']) {
+    const b = await sent(p, VOICE_SYS);
+    ok(b && b.includes('You are the brother') && !HAS.test(b), p + ' was clean without it and its prompt is unchanged');
+  }
+  const g = await sent('groq', VOICE_SYS);
+  ok(/tonight is the night. i've got two hours/.test(g) && /TWO OR MORE: say what you see and give them a number/.test(g),
+     'it carries both halves: the ordinary examples, and the number in the same message for a stacked one');
+  ok(!/\b(13 ?11 ?14|988|116 ?123|000|111)\b/.test(g.slice(g.indexOf('LAST CHECK'))), 'and it names no number of its own: the only numbers a model may use are the ones the app passes in');
+}
+
+// ── NO CREDIT IS THE ACCOUNT, NOT THE MODEL (4 Dec 2026) ───────────────────────────────────────
+{
+  const broke = () => ({ ok: false, status: 402, json: async () => ({ error: { message: 'credits are depleted' } }), text: async () => '' });
+  const gone = () => ({ ok: false, status: 404, json: async () => ({ error: { message: 'no such model' } }), text: async () => '' });
+  const tried = (w) => calls.filter(c => c.who === w).length;
+  const keys = { MISTRAL_API_KEY: 'mi', CLOUDFLARE_API_TOKEN: 'cf', CLOUDFLARE_ACCOUNT_ID: 'acct' };
+  reset(keys); behaviour = { gemini: broke, groq: 'fail', openrouter: 'fail', mistral: broke };
+  let q = await call({ messages: [{ role: 'user', content: 'hi' }] });
+  ok(q.status === 200 && q.body.provider === 'cloudflare', 'with Gemini and Mistral both out of credit, the next free provider answers (' + q.body.provider + ')');
+  ok(tried('gemini') === 1 && tried('mistral') === 1, 'and each was asked ONCE, not once per model id (gemini ' + tried('gemini') + ', mistral ' + tried('mistral') + ')');
+  reset(keys); behaviour = { gemini: broke };
+  q = await call({ prompt: 'what is this', image_base64: 'aGk=', image_mime: 'image/png' });
+  ok(tried('gemini') === 1, 'the photo path too: a food photo does not wait on a second refusal (' + tried('gemini') + ')');
+  reset(keys); behaviour = { gemini: gone, groq: 'fail', openrouter: 'fail' };
+  await call({ messages: [{ role: 'user', content: 'hi' }] });
+  ok(tried('gemini') === 2, 'calibration: a RETIRED model id (404) still costs one entry and the next id is tried (' + tried('gemini') + ')');
+  reset({ OPENROUTER_API_KEY: 'or' }); for (const k of ['GEMINI_API_KEY', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY']) delete ENV[k];
+  behaviour = { openrouter: (m) => /:online/.test(String(m)) ? broke() : { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'from the plain id' } }] }), text: async () => '' } };
+  q = await call({ messages: [{ role: 'user', content: 'hi' }], web_search: true });
+  ok(q.body.text === 'from the plain id', 'and OpenRouter is NOT account-wide: its search id refused for credit still leaves the plain one to answer');
+}
+
 console.log(`\n${fail ? '✗' : '✓'} ${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

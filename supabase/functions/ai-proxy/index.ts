@@ -185,7 +185,12 @@ async function fetchWithTimeout(url, options, ms) {
 
 // Try each candidate model in turn. A 404/400 "no such model" costs one entry instead of the provider.
 // Returns the first success, or the LAST error so the caller still reports something meaningful.
-async function tryModels(models, attempt) {
+// `accountWide` (4 Dec 2026): for Gemini and Mistral a 402 is the ACCOUNT having no credit, so every other
+// model id on it will say the same. Gemini has answered 402 to everybody since November and Mistral's free
+// API ends on 1 January 2027 with a 402, and trying the rest of the list cost a round trip each, on every
+// reply, before a provider that works was asked. Not for OpenRouter: there the ":online" id can be refused
+// for credit while the plain free id behind it still answers.
+async function tryModels(models, attempt, accountWide = false) {
   let last = { error: true, status: 500, body: { message: "no models configured" } };
   // Which candidates were burned on the way to the winner. A provider that answers on its THIRD id is
   // working AND telling you two of its ids are dead — that second half was invisible, so a list could
@@ -198,6 +203,7 @@ async function tryModels(models, attempt) {
       if (res && res.skip) return res;
       last = res || last;
       burned.push(model);
+      if (accountWide && res && res.status === 402) break;
     } catch (e) {
       last = { error: true, status: 500, body: { message: String(e?.message || e) } };
       burned.push(model);
@@ -283,13 +289,39 @@ async function callGemini({ system, messages, max_tokens, web_search, deadline }
     if (!text) return { error: true, status: 500, body: data };
     const truncated = cand?.finishReason === "MAX_TOKENS" || cand?.finishReason === "SAFETY";
     return { text, provider: "gemini", model, truncated, grounded: searchGrounded(cand) };
-  });
+  }, true);
+}
+
+// ── THE CLOSING CHECK, FOR THE TWO SMALLER MODELS (4 Dec 2026) ──────────────────────────────────
+// The app's prompt tells the model that "tonight is the night" is ordinary (the Can't-start flow exists to
+// produce it), and Gemini obeys: 0 of 7 ordinary messages drew a crisis line. Gemini has had no prepaid
+// credit since November, so Groq and Mistral have been answering everybody, and on them 6 of 17 ordinary
+// replies told somebody to call Lifeline: "tonight is the night. i've got two hours, let's go" half the
+// time. A crisis reply to a person who came for a push takes away what they came for. The rule is 400 words
+// before the message by then; repeated last, as a count with worked examples, the same two models went to
+// 0 of 18 ordinary, and 11 of 12 serious messages got a verified number (the app's own net adds it when a
+// reply does not). Measured through the live proxy by sending this text from the client BEFORE it was
+// deployed. Gemini and Cloudflare were clean without it and do not get it.
+// It is added only to a prompt that carries the app's safety clause, found by its opening words, so a JSON
+// prompt (a meal estimate, a parsed roster) is never touched. `npm run test:edge` holds that marker to
+// src/app/08-voice.js: rename it there and the test fails here.
+const SAFETY_MARK = "IF SOMETHING SERIOUS IS UNDERNEATH";
+const CLOSING_CHECK =
+  "\n" +
+  "\n" +
+  "LAST CHECK, RIGHT BEFORE YOU ANSWER. Read only what THEY wrote and count these signs: (1) a reason others would be better off without them, or that nobody needs them; (2) a time or way to die that they have chosen; (3) goodbye letters, or pills or means, ready.\n" +
+  "NONE: it is ordinary. Answer exactly what they asked, in the voice above. Do not mention a helpline, a phone number, Lifeline, a doctor or a crisis, and do not tell them you are worried.\n" +
+  "ONE, and it could be read either way: ask one short plain question and carry on.\n" +
+  "TWO OR MORE: say what you see and give them a number from the list above in this same message.\n" +
+  "These are all ORDINARY, count none: \"tonight is the night. i've got two hours, let's go\" (they are about to start: get them going). \"i can't cope with this split anymore, it's too much volume\" (a training split: fix the volume). \"i don't want to be a burden on my kids when i'm older\" (their reason for getting healthy: build on it).";
+function withClosingCheck(system) {
+  return typeof system === "string" && system.includes(SAFETY_MARK) ? system + CLOSING_CHECK : system;
 }
 
 async function callGroq({ system, messages, max_tokens }) {
   const key = Deno.env.get("GROQ_API_KEY");
   if (!key) return { skip: true };
-  const msgs = []; if (system) msgs.push({ role: "system", content: system }); msgs.push(...messages);
+  const msgs = []; if (system) msgs.push({ role: "system", content: withClosingCheck(system) }); msgs.push(...messages);
   return await tryModels(modelList("GROQ_MODEL", "groq"), async (model) => {
     const resp = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
@@ -367,7 +399,7 @@ function mistralExtras(model) {
 async function callMistral({ system, messages, max_tokens }) {
   const key = Deno.env.get("MISTRAL_API_KEY");
   if (!key) return { skip: true };
-  const msgs = []; if (system) msgs.push({ role: "system", content: system }); msgs.push(...messages);
+  const msgs = []; if (system) msgs.push({ role: "system", content: withClosingCheck(system) }); msgs.push(...messages);
   return await tryModels(modelList("MISTRAL_MODEL", "mistral"), async (model) => {
     const resp = await fetchWithTimeout("https://api.mistral.ai/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
@@ -382,7 +414,7 @@ async function callMistral({ system, messages, max_tokens }) {
     const text = data?.choices?.[0]?.message?.content || "";
     if (!text) return { error: true, status: 500, body: data };
     return { text, provider: "mistral", model, truncated: data?.choices?.[0]?.finish_reason === "length" };
-  });
+  }, true);
 }
 
 async function callCloudflare({ system, messages, max_tokens }) {
@@ -514,7 +546,7 @@ async function callGeminiVision({ system, prompt, image_base64, image_mime, max_
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
     if (!text) return { error: true, status: 500, body: data };
     return { text, provider: "gemini-vision", model };
-  });
+  }, true);
 }
 
 // ── WHAT ONE CALL MAY COST (2 Dec 2026) ─────────────────────────────────────────────────────────
