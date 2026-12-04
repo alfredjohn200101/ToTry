@@ -6570,9 +6570,9 @@ function _renderIslamToday(el){
 // How prayer times are worked out. The ids are Aladhan's own (api.aladhan.com/v1/methods, read 4 Dec 2026), and the
 // name shown is always the method asked for: the rows, the sheet and every request read salahChoice().
 const SALAH_METHODS = [
-  { id:3,  t:'Muslim World League', s:'Where no local authority is listed' },
+  { id:3,  t:'Muslim World League', s:'Where a country has none of its own' },
   { id:2,  t:'North America (ISNA)', s:'Islamic Society of North America' },
-  { id:15, t:'Moonsighting Committee', s:'Moonsighting Committee Worldwide' },
+  { id:15, t:'Moonsighting', s:'Moonsighting Committee Worldwide' },
   { id:4,  t:'Umm al-Qura', s:'Umm al-Qura University, Makkah' },
   { id:5,  t:'Egypt', s:'Egyptian General Authority of Survey' },
   { id:1,  t:'Karachi', s:'University of Islamic Sciences, Karachi' },
@@ -6665,7 +6665,7 @@ async function _salahUseLocation(btn){
   });
   if(words){ words.textContent = was; btn.disabled = false; }
   if(at.err){
-    if(at.err === 'denied') showToast('Location is off for To Try', 'You can turn it on in your phone’s Settings, or type your city.');
+    if(at.err === 'denied') showToast('Location is off for ToTry', 'You can turn it on in your phone’s Settings, or type your city.');
     else showToast('I could not find where you are', 'Try again, or type your city.');
     return;
   }
@@ -6745,8 +6745,8 @@ function _salahCard(t,h,place){
     '<div class="card"><div class="ios-stat-label">Next prayer</div><div class="salah-next-name">'+_escFew(nextName)+'</div><div class="salah-next-in">in '+cd+'</div></div>'+
     '<div class="ios-list">'+rows+'</div></div>'+
     iosList([
-      iosRow({ title:'Calculation', value:(SALAH_METHODS.find(m=>m.id===how.method)||{}).t, onclick:"_salahPick('method')" }),
-      iosRow({ title:'Asr', value:(SALAH_SCHOOLS.find(m=>m.id===how.school)||{}).t, onclick:"_salahPick('school')" })
+      iosRow({ title:'Calculation', cls:'salah-how', value:(SALAH_METHODS.find(m=>m.id===how.method)||{}).t, onclick:"_salahPick('method')" }),
+      iosRow({ title:'Asr', cls:'salah-how', value:(SALAH_SCHOOLS.find(m=>m.id===how.school)||{}).t, onclick:"_salahPick('school')" })
     ].concat(_salahPlaceRows(place)), { footer:'Times for '+(place.city||'your location')+'. If your mosque’s times differ, follow your mosque.' });
 }
 

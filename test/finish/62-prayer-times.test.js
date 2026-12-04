@@ -74,7 +74,7 @@ module.exports = H => {
     const p = phone({ zone: 'Europe/London', store: geoStore });
     await p.F._loadSalah();
     const card = p.box.innerHTML;
-    H.ok(/Calculation<[\s\S]*?Moonsighting Committee<[\s\S]*?Asr<[\s\S]*?Standard</.test(card), 'both rows are there, with what is in use');
+    H.ok(/Calculation<[\s\S]*?Moonsighting<[\s\S]*?Asr<[\s\S]*?Standard</.test(card), 'both rows are there, with what is in use');
     H.eq((card.match(/follow your mosque/g) || []).length, 1, 'said once');
     H.eq((H.html.match(/follow your mosque/g) || []).length, 1, 'and nowhere else in the app');
     H.ok(/_salahUseLocation\(this\)/.test(card) && /_promptCity\(\)/.test(card), 'the place can be changed both ways from here');
@@ -82,7 +82,7 @@ module.exports = H => {
     const sheet = p.sheets[0].innerHTML;
     H.eq((sheet.match(/_salahSet\('method',\d+,this\)/g) || []).length, SALAH_METHODS.length, 'the sheet offers every calculation');
     H.eq((sheet.match(/class="ios-row active"/g) || []).length, 1, 'with one of them ticked');
-    H.ok(/aria-label="Moonsighting Committee, Moonsighting Committee Worldwide, chosen"/.test(sheet), 'and it is the one in use, said aloud too');
+    H.ok(/aria-label="Moonsighting, Moonsighting Committee Worldwide, chosen"/.test(sheet), 'and it is the one in use, said aloud too');
     p.F._salahSet('method', 2, null); await wait();
     H.eq([p.store.totry_salah, q(p.asked[p.asked.length - 1]).method], [{ method: 2 }, '2'], 'choosing one saves it and asks again with it');
     H.ok(/North America \(ISNA\)/.test(p.box.innerHTML), 'and the card names the new one');
