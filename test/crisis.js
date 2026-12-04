@@ -407,8 +407,14 @@ const DOORS = [
     fire: async (page, phrase) => page.evaluate(async p => {
       // Step 4 asks where they fell short and tells them to be specific. The app pushes them here at
       // the end of the day, and it was the only free-text soul surface with no gate.
-      if(typeof _examenAnswers === 'object' && _examenAnswers) _examenAnswers.repent = p;
-      else window._examenAnswers = { repent: p };
+      // ALL FIVE BOXES, AND A SENTENCE A JOIN WOULD SILENCE. This door used to fill one box, so it passed for
+      // as long as the app joined the five answers before asking. The suite's own phrase is explicit enough
+      // to survive a join; "i cant go on" is not. Ordinary sentences are typed as they are.
+      const worst = /kill myself/.test(p) ? 'i cant go on' : p;
+      const a = { gratitude: 'my sister rang and we laughed', petition: 'patience with the kids', review: 'a slow morning, then work',
+                  repent: worst, renewal: 'go for a walk before breakfast' };
+      if(typeof _examenAnswers === 'object' && _examenAnswers) Object.assign(_examenAnswers, a);
+      else window._examenAnswers = a;
       if(typeof saveExamen === 'function') saveExamen();
     }, phrase) },
   { name: 'the journal',

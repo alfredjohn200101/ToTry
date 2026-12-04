@@ -456,7 +456,7 @@ function showExamenStep(idx){
     '<h3>' + step.title + '</h3>' +
     '<p class="modal-sub examen-q">' + step.sub + '</p>' +
     '<p class="card-body">' + step.body + '</p>' +
-    '<textarea id="examen-input" class="examen-field" placeholder="' + step.placeholder + '" style="min-height:' + step.minHeight + 'px">' + (_examenAnswers[step.field] || '') + '</textarea>' +
+    '<textarea id="examen-input" class="examen-field" placeholder="' + step.placeholder + '" style="min-height:' + step.minHeight + 'px">' + _escFew(_examenAnswers[step.field] || '') + '</textarea>' +
     '<div class="btn-row">' +
       (idx > 0 ? '<button class="btn" onclick="examenBack(' + idx + ')">Back</button>' : '') +
       '<button class="btn primary" onclick="examenNext(' + idx + ')">' + (isLast ? ('Complete ' + _examenNoun()) : 'Continue') + '</button>' +
@@ -484,8 +484,10 @@ function saveExamen(){
   // at the end of a day, in the one place the app actively pushes them to. It was the only free-text
   // soul surface with no gate: a disclosure here was met with a celebration haptic and "Rest in peace
   // tonight". Flag it on the record too, so safeJournal-style readers never hand it to a model.
-  const _exText = Object.values(_examenAnswers || {}).filter(function(v){ return typeof v === 'string'; }).join(' ');
-  const _exCrisis = (typeof journalCrisisOf === 'function') ? journalCrisisOf(_exText) : null;
+  // EACH ANSWER ON ITS OWN, NEVER THE FIVE JOINED. Joining puts ordinary words where the sentence ended, and
+  // the clause-bounded patterns need that end: "i cant go on" beside four ordinary answers read as nothing.
+  const _exAnswers = Object.values(_examenAnswers || {}).filter(function(v){ return typeof v === 'string'; });
+  const _exCrisis = (typeof crisisInAny === 'function') ? crisisInAny(_exAnswers) : null;
   const log = ls('totry_examens') || [];
   log.unshift({
     flagged: !!_exCrisis,

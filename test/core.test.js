@@ -4581,7 +4581,8 @@ H.section('dead code that was one caller away from confusing someone');
 {
   H.section('the examen is gated like every other door');
   const se = fnBodyOf(H.html, 'saveExamen');
-  H.ok(/journalCrisisOf\(/.test(se), 'the examen text is checked before the app celebrates');
+  // Each answer on its own (v677). test/finish/01-examen-gate.test.js runs the body and proves the joined form silent.
+  H.ok(/crisisInAny\(_exAnswers\)/.test(se), 'the examen answers are checked, one by one, before the app celebrates');
   H.ok(/journalMeetCrisis\(/.test(se), 'and the person is met instead');
   H.ok(/flagged:/.test(se), 'the record is flagged, so no reader hands it to a model');
   // Order matters: saved FIRST, then met — otherwise a disclosure loses the reflection they wrote.
