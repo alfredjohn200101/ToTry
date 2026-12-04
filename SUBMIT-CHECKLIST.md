@@ -793,7 +793,7 @@ than the app, since `\bACT\b` is easy to write two ways; it does not move the an
 - **Sexual Content or Nudity → nothing is depicted or described, but the references are more
   prominent than an earlier draft of this bullet said.** It named only the vice field's placeholder
   (*"Name it (e.g. weed, drinking, porn)…"*). The stronger rendered strings it missed:
-  **`Lust / PMO` is a tappable chip in ONBOARDING step 5** ("What are you fighting?",
+  **`Lust / porn` is a tappable chip in ONBOARDING step 5** ("What are you fighting?",
   `shell-head.html:4237`) — one of the first screens anybody sees, not a setting buried in a tab —
   and a Feeling Door option reads **"lust / feeling unbearably horny"**. `VICE_PLAYBOOK` has a
   `porn` entry with user-facing labels.

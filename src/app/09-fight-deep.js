@@ -673,6 +673,7 @@ function renderVices(){
               try{ _d = (typeof _calDaysSince==='function' && v.startDate) ? _calDaysSince(v.startDate)+1 : 0; }catch(_){ }
               return _d > 0 ? ('day ' + _d + ' of choosing yourself') : 'choosing yourself';
             }
+            if(!viceIsAbstinence(v)) return viceMode(v)==='moderate' ? 'Keeping in check' : 'Just watching';   // no streak, so no zero
             const _c = viceCleanDays(v);
             return _c + ' day' + (_c === 1 ? '' : 's') + ' clean';
           })();
@@ -684,7 +685,7 @@ function renderVices(){
         cls: 'vice-row',
         title: v.n || 'this fight',
         sub: sub,
-        value: 'Day ' + viceFightDays(v),
+        value: (viceMode(v)==='watch' || viceMode(v)==='moderate') ? '' : 'Day ' + viceFightDays(v),
         label: 'Open ' + (v.n || 'this fight'),
         onclick: '_openFight(' + i + ')'
       }));
@@ -701,6 +702,8 @@ function renderVices(){
     
     // Pattern insight from urge log
     let insight='';
+    // Setup used to store this filler for everybody; on a card it claimed a pattern nobody had given.
+    const hits = (v.t && v.t !== 'Various situations') ? v.t : '';
     if(v.urgelog&&v.urgelog.length>=3){
       // new Date({ts:...}) is Invalid Date and getHours() is NaN, so every object-shaped entry
       // landed in one NaN bucket instead of its own hour — in the detector whose whole job is
@@ -853,12 +856,12 @@ function renderVices(){
         // Same rule as the quit card: say nothing rather than 'various times', which is the app
         // admitting it has no pattern while formatted as though it found one. This is the moderate
         // card's own render — v546 fixed the quit one and left this untouched.
-        ((v.t || insight)
+        ((hits || insight)
           ? '<div class="vice-meta">' +
               // Same leading-middot bug as the quit card 95 lines below, which I fixed and this one
               // did not get: insight carries its own ' · ', so with no known time the line began
               // "· Peaks late night" — a separator joined to nothing.
-              [(v.t ? 'Usually: ' + _escFew(v.t) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
+              [(hits ? 'Usually: ' + _escFew(hits) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
                 .filter(function(x){ return x && x.trim(); }).join(' \u00b7 ') + '</div>'
           : '') +
         _stageStripHTML(i) + _pledgeRowHTML(i) + _stageCtaHTML(i) +
@@ -977,11 +980,11 @@ function renderVices(){
       })() +
       // "Usually hits: various times" is filler — it is what the app says when it does not know,
       // dressed as if it does. Say nothing until there is a real pattern to report.
-      ((v.t || insight)
+      ((hits || insight)
         ? '<div class="vice-meta">' +
             // insight carried its own leading ' · ', so with no v.t the line began with a middle dot
             // joined to nothing: "· Peaks late night". Join the halves here, where both are in hand.
-            [(v.t ? 'Usually hits: ' + _escFew(v.t) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
+            [(hits ? 'Usually hits: ' + _escFew(hits) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
               .filter(function(x){ return x && x.trim(); }).join(' \u00b7 ') + '</div>'
         : '') +
       '<div class="vice-gap"></div>' +
@@ -1318,6 +1321,7 @@ function setViceMode(mode){
   });
   const limitBox = document.getElementById('v-moderate-limit');
   if(limitBox) limitBox.style.display = mode === 'moderate' ? 'block' : 'none';
+  viceLimitHint();
   // A LABEL, NOT A SENTENCE. These three were the caps header above the date field, so the screen read
   // "ALREADY QUIT? SET YOUR REAL START DATE (OPTIONAL)" across two wrapped lines of small capitals —
   // the loudest generated-looking shape in the app. The header names the field; the sentence it used
@@ -1330,6 +1334,14 @@ function setViceMode(mode){
   if(startNote) startNote.textContent = mode === 'quit'
     ? 'Optional — if you already quit, set the real date and the count picks up from there.'
     : 'Optional — if you have been at this a while, set the real date.';
+}
+
+// The limit box shows a phone example when the phone is what they named.
+function viceLimitHint(){
+  const box = document.getElementById('v-limit'), name = document.getElementById('v-name');
+  if(!box) return;
+  const phone = !!(name && name.value.trim()) && classifyVice(name.value) === 'scrolling';
+  box.placeholder = phone ? 'e.g. 30 minutes a night, none in bed' : 'e.g. only socially, max 2 drinks, weekends only';
 }
 
 function addVice(){

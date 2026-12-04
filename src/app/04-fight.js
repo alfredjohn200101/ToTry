@@ -2051,7 +2051,7 @@ async function fetchSosVerse(i){
   // their own tradition set in _sosAnchor().
   try{ if(typeof faithTradition==='function' && faithTradition() !== 'christianity') return; }catch(_){}
   try{
-    const prompt='Someone is fighting an urge for "'+v.n+'" (category: '+pb.label+'). It usually hits when: '+v.t+'. Find the single most relevant ESV verse for resisting THIS specific kind of temptation right now. A strong default for this category is '+pb.verseRef+', but choose what fits best.';
+    const prompt='Someone is fighting an urge for "'+v.n+'" (category: '+pb.label+'). '+(v.t?'It usually hits when: '+v.t+'. ':'')+'Find the single most relevant ESV verse for resisting THIS specific kind of temptation right now. A strong default for this category is '+pb.verseRef+', but choose what fits best.';
     const raw=await api(BIBLE_SYS,[],prompt,900,{ quiet:true });
     if(raw){const m=raw.match(/\{[\s\S]*?\}/);if(m){const d=JSON.parse(m[0]);if(d.verse&&d.reference&&d.verse.length>15)sosVerseData=d;}}
   }catch(e){}

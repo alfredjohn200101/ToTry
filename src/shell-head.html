@@ -4300,7 +4300,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="obNextToWhy()">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <!-- WHY STEP - emotional anchor -->
@@ -4319,7 +4319,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="finishWhyStep()">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <!-- The faith picker: title over description, as rows. Each tradition keeps its own mark — those are
@@ -4349,14 +4349,14 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="obNext(5)">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <div class="ob-step" id="ob5">
     <div class="ob-title">What are you fighting?</div>
-    <div class="ob-desc">Select everything that applies. No judgement. The app helps you become who you said you’re becoming — free from these.</div>
+    <div class="ob-desc">Tap any that fit. No judgement. Some you quit, some you cut down, some you just keep an eye on. You can change any of them later.</div>
     <div role="checkbox" tabindex="0" aria-checked="false" class="vchips" id="vchip-wrap">
-      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Lust / PMO')">Lust / PMO</div>
+      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Lust / porn')">Lust / porn</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Weed')">Weed</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Vaping')">Vaping</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Gambling')">Gambling</div>
@@ -4364,7 +4364,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Food binging')">Food binging</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Anger')">Anger</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Overthinking')">Overthinking</div>
-      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Social media')">Social media</div>
+      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Doomscrolling')">Doomscrolling</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Laziness')">Laziness</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Overspending')">Overspending</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Loneliness')">Loneliness</div>
@@ -4382,7 +4382,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="obNext(6)">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <div class="ob-step" id="ob6">
@@ -5375,7 +5375,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
            `<br><span 11px>` and one with a block span at 12px, so two neighbouring controls
            disagreed by a pixel. Headers are labels now; the sentences moved to footnotes. -->
       <div class="card-hd" style="margin-bottom:5px">Add a vice</div>
-      <input type="text" id="v-name" placeholder="Name it (e.g. weed, drinking, porn)..." style="margin-bottom:8px">
+      <input type="text" id="v-name" oninput="viceLimitHint()" placeholder="Name it (e.g. weed, drinking, porn)..." style="margin-bottom:8px">
       <input type="text" id="v-trigger" placeholder="When does it usually hit?">
     <label style="display:flex;align-items:flex-start;gap:10px;margin:12px 0;cursor:pointer;font-size:var(--t-sm);line-height:1.45;color:var(--tx2)">
       <input type="checkbox" id="v-track-consent" style="margin-top:2px;flex-shrink:0;width:16px;height:16px;accent-color:var(--go)">
