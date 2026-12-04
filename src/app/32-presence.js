@@ -327,13 +327,10 @@ function renderHomeInsight(){
     }
   }
 
-  // 3) A simple, encouraging consistency observation if not enough for correlations.
+  // 3) A simple observation if not enough for correlations. Never the week's sessions: the woven card says those.
   if(!insights.length){
     const last7Evenings = ritualLog('totry_evenings').filter(e => e.ts && new Date(e.ts).getTime() >= now-7*86400000);
-    const last7Workouts = (ls('totry_workouts')||[]).filter(w => (w.ts||w.date) && new Date(w.ts||w.date).getTime() >= now-7*86400000);
-    if(last7Workouts.length >= 3){
-      insights.push('You\u2019ve trained ' + last7Workouts.length + ' times in the last week. That\u2019s a real rhythm \u2014 keep showing up.');
-    } else if(last7Evenings.length >= 4){
+    if(last7Evenings.length >= 4){
       insights.push('You\u2019ve closed ' + last7Evenings.length + ' of the last 7 evenings with a reflection. That habit of honesty with yourself is worth more than it looks.');
     }
   }

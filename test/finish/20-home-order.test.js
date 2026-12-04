@@ -33,6 +33,22 @@ module.exports = H => {
   const closed = { totry_evenings: [{ ts: new Date(at(18)).toISOString() }], totry_firstrun_dismissed: true };
   const settled = { totry_firstrun_dismissed: true };
 
+  H.section('Home: a first night is only a first night');
+  {
+    // The line initApp runs on every launch, then the counter the first-night rule asks.
+    const stamp = (H.code(H.extractFn('initApp')).match(/if\(!ls\('totry_start'\)\)[^;]*;/) || [''])[0];
+    H.ok(!!stamp, 'calibration: the launch stamp was found');
+    const days = store => {
+      const ls = (k, v) => (v === undefined ? (k in store ? store[k] : null) : (store[k] = v));
+      new Function('ls', stamp)(ls);
+      return H.load(['daysInstalled'], { ls }).daysInstalled();
+    };
+    const ago = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d.toISOString(); };
+    H.eq(days({ totry_journey_start: ago(160) }), 161, 'a journey start with no install date on file is day 161, not tonight');
+    H.eq(days({ totry_start: ago(0), totry_journey_start: ago(400) }), 1, 'calibration: installed today and anchored to the day they quit is still install day');
+    H.eq(days({}), 1, 'and nothing on file is install day');
+  }
+
   H.section('Home: the slot shows the first thing that applies, and grace leads');
   {
     const everything = { t: at(14), vices: [slip], inst: 5, away: 5, events: event, store: { totry_low_day: H.load(['dayKeyOf'], {}).dayKeyOf(new Date(at(14))) } };
@@ -129,6 +145,14 @@ module.exports = H => {
     H.eq(show({ insight: 1 }), ['home-insight'], 'and so on down');
     H.eq(show({}), ['ai-morning-card'], 'the coach’s sentence last');
     H.eq(show({ weekly: 1, insight: 1, day: 1 }), [], 'and a new person is told nothing about a pattern that is not there yet');
+    const noticed = store => {
+      const box = mkEl();
+      H.load(['renderHomeInsight', 'ritualLog'], { ls: k => store[k] || null, document: { getElementById: () => box }, getDayCount: () => 0, faithNudgeWords: () => ({}) }).renderHomeInsight();
+      return box.style.display === 'block' ? box.innerHTML : '';
+    };
+    const days = n => Array.from({ length: n }, (_, i) => ({ ts: new Date(Date.now() - (i + 1) * 86400000).toISOString() }));
+    H.eq(noticed({ totry_workouts: days(4) }), '', 'the week’s sessions are the woven card’s sentence, never said twice on one screen');
+    H.ok(/closed 5 of the last 7/.test(noticed({ totry_workouts: days(4), totry_evenings: days(5) })), 'calibration: what the woven card does not say is still noticed');
 
     const woven = week => {
       const box = mkEl();
