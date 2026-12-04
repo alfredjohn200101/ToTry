@@ -4394,7 +4394,7 @@ function _moneyLineHTML(r){
   const c = String(r.contact == null ? '' : r.contact);
   const where = r.region === 'UK' ? 'the UK' : String(r.region || '');
   return (where ? 'In ' + _esc(where) + ': ' : '') +
-    _esc(r.name) + ' <a href="tel:' + c.replace(/\s+/g, '') + '" style="display:inline-block;padding:6px 0;color:var(--go);text-decoration:none;border-bottom:1px solid var(--go-bd)">' +
+    _esc(r.name) + ' <a href="tel:' + c.replace(/\s+/g, '') + '" style="display:inline-block;padding:6px 0;margin:1px 0;color:var(--go);text-decoration:none;border-bottom:1px solid var(--go-bd)">' +
     _esc(c) + '</a> <span style="color:var(--tx3)">\u00b7 ' + _esc(r.detail) + '</span>';
 }
 function showCrisisResponse(containerId, type){
