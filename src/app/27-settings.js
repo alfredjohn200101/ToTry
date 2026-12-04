@@ -547,7 +547,7 @@ async function loadDemoData(){
 const TOUR_STEPS = [
   { tab:'home', title:'Welcome to ToTry', caption:'A 60-second walk through how it all fits together. Tap Next \u2014 or Skip anytime.' },
   { tab:'home', find:()=>document.getElementById('home-habit-list'),
-    title:'Your daily habits', caption:'These are the things you\u2019re building \u2014 the last seven days at a glance. Workouts and prayer tick themselves when you log them; you tick the rest when you close the day.' },
+    title:'Your daily habits', caption:'These are the things you\u2019re building \u2014 the last seven days at a glance. Workouts and prayer tick themselves when you log them; tap today’s circle to tick the rest.' },
   // WAS #home-quickwin-list, inside the depth fold — invisible to the only person this tour is
   // auto-offered to, so the caption was read over a dimmed screen with nothing in it. #home-woven
   // is always rendered and now sits third on Home, and it is the owner's own stated hook: "they
@@ -668,7 +668,7 @@ function renderTourStep(){
           (_tourIdx<TOUR_STEPS.length-1
             ? '<button class="btn primary" onclick="tourNext()" style="flex:2;font-size:var(--t-base)">Next \u2192</button>'
             : '<button class="btn primary" onclick="endFeatureTour()" style="flex:2;font-size:var(--t-base)">Got it</button>')+
-          '<button class="btn" onclick="endFeatureTour()" style="flex:0 0 auto;padding:10px 12px;background:none;border:none;color:var(--tx3);font-size:var(--t-sm)">Skip</button>'+
+          '<button class="btn" onclick="endFeatureTour()" style="flex:0 0 auto;width:auto;padding:10px 12px;background:none;border:none;color:var(--tx3);font-size:var(--t-sm)">Skip</button>'+
         '</div>';
     }
   }, step.tab ? 220 : 0);

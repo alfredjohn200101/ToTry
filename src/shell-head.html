@@ -3090,6 +3090,8 @@ button.vr:active{opacity:.5}
 .hab-day.none{background:none}
 .hab-tick{width:44px;height:44px;margin:0 -8px 0 -2px;padding:0;background:none;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .hab-tick .tick:not(.is-on){box-shadow:inset 0 0 0 1.5px var(--go)}
+#home-priorities{border-top:.5px solid var(--bd);margin-top:6px;padding-top:14px}
+#home-priorities-list{white-space:pre-line;overflow-wrap:anywhere}
 /* The last row in a grouped set does not draw a separator — iOS ends the group with the surface. */
 #firstrun-steps>div:last-child{border-bottom:0 !important}
 
@@ -4849,6 +4851,11 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
   </div>
   <div class="card">
     <div id="home-habit-list"></div>
+    <!-- The three things they wrote last night for today, where today's things are. -->
+    <div id="home-priorities" style="display:none">
+      <div class="eyebrow">Today’s priorities</div>
+      <div id="home-priorities-list" class="card-body flush"></div>
+    </div>
   </div>
 
   <!-- The day's word, on a surface of its own. Scripture keeps New York — a reading face.
@@ -4881,6 +4888,12 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <div class="card-say">Thanks for testing this. Two taps to connect Strava:</div>
     <div class="card-body">1. Tap below to open Connected apps.<br>2. Find Strava → tap <b>Connect</b> → authorize.<br>Your runs and rides will start syncing in.</div>
     <button class="btn" onclick="dismissTesterCard();go('settings');setTimeout(()=>document.getElementById('connected-apps-section')?.scrollIntoView({behavior:'smooth',block:'center'}),300)">Connect Strava now</button>
+  </div>
+
+  <!-- Sundays only, and it is that day's one card. -->
+  <div class="sabbath-prayer-card" id="sabbath-card" style="display:none">
+    <div class="sabbath-title">Sabbath day &#x1f54a;&#xfe0f;</div>
+    <div class="sabbath-text" id="sabbath-text">Rest is also discipline.<br>You don’t have to perform today.<br>God designed you to need this.</div>
   </div>
 
   <div id="home-nudge" style="display:none"></div>
@@ -4959,12 +4972,6 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div class="card-hd" id="today-focus">Loading...</div>
       <div id="today-detail" class="card-body" style="margin-top:5px;white-space:pre-line"></div>
     </div>
-  </div>
-
-  <!-- Sabbath prayer (only Sundays — render shown/hidden via JS) -->
-  <div class="sabbath-prayer-card" id="sabbath-card" style="display:none">
-    <div class="sabbath-title">Sabbath day &#x1f54a;&#xfe0f;</div>
-    <div class="sabbath-text" id="sabbath-text">Rest is also discipline.<br>You don’t have to perform today.<br>God designed you to need this.</div>
   </div>
   </div><!-- /home-depth-body -->
 </div>

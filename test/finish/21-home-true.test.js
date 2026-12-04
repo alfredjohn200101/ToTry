@@ -14,7 +14,7 @@ module.exports = H => {
   const woven = (t, store, life, away) => {
     const box = mkEl();
     const names = ['renderLifeWoven', 'wovenWeek', 'wovenDays', 'leadFightIdx', 'viceNeedsCheckIn', '_viceLastWord', 'viceCleanDays', 'viceIsAbstinence', 'viceMode',
-      'viceStreakAnchor', '_calDaysSince', '_urgeTs', 'ritualLog', 'dayClosedToday', 'plural'];
+      'viceStreakAnchor', '_calDaysSince', '_urgeTs', 'ritualLog', 'dayClosedToday', 'nightKey', 'plural'];
     const V = H.load(['viceCleanDays', 'viceIsAbstinence', 'viceMode', 'viceStreakAnchor', '_calDaysSince'], G(t, store));
     const L = H.load(names, G(t, store, {
       document: { getElementById: id => (id === 'home-woven' ? box : mkEl()) }, _heroHasButton: () => true, homeSlot: () => '', nutGentle: () => false,
@@ -79,9 +79,11 @@ module.exports = H => {
   H.section('lastWroteAnywhere: every place a person writes counts as being here');
   {
     const t = at(10), w = t - 2 * DAY, old = { totry_evenings: [0, 1, 2, 3, 4].map(i => ({ ts: iso(t - (20 + i) * DAY) })) };
-    const names = ['lastWroteAnywhere', 'daysSinceWrote', 'welcomeBackDays', '_wroteTimes', '_auKeyMs', '_urgeTs', '_calDaysSince', 'ritualLog'];
+    const names = ['lastWroteAnywhere', 'daysSinceWrote', 'welcomeBackDays', '_wroteTimes', '_wallClockZToUtc', '_auKeyMs', '_urgeTs', '_calDaysSince', 'ritualLog'];
     const R = store => H.load(names, G(t, Object.assign({}, old, store)));
     H.eq(R({}).welcomeBackDays(), 20, 'calibration: five evenings three weeks ago and nothing since is twenty days away');
+    // Strava's own shape: the clock on the wall with a Z on the end.
+    const wallZ = x => iso(x - new Date(x).getTimezoneOffset() * 60000).replace('.000', '');
     const wrote = {
       food: { totry_nutlog: { [key(w)]: [{ name: 'Eggs', cal: 200 }] } }, water: { totry_water: { [key(w)]: 500 } },
       weight: { totry_body: [{ ts: iso(w), weight: 80 }] }, prayers: { totry_prayers: [{ id: 1, createdAt: iso(w) }] },
@@ -92,9 +94,22 @@ module.exports = H => {
       'a spend': { totry_transactions: [{ id: w, ts: iso(w - 9 * DAY), amount: 4 }] }, 'a held spend': { totry_impulse_holds: [{ ts: w }] },
       'a habit ticked by hand': { totry_h: [{ n: 'Read', d: [0, 0, 0, 0, 0, 0, 0], t: w }] }, 'three good things': { totry_tgt: { [key(w)]: { a: 'x', ts: iso(w) } } },
       'a hand-typed night': { totry_trackers: { [key(w)]: { sleep: 7 } } }, 'a letter': { totry_letters: [{ id: w, written: iso(w), deliverAt: iso(t + 90 * DAY) }] },
+      'a synced run': { totry_strava_activities: [{ id: 7, date: wallZ(w) }] }, 'a reading plan': { totry_read_plans: { psalms: { day: 3, ts: w } } },
+      'a blessing sent': { totry_blessings: [{ ts: iso(w) }] }, 'an if-then plan': { totry_if_then: [{ ts: w }] }, 'someone they spoke to': { totry_relationships: [{ name: 'Mum', lastContact: iso(w) }] },
+      'a saved meal': { totry_saved_meals: [{ id: w }] }, 'their values': { totry_values: { ts: iso(w) } }, 'a lesson': { totry_toolkit: { seen: { surf: iso(w) } } },
+      'their place in the Bible': { totry_bible_last_position: { book: 'John', ts: w } }, 'a fast still running': { totry_fasting: { startTs: w } },
+      'a rosary begun': { totry_rosary_progress: { i: 4, date: key(w) } }, 'a pros and cons': { totry_v: [{ n: 'x', cba: { ts: iso(w) } }] }, 'a stage': { totry_v: [{ n: 'x', stageAt: iso(w) }] },
+      'an event': { totry_cal_events: [{ id: w, day: 2, start: '09:00' }] }, 'a bill': { totry_bills: [{ id: w, due: '15' }] }, 'a savings value': { totry_assets: [{ id: 1, updatedAt: iso(w) }] },
       'a fast': { totry_fast_log: [{ startTs: w - 3600000, endTs: w }] }, 'a breath': { totry_breath_log: [{ ts: w }] }, 'a gift': { totry_giving: [{ ts: iso(w) }] },
     };
     Object.keys(wrote).forEach(n => { const r = R(wrote[n]); H.ok(r.daysSinceWrote() === 2 && r.welcomeBackDays() === 0, n + ' two days ago: two days, and no welcome back (' + r.daysSinceWrote() + ')'); });
+    // Ten hours ahead of UTC, a run at 07:00 read as written would not have happened yet. The zone is pinned: at UTC the two readings agree.
+    const zone = process.env.TZ; process.env.TZ = 'Australia/Brisbane';
+    try {
+      const now = new Date(2026, 10, 18, 10, 0, 0).getTime();
+      const days = H.load(names, G(now, { totry_strava_activities: [{ id: 7, date: '2026-11-18T07:00:00Z' }] })).daysSinceWrote();
+      H.ok(new Date(now).getTimezoneOffset() === -600 && days === 0, 'this morning’s run counts this morning (' + days + ')');
+    } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
     H.eq(R({ totry_trackers: { [key(w)]: { sleep: 7, _sleepSrc: 'health', steps: 9000 } } }).daysSinceWrote(), 20, 'what the watch filled in is not them');
     H.eq(R({ totry_h: [{ n: 'Stay clean', d: [1, 1, 1, 0, 0, 0, 0] }] }).daysSinceWrote(), 20, 'nor is a habit that ticked itself');
     H.eq(R({ totry_transactions: [{ ts: iso(t + 5 * DAY), amount: 4 }] }).daysSinceWrote(), 20, 'nor is a date that has not come yet');

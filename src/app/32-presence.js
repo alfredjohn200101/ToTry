@@ -246,11 +246,11 @@ function dismissNudge(id){
   const box = document.getElementById('home-nudge');
   if(box){ box.style.display = 'none'; }
 }
-function renderProactiveNudge(slot){
+function renderProactiveNudge(slot, careOnly){
   const box = document.getElementById('home-nudge');
   if(!box) return false;
   const n = computeProactiveNudge(slot);
-  if(!n){ box.style.display='none'; return false; }
+  if(!n || (careOnly && n.tone !== 'care')){ box.style.display='none'; return false; }
   // Respect a recent dismissal of this exact nudge.
   const dismissed = ls('totry_nudge_dismissed') || {};
   if(dismissed[n.id] && (Date.now() - dismissed[n.id]) < 20*3600000){ box.style.display='none'; return false; }
@@ -270,15 +270,18 @@ function renderProactiveNudge(slot){
   return true;
 }
 // ONE THING NOTICED, AT MOST. The first of these with something to say is the only one drawn. Dismissing
-// it leaves the space empty rather than dealing the next card.
+// it leaves the space empty rather than dealing the next card. On a Sunday the rest card has it, unless there
+// is something to say about how they are.
 function renderHomeNoticing(slot){
-  ['tester-setup-card','home-nudge','weekly-checkin','home-insight','ai-morning-card'].forEach(id => {
+  ['sabbath-card','tester-setup-card','home-nudge','weekly-checkin','home-insight','ai-morning-card'].forEach(id => {
     const el = document.getElementById(id); if(el) el.style.display = 'none';
   });
   if(slot === undefined) slot = homeSlot();
   const day = (typeof daysInstalled === 'function') ? daysInstalled() : 99;
+  const sunday = new Date().getDay() === 0;
   if(renderTesterCard()) return;
-  if(renderProactiveNudge(slot)) return;
+  if(renderProactiveNudge(slot, sunday)) return;
+  if(sunday){ const rest = document.getElementById('sabbath-card'); if(rest) rest.style.display = 'block'; return; }
   if(day >= 7 && renderWeeklyCheckin()) return;
   if(day >= 4 && renderHomeInsight()) return;
   // Nothing is known on install day, so the coach has nothing to have noticed.
@@ -351,7 +354,9 @@ function _wroteTimes(){
   'totry_body','totry_measurements','totry_progress_photos','totry_prayers','totry_practices','totry_rosaries','totry_confessions',
   'totry_masses','totry_sv','totry_letters','totry_promises','totry_reviews','totry_vice_uses','totry_fight_log','totry_moments_won',
   'totry_feelings','totry_feeling_wins','totry_breath_log','totry_impulse_holds','totry_transactions','totry_payments','totry_giving',
-  'totry_hunger_log','totry_fast_log','totry_releases','totry_reachouts','totry_wins','totry_poker_sessions','totry_family_contrib'];
+  'totry_hunger_log','totry_fast_log','totry_releases','totry_reachouts','totry_wins','totry_poker_sessions','totry_family_contrib',
+  'totry_blessings','totry_if_then','totry_relationships','totry_saved_meals','totry_cal_events','totry_bills','totry_assets',
+  'totry_subscriptions','totry_finance_goals'];
   const now = Date.now(), out = [];
   const add = x => {
     const t = typeof x === 'number' ? x : !x ? 0 : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(x).trim()) ? _auKeyMs(x) : new Date(x).getTime();
@@ -360,15 +365,23 @@ function _wroteTimes(){
   // An id is the moment it was written, which a backdated entry's own date is not.
   lists.forEach(k => ritualLog(k).forEach(e => { if(!e) return;
     if(typeof e.id === 'number' && e.id > 1.5e12) add(e.id);
-    add(e.ts || e.createdAt || e.created || e.written || e.endTs || e.date); }));
+    add(e.ts || e.createdAt || e.created || e.written || e.endTs || e.date);
+    add(e.lastContact); add(e.updatedAt); }));
+  // A synced run is still a day they showed up. Strava puts a Z on the local clock.
+  lsArr('totry_strava_activities').forEach(a => { if(a) add(a.ts || _wallClockZToUtc(a.date)); });
   const map = k => Object.entries(ls(k) || {});
   map('totry_nutlog').forEach(([d, es]) => { if(Array.isArray(es) && es.length){ add(d); es.forEach(e => add(e && e.ts)); } });
   map('totry_water').forEach(([d, ml]) => { if(ml > 0) add(d); });
   map('totry_tgt').forEach(([d, e]) => { if(e) add(e.ts || d); });
+  map('totry_read_plans').forEach(([id, e]) => add(e && e.ts));
+  Object.values((ls('totry_toolkit') || {}).seen || {}).forEach(add);
+  ['totry_values','totry_bible_last_position'].forEach(k => add((ls(k) || {}).ts));
+  add((ls('totry_fasting') || {}).startTs);
+  const ros = ls('totry_rosary_progress'); if(ros && ros.i > 0) add(ros.date);
   // A night the watch filled in is not something they wrote.
   map('totry_trackers').forEach(([d, e]) => { if(e && (e.sleepQuality > 0 || (e.sleep > 0 && e._sleepSrc !== 'health'))) add(d); });
   lsArr('totry_v').forEach(v => { if(!v) return;
-    [v.lastLoss, v.lastWin, v.lastConfirm].forEach(add);
+    [v.lastLoss, v.lastWin, v.lastConfirm, v.stageAt, v.cba && v.cba.ts].forEach(add);
     (v.urgelog || []).forEach(e => add(_urgeTs(e)));
     (v.relapseHistory || []).forEach(r => add(r && r.date)); });
   lsArr('totry_h').forEach(h => add(h && h.t));      // ticked by hand; the rest tick themselves

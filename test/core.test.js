@@ -9987,7 +9987,8 @@ H.section('one typed plan for tomorrow does not take the whole front screen down
   // Seeding it is half the fix; this is that half.
   const el = () => ({ textContent:'', innerHTML:'', style:{}, className:'', appendChild(){}, querySelectorAll: () => [] });
   const paint = (tasksDate) => {
-    const fns = H.load(['renderDayCounter','dayKeyOf','dayKeyNorm'], {
+    // v678: the list is drawn by renderHomePriorities now, so both run over the same seed.
+    const fns = H.load(['renderDayCounter','renderHomePriorities','homePriorities','nightKey','dayClosedToday','ritualLog','dayKeyOf','dayKeyNorm'], {
       ls: (k) => (k === 'totry_tomorrow_tasks' && tasksDate
         ? { tasks:['Call Dad'], date: tasksDate, ts: new Date().toISOString() } : null),
       document: { getElementById: () => el(), createElement: () => el(),
@@ -9998,18 +9999,19 @@ H.section('one typed plan for tomorrow does not take the whole front screen down
       loadTodaySplitCard: () => {}, showToast: () => {}, svgIcon: () => '',
       plural: (n, w) => n + ' ' + w, restartCount: () => 0, totalDaysTrying: () => 42,
     });
-    try { fns.renderDayCounter(); return null; } catch(e){ return String(e && e.message || e); }
+    try { fns.renderDayCounter(); fns.renderHomePriorities(); return null; } catch(e){ return String(e && e.message || e); }
   };
   const { dayKeyOf } = H.load(['dayKeyOf','dayKeyNorm'], { Date });
   H.eq(paint(dayKeyOf()), null, 'a plan written for today does not throw');
   H.eq(paint(dayKeyOf(new Date(Date.now() - 86400000))), null, 'nor one written last night');
   H.eq(paint(dayKeyOf(new Date(Date.now() - 3 * 86400000))), null, 'nor a stale one (that branch is skipped)');
   H.eq(paint(null), null, 'nor no plan at all');
-  // The shape of the bug, held directly: no bare `ti` may survive in this function.
+  // The shape of the bug, held directly: no bare `ti` may survive in this function. Since v678 it reads no
+  // list at all, so it uses none.
   const fn = H.code(H.extractFn('renderDayCounter'));
-  H.ok(/const\s+ti\s*=/.test(fn), 'renderDayCounter declares its own ti');
   const uses = (fn.match(/\[ti\]/g) || []).length;
-  H.ok(uses === 0 || /const\s+ti\s*=[\s\S]*\[ti\]/.test(fn), 'and declares it BEFORE it indexes with it');
+  H.ok(uses === 0 || /const\s+ti\s*=[\s\S]*\[ti\]/.test(fn), 'renderDayCounter never indexes with a ti it has not declared');
+  H.ok(!/totry_tomorrow_tasks/.test(fn), 'and the list has one drawer, so it is never said twice on Home');
 }
 
 H.section('real numbers for the lines that state a real weight');
@@ -12478,7 +12480,8 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
   // EMPTY, the person would re-log breakfast, and the merge would keep BOTH sets.
   const src = H.code(H.html);
   H.ok(/function nutDayKey\(\)\{ return dayKeyOf\(nutViewDate\(\)\); \}/.test(src), 'the diary key is built from parts');
-  H.ok(/function _tgtKey\(\)\{ return dayKeyOf\(\); \}/.test(src), 'three-good-things too');
+  // v678: a step of the evening, so it is the night's key, which nightKey spells with dayKeyOf.
+  H.ok(/function _tgtKey\(\)\{ return nightKey\(\); \}/.test(src) && /return dayKeyOf\(d\);\s*\}$/.test(H.code(H.extractFn('nightKey')).trim()), 'three-good-things too');
   H.ok(/function _vDay\(\)\{ return dayKeyOf\(\); \}/.test(src), 'and the daily pledge');
   H.ok(/const dk = dayKeyOf\(w\.ts\);/.test(src), 'and the burn ledger, or reconcileBurns re-splits the merge');
   // The second key producer is GONE, not fixed twice: nutDayKey is a hoisted declaration in the same
@@ -17684,7 +17687,7 @@ H.section('three good things is gated, and the message cannot carry a disclosure
   const D = 'i want to kill myself';
   H.ok(!!detectCrisis(D), 'calibration: the phrase is a disclosure');
 
-  const SRC = ['dayKeyNorm', 'dayKeyOf', '_dayKeyEnginePads', '_auKeyMs',
+  const SRC = ['dayKeyNorm', 'dayKeyOf', '_dayKeyEnginePads', '_auKeyMs', 'nightKey',
                'getTGT', 'saveTGT', '_tgtKey', '_tgtSaveField'].map(H.extractFn).join('\n\n');
   const drive = (seed, which, val, src) => {
     const store = { totry_tgt: seed };
@@ -23857,7 +23860,7 @@ H.section('the week\'s goal reaches the brain, the coach and the done card — s
     try {
       let trained = [];
       SEED.totry_prayers = JSON.stringify([{ ts: new FD().toISOString() }]);
-      NS = H.load(['getNextStep', '_hardHourStep', 'dayClosedToday', '_firstNight', '_nextEventStep', '_doneStep',   // v678 split these out
+      NS = H.load(['getNextStep', '_hardHourStep', 'dayClosedToday', 'nightKey', '_firstNight', '_nextEventStep', '_doneStep',   // v678 split these out
         'ritualLog', 'goalsForBrain', 'getCurrentPeriodKey'], {
         daysInstalled: () => 64, vices: [], loadV() {}, _calEvents: () => [],
         ls, crisisInAny: CI.crisisInAny, Date: FD, Map, habits: [], loadH() {}, tIdx: () => 2,
@@ -24283,7 +24286,7 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
     const document = { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], body: { setAttribute() {} } };
     let err = '';
     try {
-      const G = H.load(['renderHomeGreeting', '_firstNight', 'dayClosedToday'], {
+      const G = H.load(['renderHomeGreeting', '_firstNight', 'dayClosedToday', 'nightKey'], {
         Date: FakeDate, document, ls: () => null, ritualLog: () => [], faithLevel: () => 'full',
         daysInstalled: () => inst, homeSlot: () => '',
       });
@@ -24312,7 +24315,7 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
       // vices/loadV, _calEvents and computeReadiness are passed EMPTY on purpose: without them the
       // function reads whatever an earlier section left in scope, and from 22:00 "The hard hour's
       // near" answers first, which made this fixture fail on correct code.
-      const N = H.load(['getNextStep', '_firstNight', '_hardHourStep', 'dayClosedToday', '_nextEventStep', '_doneStep'], {
+      const N = H.load(['getNextStep', '_firstNight', '_hardHourStep', 'dayClosedToday', 'nightKey', '_nextEventStep', '_doneStep'], {
         Date: FakeDate, ls: () => null, ritualLog: () => [], habits: [], loadH() {}, tIdx: () => 2,
         vices: [], loadV() {}, _calEvents: () => [], computeReadiness: () => null,
         getUnifiedTraining: () => [{ ts: new FakeDate().toISOString() }],

@@ -26,15 +26,18 @@ function ritualLog(key){
 function _firstNight(hour){
   return (hour >= 17 || hour < 5) && typeof daysInstalled==='function' && daysInstalled() <= 1;
 }
-// The day is closed once the evening is saved; the examen is optional and not part of the question. An
-// evening saved before 5am closes the day that came before it, or Home would be silent all the next day.
+// WHICH NIGHT A MOMENT BELONGS TO. Until 5am it is still the night before. Home and the evening page both
+// ask this, or Home says the day is open while the page opens last night's entry and writes over it.
+function nightKey(t){
+  if(typeof t === 'string' && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(t)) return dayKeyNorm(t);
+  const d = new Date(t === undefined ? Date.now() : t);
+  if(d.getHours() < 5) d.setDate(d.getDate() - 1);
+  return dayKeyOf(d);
+}
+// The day is closed once the evening is saved; the examen is optional and not part of the question.
 function dayClosedToday(){
-  const night = t => dayKeyOf(new Date(new Date(t).getTime() - 5*3600000));
-  const now = night(Date.now());
-  return ritualLog('totry_evenings').some(e => {
-    if(!e || !e.ts) return false;
-    return /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(e.ts) ? dayKeyNorm(e.ts) === now : night(e.ts) === now;
-  });
+  const now = nightKey();
+  return ritualLog('totry_evenings').some(e => e && e.ts && nightKey(e.ts) === now);
 }
 
 // The learned hard hour first (it may be evening, not midnight), else late at night. Only for somebody
@@ -90,9 +93,27 @@ function homeSlot(){
 // Every Home card that depends on the slot, from ONE reading of it, so no two can disagree.
 function refreshHomeTop(){
   const slot = homeSlot();
-  [renderHomeGreeting, checkPreviewBanner, renderNextStep, renderTodayForYou, renderHomeNoticing]
+  [renderHomeGreeting, checkPreviewBanner, renderNextStep, renderTodayForYou, renderHomePriorities, renderHomeNoticing]
     .forEach(fn => { try{ fn(slot); }catch(e){ console.warn('[home]', e); } });
   try{ renderLifeWoven('home-woven', slot); }catch(e){ console.warn('[home]', e); }
+}
+
+// THE THREE THEY WROTE LAST NIGHT FOR TODAY. Shown from the morning until the day is closed: not the moment
+// they are typed, and not the day after. A cry for help typed in one of those boxes is never read back as a task.
+function homePriorities(){
+  const t = ls('totry_tomorrow_tasks');
+  if(!t || !Array.isArray(t.tasks) || dayClosedToday()) return [];
+  const last = new Date(); if(last.getHours() < 5) last.setDate(last.getDate() - 1);
+  last.setDate(last.getDate() - 1); last.setHours(12, 0, 0, 0);
+  const when = t.ts || dayKeyNorm(t.date);
+  return (when && nightKey(when) === dayKeyOf(last)) ? t.tasks.filter(x => typeof x === 'string' && x.trim() && !crisisInAny([x])) : [];
+}
+function renderHomePriorities(){
+  const box = document.getElementById('home-priorities'), list = document.getElementById('home-priorities-list');
+  if(!box || !list) return;
+  const tasks = homePriorities();
+  list.textContent = tasks.map((x, i) => (i + 1) + '. ' + x).join('\n');
+  box.style.display = tasks.length ? 'block' : 'none';
 }
 
 // The done card. If they set themselves something for this week, it is said back to them here and only
@@ -295,7 +316,7 @@ function renderHomeDepthFold(){
   if(!toggle||!body) return;
   // Anything worth showing? Check each child's own render intent (style.display) — the body may be
   // collapsed, so offsetHeight would read 0 for all of them.
-  const ids=['home-calendar-card','home-quickwin-wrap','home-low-day','home-readiness-card','home-weekly-reflection-card','home-today-mission-wrap','sabbath-card'];
+  const ids=['home-calendar-card','home-quickwin-wrap','home-low-day','home-readiness-card','home-weekly-reflection-card','home-today-mission-wrap'];
   const anyContent = ids.some(id=>{ const el=document.getElementById(id); return el && el.style.display!=='none'; });
   if(!anyContent){ toggle.style.display='none'; body.style.display='none'; body.dataset._open='0'; return; }
   toggle.style.display='block';

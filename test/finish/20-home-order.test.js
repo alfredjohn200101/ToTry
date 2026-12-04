@@ -14,7 +14,7 @@ module.exports = H => {
     const document = { getElementById: get, querySelector: () => null, querySelectorAll: () => [], body: { setAttribute() {} } };
     const ls = (k, v) => (v === undefined ? (k in store ? store[k] : null) : (store[k] = v));
     const names = ['homeSlot', 'renderHomeGreeting', 'renderNextStep', 'getNextStep', '_hardHourStep', '_nextEventStep', '_doneStep',
-      '_firstNight', 'dayClosedToday', 'ritualLog', 'recentSlip', 'firstRunOpen', 'getFirstRunSteps', 'isLowEnergyToday', '_nextStepCloseSub'];
+      '_firstNight', 'dayClosedToday', 'nightKey', 'ritualLog', 'recentSlip', 'firstRunOpen', 'getFirstRunSteps', 'isLowEnergyToday', '_nextStepCloseSub'];
     const G = Object.assign({
       Date: D, document, ls, vices: o.vices || [], loadV() {}, habits: [], loadH() {}, tIdx: () => 2,
       daysInstalled: () => (o.inst == null ? 60 : o.inst), getDayCount: () => 60, faithLevel: () => 'full',
@@ -114,7 +114,7 @@ module.exports = H => {
     const shell = H.html.replace(/<!--[\s\S]*?-->/g, '');
     const tab = shell.slice(shell.indexOf('<div id="tab-home"'), shell.indexOf('<div id="tab-morning"'));
     const order = ['home-greeting-hi', 'home-greeting-sub', 'hero-identity', 'home-greeting-action', 'postrelapse-card', 'next-step-section', 'today-for-you',
-      'firstrun-card', 'home-woven', 'home-habit-list', 'home-verse-section', 'home-nudge', 'weekly-checkin', 'home-insight', 'ai-morning-card', 'home-depth-toggle', 'home-depth-body'];
+      'firstrun-card', 'home-woven', 'home-habit-list', 'home-priorities', 'home-verse-section', 'sabbath-card', 'home-nudge', 'weekly-checkin', 'home-insight', 'ai-morning-card', 'home-depth-toggle', 'home-depth-body'];
     const pos = order.map(id => tab.indexOf('id="' + id + '"'));
     H.eq(order.filter((id, i) => pos[i] < 0), [], 'every part of Home is still there');
     H.eq(order.filter((id, i) => i && pos[i] < pos[i - 1]), [], 'greeting, sentence, identity, button, slot, woven, habits, word, noticing, fold');
@@ -127,24 +127,30 @@ module.exports = H => {
 
   H.section('Home: one noticing card at most, and no grid of seven empty days');
   {
-    const show = on => {
+    const show = (on, when) => {
       const els = {}, ran = [];
       const get = id => els[id] || (els[id] = mkEl());
       const card = (n, id) => () => { ran.push(n); const y = !!on[n]; get(id).style.display = y ? 'block' : 'none'; return y; };
       const L = H.load(['renderHomeNoticing'], {
-        document: { getElementById: get }, daysInstalled: () => (on.day || 60), homeSlot: () => '',
-        renderTesterCard: card('tester', 'tester-setup-card'), renderProactiveNudge: card('nudge', 'home-nudge'),
+        Date: clock(when || at(14)), document: { getElementById: get }, daysInstalled: () => (on.day || 60), homeSlot: () => '',
+        renderTesterCard: card('tester', 'tester-setup-card'),
+        renderProactiveNudge: (slot, careOnly) => (careOnly && on.nudge !== 'care' ? false : card('nudge', 'home-nudge')()),
         renderWeeklyCheckin: card('weekly', 'weekly-checkin'), renderHomeInsight: card('insight', 'home-insight'),
         showAIMorningSentence: () => { ran.push('ai'); get('ai-morning-card').style.display = 'block'; },
       });
       L.renderHomeNoticing('');
-      return ['tester-setup-card', 'home-nudge', 'weekly-checkin', 'home-insight', 'ai-morning-card'].filter(id => get(id).style.display === 'block');
+      return ['sabbath-card', 'tester-setup-card', 'home-nudge', 'weekly-checkin', 'home-insight', 'ai-morning-card'].filter(id => get(id).style.display === 'block');
     };
     H.eq(show({ tester: 1, nudge: 1, weekly: 1, insight: 1 }), ['tester-setup-card'], 'with everything to say, one card speaks');
     H.eq(show({ nudge: 1, weekly: 1, insight: 1 }), ['home-nudge'], 'the next one only when the first has nothing');
     H.eq(show({ insight: 1 }), ['home-insight'], 'and so on down');
     H.eq(show({}), ['ai-morning-card'], 'the coach’s sentence last');
     H.eq(show({ weekly: 1, insight: 1, day: 1 }), [], 'and a new person is told nothing about a pattern that is not there yet');
+    const sun = new Date(2026, 10, 22, 9, 0, 0).getTime();
+    H.eq(show({ nudge: 1, insight: 1 }, sun), ['sabbath-card'], 'on a Sunday the rest card is the one that speaks, on Home itself and not in the fold');
+    H.eq(show({ day: 1 }, sun), ['sabbath-card'], 'for a new person too');
+    H.eq(show({ nudge: 'care' }, sun), ['home-nudge'], 'unless there is something to say about how they are');
+    H.eq(show({ nudge: 1 }, sun + 86400000), ['home-nudge'], 'calibration: the day after, the other cards are back');
     const noticed = store => {
       const box = mkEl();
       H.load(['renderHomeInsight', 'ritualLog'], { ls: k => store[k] || null, document: { getElementById: () => box }, getDayCount: () => 0, faithNudgeWords: () => ({}) }).renderHomeInsight();
