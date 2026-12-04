@@ -1073,7 +1073,8 @@ function renderVices(){
                       '<span>Add another to the fight</span>';
   }
   const tapHint=document.getElementById('fight-tap-hint');
-  if(tapHint) tapHint.style.display = vices.length>0 ? '' : 'none';
+  // "Tap it" is the open card's own urge button, and a fight that is only being watched has none.
+  if(tapHint) tapHint.style.display = (vices.length>0 && viceMode(vices[_openIdx])!=='watch') ? '' : 'none';
 
   // Update main sobriety clock to show the LONGEST current streak.
   // Only abstinence ("quit") vices count here — moderation vices have no clean-day streak.
@@ -2544,6 +2545,7 @@ function saveViceStart(i){
 // real use, today or backdated, with what it cost and whether it went on credit. It never scolds.
 function openLogUse(i){
   loadV(); const v=vices[i]; if(!v) return;
+  const money = _viceCanCost(v);
   const today=_todayLocalISO();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
@@ -2553,9 +2555,9 @@ function openLogUse(i){
     '<input type="date" id="lu-date" value="'+today+'" max="'+today+'" style="margin-bottom:12px;font-size:var(--t-base);padding:12px;color-scheme:dark">'+
     '<div class="lbl">How many times</div>'+
     '<input type="number" inputmode="numeric" id="lu-qty" value="1" min="1" style="margin-bottom:12px;font-size:var(--t-base);padding:12px">'+
-    '<div class="lbl">Did you buy? (optional)</div>'+
+    (money ? '<div class="lbl">Did you buy? (optional)</div>'+
     '<input type="number" inputmode="decimal" id="lu-cost" placeholder="What it cost '+curSym()+'" style="margin-bottom:8px;font-size:var(--t-base);padding:12px">'+
-    '<label style="display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--tx2);margin-bottom:14px"><input type="checkbox" id="lu-credit" style="width:auto;flex:none"> Put it on credit — I still owe this</label>'+
+    '<label style="display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--tx2);margin-bottom:14px"><input type="checkbox" id="lu-credit" style="width:auto;flex:none"> Put it on credit — I still owe this</label>' : '')+
     '<button class="btn primary" onclick="saveViceUse('+i+')" style="margin-bottom:8px">Log it honestly</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>'+
     '</div>';
@@ -2694,6 +2696,15 @@ function _viceStakeKind(v){
   if(/gambl|bet|punt|pokie|casino|lotto|lottery/.test(n)) return 'gambling';
   if(/smok|cig|tobac|nicotine|vape|weed|cannabis|drink|alcohol|booze|beer|wine/.test(n)) return 'substance';
   return 'behaviour';
+}
+// Could a slip here have cost money? Nobody buys loneliness, and asking whether it went on credit says nobody
+// was listening. Anything the app cannot place is still asked: it is optional, and a real debt must not be lost.
+function _viceCanCost(v){
+  const n=String((v&&v.n)||'');
+  if(v.costAmount || v.owed || v.lastPurchase || /spend|shop|buy/i.test(n) || _viceStakeKind(v)!=='behaviour') return true;
+  const type = v.type || classifyVice(n);
+  return type!=='porn' && type!=='scrolling' &&
+    !/\b(lonel|anger|angry|temper|overthink|worry|anxi|lazi|lazy|procrastinat|overeat|bing[ei])/i.test(n);
 }
 // The priority debt (the one the current strategy says to hit first) and what a one-off payment
 // against it would move. Returns null when there's no debt to speak to.

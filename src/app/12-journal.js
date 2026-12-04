@@ -234,6 +234,7 @@ function journalMeetCrisis(kind, back, opts){
     const m = document.createElement('div');
     m.className = 'modal-bg open';
     m.style.alignItems = 'center';
+    m.style.zIndex = '1000';   // setup covers the whole screen at 999; toasts (1200) and the app lock stay above this
     m.innerHTML = '<div class="modal" style="max-width:92vw"><div class="modal-handle"></div>' +
       '<div id="jgate-crisis-slot"></div>' +
       '<button class="btn" onclick="closeModal(this)" style="background:transparent;color:var(--tx3);font-size:var(--t-sm);margin-top:10px;background:var(--fill2)">Close</button>' +

@@ -1096,13 +1096,13 @@ function classifyVice(name){
   return 'general';
 }
 function getVicePlaybook(v){
-  // Moderation vices get the moderation playbook regardless of substance — the tactic is
-  // about holding a limit, not quitting. (The substance still informs the AI verse/coach.)
-  if(v && viceMode(v) === 'moderate') return VICE_PLAYBOOK.moderate;
-  // Watching is not a plan to hold to, so the moderation playbook (which is about holding a line)
-  // is the closer fit than the quit playbook (which is about protecting a zero).
-  if(v && viceMode(v) === 'watch') return VICE_PLAYBOOK.moderate;
   const type = (v && v.type) ? v.type : classifyVice(v && v.n);
+  // The moderation playbook paces a drink or a smoke: water between, put it down, "I'm driving". Only those
+  // fights get it, whether they are being limited or watched. Being lonely, or on the phone, gets its own.
+  const mode = viceMode(v);
+  if(mode === 'moderate' || mode === 'watch'){
+    if(type === 'alcohol' || type === 'nicotine' || /weed|cannabis|marijuana|whisk|vodka|cocktail|tequila|bourbon|cider|shisha|hookah|\b(pot|thc|joints?|bongs?|gin|rum|pints?|shots?)\b/i.test((v && v.n) || '')) return VICE_PLAYBOOK.moderate;
+  }
   return VICE_PLAYBOOK[type] || VICE_PLAYBOOK.general;
 }
 
