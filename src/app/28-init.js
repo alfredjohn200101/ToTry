@@ -32,6 +32,16 @@ function _pushPrefs(){return ls('totry_push_prefs')||{enabled:false,morning:'07:
 // push_subscriptions row. ANTI-NAGGING by design: supportive/devotional lines only, tied to the
 // reminder times they already chose (no new pressure), refreshed at most weekly. The edge function
 // picks one at the scheduled time, falling back to fixed lines if these are absent.
+// These lines land on a locked phone and a model wrote them from the person's own identity sentence, so any line that
+// names a fight, a debt, someone owed or a sum is dropped; the fixed lines stand in for it.
+function _publicSafe(line){
+  const s = String(line || '').toLowerCase();
+  if(/[$\u00a3\u20ac\u00a5\u20b9]|\d{2,}/.test(s)) return false;
+  if(/\b(addict\w*|relaps\w*|sober\w*|sobriety|clean|crav\w*|urges?|quit\w*|withdraw\w*|temptation|debts?|owe[sd]?|owing|loans?|bills?|bank\w*|money)\b/.test(s)) return false;
+  if(typeof classifyVice === 'function' && classifyVice(s) !== 'general') return false;
+  const named = (ls('totry_v') || []).map(v => v && v.n).concat(((ls('totry_f') || {}).d || []).map(d => d && d.n));
+  return !named.some(n => { n = String(n || '').trim().toLowerCase(); return n.length > 2 && s.includes(n); });
+}
 async function refreshAIPushMessages(opts){
   opts = opts || {};
   try{
@@ -39,23 +49,28 @@ async function refreshAIPushMessages(opts){
     const prefs = (typeof _pushPrefs==='function') ? _pushPrefs() : (ls('totry_push_prefs')||{});
     if(!prefs.enabled && !opts.force) return;
     // At most weekly, unless forced (e.g. just enabled).
-    const last = ls('totry_ai_push_at') || 0;
+    // A new key, so lines an older version stored are taken down on the first open rather than up to a week later.
+    const last = ls('totry_ai_push_private_at') || 0;
+    if(!last){
+      const c = await sb.from('push_subscriptions').update({ ai_morning_messages: [], ai_evening_messages: [] }).eq('user_id', currentUser.id);
+      if(!c || !c.error) ls('totry_ai_push_private_at', 1);
+    }
     if(!opts.force && (Date.now() - last) < 7*86400000) return;
     const name = (ls('totry_name')||'').trim();
     // Through the accessor, never the raw store: this runs with no tap, and what the model writes
     // back becomes a notification body that arrives when nobody is looking at the screen.
     const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = 'You write short, warm push-notification lines for a whole-life self-improvement app. Each line is ONE sentence, encouraging and grounding — never guilt-inducing, never nagging, never pressuring. Think a wise friend in their corner. '+((typeof faithVoiceNote==='function')?faithVoiceNote():'')+'Return ONLY JSON.';
-    const prompt = 'Write notification lines for '+(name||'someone')+' on their journey of '+((typeof faithTradition==='function'&&faithTradition()==='secular')?'self-improvement':'faith and self-improvement')+''+(identity?(' (becoming: "'+identity+'")'):'')+'.\n\nReturn ONLY this JSON, no markdown:\n{"morning":["6 short morning lines — hopeful, inviting them gently into the day"],"evening":["6 short evening lines — calm, inviting honest reflection and rest"]}\nEach line under 90 characters. No guilt, no stre***-pressure, no "don\u2019t break your streak". Warm and human.';
+    const prompt = 'Write notification lines for '+(name||'someone')+' on their journey of '+((typeof faithTradition==='function'&&faithTradition()==='secular')?'self-improvement':'faith and self-improvement')+''+(identity?(' (becoming: "'+identity+'")'):'')+'.\n\nReturn ONLY this JSON, no markdown:\n{"morning":["6 short morning lines — hopeful, inviting them gently into the day"],"evening":["6 short evening lines — calm, inviting honest reflection and rest"]}\nEach line under 90 characters. No guilt, no stre***-pressure, no "don\u2019t break your streak". They are read on a locked phone that anyone may see, so never name or hint at an addiction, a habit, health, money or debt. Warm and human.';
     const raw = await api(sys, [], prompt, 700, { quiet:true });
     const m = raw.match(/\{[\s\S]*\}/);
     if(!m) return;
     const sets = JSON.parse(m[0]);
-    const morning = Array.isArray(sets.morning) ? sets.morning.filter(x=>typeof x==='string'&&x.trim()).slice(0,8) : [];
-    const evening = Array.isArray(sets.evening) ? sets.evening.filter(x=>typeof x==='string'&&x.trim()).slice(0,8) : [];
+    const morning = Array.isArray(sets.morning) ? sets.morning.filter(x=>typeof x==='string'&&x.trim()&&_publicSafe(x)).slice(0,8) : [];
+    const evening = Array.isArray(sets.evening) ? sets.evening.filter(x=>typeof x==='string'&&x.trim()&&_publicSafe(x)).slice(0,8) : [];
     if(!morning.length && !evening.length) return;
     await sb.from('push_subscriptions').update({ ai_morning_messages: morning, ai_evening_messages: evening }).eq('user_id', currentUser.id);
-    ls('totry_ai_push_at', Date.now());
+    ls('totry_ai_push_private_at', Date.now());
   }catch(e){ /* non-fatal — fixed fallback lines still send */ }
 }
 
@@ -108,6 +123,7 @@ async function enablePushReminders(){
       _scheduleNativeReminders(prefs);
       if(typeof scheduleReachOut==='function') scheduleReachOut();
       if(typeof scheduleAwayNudges==='function') scheduleAwayNudges();
+      if(typeof scheduleBillReminders==='function') scheduleBillReminders();
       if(typeof haptic==='function') haptic('success');
       if(typeof logEvent==='function') logEvent('reminders_on');
       showToast('Reminders on ✓','Morning '+prefs.morning+' · Evening '+prefs.evening+' — even when the app is closed.');
@@ -327,14 +343,14 @@ function renderPushSettings(){
   if(typeof Notify!=='undefined' && Notify.isNative && Notify.isNative()){
     if(prefs.enabled){
       box.innerHTML = _remindersListHTML(true, prefs,
-          'A nudge for your morning ritual and your evening reflection — the rhythm of the day, kept. These reach you even when the app is closed.') +
+          'A nudge for your morning and one for your evening, and a note the day before a bill you’ve added is due. They reach you even when the app is closed, and never show an amount or who it is for.') +
         // The receptivity gate's real row — toggle AND quiet hours AND why nothing is scheduled.
         // A stripped hand-rolled copy used to live here, which meant quiet hours could never be set
         // (quietHours() was permanently the 22:00–07:00 default) and a stand-down was invisible.
         _reachOutRowHTML();
     } else {
       box.innerHTML = _remindersListHTML(false, prefs,
-        'Two gentle nudges a day — one to begin your morning, one to close the day — and, if you want it, a quiet check-in at your hardest hour. They reach you even when the app is closed. Nothing else, ever.');
+        'Two gentle nudges a day, morning and evening. A quiet check-in at your hardest hour, a note the day before a bill is due, and a few hellos if you go quiet. They reach you even when the app is closed, and never say what you’re fighting, who you owe or how much.');
     }
     // Then ask the SYSTEM whether any of that is actually true (see below).
     try{ _verifyNativeNotifPermission(); }catch(_){}
@@ -359,7 +375,7 @@ function renderPushSettings(){
       // than implying a background nudge the browser cannot deliver.
       _reachOutRowHTML();
   } else {
-    box.innerHTML = _remindersListHTML(false, prefs, 'Two gentle nudges a day — one to begin your morning, one to close the day. Nothing else, ever. You choose the times.');
+    box.innerHTML = _remindersListHTML(false, prefs, 'Two gentle nudges a day, one to begin your morning and one to close the day. You choose the times. If you go quiet for a while, a few hellos, then I stop.');
   }
 }
 

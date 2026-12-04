@@ -717,14 +717,15 @@ function _resolveReachOuts(){
 }
 // Choice-first words. A short night changes the MESSAGE rather than suppressing it — that's the one
 // line only a whole-life app can say. No faith content here: this reaches everyone.
-function _reachBody(hi, viceName, shifted){
+// It never names the fight: this is read on a locked phone, by whoever is nearest to it.
+function _reachBody(hi, shifted){
   let s='';
   try{ const life=(typeof getLifeState==='function')?getLifeState():null;
-    if(life && life.sleep && life.sleep.short) s=' You slept short — cravings lie louder on a short night. Go gentle today.';
+    if(life && life.sleep && life.sleep.short) s=' You slept short, and everything pulls harder on a short night. Go gentle today.';
   }catch(_){}
-  if(shifted===-1) return hi+'the hard stretch with '+viceName+' usually comes later tonight. I won’t buzz you at that hour — so here’s the door now, while it’s easy to walk through.'+s;
-  if(shifted===1)  return hi+'the hard stretch with '+viceName+' usually lands while you’re meant to be asleep. I’m not waking you for it — but the day’s starting, and I’m here.'+s;
-  return hi+'this is usually when it gets hardest with '+viceName+'. Nothing has to happen — I’m just here. Open me if anything’s rising.'+s;
+  if(shifted===-1) return hi+'the hard stretch usually comes later tonight. I won’t buzz you at that hour — so here’s the door now, while it’s easy to walk through.'+s;
+  if(shifted===1)  return hi+'the hard stretch usually lands while you’re meant to be asleep. I’m not waking you for it — but the day’s starting, and I’m here.'+s;
+  return hi+'this is usually when it gets hardest. Nothing has to happen — I’m just here. Open me if anything’s rising.'+s;
 }
 
 const _REACH_WIN_START = { 'late night':0, 'morning':6, 'afternoon':12, 'evening':17, 'night':21 };
@@ -827,7 +828,7 @@ function scheduleReachOut(){
 
     _cancelReachOuts();
     const first=(ls('totry_name')||'').trim().split(' ')[0];
-    const body=_reachBody(first?first+', ':'', String(best.v.n), rt.shifted);
+    const body=_reachBody(first?first+', ':'', rt.shifted);
     const native=!!(typeof Notify!=='undefined' && Notify.isNative && Notify.isNative());
     const log=past.slice();
     slots.forEach(function(t,i){
@@ -850,7 +851,7 @@ function scheduleReachOut(){
         // reading the same snapshot would lose an entry, which is the same shape of bug as the phantom
         // sends this is fixing.
         _reachConfirm = _reachConfirm.then(function(){
-          return Promise.resolve(Notify.schedule('reachout_'+i, 'ToTry', body, t, { route:'reachout', vice:best.v.n }))
+          return Promise.resolve(Notify.schedule('reachout_'+i, 'ToTry', body, t, { route:'reachout' }))
             .then(function(ok){
               if(ok === false) return;   // never scheduled — do not blame the person for not answering it
               const l = _reachLog();
@@ -882,7 +883,7 @@ function _reachOutRowHTML(){
         const _native = (typeof Notify==='object' && Notify.isNative && Notify.isNative());
         status = _native
           ? ('Next: ' + new Date(st.next).toLocaleString('en-AU',{weekday:'short',hour:'numeric',minute:'2-digit'})+' · '+_reachCount7()+' of '+REACHOUT_MAX_PER_WEEK+' used this week.')
-          : 'Your hard hour needs the app installed \u2014 a browser cannot wake itself. If you go quiet a few days I can still check in once, in the afternoon.';
+          : 'Your hard hour needs the app installed \u2014 a browser cannot wake itself. If you go quiet for a while I can still say hello, in the afternoon.';
       }
   else if(st.hold) status='Holding — '+st.hold+'.';
   else status='Nothing scheduled right now.';
@@ -894,7 +895,7 @@ function _reachOutRowHTML(){
   return '<div class="ios-section"><div class="ios-list">'+
       iosRow({ tag:'label', title:'Reach out to me first', sub: status, trailing: sw })+
     '</div>'+
-    '<div class="ios-footnote">A quiet check-in before your hardest hour — learned from your own patterns. At most '+REACHOUT_MAX_PER_WEEK+' a week, never in your quiet hours, never when you’ve just been here. This switch also covers the one afternoon check-in I’d send if you went quiet for a few days.</div>'+
+    '<div class="ios-footnote">A quiet check-in before your hardest hour — learned from your own patterns. At most '+REACHOUT_MAX_PER_WEEK+' a week, never in your quiet hours, never when you’ve just been here. It never names what you’re fighting. This switch also covers the few afternoon hellos I’d send if you went quiet: one a week, three at most, then I stop.</div>'+
   '</div>'+
   // Two time fields as two rows, then Save as a row of its own. On a 402pt iPhone the old side-by-side
   // version overflowed and clipped Save off the right edge: <input type="time"> has a large intrinsic
@@ -1019,15 +1020,38 @@ function _initNotificationTaps(){
           try{ if(typeof _reachOutResponded==='function') _reachOutResponded(); }catch(_){}
           if(typeof _feelThePull==='function') _feelThePull(); else if(typeof openCompanionForUrge==='function') openCompanionForUrge(); else if(typeof go==='function') go('home');
         }
+        else if(ex.route === 'money'){ if(typeof go==='function') go('money'); }
       }catch(_){}
     });
   }catch(_){}
+}
+// A reminder queued by an older version can still name a fight, or who is owed and how much. Once per phone, on the
+// first open, every queued and delivered one comes down, so only the neutral ones are ever on the lock screen.
+async function _clearOldReminders(){
+  if(ls('totry_notif_private')) return false;
+  const soon = p => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(null), 3000))]);
+  let swept = false;
+  try{
+    const L = Notify._local && Notify._local();
+    const got = await soon(L.getPending());
+    if(got && Array.isArray(got.notifications)){
+      const ids = got.notifications.map(n => ({ id: n.id }));
+      if(ids.length) await soon(L.cancel({ notifications: ids }));
+      await soon(L.removeAllDeliveredNotifications());
+      swept = true;
+    }
+  }catch(_){ }
+  if(swept){ ls('totry_notif_private', 1); return true; }
+  // The phone would not list them: take down every one whose id is known, and try again next open.
+  try{ _cancelReachOuts(); _cancelAwayNudges(); _cancelBillReminders(); }catch(_){ }
+  return false;
 }
 function initNotifications(){
   // NATIVE: re-arm on-device reminders every launch (the OS can drop pending schedules; the person's
   // risk-window pattern shifts over time). No permission prompt here — only re-schedules if already on.
   if(typeof Notify!=='undefined' && Notify.isNative && Notify.isNative()){
-    if(typeof reinitNativeReminders==='function') reinitNativeReminders();
+    // Old ones down first, then re-arm: the other way round the sweep would take the new ones with it.
+    _clearOldReminders().then(function(){ if(typeof reinitNativeReminders==='function') reinitNativeReminders(); });
     if(typeof _initNotificationTaps==='function') _initNotificationTaps();
     return;
   }

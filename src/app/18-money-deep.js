@@ -1018,6 +1018,14 @@ function _dueColor(str){
   if(n <= 7) return 'var(--go)';
   return 'var(--tx3)';
 }
+// Read on a locked phone, so never a name, an amount or the word debt. The day before leaves time to do something
+// about it; if that morning has already gone, the day itself.
+function _dueNudge(parts){
+  const eve = new Date(parts[0], parts[1]-1, parts[2]-1, 9, 0, 0, 0);
+  const early = eve.getTime() > Date.now() + 60000;
+  return { at: early ? eve : new Date(parts[0], parts[1]-1, parts[2], 9, 0, 0, 0),
+    body: 'A bill is due ' + (early ? 'tomorrow' : 'today') + '. Tap to see it.' };
+}
 function scheduleBillReminders(){
   try{
     if(typeof Notify==='undefined' || !Notify.schedule) return 0;
@@ -1037,10 +1045,8 @@ function scheduleBillReminders(){
       if(parts.length !== 3 || parts.some(isNaN)) return;
       const at = new Date(parts[0], parts[1]-1, parts[2], 9, 0, 0, 0);
       if(at.getTime() <= Date.now() + 60000) return;        // already due or past — a nudge is noise now
-      const amt = Number(b.amount != null ? b.amount : b.amt) || 0;
-      Notify.schedule(_billNotifId(b), 'ToTry',
-        (b.name || 'A bill') + ' is due today' + (amt ? (' \u2014 ' + curSym() + amt.toLocaleString()) : '') + '.',
-        at, { route:'money' });
+      const nudge = _dueNudge(parts);
+      Notify.schedule(_billNotifId(b), 'ToTry', nudge.body, nudge.at, { route:'money' });
       n++;
     });
 
@@ -1058,9 +1064,8 @@ function scheduleBillReminders(){
       if(parts.length !== 3 || parts.some(isNaN)) return;
       const at = new Date(parts[0], parts[1]-1, parts[2], 9, 0, 0, 0);
       if(at.getTime() <= Date.now() + 60000) return;
-      Notify.schedule(id, 'ToTry',
-        (d.n || 'A debt') + ' is due today \u2014 ' + curSym() + Math.round(outstanding).toLocaleString() + ' left.',
-        at, { route:'money' });
+      const nudge = _dueNudge(parts);
+      Notify.schedule(id, 'ToTry', nudge.body, nudge.at, { route:'money' });
       n++;
     });
     return n;

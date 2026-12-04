@@ -749,12 +749,12 @@ function generateShareCard(){
 function openShareCustomizer(){
   closeOpenSheets();
   
-  // Load saved preferences (default: most things on, some off for privacy)
+  // Clean days and urges name a fight, so they start off; a choice already saved is kept as it was.
   const prefs = ls('totry_share_prefs') || {
     showDay: true,
-    showIdentity: true,
-    showStreak: true,
-    showWins: true,
+    showIdentity: typeof _publicSafe !== 'function' || _publicSafe(ls('totry_identity')),
+    showStreak: false,
+    showWins: false,
     showWorkout: true,
     showJournalCount: false,
     showHabits: false,
