@@ -5,6 +5,18 @@
 > Do not treat a CLAIMED item as true until it is driven — this repo's own record is that most
 > "missing" features are already built.
 
+> ## ▶ 4 Dec 2026 — THE OWNER'S NEXT CLICK IS UPLOADING BUILD 17. DO NOT TOP UP GEMINI.
+>
+> Every "top up Gemini" step further down this file is WITHDRAWN. The project has no prepay set up, so it
+> cannot bill anyone, and the coach runs on the free providers. Past Gemini bills were real (Aug A$70, Sep and
+> Oct about A$16 each). **Mistral's free API ends on 1 Jan 2027**; do not turn on auto top-up there either.
+> If the food camera gets unreliable in January, the cheapest answer is one US$5 Gemini prepayment with
+> auto-reload OFF, which cannot charge more than it holds.
+>
+> **Waiting on the owner's yes:** deploy `ai-proxy` from commit 7b24100. Groq and Mistral were offering a
+> crisis line to 6 of 17 ordinary messages (0 of 18 with the fix), and an account with no credit is now asked
+> once. Server only: no new build, and it does not hold the upload.
+
 > ## ▶ 3 Dec 2026 — v676 ON THE WEB; BUILD 18 (the coach on the phone) IS ARCHIVED FOR TESTFLIGHT
 >
 > **Build 17 is still the one to SUBMIT for review** (unchanged; paste its frozen "Notes — BUILD 17"
