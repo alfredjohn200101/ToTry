@@ -7658,7 +7658,8 @@ H.section('the fight is not erased by a slip — at every door, not just the two
      'viceStreakAnchor','_calDaysSince','viceMode','viceIsAbstinence'],
     { ls:_ls, lsArr:k => Array.isArray(store[k]) ? store[k] : [],
       classifyVice: () => 'general',
-      renderVices(){}, renderScoreboard(){}, renderDayCounter(){}, showToast(){}, haptic(){} }
+      renderVices(){}, renderScoreboard(){}, renderDayCounter(){}, showToast(){}, haptic(){},
+      _graceAfterRelapse(){} }   // v678: it ends on the grace sheet now, not a pop-up
   );
 
   // A LEGACY vice, written the way the app itself stored them before v565: no fightingSince at all.
@@ -8312,9 +8313,11 @@ H.section('the honest option is never the hardest thing on the screen to see');
   // that says "I failed before opening this. Be honest." A lapse is feedback, not failure; making
   // honesty the least legible thing on a crisis screen is the opposite of what this app is for.
   const html = H.code();
-  H.ok(/I failed before opening this\. Be honest\./.test(html), 'the honest option is still offered on the SOS');
-  const btn = html.slice(Math.max(0, html.indexOf('I failed before opening this') - 420),
-                         html.indexOf('I failed before opening this'));
+  // v678: the words no longer call the person a failure; the option and how loud it is are unchanged.
+  H.ok(/It already happened\. Tell me the truth\./.test(html), 'the honest option is still offered on the SOS');
+  H.ok(!/I failed before opening this\. Be honest\./.test(html), 'and it does not ask them to say they failed');
+  const btn = html.slice(Math.max(0, html.indexOf('It already happened. Tell me') - 420),
+                         html.indexOf('It already happened. Tell me'));
   H.ok(!/opacity:0\.[0-5]/.test(btn), 'and is not dimmed by an opacity multiplier');
   H.ok(!/color:var\(--re-bd\)/.test(btn), 'and does not take its text colour from a 30%-alpha border token');
   H.ok(/color:var\(--re\)/.test(btn), 'it uses the solid accent');

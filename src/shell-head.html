@@ -1011,7 +1011,7 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
    maths and the answer you asked for was covered by the confirmation that it had been worked out.
    When a sheet is open the toast moves to the top of the screen instead, clear of the content it
    is talking about. One rule, so it holds for every sheet, not just the plate one. */
-body.sheet-open .milestone-toast{bottom:auto;top:calc(var(--st) + 12px)}
+body.sheet-open .milestone-toast,body.sheet-open .undo-snack{bottom:auto;top:calc(var(--st) + 12px)}
 /* A TOAST DOES NOT INTERCEPT TAPS UNLESS IT IS TAPPABLE. It sits at z-index 1200 over everything,
    and it has now been found covering FOUR different controls in one audit: the SOS undo button,
    two Feeling Door chips, both of the Companion's exits, and then the Companion's grab handle —
@@ -7808,14 +7808,14 @@ Amen.</div></div>
       <button class="sos-loc-btn" onclick="setLocation('car')"><span class="sos-loc-icon"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M5 17h14M3 17v-4l2-5a2 2 0 0 1 1.9-1.4h10.2A2 2 0 0 1 19 8l2 5v4"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg></span><span class="sos-loc-label">In the car</span></button>
       <button class="sos-loc-btn" onclick="setLocation('bed')"><span class="sos-loc-icon"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span><span class="sos-loc-label">In bed / late night</span></button>
     </div>
-    <button class="btn" style="margin-top:8px;font-size:var(--t-sm);opacity:0.6" onclick="closeSos()">Close</button>
+    <button class="btn" style="margin-top:8px" onclick="closeSos()">Close</button>
     <!-- --re-bd is a BORDER token: rgba(210,95,82,0.30). Used as a text colour and then multiplied by
          opacity:0.5, this rendered at 15% effective alpha — measured at 1.16:1, on the LIVE SOS, on
          the button that offers to tell the truth. Making honesty the hardest thing on the screen to
          see is the opposite of what this app is for; a lapse is feedback, not failure, and the
          honest option must never be the one that is hidden. Solid --re at full opacity; it stays
          visually secondary through its size and its underline, which is what secondary should mean. -->
-    <button class="btn" style="margin-top:6px;font-size:var(--t-cap);color:var(--re);background:transparent;border:none;text-decoration:underline;min-height:34px" onclick="logHonestlyBeforeIntervention()">I failed before opening this. Be honest.</button>
+    <button class="btn" style="margin-top:6px;font-size:var(--t-cap);color:var(--re);background:transparent;border:none;text-decoration:underline;min-height:44px" onclick="logHonestlyBeforeIntervention()">It already happened. Tell me the truth.</button>
   </div>
   <div class="sos-phase" id="sos-p1">
     <div class="sos-phase-lbl">Step 1 of 3 &#8212; Break the moment</div>
@@ -7829,8 +7829,8 @@ Amen.</div></div>
       <div class="sos-timer-num" id="sos-timer-num">60</div>
     </div>
     <div class="sos-timer-lbl">seconds</div>
-    <button class="btn" style="margin-top:16px;font-size:var(--t-sm);opacity:0.7" onclick="goSosP2()">Done early &#8594;</button>
-    <button class="btn quiet" style="margin-top:10px;opacity:0.6" onclick="closeSos()">I’m okay — close this</button>
+    <button class="btn" style="margin-top:16px" onclick="goSosP2()">Done early &#8594;</button>
+    <button class="btn quiet" style="margin-top:10px" onclick="closeSos()">I’m okay — close this</button>
   </div>
   <div class="sos-phase" id="sos-p2">
     <div class="sos-phase-lbl" id="sos-p2-lbl">Step 2 of 3 &#8212; Receive the word</div>
@@ -7851,7 +7851,7 @@ Amen.</div></div>
       <div id="sos-science-note" style="font-size:var(--t-base);color:var(--tx2);line-height:1.6"></div>
     </div>
     <button class="btn primary" style="margin-top:20px" onclick="goSosP3()">I’ve read it &#8594;</button>
-    <button class="btn quiet" style="margin-top:10px;opacity:0.6" onclick="closeSos()">I’m okay — close this</button>
+    <button class="btn quiet" style="margin-top:10px" onclick="closeSos()">I’m okay — close this</button>
   </div>
   <div class="sos-phase" id="sos-p3">
     <div class="sos-phase-lbl">Step 3 of 3 &#8212; Face the truth</div>
@@ -7868,10 +7868,12 @@ Amen.</div></div>
     <div id="sos-p3-btns" style="display:flex;flex-direction:column;gap:8px">
       <button class="btn success" onclick="logWin()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5A2.5 2.5 0 0 0 7 10.5M17 6h2.5A2.5 2.5 0 0 1 17 10.5"/></svg> I beat it &#8212; log the win</button>
       <button class="btn blue" onclick="goSosCoach()">I need to talk to my coach</button>
-      <button class="btn danger" onclick="logLoss()">I gave in &#8212; log it honestly</button>
+      <button class="btn danger" onclick="logLoss()">It happened &#8212; log it honestly</button>
     </div>
+    <!-- Outside #sos-p3-btns, which is rewritten for each kind of goal: this one is always here. -->
+    <button type="button" class="btn" style="margin-top:8px" onclick="closeSos();bridgeToRealHelp('heavy')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg> Help me reach a real person</button>
     <div id="sos-tape" style="display:none;margin-top:14px;padding:16px;background:var(--bg3);border-radius:var(--r);font-size:var(--t-base);color:var(--tx2);line-height:1.7"></div>
-    <button class="btn quiet" style="margin-top:10px;opacity:0.6" onclick="closeSos()">I’m okay — close this</button>
+    <button class="btn quiet" style="margin-top:10px" onclick="closeSos()">I’m okay — close this</button>
   </div>
   <div class="sos-phase" id="sos-p4">
     <div class="sos-phase-lbl">Your coach is here</div>
@@ -7884,7 +7886,8 @@ Amen.</div></div>
          in — log it honestly" beside the win; this final one offered only "I beat it" and "Close",
          so the person it fits least is the one who slipped — and the app's whole posture is that a
          lapse is feedback, not failure. Leaving them nothing but "Close" teaches them to lie to it. -->
-    <button class="btn danger" onclick="logLoss()" style="width:100%;margin-top:8px">I gave in &#8212; log it honestly</button>
+    <button class="btn danger" onclick="logLoss()" style="width:100%;margin-top:8px">It happened &#8212; log it honestly</button>
+    <button type="button" class="btn" style="margin-top:8px" onclick="closeSos();bridgeToRealHelp('heavy')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg> Help me reach a real person</button>
   </div>
 </div>
 

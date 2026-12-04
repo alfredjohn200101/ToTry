@@ -9,12 +9,12 @@ module.exports = H => {
       text: strip(b), filled: /class="btn primary"/.test(b), quiet: /class="btn quiet"/.test(b), row: /class="ios-row/.test(b),
       act: (b.match(/onclick="([^"]*)"/) || [, ''])[1].replace(/&quot;/g, '"') })),
   });
-  // `names` are the real functions to run; `globals` are stand-ins for what they call. Returns {drawn[], calls[], fns}.
+  // `names` are the real functions to run; `globals` are stand-ins for what they call (`els` is the page's elements by id). Returns {drawn[], calls[], fns}.
   const stage = (names, globals, edit) => {
     const drawn = [], calls = [];
     const note = n => (...a) => { calls.push([n].concat(a)); };
     const doc = { createElement: () => ({ style: {}, dataset: {}, className: '', innerHTML: '', setAttribute() {}, querySelector: () => null, querySelectorAll: () => [], remove() {}, addEventListener() {}, focus() {} }),
-      body: { appendChild: m => { drawn.push(read(m.innerHTML)); } }, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+      body: { appendChild: m => { drawn.push(read(m.innerHTML)); } }, getElementById: id => ((globals || {}).els || {})[id] || null, querySelector: () => null, querySelectorAll: () => [] };
     const g = Object.assign({ document: doc, window: {}, setTimeout: f => { try { f(); } catch (_) {} }, haptic() {}, loadV() {}, saveV: note('saveV'), curSym: () => '$',
       renderVices() {}, renderScoreboard() {}, syncToCloud() {}, showToast: note('toast'), theRelease: note('release'), showVerseToast: note('verse'), isFinite, Set, Map }, globals || {});
     const shared = ['dayKeyNorm', 'dayKeyOf', '_dayKeyEnginePads'].filter(n => names.indexOf(n) < 0);

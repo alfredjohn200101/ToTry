@@ -702,8 +702,9 @@ function closeSos(){
 function logHonestlyBeforeIntervention(){
   if(curVice<0)return;
   loadV();
-  const viceName=vices[curVice].n;
-  logHonestLoss(viceName);
-  closeSos();
+  const v=vices[curVice];
+  closeSos();   // first, so what opens next is not behind this screen
+  if(!viceIsAbstinence(v)){ openLogUse(curVice); return; }
+  logHonestLoss(v.n);
 }
 

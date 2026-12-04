@@ -1090,8 +1090,8 @@
   },
   {
    "script": 11,
-   "label": "Your plan — how you want to handle this",
-   "needle": "your plan - how you want to handle this",
+   "label": "Your plan",
+   "needle": "your plan",
    "kind": "whole"
   },
   {
