@@ -397,7 +397,7 @@ button[onclick^="deleteTransaction("]:not(.ios-row-x),button[onclick^="deleteSub
 .met .mv{font-family:var(--font-text);font-size:22px;font-weight:500;color:var(--tx);line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;letter-spacing:-0.01em}
 .met .mv.g{color:var(--gr)}.met .mv.r{color:var(--re)}.met .mv.au{color:var(--go)}.met .mv.bl{color:var(--bl)}
 .divider{height:1px;background:var(--bd);margin:12px 0}
-button{color:inherit}  /* The same trap as the font-family rule directly below, and it only bit once the app had ONE icon language: a <button> does not inherit `color` either, so the UA stylesheet gives it buttontext (BLACK). Emoji never showed it because emoji carry their own colour; an SVG drawn with stroke:currentColor goes black the instant it sits in a button that names no colour. Measured 14 Sep 2026: 7 visible buttons computed to rgb(0,0,0), six of them holding an icon, including Train's Strength and Cardio cards where the icon vanished into a translucent gold fill. Element specificity (0,0,1), so every class and inline style that names a colour still wins; this only catches the ones that named nothing. */
+button{color:inherit;border:0}  /* border:0 — the browser draws its own 2px bevel on any button whose class names no border. The same trap as the font-family rule directly below, and it only bit once the app had ONE icon language: a <button> does not inherit `color` either, so the UA stylesheet gives it buttontext (BLACK). Emoji never showed it because emoji carry their own colour; an SVG drawn with stroke:currentColor goes black the instant it sits in a button that names no colour. Measured 14 Sep 2026: 7 visible buttons computed to rgb(0,0,0), six of them holding an icon, including Train's Strength and Cardio cards where the icon vanished into a translucent gold fill. Element specificity (0,0,1), so every class and inline style that names a colour still wins; this only catches the ones that named nothing. */
 button{font-family:var(--font-text)}  /* A <button> does NOT inherit font-family from body: the UA stylesheet sets its own, so every button whose class did not name a family rendered in Arial while the app around it was Outfit. Measured 6 Sep 2026 across the five tabs and all 101 sheet openers: 103 of 402 visible controls were Arial, including "Still clean" — the most-pressed button in the Fight — the mood buttons, the fuel chips and every control in the Companion. Element specificity (0,0,1), so every class that already names a family (.btn, .qb, .vchip, .nb, .vice-btn, .meal-chip, .sos-loc-btn) and every `font-family:inherit` rule still wins; this only catches the ones that named nothing. Do not delete it because "body already says Outfit" — body does, and buttons do not listen. */
 input,textarea,select{font-family:var(--font-text);background:var(--bg3);border:1px solid var(--bd);border-radius:var(--rs);color:var(--tx);font-size:var(--t-lg);padding:10px 12px;width:100%;outline:none;transition:border-color 0.2s}  /* 16px, NOT 13px: any text field under 16px makes iOS auto-zoom the page on focus. This sat at 13px and was harmless only because an identical-specificity rule 845 lines later (:1002) re-set it to 16px. Move, reorder or delete that rule and every input in the app silently starts zooming — the exact class of latent bug that hid .set-input at 12px until v426. One source of truth instead of a landmine. */
 input:focus,textarea:focus{border-color:var(--go-bd)}
@@ -1249,14 +1249,14 @@ details[open]>summary::after{transform:rotate(180deg)}
 .fst.active{color:var(--go);border-bottom-color:var(--go)}
 /* ── TDEE CALCULATOR ── */
 .tdee-form{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r);padding:14px;margin-bottom:12px}
-.tdee-row{display:flex;gap:8px;margin-bottom:8px;align-items:flex-end}
+.tdee-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:flex-end}
 .tdee-field{flex:1;min-width:0}   /* min-width:0 or a wide <select> forces the row to overflow */
 /* CLIPPED SELECTS. A <select> cannot ellipsis its selected option, and font-size is pinned at
    16px because anything smaller makes iOS zoom the page on focus (v418). So a box narrower than
    the longest option simply cuts it: "AUD — Australian Dollar" (173.7px) in a 133px well read
    "AUD — Australian [", and "Moderate 3-5x" (108.1px) in 80px read "Moderat" — losing exactly
    the multiplier the option exists to convey. Give these two the full row. */
-.tdee-field.tdee-wide{flex:1 0 100%}
+.tdee-field.tdee-wide{flex:1 0 100%;order:1}   /* order: the two short fields share the line above it */
 .pref-wide{grid-column:1 / -1}
 /* A field label is the section-header role: 13px, secondary, .045em. It was 12px tertiary at .01em
    — one pixel off the app's own label size, in the grey reserved for placeholders and disabled. */
@@ -1349,11 +1349,18 @@ details[open]>summary::after{transform:rotate(180deg)}
   .modal-bg.open{align-items:center !important;justify-content:center !important}
   .modal{border-radius:20px !important;max-height:85vh;margin:0 auto !important;animation:modalFadeIn 0.25s ease}
 }
+/* Dozens of sheets set align-items:center inline and floated mid-screen with square bottom corners, so
+   the phone rule has to outrank an inline style. The bottom padding clears the home indicator for the
+   few sheets that set their own padding. */
+@media(max-width:599px){
+  .modal-bg.open{align-items:flex-end !important}
+  .modal{max-width:none !important;padding-bottom:calc(var(--sb) + 40px) !important}
+}
 @keyframes modalFadeIn{from{opacity:0;transform:translateY(8px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 
 
 /* ── UNDO SNACKBAR ────────────────────────────────────────── */
-.undo-snack{position:fixed;bottom:calc(var(--sb) + 90px);left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--bd2);border-radius:24px;padding:10px 16px;display:flex;align-items:center;gap:12px;z-index:700;box-shadow:0 8px 32px rgba(0,0,0,0.5);max-width:380px;animation:undoSlide 0.3s ease}
+.undo-snack{position:fixed;bottom:calc(var(--sb) + 90px);left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--bd2);border-radius:24px;padding:10px 16px;display:flex;align-items:center;gap:12px;z-index:700;box-shadow:0 8px 32px rgba(0,0,0,0.5);width:max-content;max-width:calc(100vw - 32px);animation:undoSlide 0.3s ease}
 @keyframes undoSlide{from{opacity:0;transform:translate(-50%, 20px)}to{opacity:1;transform:translate(-50%, 0)}}
 .undo-msg{font-size:var(--t-base);color:var(--tx2);flex:1}
 .undo-btn{background:none;border:none;color:var(--go);font-size:var(--t-base);font-weight:600;cursor:pointer;padding:4px 8px;font-family:var(--font-text);text-transform:uppercase;letter-spacing:0.05em}
@@ -2140,6 +2147,8 @@ button.ios-row:active,a.ios-row:active,.ios-row[onclick]:active{background:var(-
    The extra ten was a band of nothing at the top of all twenty-one screens — measured before it went,
    the first 121px of every pane carried no content at all. */
 .tab{padding-top:calc(var(--st) + 48px) !important;font-size:var(--t-base)}
+/* The bar floats over the scroller, so anything the app scrolls TO has to stop below it. */
+#soul-record,#payday-result,.money-more,#wk-body{scroll-margin-top:calc(var(--st) + 56px)}
 /* …and every surface that is NOT inside .tab: a sheet, the Feeling Door, the companion, the SOS and
    onboarding are appended to <body>, so the scroller's size never reached them. The last pair panels
    found was in one of them — the letting-go sheet's message at 17 beside its card at the browser's
