@@ -5136,8 +5136,9 @@ function fnBodyOf(code, name){
     H.eq(f({ n: 'X', mode: 'moderate', startDate: ago(40) }), 0, 'nor does moderation');
     H.eq(f({ n: 'X', kind: 'letgo', startDate: ago(40) }), 0, 'nor letting go');
   }
-  H.ok(/viceIsAbstinence\(v\) \? viceCleanDays\(v\) : 0/.test(H.extractFn('openMomentStakes')),
-    'and the moment sheet reached from "The pull" gates it too');
+  // v678: the moment sheet opens on help and states no day count to anybody, in any mode.
+  H.ok(!/viceCleanDays|viceFightDays|days? clean/.test(H.code(H.extractFn('openMomentStakes') + H.extractFn('_momentHelpHTML'))),
+    'and the moment sheet reached from "The pull" counts no days at all');
 
   // THE ONE THAT MATTERS MOST. saveViceUse gated the relapse write on `mode !== 'moderate'`, so an
   // honest log in watch mode would have set lastLoss, restarted the clean streak from that moment and
@@ -7659,7 +7660,8 @@ H.section('the fight is not erased by a slip — at every door, not just the two
      'viceStreakAnchor','_calDaysSince','viceMode','viceIsAbstinence'],
     { ls:_ls, lsArr:k => Array.isArray(store[k]) ? store[k] : [],
       classifyVice: () => 'general',
-      renderVices(){}, renderScoreboard(){}, renderDayCounter(){}, showToast(){}, haptic(){} }
+      renderVices(){}, renderScoreboard(){}, renderDayCounter(){}, showToast(){}, haptic(){},
+      _graceAfterRelapse(){} }   // v678: it ends on the grace sheet now, not a pop-up
   );
 
   // A LEGACY vice, written the way the app itself stored them before v565: no fightingSince at all.
@@ -8316,9 +8318,11 @@ H.section('the honest option is never the hardest thing on the screen to see');
   // that says "I failed before opening this. Be honest." A lapse is feedback, not failure; making
   // honesty the least legible thing on a crisis screen is the opposite of what this app is for.
   const html = H.code();
-  H.ok(/I failed before opening this\. Be honest\./.test(html), 'the honest option is still offered on the SOS');
-  const btn = html.slice(Math.max(0, html.indexOf('I failed before opening this') - 420),
-                         html.indexOf('I failed before opening this'));
+  // v678: the words no longer call the person a failure; the option and how loud it is are unchanged.
+  H.ok(/It already happened\. Tell me the truth\./.test(html), 'the honest option is still offered on the SOS');
+  H.ok(!/I failed before opening this\. Be honest\./.test(html), 'and it does not ask them to say they failed');
+  const btn = html.slice(Math.max(0, html.indexOf('It already happened. Tell me') - 420),
+                         html.indexOf('It already happened. Tell me'));
   H.ok(!/opacity:0\.[0-5]/.test(btn), 'and is not dimmed by an opacity multiplier');
   H.ok(!/color:var\(--re-bd\)/.test(btn), 'and does not take its text colour from a 30%-alpha border token');
   H.ok(/color:var\(--re\)/.test(btn), 'it uses the solid accent');
@@ -18232,7 +18236,8 @@ H.section('money hands the person to a human, at the threshold, on numbers the a
   // (d) THE GAMBLE MOMENT OFFERS A PERSON, BETWEEN "TALK IT OUT" AND "NOT NOW".
   let appended = null, G = null;
   try {
-    G = H.load(['openGambleMoment', '_moneyLineFor', '_moneyLineHTML', '_esc', 'getUserCurrency'], Object.assign(where(), {
+    // v678: the gamble moment shares the urge sheet's help block and shows the person's own plan.
+    G = H.load(['openGambleMoment', '_momentHelpHTML', '_planCardHTML', 'iosRow', 'iosList', 'svgIcon', '_escFew', '_moneyLineFor', '_moneyLineHTML', '_esc', 'getUserCurrency'], Object.assign(where(), {
       loadV() {}, vices: [{ n: 'Pokies' }], window: {},
       viceSpendFromBank: () => null, _reframeHTML: () => '', curSym: () => '$', haptic() {}, setTimeout() {},
       document: { createElement: () => ({ style: {}, className: '', innerHTML: '' }), body: { appendChild: m => { appended = m; } },
@@ -20687,8 +20692,9 @@ H.section('no surface states the urge window as a certainty');
     'and it answers the person still holding on past the window, rather than leaving them to conclude they are the exception');
   H.ok(/COMPANION_LOCAL_STEPS/.test(code), 'and that step list is still the offline one, found by name');
   const oms = H.extractFn('openMomentStakes');
-  H.eq((oms.match(/sometimes longer/g) || []).length, 2,
-    'both urge-door branches — substance and behaviour — carry the hedge, not just one');
+  // v678: the urge door is one short line now. It says the wave passes and puts no minutes on it at all.
+  H.ok(/It rises and it passes/.test(oms) && !/minutes?\b/i.test(H.code(oms)),
+    'the urge door says the wave passes and gives nobody a number of minutes to fail against');
   // The lesson that was right all along is untouched, and it is the wording the four now match.
   H.ok(/clinical rule of thumb, not a measured law/.test(code),
     'the toolkit lesson still carries the honest version this fix was measured against');
@@ -24244,7 +24250,7 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
     };
     let err = '';
     try {
-      const F = H.load(['_feelMove'], {
+      const F = H.load(['_feelMove', '_logWorkoutRow'], {
         document, ls: () => null, closeFeelingDoor: () => {}, getLifeState: () => life,
         iosRow: (o) => '<row>' + o.title + '</row>', iosList: (a) => a.join(''), _escFew: (x) => String(x),
       });
@@ -24252,9 +24258,9 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
     } catch (e) { err = e.message; }
     const html = appended.length ? appended[0].innerHTML : '';
     const m = html.match(/<button class="btn primary" onclick="([^"]*)">([^<]*)<\/button>/);
-    return { err, onclick: m ? m[1] : '', cta: m ? m[2] : '' };
+    return { err, onclick: m ? m[1] : '', cta: m ? m[2] : '', log: /<row>Log a workout<\/row>/.test(html) };
   };
-  const NONE = { training: { sessions7: 0, sessions14: 0, daysTrained7: 0, lastTitle: null, tonnage7: 0 } };
+  const NONE ={ training: { sessions7: 0, sessions14: 0, daysTrained7: 0, lastTitle: null, tonnage7: 0 } };
   const dN = runFeel(NONE);
   H.ok(!dN.err && dN.onclick.length > 0, '(d) _feelMove(\'restless\') rendered its primary button (' + dN.err + ')');
   H.ok(/theRelease\(/.test(dN.onclick) && !/go\('train'\)/.test(dN.onclick),
@@ -24277,8 +24283,9 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
   H.ok(typeof did === 'string' && did.length > 20 && !/^THREW/.test(did),
     '(d) and the onclick compiles and passes the Release what they did (' + JSON.stringify(did) + ')');
   const dT = runFeel({ training: { sessions7: 0, sessions14: 0, daysTrained7: 0, lastTitle: 'Push', tonnage7: 0 } });
-  H.ok(/go\('train'\)/.test(dT.onclick) && /workout/i.test(dT.cta),
-    '(d) calibration: somebody with ANY training history (a last session, nothing this fortnight) still gets the workout log (cta: ' + JSON.stringify(dT.cta) + ')');
+  // v678 M3: the button now sends EVERYBODY to go and do it; the log moved to a row, for those who have one.
+  H.ok(/theRelease\(/.test(dT.onclick) && dT.log && !dN.log,
+    '(d) somebody with ANY training history (a last session, nothing this fortnight) is sent to do it too, with the workout log as a row; somebody with none is not offered it (cta: ' + JSON.stringify(dT.cta) + ')');
 
   // ── (e) Home at 23:00 on day one offers no ritual ──
   const runGreet = function (hour, inst) {

@@ -109,12 +109,12 @@ module.exports = H => {
       if (btn.onclick) btn.onclick();
       return { buttons, out, sub: />S</.test(m.innerHTML) };
     };
-    const end = ask(true, 'feeling');
+    const end = ask('good', 'feeling');
     H.eq(end.buttons, ['Done for tonight'], 'through the Feeling Door on the first night: one button, and it closes');
     H.ok(end.out.length === 2 && /^release: /.test(end.out[1]) && !end.sub, 'and it ends at the Release (' + end.out + ')');
-    H.eq(ask(true, 'train').out, ['closed', 'train'], 'calibration: any other step from there is still a step');
-    H.eq(ask(false, 'feeling').out, ['closed', 'feeling door'], 'calibration: asked for outside the door, the door is still what it opens');
-    H.ok(/closeModal\(this\);brotherGuidance\(true\)/.test(H.code(H.html)) && (H.code(H.html).match(/brotherGuidance\(true\)/g) || []).length === 1, 'the Actually good sheet is the one that says so');
+    H.eq(ask('good', 'train').out, ['closed', 'train'], 'calibration: any other step from there is still a step');
+    H.eq(ask(undefined, 'feeling').out, ['closed', 'feeling door'], 'calibration: asked for outside the door, the door is still what it opens');
+    H.ok((H.code(H.html).match(/closeModal\(this\);brotherGuidance\(\\'good\\'\)/g) || []).length === 1, 'the Actually good sheet is the one that says so');
   }
 
   H.section('the tour says what the circles do, and its Skip fits the card');

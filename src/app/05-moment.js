@@ -6,7 +6,7 @@ const FEELINGS = [
   { id:'flat',        emoji:'\uD83D\uDE36', label:'Flat',            sub:'numb, can\u2019t be bothered', act:()=>_feelMove('flat') },
   { id:'anxious',     emoji:'\uD83C\uDF00', label:'Anxious',         sub:'tense, spinning',         act:()=>_feelMove('anxious') },
   { id:'down',        emoji:'\uD83C\uDF27\uFE0F', label:'Heavy',     sub:'low, sad, defeated',      act:()=>_feelMove('down') },
-  { id:'heartache',   emoji:'\uD83D\uDC94', label:'Heartache',       sub:'missing someone, a loss', act:()=>{ closeFeelingDoor(); setTimeout(openLettingGo, 260); } },
+  { id:'heartache',   emoji:'\uD83D\uDC94', label:'Heartache',       sub:'missing someone, a loss', act:()=>{ closeFeelingDoor(); setTimeout(openHeartache, 260); } },
   { id:'procrast',    emoji:'\uD83C\uDF6F', label:'Avoiding',        sub:'putting something off',   act:()=>_feelMove('procrast') },
   // Frozen is NOT avoiding, and a person stuck in it doesn't recognise themselves in that word.
   { id:'frozen',      emoji:'\uD83E\uDDCA', label:'Can\u2019t start',     sub:'frozen, staring at it',   act:()=>{ closeFeelingDoor(); setTimeout(openCantStart, 260); } },
@@ -204,41 +204,35 @@ function _lockItIn(feeling){
   setTimeout(function(){ const t=document.getElementById('ifthen-act'); if(t) t.focus(); },60);
 }
 
+// Logging a workout is only offered to somebody who has one: for everybody else Train is a set-up form.
+function _logWorkoutRow(life){
+  const t = life && life.training;
+  if(!(t && (t.sessions7 > 0 || t.sessions14 > 0 || t.lastTitle || t.tonnage7))) return '';
+  return iosRow({ icon:'dumbbell', tone:'blue', title:'Log a workout', onclick:'closeModal(this);go(\'train\')' });
+}
 function _feelMove(feeling){
   closeFeelingDoor();
   const name = ls('totry_name') || '';
   const life = (typeof getLifeState==='function') ? getLifeState() : null;
   const sets = {
-    restless: { title:'Restless energy', body:'That buzz wants OUT, not in. Don\u2019t scroll it away \u2014 that just traps it. Burn it: 20 push-ups right now, or a fast walk around the block. Move the body and the mind follows.', cta:'Log a quick workout', go:'train' },
+    restless: { title:'Restless energy', body:'That buzz wants OUT, not in. Don\u2019t scroll it away \u2014 that just traps it. Burn it: 20 push-ups right now, or a fast walk around the block. Move the body and the mind follows.', cta:'I\u2019m going now', go:'__move' },
     flat: { title:'Flat is not failure', body:'Numb usually means depleted, not broken \u2014 and if you\u2019ve quit something, this grey stretch is your reward system healing, not you failing. It lifts. You don\u2019t need motivation to act; you need ONE real hit of clean dopamine, and the feeling follows.', cta:'Chase a real high', go:'__naturalhighs' },
     anxious: { title:'Let\u2019s slow it down', body:'Anxiety is a body running ahead of the moment. We\u2019ll bring it back down together \u2014 one minute of slow breathing, the long exhale that tells your body it\u2019s safe. Then name the ONE thing actually in front of you. The spinning is just the mind borrowing tomorrow\u2019s weight.', cta:'Breathe with me', go:'__breath:settle' },
     down: { title:'Heavy is allowed', body:'You don\u2019t have to fix this right now. Heavy days are part of it, not proof you\u2019re failing. Be gentle \u2014 water, light, a slow walk, maybe tell one real person. And if it\u2019s been heavy for a while, that\u2019s a sign to let a real person in, not a weakness.', cta:'I might need real help', go:'__bridge' },
     procrast: { title:'The thing you\u2019re avoiding', body:'Avoiding it costs more than doing it \u2014 you already know that, because it\u2019s sitting on you right now. Don\u2019t plan it, don\u2019t perfect it. Start the smallest possible version for 2 minutes. Momentum is the whole secret. What\u2019s the one thing?', cta:'Name it & start', go:'__procrast' },
     angry: { title:'Fired up', body:'Anger is energy with nowhere to go. Don\u2019t aim it at someone or stuff it down. Cool the heat first \u2014 a slow cooling breath drops the temperature in about a minute \u2014 THEN decide what\u2019s actually worth doing, from a calm place.', cta:'Cool it down', go:'__breath:cool' },
-    good: { title:'Good \u2014 let\u2019s build on it', body:'When you\u2019re steady is exactly when to invest, because the hard days spend what the good days save. Do one thing now that future-you will thank you for. Don\u2019t coast it away.', cta:'What\u2019s my next step?', go:'__nextstep' }
+    good: { title:'Good \u2014 let\u2019s build on it', body:'Enjoy it. And if you feel like it, a steady day is a good day to do one small thing that helps on a harder one.', cta:'What\u2019s my next step?', go:'__nextstep' }
   };
   // STATE-MATCHED BREATH on every door. Eight real protocols existed but five of seven feelings
   // never offered one, and 'sigh' (the fastest way to drop a spike) and 'box' had no caller at all.
   // Offered as a SECOND option, never replacing the move — a breath is the one work always available.
   const BREATH_FOR = { restless:'settle', flat:'energize', anxious:'settle', down:'settle', procrast:'box', angry:'cool', good:'' };
   const s = sets[feeling]; if(!s) return;
-  // RESTLESS SENT A NEWCOMER TO A SET-UP FORM. The move says "20 push-ups right now, or a fast walk"
-  // and its button said "Log a quick workout" → Train — which, for somebody who has never trained
-  // and connected nothing, is "Let's get you training … Set up my training". A person who came in
-  // buzzing was handed a configuration screen. With no training history at all the button sends them
-  // to do the thing instead, through the Release, which is the app's own way of ending a moment and
-  // handing them back to their life. The test is the brief's own "has ever trained" signal, so
-  // anybody with a history still gets the workout log they would expect.
-  if(feeling==='restless'){
-    const _t = life && life.training;
-    const _ever = !!(_t && (_t.sessions7 > 0 || _t.sessions14 > 0 || _t.lastTitle || _t.tonnage7));
-    if(!_ever){ s.cta = 'I’m going now'; s.go = '__move'; }
-  }
   const m = document.createElement('div');
   m.className='modal-bg open';
   let onclick = 'closeModal(this)';
   if(s.go==='__move') onclick = 'closeModal(this);theRelease({did:\'You chose to burn the buzz off instead of scrolling it away — twenty push-ups, or a fast walk round the block.\'})';
-  else if(s.go==='__nextstep') onclick = 'closeModal(this);brotherGuidance(true)';
+  else if(s.go==='__nextstep') onclick = 'closeModal(this);brotherGuidance(\'good\')';
   else if(s.go==='__companion') onclick = 'closeModal(this);openCompanionForUrge()';
   else if(s.go==='__bridge') onclick = 'closeModal(this);bridgeToRealHelp(\'heavy\')';
   else if(s.go==='__procrast') onclick = 'closeModal(this);_startSmallestThing()';
@@ -293,7 +287,7 @@ function _feelMove(feeling){
     const why = p ? p.why : 'One minute of breathing';
     return iosRow({ icon:'breath', tone:'teal', title:'Take a breath first', sub:why, onclick:'closeModal(this);openBreath(\''+bp+'\',{reason:\''+feeling+'\'})' });
   })();
-  const _rows = [ _breathRow, _talkBtn,
+  const _rows = [ _breathRow, (feeling==='restless' ? _logWorkoutRow(life) : ''), _talkBtn,
     iosRow({ icon:'edit', tone:'orange', title:'Write it down', onclick:'closeModal(this);openQuickJournal()' }),
     // The outward exit — offered where rumination and self-focus are loudest.
     ((feeling==='flat'||feeling==='restless'||feeling==='down'||feeling==='angry')
@@ -478,6 +472,156 @@ function _letGoWentBack(i){
   '</div>';
   document.body.appendChild(m);
   if(typeof haptic==='function') haptic('tap');
+}
+
+// ════ HEARTACHE ════ A breakup and a death are not the same sheet, so one question comes first.
+function openHeartache(){
+  closeOpenSheets();
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>I’m sorry it hurts.</h3>'+
+    '<div class="moment-body">Which one is closer?</div>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'heartbreak', tone:'indigo', title:'They’re out of my life', sub:'A breakup, or someone you’ve lost touch with', onclick:'closeModal(this);openLettingGo()' }),
+      iosRow({ icon:'heart', tone:'purple', title:'They died', sub:'Recently, or a long time ago', onclick:'closeModal(this);openGrief()' })
+    ])+'</div>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
+  '</div>';
+  document.body.appendChild(m);
+  if(typeof haptic==='function') haptic('tap');
+}
+function openGrief(){
+  closeOpenSheets();
+  const m=document.createElement('div'); m.className='modal-bg open';
+  const p=_griefPrayerFor();
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>I’m so sorry.</h3>'+
+    '<div class="moment-body">Missing them is love. There’s nothing you have to fix right now, and no right way to do this.</div>'+
+    '<button class="btn primary" onclick="closeModal(this);_griefWrite()">Say something to them</button>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'breath', tone:'teal', title:'Breathe slowly with me', onclick:'closeModal(this);_griefBreathe()' }),
+      (p ? iosRow({ icon:'beads', tone:'indigo', title:p.title, onclick:'closeModal(this);_griefPray()' }) : ''),
+      iosRow({ icon:'users', tone:'green', title:'Reach a real person', onclick:'closeModal(this);bridgeToRealHelp(\'heavy\')' }),
+      iosRow({ icon:'message', tone:'blue', title:'Talk it through with your coach', onclick:'closeModal(this);openNeedTalk()' })
+    ].filter(Boolean))+'</div>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
+  '</div>';
+  document.body.appendChild(m);
+  if(typeof haptic==='function') haptic('tap');
+}
+// No `reason`, so the breath never asks somebody to score their grief out of ten.
+function _griefBreathe(){ openBreath('settle', {onClose:()=>setTimeout(()=>theRelease({did:'You stopped and breathed, with them on your mind.'}), 220)}); }
+// Each path's own words for someone who has died. None for a secular person, or with faith turned down.
+const _GRIEF_PRAYERS = {
+  christianity:{ title:'A prayer for them', text:'Eternal rest grant unto them, O Lord, and let perpetual light shine upon them. May they rest in peace. Amen.' },
+  islam:{ title:'A du’a for them', text:'Indeed we belong to Allah, and indeed to Him we will return. O Allah, be merciful to them.', ref:'The first line is Qur’an 2:156.' },
+  hinduism:{ title:'A prayer for them', text:'May they be free from suffering. May they be at peace. Om shanti, shanti, shanti.' },
+  buddhism:{ title:'Loving-kindness for them', text:'May they be safe. May they be at ease. May they be free from suffering.' }
+};
+function _griefPrayerFor(){
+  try{
+    if(typeof faithLevel==='function' && faithLevel()==='light') return null;
+    return _GRIEF_PRAYERS[(typeof faithTradition==='function') ? faithTradition() : 'secular'] || null;
+  }catch(_){ return null; }
+}
+function _griefPray(){
+  const p=_griefPrayerFor(); if(!p){ openGrief(); return; }
+  closeOpenSheets();
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>'+p.title+'</h3>'+
+    '<div class="modal-sub">Say it slowly, as many times as you like.</div>'+
+    '<div class="card moment-plan"><div class="moment-plan-text">'+p.text+'</div></div>'+
+    (p.ref ? '<div class="moment-note">'+p.ref+'</div>' : '')+
+    '<button class="btn primary" onclick="closeModal(this);theRelease({did:\'You held someone you love, in your own way.\'})">I’ve said it</button>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'beads', tone:'indigo', title:'Stay longer with '+curFaith().practiceTitle.replace(/^The /,'the '), onclick:'closeModal(this);openPractice()' })
+    ])+'</div>'+
+    '<button class="btn quiet" onclick="closeModal(this);openGrief()">Back</button>'+
+  '</div>';
+  document.body.appendChild(m);
+  if(typeof haptic==='function') haptic('tap');
+}
+function _griefWrite(){
+  closeOpenSheets();
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>What would you say to them?</h3>'+
+    '<div class="modal-sub">Anything at all. I’ll keep it in your journal.</div>'+
+    '<textarea id="grief-text" class="moment-field tall" placeholder="I wanted to tell you…"></textarea>'+
+    '<button class="btn primary" onclick="_griefSave()">Keep it</button>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
+  '</div>';
+  document.body.appendChild(m);
+  setTimeout(()=>document.getElementById('grief-text')?.focus(),60);
+}
+// Written to somebody who has died, "I want to be with you" is not a figure of speech the crisis list can read by itself.
+// It costs little to be wrong here: the words are kept, and the next screen is people instead of the Release.
+function _griefReaching(text){
+  const t=String(text||'').toLowerCase().replace(/[’‘'`]/g,'').replace(/\bu\b/g,'you')
+    .replace(/\b(with|without|join|follow) (?:him|her|them)(?=\s*(?:[.,!?;:\n]|$)|\s+(?:again|soon|now|too|tonight|anymore)\b)/g,(m,w)=>w+' you')
+    .replace(/\b(?:if|when|now that|now) you(?:re| are) (?:not|gone)\b/g,'without you')
+    // a memory, a thank-you or disbelief, never a wish to go
+    .replace(/\b(?:youd|you would|used to|always|often|sometimes|never|promised to)(?: \w+)? (?:take|took|bring|let) me\b|\bwould(?:nt| not| never)\b|\bcant (?:still )?believe\b/g,' ')
+    .replace(/[,;:\s]+/g,' ').trim();
+  // Not wanting, or not able, to live the life that is left. Christmas, the roast and the crossword are not in the second list.
+  const no='\\b(?:cant|cannot|can not|dont|do not|wont|will not|refuse|no|not|isnt|aint|doesnt|never|nothing|nothings|whats|what is|how (?:am|do|can|could|will) i)\\b',
+    life='\\b(?:live|living|life|alive|exist|existing|survive|cope|go on|going on|carry on|keep going|(?:be|being|stay|staying) (?:here|around)|in (?:this|the|a) world|do (?:this|it|another day)|face \\w+|last (?:long|much)|grow old|want (?:it|this)|worth (?:it|anything)|matters|meaning|purpose|future|belong|left|here for me|(?:point|reason)(?! (?:in |of |to )?(?!liv|be|go|carry|try|stay|exist|any|every)\\w+ing\\b))\\b';
+  return [
+    new RegExp(no+'[^.!?]{0,30}'+life+'[^.!?]{0,30}\\bwithout you\\b'), new RegExp('\\bwithout you\\b[^.!?]{0,20}'+no+'[^.!?]{0,30}'+life),
+    /\b(?:pointless|meaningless|nothing)(?: here)? without you\b|\bnothing (?:left |here )?for me (?:here|anymore|now)\b|\b(?:im|i am) done here\b|\bmy life (?:is over|ended)\b/,
+    // going to them
+    /\b(?:want|wanna|going|gonna|ready|need|wait|longing|about|decided)(?: to)?(?: (?:just|come|and|go|really))* (?:join|follow|find|be (?:buried |together )?(?:with|beside|next to)|lie (?:down )?(?:with|beside|next to)|come to|go to) you\b(?! into\b)/,
+    /\b(?:ill|i will|i could|i can) (?:just )?(?:join|be joining|follow|be (?:home )?with|come to) you\b|\bready to see you\b(?! go\b)/,
+    /\bcoming to (?:you|see you|find you|join you|be with you)\b|\b(?:im|i am|ill be) (?:coming home|on my way) to you\b/,
+    /\b(?:go|be|come|get)(?: to)? where(?:ver)? you are\b(?! (?:buried|resting|laid)\b)/,
+    /\b(?:im|i am|i feel)(?: (?!not\b)\w+)? ready to go\b(?! (?:to|back|through|on|out|into|in|for|over|away|there|shopping|and)\b)/,
+    /\b(?:want to|wanna) (?:go|leave|die) (?:too|as well|with you)\b(?! (?:to|on|for|in)\b)/,
+    // asking to be taken
+    /\b(?:take|took|taken) me (?:with you|too|as well|instead)\b(?! (?:on|in|into|for|when|every\w*|to (?!heaven|where))\b)/,
+    /\b(?:let me|can i|could i|cant i)(?: please| just)? (?:come|go) (?:with you|too|to you)\b(?! (?:on|in|for|when|every\w*|to)\b)/,
+    /\bcome (?:and |back and |back )?(?:get|fetch|for|take) me\b(?! (?:from|some|to|a|the|that|every|up|and)\b)|(?:^|[.!?] ?|\b(?:please|just|mum|mom|dad|nan|love|so) )wait for me\b/,
+    // wishing it had been them, or that they had gone too
+    /\bshould(?:ve| have) been me\b|\bme instead of you\b|\bit should be me\b(?! \w+ing\b)|\bwish it (?:was|were|had been|couldve been|could have been) me\b|\bwhy (?:wasnt|couldnt) it (?:be |have been )?me\b/,
+    /\bwish (?:i|id)(?: had| couldve| could have| just| been)* died\b|\bi should(?:ve| have)(?: just)? (?:died|been the one (?:to die|who died))\b|\bwish we(?: had|d)(?: both)? (?:died|gone) together\b(?! (?:to|on|for|in|into|at)\b)|\bi should be dead\b|\bi(?:d| would) rather (?:die|be dead|have died|be with you)\b/,
+    /\b(?:wish (?:i|id)(?: had)?|i should(?:ve| have)) gone (?:with you|too|first|instead)\b(?! (?:to|on|for|in|into|at|when)\b)|\bwish i (?:was|were|could be) (?:up there |there )?with you\b(?! (?:at|when|that|in|on|for|then|through)\b)/,
+    // soon
+    /\bsee(?:ing)? you (?:again |very |real )?(?:soon|tonight|tomorrow)\b|\bill be there (?:very |real )?soon\b|\b(?:till|til|until|before) i(?:m| am) (?:back )?with you\b/,
+    /\bwe(?:ll| will| can| shall)(?: finally| both)? be (?:back )?together(?: again)?(?: very| real| so)? (?:soon|tonight|tomorrow)\b(?! (?:for|at)\b)|\bsoon we(?:ll| will| can| shall)(?: finally| both)? be (?:back )?together\b/,
+    /\bi wont be (?:here |around )?(?:too |very |much )?(?:long|longer|far)\b(?! (?:at|in|away|from|until|till|getting|doing)\b)|\b(?:im|i am|ill be|i will be) (?:right|close|just|not far|not long) behind you\b/,
+    /\b(?:hope|pray) (?:that )?i (?:dont|never|wont)(?: ever)? wake up\b(?! (?:the|my|her|him|anyone|everyone)\b)|\b(?:dont|never|wont)(?: ever)? wake up\b[^.!?]{0,60}\b(?:see|with|find|join|hold) you\b/
+  ].some(r=>r.test(t));
+}
+function _griefSave(){
+  const text=(document.getElementById('grief-text')?.value||'').trim();
+  const crisis=journalCrisisOf(text), reaching=!crisis && _griefReaching(text);
+  if(!text){ if(typeof showToast==='function') showToast('Nothing there yet','Even one word is enough.'); return; }
+  let ok=false;
+  try{
+    const entries=ls('totry_journal')||[];
+    entries.unshift({ date:new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'short',year:'numeric'}), ts:new Date().toISOString(), day:(typeof getDayCount==='function'?getDayCount():0), mood:'😔', text:text, flagged:!!(crisis||reaching), tag:'grief', quick:true });
+    ok = ls('totry_journal', entries.slice(0,1200)) !== false;
+    if(ok && typeof renderJournal==='function') renderJournal();
+  }catch(_){}
+  if(!ok && !crisis && !reaching) return;   // the phone is full and says so: leave their words on the screen
+  closeOpenSheets();
+  if(journalMeetCrisis(crisis, null, {saved:ok})) return;
+  if(reaching){ bridgeToRealHelp('heavy'); return; }   // no pop-up: it covers the first line of the help
+  _griefKept();
+}
+// Writing to them can bring it all up, and no list of phrases hears everything, so nobody is sent off from here without a person in reach.
+function _griefKept(){
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>I’ve kept it for you.</h3>'+
+    '<div class="moment-body">It’s in your journal whenever you want it. If writing it has made today heavier, you don’t have to sit with that alone.</div>'+
+    '<button class="btn primary" onclick="closeModal(this);theRelease({did:\'You said it to them.\'})">I’m done for now</button>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'users', tone:'green', title:'Reach a real person', onclick:'closeModal(this);bridgeToRealHelp(\'heavy\')' })
+    ])+'</div>'+
+  '</div>';
+  document.body.appendChild(m);
+  if(typeof haptic==='function') haptic('success');
 }
 
 // ════ THE RELEASE — the off-ramp the whole app was missing ════ A phone has no natural stopping cue
@@ -907,7 +1051,7 @@ function _tkDone(id){
 const _HALT = [
   { k:'h', icon:'🍽', label:'Hungry', sub:'or just running on empty',
     line:'Then that’s the first thing. An empty tank makes everything harder to hold — cravings included. Eat something real before you fight anything.',
-    cta:'Go log something to eat', act:"go('nourish')" },
+    cta:'I’m going to eat', act:"theRelease({did:'You’re feeding the real need instead of the urge.'})", log:"go('nourish')" },
   { k:'a', icon:'🔥', label:'Angry', sub:'wound up, something’s sitting badly',
     line:'Anger is energy with nowhere to go, and it will happily take the nearest exit. Cool the heat first — then decide anything.',
     cta:'Cool it down — 1 min', act:"openBreath('cool',{reason:'halt'})" },
@@ -936,15 +1080,17 @@ function openHALT(){
 function _haltPick(k){
   const h=_HALT.find(function(x){ return x.k===k; }); if(!h) return;
   closeOpenSheets();
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center">'+
-    '<div style="font-size:var(--t-2xl);margin-bottom:8px">'+h.icon+'</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:10px">'+h.label+'.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:18px">'+h.line+'</div>'+
-    '<button class="btn primary" style="margin-bottom:8px" onclick="closeModal(this);'+h.act+'">'+h.cta+'</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openCompanionForUrge()" style="margin-bottom:8px">Stay with me instead</button>'+
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>'+h.label+'.</h3>'+
+    '<div class="moment-body">'+h.line+'</div>'+
+    '<button class="btn primary" onclick="closeModal(this);'+h.act+'">'+h.cta+'</button>'+
+    '<div class="moment-list">'+iosList([
+      (h.log ? iosRow({ icon:'utensils', tone:'orange', title:'Log it', onclick:'closeModal(this);'+h.log }) : ''),
+      iosRow({ icon:'message', tone:'green', title:'Stay with me instead', onclick:'closeModal(this);openCompanionForUrge()' }),
+      iosRow({ icon:'users', tone:'teal', title:'Do something for someone else', onclick:'closeModal(this);openServiceExit()' })
+    ].filter(Boolean))+'</div>'+
     '<button class="btn quiet" onclick="closeModal(this);openHALT()">Back</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openServiceExit()" style="margin-bottom:8px">'+svgIcon("users")+' Do something for someone else instead</button>'+
   '</div>';
   document.body.appendChild(m);
   if(typeof haptic==='function') haptic('tap');
@@ -2050,11 +2196,9 @@ function _planCardHTML(i){
     const v=(typeof vices!=='undefined'&&vices[i])?vices[i]:null; if(!v||!v.plan) return '';
     const why=v.plan.why, move=v.plan.move;
     if(!why && !move) return '';
-    let inner='';
-    if(why) inner+='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.6;font-style:italic;margin-bottom:'+(move?'8px':'0')+'">“'+String(why).replace(/</g,'&lt;')+'”</div>';
-    if(move) inner+='<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5"><span style="color:var(--go)">Your move:</span> '+String(move).replace(/</g,'&lt;')+'</div>';
-    return '<div style="background:var(--go-bg);border-radius:var(--rm);padding:13px 14px;margin-bottom:14px;text-align:left">'+
-      '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:6px">Your plan — in your words</div>'+inner+'</div>';
+    return '<div class="card moment-plan"><div class="eyebrow">Your plan — in your words</div>'+
+      (why ? '<div class="moment-plan-text">“'+_escFew(why)+'”</div>' : '')+
+      (move ? '<div class="moment-note" style="margin:'+(why?'6px':'0')+' 0 0">Your move: '+_escFew(move)+'</div>' : '')+'</div>';
   }catch(_){ return ''; }
 }
 
@@ -2070,11 +2214,23 @@ function _planCardHTML(i){
 function _pickHigh(type){
   try{ if(typeof logEvent==='function') logEvent('natural_high'); }catch(_){}
   closeOpenSheets();
-  if(type==='move'){ if(typeof go==='function') go('train'); }
+  if(type==='move'){ _goMove(); }
   else if(type==='breath'){ if(typeof openBreath==='function') openBreath('energize'); }
   else if(type==='sun'){ if(typeof openLookUp==='function') openLookUp(); else if(typeof go==='function') go('home'); }
   else if(type==='cold'){ _coldPlunge(); }
   else if(type==='connect'){ _reachOneNow(); }
+}
+function _goMove(){
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>Go and move.</h3>'+
+    '<div class="moment-body">A walk round the block, twenty push-ups, one loud song in the kitchen. Ten minutes is plenty.</div>'+
+    '<button class="btn primary" onclick="closeModal(this);theRelease({did:\'You’re going to move your body, for a real lift.\'})">I’m going now</button>'+
+    (function(){ const r=_logWorkoutRow((typeof getLifeState==='function') ? getLifeState() : null); return r ? '<div class="moment-list">'+iosList([r])+'</div>' : ''; })()+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
+  '</div>';
+  document.body.appendChild(m);
+  if(typeof haptic==='function') haptic('tap');
 }
 // Ninety seconds you can actually stand in. The timer runs on screen, so the move has a shape and an
 // end — and the release at the end is the point, not a log entry.

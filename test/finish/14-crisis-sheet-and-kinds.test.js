@@ -74,22 +74,22 @@ module.exports = H => {
 
   H.section('logging honestly asks about money only where money could be part of it');
   const asks = (srcs, v) => { let html = '';
-    new Function('vices', 'loadV', 'document', '_todayLocalISO', 'curSym', 'classifyVice', srcs + '; openLogUse(0);')(
-      [v], () => {}, { createElement: () => ({ style: {}, set innerHTML(h) { html = h; } }), body: { appendChild() {} } }, () => '2026-12-05', () => '$', L.classifyVice);
+    new Function('vices', 'loadV', 'document', '_todayLocalISO', 'curSym', 'classifyVice', '_escFew', 'ls', srcs + '; openLogUse(0);')(
+      [v], () => {}, { createElement: () => ({ style: {}, set innerHTML(h) { html = h; } }), body: { appendChild() {} } }, () => '2026-12-05', () => '$', L.classifyVice, x => x, () => null);
     if (!/id="lu-date"/.test(html) || !/id="lu-qty"/.test(html) || !/saveViceUse\(0\)/.test(html)) return 'BROKEN SHEET';
     return /id="lu-cost"/.test(html) && /id="lu-credit"/.test(html); };
-  const log = ['openLogUse', '_viceCanCost', '_viceStakeKind'].map(n => H.extractFn(n)).join('\n');
+  const log = ['openLogUse', 'viceCostsMoney', '_viceStakeKind', 'viceMode'].map(n => H.extractFn(n)).join('\n');
   const list = (srcs, want) => fights.filter(v => asks(srcs, v) === want).map(v => v.n).sort();
   H.eq(list(log, true), ['Alcohol', 'Gambling', 'Overspending', 'Vaping', 'Weed'], 'asked for the five where money goes');
   H.eq(list(log, false), ['Anger', 'Doomscrolling', 'Food binging', 'Laziness', 'Loneliness', 'Lust / porn', 'Overthinking'], 'and never for the seven where it does not');
   H.ok(['cocaine', 'takeaways', 'scratchies', 'Vodka', 'bingo', 'loot boxes', 'binge shopping'].every(n => asks(log, { n, mode: 'quit', type: L.classifyVice(n) }) === true), 'something they named themselves is still asked, so a real debt is not lost');
   H.ok(asks(log, { n: 'Anger', mode: 'watch', lastPurchase: '2026-12-01' }) === true, 'and a fight that has already logged a cost keeps its boxes');
   const saved = {}, gone = { 'lu-date': { value: '2026-12-05' }, 'lu-qty': { value: '2' } }, lonely = { n: 'Loneliness', mode: 'watch' };
-  new Function('vices', 'loadV', 'saveV', 'document', 'ls', 'viceIsAbstinence', 'viceMode', 'closeOpenSheets', H.extractFn('saveViceUse') + '; saveViceUse(0);')(
-    [lonely], () => {}, () => {}, { getElementById: id => gone[id] || null }, (k, v) => { if (v === undefined) return saved[k]; saved[k] = v; }, () => false, L.viceMode, () => {});
+  new Function('vices', 'loadV', 'saveV', 'document', 'ls', 'viceIsAbstinence', 'viceMode', 'closeOpenSheets', '_todayLocalISO', H.extractFn('saveViceUse') + '; saveViceUse(0);')(
+    [lonely], () => {}, () => {}, { getElementById: id => gone[id] || null }, (k, v) => { if (v === undefined) return saved[k]; saved[k] = v; }, () => false, L.viceMode, () => {}, () => '2026-12-05');
   const row = (saved.totry_vice_uses || [])[0] || {};
   H.ok(row.v === 'Loneliness' && row.qty === 2 && row.cost === undefined && lonely.owed === undefined, 'and with no money boxes on the sheet, the log is still kept');
-  H.ok(asks(swap(log, '(money ?', '(true ?'), { n: 'Loneliness', mode: 'watch' }) === true, 'CALIBRATION: asked of everybody, loneliness is asked what it cost');
+  H.ok(asks(swap(log, '(viceCostsMoney(v)\n', '(true\n'), { n: 'Loneliness', mode: 'watch' }) === true, 'CALIBRATION: asked of everybody, loneliness is asked what it cost');
 
   H.section('"When an urge hits, tap it" is only said under a card that has the button');
   const rv = H.extractFn('renderVices');

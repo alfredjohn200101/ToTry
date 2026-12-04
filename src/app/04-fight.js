@@ -580,6 +580,12 @@ function loadV(){
   // playbook that fits them.
   vices.forEach(v=>{
     if(v && v.type && v.type !== 'general' && classifyVice(v.n) === 'general'){ v.type='general'; changed=true; }
+    // And the other way for the four where it matters: somebody who named Xanax, heroin, vodka or the pokies before the
+    // app knew the word is still stored as 'general', and their warning or their helpline never reaches them.
+    else if(v && v.type === 'general' && viceMode(v) !== 'letgo'){
+      const t = classifyVice(v.n);
+      if(['alcohol','sedative','opioid','gambling'].indexOf(t) >= 0){ v.type=t; changed=true; }
+    }
   });
   // Heal vices created by onboarding before it stamped startDate (see obNext step 6). Without this they
   // read "0 days clean" forever. Only ever stamped when there is no start AND no recorded slip, so this
@@ -1063,7 +1069,8 @@ function classifyVice(name){
     ['porn',      ['porn','lust','masturbat','nsfw','sexual','fap','onlyfans'], [], []],
     // The named books are strong: they carry no other meaning, and under the old classifier they were
     // only reached by the substring 'bet' inside "Sportsbet".
-    ['gambling',  ['gambl','casino','poker','slots','wager','lottery','sportsbook','sportsbet','pointsbet','unibet','betfair','ladbrokes','tabcorp'], ['bet','betting'], []],
+    ['gambling',  ['gambl','casino','poker','slots','wager','lottery','sportsbook','sportsbet','pointsbet','unibet','betfair','ladbrokes','tabcorp',
+                   'pokie','lotto','keno','scratchie','bingo','punt'], ['bet','betting'], []],
     ['nicotine',  ['nicotine','cigarette','tobacco','juul','vap'], ['smok','dip','chew'], ['nail']],
     // 'drink' on its own is not alcohol. It was guarded by a list of named phrases — 'energy drink',
     // 'soft drink', 'soda', 'cordial' — so anything one spelling away still got the alcohol playbook,
@@ -1086,6 +1093,10 @@ function classifyVice(name){
   // and it is exactly the person the tolerance warning is written for; measured, it returned
   // 'general' without this line. Deliberately tight: 'bars' and 'tabs' are protein and browser.
   if(/\b(oxy|oxys|percs?|roxies|roxys)\b/.test(n)) return 'opioid';
+  // A SPIRIT BY ITS OWN NAME. "Vodka" came back 'general', so the person it names never met the line that says
+  // stopping suddenly can cause a seizure. Whole words only: gin is not ginger, rum is not rumination. Left out on
+  // purpose: 'shots', 'ale', 'sake' and 'port', which are also coffee, ginger ale, "for the sake of" and a harbour.
+  if(/\b(?:vodkas?|whisk(?:e?ys?|ies)|bourbons?|gins?(?! rummy)|rums?|tequilas?|brandy|cognac|soju|schnapps|champagne|prosecco|lagers?|cocktails?|ciders?(?! vinegar)|scotch(?! (?:egg|finger|tape|pie)))\b/.test(n)) return 'alcohol';
   // Two passes, so an explicit word anywhere in the name beats every weak match and every guard.
   for(const [type, strong] of map){ if(strong.some(startsWord)) return type; }
   for(const [type, , weak, nots] of map){
@@ -1240,10 +1251,10 @@ function startQuickLog(i){
     '<div class="modal-handle"></div>'+
     '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:14px">'+_escFew(v.n)+'</div>'+
     
-    '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">Did you win or lose?</div>'+
+    '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">How did it go?</div>'+
     '<div style="display:flex;gap:8px;margin-bottom:14px">'+
       '<button class="btn" id="ql-win-btn" style="flex:1;padding:12px;border:2px solid var(--bd)" onclick="setQLOutcome(true)">I beat it</button>'+
-      '<button class="btn" id="ql-loss-btn" style="flex:1;padding:12px;border:2px solid var(--bd)" onclick="setQLOutcome(false)">I gave in</button>'+
+      '<button class="btn" id="ql-loss-btn" style="flex:1;padding:12px;border:2px solid var(--bd)" onclick="setQLOutcome(false)">It happened</button>'+
     '</div>'+
     
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">Intensity (1-10)</div>'+
@@ -1348,7 +1359,7 @@ function saveQuickLog(){
     return;
   }
   if(_qlOutcome === null){
-    showToast('Pick one','Did you win or lose this fight?');
+    showToast('Pick one','Did you beat it, or did it happen?');
     return;
   }
   loadV();
@@ -1386,6 +1397,11 @@ function saveQuickLog(){
     ls('totry_wins', _wins.slice(0, 500));
     if(typeof renderWinsLog==='function')renderWinsLog();
     if(_isFirstEverWin){ ls('totry_first_win_done', true); setTimeout(()=>{ if(typeof _celebrateFirstWin==='function') _celebrateFirstWin(); }, 400); }
+  } else if(typeof viceIsAbstinence==='function' && !viceIsAbstinence(v)){
+    // A limit or a watch goal has no streak to reset. It is counted, and that is all.
+    const uses = ls('totry_vice_uses') || [];
+    uses.unshift({ v: v.n, ts: new Date().toISOString(), qty: 1 });
+    ls('totry_vice_uses', uses.slice(0,500));
   } else {
     // THE RELAPSE RESET BELONGS TO THE LOSS. All of this sat inside the `if(_qlOutcome)` branch —
     // the WIN branch — so "Log a past fight → I beat it → Save" destroyed the streak, stamped
@@ -1449,7 +1465,8 @@ function saveQuickLog(){
     // app. No shame, no "streak lost" framing. The companion meets them at their lowest in its
     // gentlest voice: one day doesn't erase the road, coming back honestly is the strength.
     haptic('warning');
-    setTimeout(()=>{ _graceAfterRelapse(v && v.n); }, 250);
+    if(typeof viceIsAbstinence==='function' && !viceIsAbstinence(v)) showToast('Logged','Thank you for being honest. That\u2019s the part that actually moves things.');
+    else setTimeout(()=>{ _graceAfterRelapse(v && v.n); }, 250);
   }
 }
 // The very first win, ever — a genuine moment. First impressions decide whether someone believes
@@ -1467,21 +1484,32 @@ function _celebrateFirstWin(){
   document.body.appendChild(m);
   if(typeof haptic==='function') haptic('celebrate');
 }
-// The gentlest possible response to a slip. A short, warm, faith-aware moment — never a lecture.
+// Where every slip that restarts a quit fight ends, whichever button told the truth about it.
 function _graceAfterRelapse(viceName){
+  loadV();
+  const i = (vices||[]).findIndex(x => x && x.n === viceName);
+  const total = i>=0 ? (vices[i].cleanDaysTotal||0) : 0;
   const name = ls('totry_name') || '';
+  const line = _faithLine('The righteous falls seven times and rises again.');
+  const row = (icon, tone, title, act) => iosRow({icon, tone, title, onclick:'closeModal(this);'+act});
   const m = document.createElement('div');
-  m.className = 'modal-bg open'; m.style.alignItems='center';
-  m.innerHTML = '<div class="modal" style="text-align:center">'+
-    '<div style="font-size:var(--t-2xl);margin-bottom:10px">'+svgIcon("leaf",28)+'</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:10px">'+(name?name+', this':'This')+' is not the end of anything.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:20px">One day doesn\u2019t erase the road you\u2019ve walked. What matters most just happened: you came back and you were honest. That\u2019s not weakness \u2014 that\u2019s the exact strength this is built on. Grace is new every morning, and so are you.</div>'+
-    '<button class="btn primary" onclick="closeModal(this)" style="margin-bottom:8px">Thank you. I\u2019m back.</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openCompanionForUrge()" style="margin-bottom:8px">Sit with me a moment</button>'+
-    '<button class="btn" onclick="_lifeHappenedNotSlip('+(typeof curVice!=='undefined'?curVice:-1)+');closeModal(this)" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);line-height:1.5">Honestly, this was circumstance, not a slip \u2014 don\u2019t reset me</button>'+
+  m.className = 'modal-bg open';
+  m.innerHTML = '<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>'+(name?_escFew(name)+', this':'This')+' is not the end of anything.</h3>'+
+    '<div class="moment-body">One day doesn\u2019t erase the road you\u2019ve walked. You came back and you told the truth, and that is the strength this is built on.</div>'+
+    (total>0?'<div class="card moment-plan"><div class="eyebrow">Still yours</div><div class="moment-plan-text">'+plural(total,'clean day')+'. Nothing takes '+(total===1?'it':'them')+' back.</div></div>':'')+
+    (line?'<div class="moment-note">\u201c'+_escFew(line)+'\u201d</div>':'')+
+    '<button class="btn primary" onclick="_graceGo()">Thank you. I\u2019m back.</button>'+
+    '<div class="moment-list">'+iosList([
+      row('message','blue','Sit with me a moment','openCompanionForUrge()'),
+      row('users','green','Reach a real person','bridgeToRealHelp(\'heavy\')'),
+      row('bulb','orange','Talk it through with your coach','go(\'coach\');setTimeout(()=>{if(typeof sendCoachPrompt===\'function\')sendCoachPrompt(\'I slipped and I want to understand what led to it.\');},400)')
+    ])+'</div>'+
+    (i>=0?'<button class="btn quiet" onclick="_lifeHappenedNotSlip('+i+');closeModal(this)">This was circumstance \u2014 don\u2019t reset me</button>':'<button class="btn quiet" onclick="closeModal(this)">Close</button>')+
     '</div>';
   document.body.appendChild(m);
 }
+function _graceGo(){ theRelease({did:'You told the truth about it. That was the hard part, and it is done.'}); }
 // "Life happens" — for when a reset isn't honest (illness, an impossible day). Undoes the streak
 // reset the relapse flow just applied, records it as a protected day instead of a relapse. Used
 // sparingly by design (it's tucked in the grace moment, not a one-tap dodge on the card).
@@ -2199,11 +2227,11 @@ async function _feelingNowGo(){
       box.innerHTML='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.7">'+_netted(feeling,msg.trim().replace(/</g,'&lt;'),true,fnMeta)+'</div>'+((!_phoneWrote && typeof aiTag==='function')?aiTag():'');
       if(_phoneWrote) onDeviceNoteInto(box, fnMeta);
     } else if(box){
-      box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave is real, but it peaks and breaks within minutes if you don\u2019t feed it. Stand up. Walk to another room. Drink a full glass of water slowly. The feeling is not a command \u2014 you are still the one who chooses. Stay with the prayer.',true)+'</div>';
+      box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave is real, but it peaks and breaks within minutes if you don\u2019t feed it. Stand up. Walk to another room. Drink a full glass of water slowly. The feeling is not a command \u2014 you are still the one who chooses. Stay with the breath.',true)+'</div>';
     }
   }catch(e){
     const box=document.getElementById('feelingnow-redirect');
-    if(box) box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave peaks and breaks within minutes if you don\u2019t feed it. Stand up, change rooms, drink water slowly. The feeling isn\u2019t a command. Stay with the prayer.',true)+'</div>';
+    if(box) box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave peaks and breaks within minutes if you don\u2019t feed it. Stand up, change rooms, drink water slowly. The feeling isn\u2019t a command. Stay with the breath.',true)+'</div>';
   }
 }
 // Still hard → escalate gently: remember what they're fighting for (their real "why") + the coach.
@@ -2214,7 +2242,7 @@ function _feelingNowStillHard(){
   const why = ((ls('totry_why')||'').trim()) || ((ls('totry_feeling_cost')||'').trim());
   b.innerHTML=
     '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:12px">Okay. Stay with me.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">Picture it honestly: if you give in right now, how do you feel in twenty minutes? You already know \u2014 the shame, the same hole, a bit deeper. This moment is the whole fight. Winning it once makes the next one easier.</div>'+
+    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">Picture it honestly: if you give in right now, how do you feel in twenty minutes? You already know, and it isn\u2019t what you want. You only have to get through this one moment, and getting through it once makes the next one easier.</div>'+
     (why
       ? ('<div style="padding:12px;background:var(--go-bg);border-radius:var(--rm);font-size:var(--t-base);color:var(--tx);line-height:1.65;margin-bottom:14px;white-space:pre-wrap">This is what you\u2019re fighting for:\n\n'+why.replace(/</g,'&lt;')+'</div>')
       : ('<button class="btn" onclick="_feelingNowSetWhy()" style="background:var(--bg3);color:var(--go);margin-bottom:14px;font-size:var(--t-base)">'+svgIcon("edit")+' Write what you\u2019re fighting for</button>'))+
@@ -2529,12 +2557,12 @@ function goSosP3(){
       btns.innerHTML =
         '<button class="btn success" onclick="logWin()">I let it pass \u2014 log that</button>' +
         '<button class="btn blue" onclick="goSosCoach()">I need to talk to my coach</button>' +
-        '<button class="btn" onclick="logLoss()" style="background:var(--bg3)">I used \u2014 note it honestly</button>';
+        '<button class="btn" onclick="logLoss()" style="background:var(--bg3)">It happened \u2014 note it honestly</button>';
     } else {
       btns.innerHTML =
         '<button class="btn success" onclick="logWin()">'+svgIcon("trophy")+' I beat it — log the win</button>' +
         '<button class="btn blue" onclick="goSosCoach()">I need to talk to my coach</button>' +
-        '<button class="btn danger" onclick="logLoss()">I gave in — log it honestly</button>';
+        '<button class="btn danger" onclick="logLoss()">It happened — log it honestly</button>';
     }
   }
 }

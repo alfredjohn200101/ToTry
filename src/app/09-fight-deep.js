@@ -97,8 +97,11 @@ function logModerateWithin(){
   v.modWithin=(v.modWithin||0)+1;
   v.lastModCheck=new Date().toISOString();
   saveV();
+  const fromSos=!!document.getElementById('sos-overlay')?.classList.contains('open');
   closeSos();
   renderVices();renderScoreboard();if(typeof renderUrgeInsights==='function')renderUrgeInsights();
+  // An urge met ends the way every win does. The card's own button only notes a day, so it keeps the line.
+  if(fromSos){ theRelease({did:'You stayed inside the line you set.'}); return; }
   showToast('Well held ✓', 'Staying within your limit is real strength. That\'s mastery, not deprivation.');
 }
 function logModerateOver(){
@@ -170,6 +173,7 @@ function switchViceToQuit(i){
 function promptLossDate(){
   loadV();
   if(curVice<0)return;
+  if(vices[curVice] && !viceIsAbstinence(vices[curVice])){ openLogUse(curVice); return; }   // no streak to move
   const now=new Date();
   const todayStr=_todayLocalISO(now);
   const hh=String(now.getHours()).padStart(2,'0');
@@ -182,8 +186,8 @@ function promptLossDate(){
     '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:6px">When did it happen?</div>'+
     '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">Be honest with yourself. Set the real day and time — your clock will count correctly from that exact moment.</div>'+
     '<div style="display:flex;gap:8px;margin-bottom:12px">'+
-      '<input type="date" id="loss-date-input" max="'+todayStr+'" value="'+todayStr+'" style="flex:1;font-size:var(--t-base);padding:11px;color-scheme:dark">'+
-      '<input type="time" id="loss-time-input" value="'+hh+':'+mm+'" style="width:110px;font-size:var(--t-base);padding:11px;color-scheme:dark">'+
+      '<input type="date" id="loss-date-input" max="'+todayStr+'" value="'+todayStr+'" style="flex:1;font-size:var(--t-base);padding:11px">'+
+      '<input type="time" id="loss-time-input" value="'+hh+':'+mm+'" style="width:110px;font-size:var(--t-base);padding:11px">'+
     '</div>'+
     '<button class="btn primary" onclick="(function(){var d=document.getElementById(\'loss-date-input\').value;var t=document.getElementById(\'loss-time-input\').value||\'12:00\';closeModal(this);logLoss(d?new Date(d+\'T\'+t+\':00\').toISOString():null);}).call(this)" style="margin-bottom:8px">Log it honestly</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>'+
@@ -227,8 +231,8 @@ function addMassLossRow(){
   row.className = 'mal-row';
   row.style.cssText = 'display:flex;gap:8px;margin-bottom:8px;align-items:center';
   row.innerHTML =
-    '<input type="date" class="mal-date" max="'+today+'" value="'+today+'" style="flex:1;font-size:var(--t-base);padding:10px;color-scheme:dark">'+
-    '<input type="time" class="mal-time" value="12:00" style="width:96px;font-size:var(--t-base);padding:10px;color-scheme:dark">'+
+    '<input type="date" class="mal-date" max="'+today+'" value="'+today+'" style="flex:1;font-size:var(--t-base);padding:10px">'+
+    '<input type="time" class="mal-time" value="12:00" style="width:96px;font-size:var(--t-base);padding:10px">'+
     '<button class="btn" onclick="this.parentElement.remove()" style="width:40px;padding:10px;background:var(--bg3);color:var(--tx3)">\u2715</button>';
   box.appendChild(row);
 }
@@ -278,8 +282,10 @@ function commitMassAddLosses(){
 }
 
 function logLoss(whenISO){
-  haptic("warning");
   loadV();
+  // A limit or a watch goal has no streak to reset, so the truth goes in the plain log instead.
+  if(curVice>=0 && vices[curVice] && !viceIsAbstinence(vices[curVice])){ closeSos(); openLogUse(curVice); return; }
+  haptic("warning");
   // Backdating: a relapse may have happened earlier than "now". If a valid past date is
   // given, the streak resets as of THAT day and the clean-days credited reflect the real timeline.
   const when = (whenISO && !isNaN(new Date(whenISO))) ? new Date(whenISO) : new Date();
@@ -339,6 +345,7 @@ function logLoss(whenISO){
       };
       if(typeof showUndo === 'function'){
         showUndo('Logged. That took honesty.', function(){
+          closeOpenSheets();   // the grace sheet belongs to the slip being taken back
           loadV();
           const vv = (vices||[]).find(x => x && x.n === _snap.name);
           if(!vv) return;
@@ -368,32 +375,12 @@ function logLoss(whenISO){
       }
     }catch(_){ }
 
-    // Compassionate response - show total progress preserved
-    const total=(v.cleanDaysTotal||0);
     closeSos();
     renderVices();renderScoreboard();renderDayCounter();
     if(typeof renderHomeQuickWins==='function') renderHomeQuickWins();
     if(typeof autoTickHabits==='function') autoTickHabits();
     if(typeof renderHomeHabits==='function') renderHomeHabits();
-    
-    const m=document.createElement('div');
-    m.className='modal-bg open';
-    m.style.alignItems='center';
-    m.innerHTML='<div class="modal">'+
-      '<div class="modal-handle"></div>'+
-      '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-title1);color:var(--tx);font-style:italic;margin-bottom:10px">This isn\'t the end.</div>'+
-      '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">You showed up and told the truth. That takes more strength than pretending.</div>'+
-      (cleanBeforeReset>0?'<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:16px;text-align:center">'+
-        '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:4px">You did not lose your progress</div>'+
-        '<div style="font-size:var(--t-base);color:var(--gr)">'+total+' total clean days still yours</div>'+
-        '<div style="font-size:var(--t-sm);color:var(--tx3);margin-top:4px">That '+cleanBeforeReset+'-day streak was real. It still counts.</div>'+
-      '</div>':'')+
-      (function(){ const _l=_faithLine('The righteous falls seven times and rises again.');
-        return _l ? '<div style="text-align:center;font-style:italic;font-family:var(--font-serif);font-size:var(--t-base);color:var(--tx3);margin-bottom:16px">\u201c'+_escFew(_l)+'\u201d</div>' : ''; })()+
-      '<button class="btn primary" onclick="closeModal(this)" style="margin-bottom:8px">Begin again from today</button>'+
-      '<button class="btn" onclick="closeModal(this);go(\'coach\');setTimeout(()=>{if(typeof sendCoachPrompt===\'function\')sendCoachPrompt(\'I just had a relapse and I want to understand what led to it.\');},400)" style="background:var(--bg3);border:1px solid var(--bd)">Talk to my coach about it</button>'+
-      '</div>';
-    document.body.appendChild(m);
+    _graceAfterRelapse(v.n);
     return;
   }
   closeSos();
@@ -427,11 +414,7 @@ function logHonestLoss(viceName){
   renderVices();
   renderScoreboard();
   renderDayCounter();
-  // Grace over shame, and honest about what changed. The banked days are the point: nothing they
-  // actually did is taken away from them.
-  showToast('Honest. Logged.', cleanBeforeReset>0
-    ? ('The count starts again today \u2014 and your '+cleanBeforeReset+' day'+(cleanBeforeReset===1?'':'s')+' stay in your total. Telling the truth is the harder thing, and you did it.')
-    : 'The count starts again today. Telling the truth is the harder thing, and you did it.');
+  _graceAfterRelapse(v.n);
 }
 
 function logWin(){
@@ -509,24 +492,17 @@ function logWin(){
     ls('totry_fight_log', fl.slice(0, 200));
     window.__sosIntensity = null; window.__sosTrigger = null;
   }
-  const _viceWon = (curVice>=0 && vices[curVice] && vices[curVice].trackPatterns) ? vices[curVice].n : null;
-  closeSos();renderVices();renderScoreboard();renderDayCounter();checkMilestones();
+  closeSos();renderVices();renderScoreboard();renderDayCounter();
   if(typeof renderHomeQuickWins==='function')renderHomeQuickWins();
   if(typeof renderUrgeInsights==='function')renderUrgeInsights();
   if(typeof renderWinsLog==='function')renderWinsLog();
   if(typeof renderViceSavingsTotal==='function')renderViceSavingsTotal();
-  setTimeout(() => showVerseToast('win', 'Word for your win'), 600);
-  // Post-urge reflection — only for consented vices, only occasionally (every 3rd win),
-  // so it captures what worked without nagging. Feeds future pattern insight.
-  if(_viceWon){
-    const fl = ls('totry_fight_log') || [];
-    const wins = fl.filter(e => e.vice === _viceWon && e.won).length;
-    if(wins % 3 === 0){ setTimeout(() => postUrgeReflection(_viceWon), 1400); }
-  }
+  // The hardest win in the app ends the way the easy one does: go and live the next hour.
+  theRelease({did:'You stayed for the whole wave, and it passed.'});
 }
 
-// Light, optional capture after a win: what helped + what set it off. Updates the most
-// recent fight-log entry so the pattern engine gets richer over time.
+// What helped and what set it off, for the most recent win. Opened by the person from Manage, never
+// on top of a win.
 function postUrgeReflection(viceName){
   const m = document.createElement('div');
   m.id = 'post-urge-modal';   // so saving closes THIS sheet, not whichever opened last
@@ -534,7 +510,7 @@ function postUrgeReflection(viceName){
   m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--go);font-style:italic;margin-bottom:6px">You beat it. What helped?</div>'+
+    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--go);font-style:italic;margin-bottom:6px">Last time you beat it, what helped?</div>'+
     '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:16px">10 seconds now makes the next fight easier. Optional.</div>'+
     '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">What set it off?</div>'+
     '<input type="text" id="pur-trigger" placeholder="stress, boredom, a person, late night..." style="margin-bottom:12px">'+
@@ -600,7 +576,8 @@ function toggleAddVice(){
   if(!body||!tog) return;
   const show = body.style.display==='none';
   body.style.display = show ? 'block' : 'none';
-  tog.textContent = show ? '− Close' : '+ Add another to the fight';
+  const lbl = tog.lastElementChild;   // the label only: the row's icon stays where it is
+  if(lbl) lbl.textContent = show ? 'Close' : 'Add another to the fight';
   if(show){ const n=document.getElementById('v-name'); if(n) setTimeout(()=>n.focus(),50); }
   if(typeof haptic==='function') haptic('tap');
 }
@@ -761,7 +738,7 @@ function renderVices(){
       const lgDays = v.startDate ? _calDaysSince(v.startDate) : 0;
     // WHEN THE APP ASKS A QUESTION, IT ASKS ONE QUESTION. A check-in due rendered the app's
     // LARGEST card: the question, plus the stage strip, the pledge row, HALT, the urge door and
-    // "I used - log it honestly" - the SAME action as the check-in's own "No - I've used"
+    // "It happened - log it honestly" - the SAME action as the check-in's own "No - it happened"
     // eleven pixels above it. Two buttons, one outcome, on a card whose entire purpose at that
     // moment is to ask whether someone has been honest. While the question stands it is the only
     // thing on the card, so both fragments below collapse to nothing.
@@ -1000,7 +977,7 @@ function renderVices(){
           '<div class="vice-ask-q">It\u2019s been a week since you last said anything here, and the count kept climbing on its own. I\u2019d rather it be true than tidy — are you still clean?</div>' +
           '<div class="vice-2up">' +
             '<button class="btn success" onclick="confirmViceClean(' + i + ')">Still clean</button>' +
-            '<button class="btn" onclick="openLogUse(' + i + ')">No — I\u2019ve used</button>' +
+            '<button class="btn" onclick="openLogUse(' + i + ')">No — it happened</button>' +
           '</div>' +
         '</div>' : '') +
       // v552 gave the check-in question the card to itself, so that one question is asked at a time.
@@ -1010,7 +987,7 @@ function renderVices(){
       // not on the screen at all. The tab still carried the line "When an urge hits — tap it", above
       // nothing to tap.
       //
-      // It does not break the one-question rule: "No — I've used" reports a fall that has happened,
+      // It does not break the one-question rule: "No — it happened" reports a fall that has happened,
       // and the urge door is how you avoid one that has not. They are different outcomes, and the
       // second is the whole point of the app.
       (_asking ? _urgeDoorOnlyHTML(i) : _stagePrimaryHTML(i)) +
@@ -1028,7 +1005,7 @@ function renderVices(){
       // A plain grey button, under the red one. It was painted --fill2 with --tx2 ink at 15px, which
       // is neither the app's button nor anything else; .btn IS that control.
       (_asking ? '' :
-      '<button class="btn" onclick="openLogUse(' + i + ')">I used — log it honestly</button>') +
+      '<button class="btn" onclick="openLogUse(' + i + ')">It happened — log it honestly</button>') +
       // THE QUIET LINKS ARE ROWS. These three were centred micro-copy at 13px in the faintest grey —
       // "What this is earning you", then a 12px blue evidence line, then "Manage · start date, cost,
       // mode, remove", a comma-separated strip of everything behind a door rather than the name of
@@ -1038,7 +1015,7 @@ function renderVices(){
         '<button class="vice-inrow" onclick="openRecoveryTimeline(' + i + ')">' +
           '<span class="body"><span class="t">What this is earning you</span></span>' +
           '<span class="chev">' + svgIcon('chevronright', 14) + '</span></button>' +
-        // One quiet "manage" door instead of six loose links. Backdating lives in "I used" (it takes
+        // One quiet "manage" door instead of six loose links. Backdating lives in "It happened" (it takes
         // any date), so the old "log a past slip / add several" buttons are gone — same thing twice.
         '<button class="vice-inrow" onclick="openViceManage(' + i + ')">' +
           '<span class="body"><span class="t">Manage</span>' +
@@ -1069,7 +1046,7 @@ function renderVices(){
   if(avBody&&avTog){
     const has=vices.length>0;
     avBody.style.display = has ? 'none' : 'block';
-    avTog.style.display  = has ? 'block' : 'none';
+    avTog.style.display  = has ? 'flex' : 'none';
     // A centred tint link alone in a white card is a box drawn round a link. It is the Add row iOS
     // uses everywhere: a tinted plus tile, a left-aligned label, 44pt.
     avTog.innerHTML = '<span class="ios-row-icon tone-green">' + svgIcon('plus', 18) + '</span>' +
@@ -2429,7 +2406,7 @@ function applyViceMode(i, mode){
 }
 
 // One home for the vice's settings — so the card face stays about the fight, not the admin. Backdating
-// isn't here: "I used — log it honestly" already takes any date, so there's one way to do it, not three.
+// isn't here: "It happened — log it honestly" already takes any date, so there's one way to do it, not three.
 // The offer answered. Either way it is recorded so it is never asked again — an offer that repeats
 // is a nag, and nagging someone who is still deciding is the thing the evidence says backfires.
 function _watchSetGoal(i){
@@ -2447,45 +2424,29 @@ function _watchKeepWatching(i){
 }
 function openViceManage(i){
   loadV(); const v=vices[i]; if(!v) return;
-  const row=(label, act, danger)=>'<button onclick="closeModal(this);'+act+'" style="width:100%;text-align:left;padding:13px 14px;background:var(--bg3);border-radius:var(--rm);margin-bottom:8px;color:'+(danger?'var(--re)':'var(--tx)')+';font-size:var(--t-base);cursor:pointer">'+label+'</button>';
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:14px">'+String(v.n).replace(/</g,'&lt;')+'</div>'+
-    row('Your plan — how you want to handle this', 'openVicePlan('+i+')')+
-    row('Edit the start date', 'editViceStart('+i+')')+
-    // The truth of the timeline. logLoss() has always accepted a backdate and promptLossDate() has
-    // always collected one, but nothing connected them — so a slip that happened yesterday restarted
-    // the clock from the moment he got around to admitting it, and the record quietly lied. The
-    // mass-add is for someone arriving with months of real history behind them. Both need curVice.
-    // A CLEAN START YOU CHOOSE. Every existing way to move the streak is a confession — log a slip,
-    // set the real day, backfill what you missed. There was no way to simply decide today is day one
-    // again, which is a different act entirely: not admitting a fall, but choosing to begin. It costs
-    // the streak and keeps the fight, which is the point — "Day N of the fight" does not move.
-    // ...but not for a letting-go goal. These three are all confessions of a slip — restart the
-    // clock, set the day it happened, backfill the ones you missed — and a grief or an attachment
-    // being released has no slips to confess. Offering them frames letting go as relapse, which is
-    // the exact inversion of what the kind exists for.
-    ((typeof viceMode==='function' ? viceMode(v) : v.kind) === 'letgo' ? '' :
-      row('Start again from today', 'curVice='+i+';restartVice('+i+')')+
-      row('It happened earlier — set the real day', 'curVice='+i+';promptLossDate()')+
-      row('Log slips from before I started here', 'curVice='+i+';promptMassAddLosses()')+
-      // The deeper one, last and phrased by what it does. "Start again" keeps everything you have
-      // been through, which is the right default; this is for when the record itself is what you
-      // want gone. Both exist because neither is what everybody means by "reset".
-      row('Clear its history and start from nothing', 'curVice='+i+';resetViceCompletely('+i+')'))+
-    // MONEY IS NOT THE STAKE FOR EVERY FIGHT. _viceStakeKind already knows this — the in-the-moment
-    // card has always refused to price a porn or masturbation win in dollars — but the settings sheet
-    // still offered "Track the money it costs" for every vice, which asks a person what their lust
-    // costs in pounds. It does not cost pounds, and being asked implies the app has not understood
-    // what they are fighting. Offered only where money is genuinely part of it; anything already set
-    // stays visible so nobody's existing figure silently disappears.
-    ((typeof _viceStakeKind === 'function' && _viceStakeKind(v) === 'behaviour' && !v.costAmount)
-      ? ''
-      : row(v.costAmount?('Money it costs &middot; '+curSym()+viceMoneySaved(v).toLocaleString()+' reclaimed'):'Track the money it costs', 'editViceCost('+i+')')) +
-    row('Change what I want with this \u2014 now: '+viceModeLabel(v), 'changeViceMode('+i+')')+
-    row(v.trackPatterns?'Hide my patterns':'Show my patterns', 'toggleVicePatterns('+i+')')+
-    row('Remove this from the fight', 'removeVice('+i+')', true)+
-    '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:4px">Done</button>'+
+  const row=(icon, tone, title, act, o)=>iosRow(Object.assign({icon, tone, title, onclick:'closeModal(this);curVice='+i+';'+act}, o||{}));
+  const letgo=viceMode(v)==='letgo';
+  // Letting go has no slips to confess and no history to clear, so those rows are not offered there.
+  const dates=[row('calendar','blue','Edit the start date','editViceStart('+i+')')].concat(letgo?[]:[
+    row('repeat','green','Start again from today','restartVice('+i+')'),
+    row('clock','orange','It happened earlier','promptLossDate()',{sub:'Set the real day'}),
+    row('edit','purple','Past slips','promptMassAddLosses()',{sub:'From before you started here'})]);
+  const won=v.trackPatterns && (ls('totry_fight_log')||[]).some(e=>e && e.vice===v.n && e.won);
+  const about=[
+    row('compass','blue','Your plan','openVicePlan('+i+')',{sub:'How you want to handle this'}),
+    row('target','green','What you want with this','changeViceMode('+i+')',{value:viceModeLabel(v)}),
+    row('chart','purple',v.trackPatterns?'Hide my patterns':'Show my patterns','toggleVicePatterns('+i+')',{sub:'When it hits, and what sets it off'})];
+  if(won) about.push(row('bulb','orange','What helped last time','postUrgeReflection(vices['+i+'].n)'));
+  if(viceMayCostMoney(v)) about.push(row('wallet','green',v.costAmount?'The money it costs':'Track the money it costs','editViceCost('+i+')',
+    v.costAmount?{sub:curSym()+viceMoneySaved(v).toLocaleString()+' reclaimed'}:{}));
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>'+_escFew(v.n)+'</h3>'+
+    '<div class="moment-list">'+iosList(about)+iosList(dates)+
+      iosList((letgo?[]:[iosRow({title:'Clear its history',sub:'Start from nothing',destructive:true,chevron:false,onclick:'closeModal(this);curVice='+i+';resetViceCompletely('+i+')'})])
+        .concat(iosRow({title:'Remove this from the fight',destructive:true,chevron:false,onclick:'closeModal(this);removeVice('+i+')'})))+
+    '</div>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Done</button>'+
     '</div>';
   document.body.appendChild(m);
   if(typeof haptic==='function') haptic('tap');
@@ -2548,23 +2509,43 @@ function saveViceStart(i){
 // real use, today or backdated, with what it cost and whether it went on credit. It never scolds.
 function openLogUse(i){
   loadV(); const v=vices[i]; if(!v) return;
-  const money = _viceCanCost(v);
   const today=_todayLocalISO();
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:4px">'+String(v.n).replace(/</g,'&lt;')+'</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.55;margin-bottom:16px">Just the truth — no scolding. Knowing where you actually are is the only way I’m any use to you.</div>'+
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>'+_escFew(v.n)+'</h3>'+
+    '<div class="modal-sub">Just the truth — no scolding. Knowing where you actually are is the only way I’m any use to you.</div>'+
     '<div class="lbl">When</div>'+
-    '<input type="date" id="lu-date" value="'+today+'" max="'+today+'" style="margin-bottom:12px;font-size:var(--t-base);padding:12px;color-scheme:dark">'+
+    '<input type="date" id="lu-date" value="'+today+'" max="'+today+'" style="margin-bottom:12px">'+
     '<div class="lbl">How many times</div>'+
-    '<input type="number" inputmode="numeric" id="lu-qty" value="1" min="1" style="margin-bottom:12px;font-size:var(--t-base);padding:12px">'+
-    (money ? '<div class="lbl">Did you buy? (optional)</div>'+
-    '<input type="number" inputmode="decimal" id="lu-cost" placeholder="What it cost '+curSym()+'" style="margin-bottom:8px;font-size:var(--t-base);padding:12px">'+
-    '<label style="display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--tx2);margin-bottom:14px"><input type="checkbox" id="lu-credit" style="width:auto;flex:none"> Put it on credit — I still owe this</label>' : '')+
-    '<button class="btn primary" onclick="saveViceUse('+i+')" style="margin-bottom:8px">Log it honestly</button>'+
+    '<input type="number" inputmode="numeric" id="lu-qty" value="1" min="1" style="margin-bottom:12px">'+
+    (viceCostsMoney(v)
+      ? '<div class="lbl">Did you buy? (optional)</div>'+
+        '<input type="number" inputmode="decimal" id="lu-cost" placeholder="What it cost '+curSym()+'" style="margin-bottom:8px">'+
+        '<label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:var(--t-sm);color:var(--tx2);margin-bottom:8px"><input type="checkbox" id="lu-credit" style="width:auto;flex:none"> Put it on credit — I still owe this</label>'
+      : '')+
+    '<button class="btn primary" onclick="saveViceUse('+i+')">Log it honestly</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>'+
     '</div>';
   document.body.appendChild(m);
+}
+// DOES THIS FIGHT COST MONEY? The one rule. The honest log, Manage and the Money tab all ask it, so they can never
+// disagree. Never for lust, scrolling, a temper, a binge, or "spending too much time". A name no list knows is asked
+// only in Manage (viceMayCostMoney), and everywhere else once it has a price.
+function viceCostsMoney(v){
+  if(!v || viceMode(v)==='letgo') return false;
+  if(v.costAmount || parseFloat(v.owed)>0 || v.lastPurchase) return true;
+  const n=String(v.n||'').toLowerCase().trim();
+  if(_viceStakeKind(v)!=='behaviour' || ['nicotine','alcohol','gambling','opioid','sedative'].indexOf(classifyVice(n))>=0) return true;
+  if(/^(?:ice|speed|acid|crack|ket)$|\b(?:pot|thc|hash|bongs?|meth(?:s|amph\w*)?|coke|dope|drugs?|pills?|lsd|mdma|snus|kava|zyns?|nangs?|darts|escorts?)\b/.test(n)) return true;
+  if(/cocaine|marijuana|ganja|edible|ketamine|ecstasy|amphetamine|shroom|steroid|adderall|ritalin|dexie|painkiller|hookah|shisha|caffeine|coffee|takeaway|takeout|fast food|junk|loot ?box|only ?fans|uber ?eats|door ?dash|menulog|\bbuy|purchas|\bshop(?!lift)/.test(n)) return true;
+  if(/spend(?!.*\b(?:time|hours?|days?|nights?)\b)/.test(n)) return true;
+  return (ls('totry_vice_uses')||[]).some(u=>u && u.v===v.n && u.cost>0);
+}
+// No list knows every name, so Manage keeps a place to enter a cost unless the fight is plainly one nobody pays for.
+function viceMayCostMoney(v){
+  if(viceCostsMoney(v)) return true;
+  if(!v || viceMode(v)==='letgo' || ['porn','scrolling'].indexOf(classifyVice(v.n))>=0) return false;
+  return !/\banger|angry|temper|\brage|lonel|overthink|worry|anxi|\blaz[iy]|procrastinat|gossip|\blying\b|\blies\b|swear|jealous|\benvy|\bpride\b|negativ|self.?(?:hat|doubt|talk|pity)|comparing|complain|nail|sleep/i.test(v.n||'');
 }
 function saveViceUse(i){
   loadV(); const v=vices[i]; if(!v) return;
@@ -2572,7 +2553,9 @@ function saveViceUse(i){
   const qty=Math.max(1, parseInt(document.getElementById('lu-qty')?.value||'1',10)||1);
   const cost=parseFloat(document.getElementById('lu-cost')?.value||'')||0;
   const credit=!!(document.getElementById('lu-credit')||{}).checked;
-  const ts=dateStr?new Date(dateStr+'T12:00:00').toISOString():new Date().toISOString();
+  // Today means now: noon would put a slip logged this morning in the future.
+  const ts=(dateStr && dateStr!==_todayLocalISO())?new Date(dateStr+'T12:00:00').toISOString():new Date().toISOString();
+  let restarted=false;
   const uses=ls('totry_vice_uses')||[];
   const rec={ v:v.n, ts, qty };
   if(cost>0){ rec.cost=cost; rec.credit=credit; }
@@ -2606,6 +2589,7 @@ function saveViceUse(i){
     // without adding a history entry — and the card read "came back 1 time" beside a clean streak
     // that had never been broken. One meaning: a slip that actually restarted the streak.
     if(_movesAnchor) v.relapseCount=(v.relapseCount||0)+1;
+    restarted=_movesAnchor;
   } else if(typeof viceMode==='function' && viceMode(v)==='moderate'){
     // A MODERATION GOAL HAD NOWHERE TO PUT A MISS. This branch only ever handled abstinence, so
     // "Log a day I missed" on a moderation card wrote the use into totry_vice_uses and stopped —
@@ -2621,6 +2605,7 @@ function saveViceUse(i){
   closeOpenSheets();
   try{ renderVices(); if(typeof renderScoreboard==='function') renderScoreboard(); if(typeof renderFinance==='function') renderFinance(); }catch(_){}
   try{ if(typeof syncToCloud==='function') syncToCloud(); if(typeof haptic==='function') haptic('tap'); }catch(_){}
+  if(restarted){ _graceAfterRelapse(v.n); return; }   // an older day filled in behind the count changed nothing, so a thank you is enough
   if(typeof showToast==='function') showToast('Logged','Thank you for being honest. That’s the part that actually moves things.');
 }
 // Real use in the last 7 days — the honest denominator for limits and trends.
@@ -2699,15 +2684,6 @@ function _viceStakeKind(v){
   if(/gambl|bet|punt|pokie|casino|lotto|lottery/.test(n)) return 'gambling';
   if(/smok|cig|tobac|nicotine|vape|weed|cannabis|drink|alcohol|booze|beer|wine/.test(n)) return 'substance';
   return 'behaviour';
-}
-// Could a slip here have cost money? Nobody buys loneliness, and asking whether it went on credit says nobody
-// was listening. Anything the app cannot place is still asked: it is optional, and a real debt must not be lost.
-function _viceCanCost(v){
-  const n=String((v&&v.n)||'');
-  if(v.costAmount || v.owed || v.lastPurchase || /spend|shop|buy/i.test(n) || _viceStakeKind(v)!=='behaviour') return true;
-  const type = v.type || classifyVice(n);
-  return type!=='porn' && type!=='scrolling' &&
-    !/\b(lonel|anger|angry|temper|overthink|worry|anxi|lazi|lazy|procrastinat|overeat|bing[ei])/i.test(n);
 }
 // The priority debt (the one the current strategy says to hit first) and what a one-off payment
 // against it would move. Returns null when there's no debt to speak to.
@@ -2831,9 +2807,18 @@ function _wholeLifeReframe(){
 }
 function _reframeHTML(){
   const r=_wholeLifeReframe(); if(!r.length) return '';
-  return '<div style="background:var(--bg3);border-radius:var(--rm);padding:12px 14px;margin-bottom:14px">'+
-    r.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6">'+s.text+'</span></div>').join('')+
+  return '<div class="card moment-plan">'+
+    r.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span class="moment-note" style="margin:0">'+s.text+'</span></div>').join('')+
   '</div>';
+}
+// Help first, in the same order on both urge sheets: a breath, then a hand, then someone to talk to.
+function _momentHelpHTML(i, talk){
+  return '<button class="btn primary" onclick="closeModal(this);openBreath(\'sigh\',{reason:\'the pull\'})">Breathe with me — 1 min</button>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'shield', tone:'green', title:'Stay with me', sub:'One small step at a time', onclick:'closeModal(this);startLiveIntervention('+i+')' }),
+      iosRow({ icon:'utensils', tone:'orange', title:'Hungry, angry, lonely or tired?', sub:'Sometimes that’s what it really is', onclick:'closeModal(this);openHALT()' }),
+      iosRow({ icon:'users', tone:'indigo', title:talk, sub:'Me now, or a real person', onclick:'closeModal(this);openCompanionForUrge()' })
+    ])+'</div>';
 }
 
 // The gambling intervention he asked for, whole: the honest total first (from the bank, not a
@@ -2845,34 +2830,33 @@ function openGambleMoment(i){
   closeOpenSheets();
   const bank=viceSpendFromBank('gambling');
   const lost = bank && bank.total>0 ? bank.total : null;
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto">'+
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:6px">Before you put it on</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:16px">You came here first. That’s the whole game, right there — you already did the hard part.</div>'+
+    '<h3>Before you put it on</h3>'+
+    '<div class="moment-body">You came here first. That’s the whole game, right there — you already did the hard part.</div>'+
+    _planCardHTML(i)+
+    _momentHelpHTML(i,'I just need to talk it out')+
+    // A verified free line where there is one for their currency; otherwise the playbook's own move, tell a person.
+    (function(){ const r=(typeof _moneyLineFor==='function') ? _moneyLineFor('gambling') : null;
+      return '<div class="moment-note moment-then">Rather say it to a person? '+
+        (r ? _moneyLineHTML(r) : 'Text one person who knows you’re fighting this.')+'</div>'; })()+
     _reframeHTML()+
     (lost
-      ? '<div style="background:var(--re-bg);border-radius:var(--rm);padding:14px;margin-bottom:14px;text-align:center">'+
-          '<div style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx3);letter-spacing:0.01em;margin-bottom:4px">THE BANK’S RECORD, NOT A GUESS</div>'+
-          '<div style="font-family:var(--font-rounded);font-variant-numeric:tabular-nums;font-size:var(--t-2xl);color:var(--re);line-height:1">−'+curSym()+Math.round(lost).toLocaleString()+'</div>'+
-          '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-top:8px">That’s what it has already taken from you. Not a story — '+bank.count+' transactions it can’t erase. You have never once walked away up. Neither has anyone.</div>'+
+      ? '<div class="card moment-plan">'+
+          '<div class="eyebrow">The bank’s record, not a guess</div>'+
+          '<div style="font-family:var(--font-rounded);font-variant-numeric:tabular-nums;font-size:var(--t-2xl);color:var(--re);line-height:1.1;margin-bottom:6px">−'+curSym()+Math.round(lost).toLocaleString()+'</div>'+
+          '<div class="moment-note" style="margin:0">That’s what it has already taken from you. Not a story — '+bank.count+' transactions it can’t erase. You have never once walked away up. Neither has anyone.</div>'+
         '</div>'
-      : '<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:14px;font-size:var(--t-sm);color:var(--tx2);line-height:1.65">The house is built to win over time — that’s not bad luck, it’s the maths it’s made of. Import a statement sometime and I’ll show you your real number. For now, let’s deal with right now.</div>')+
-    '<div style="font-size:var(--t-base);color:var(--tx);line-height:1.6;margin-bottom:8px;text-align:center">Be straight with me — how much have you actually got on you right now?</div>'+
-    '<input type="number" inputmode="decimal" id="gm-cash" placeholder="'+curSym()+' on hand" style="font-size:var(--t-hd);padding:14px;text-align:center;margin-bottom:12px">'+
-    '<button class="btn" onclick="_gambleStakes('+i+')" style="margin-bottom:8px">Show me the truth about this money</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openCompanionForUrge()" style="margin-bottom:8px">I just need to talk it out</button>'+
-    // A PERSON, NOT ONLY THE APP (v674). "Talk it out" opens the app itself, and this is the moment
-    // somebody is closest to the edge. A verified free line where there is one for their currency,
-    // and otherwise the one move the gambling playbook already teaches: tell a person who knows.
-    (function(){ const r=(typeof _moneyLineFor==='function') ? _moneyLineFor('gambling') : null;
-      return '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;text-align:center;margin:2px 0 10px">Rather say it to a person? '+
-        (r ? _moneyLineHTML(r) : 'Text one person who knows you’re fighting this.')+'</div>'; })()+
+      : '<div class="card moment-plan"><div class="moment-note" style="margin:0">The house is built to win over time — that’s not bad luck, it’s the maths it’s made of. Import a statement sometime and I’ll show you your real number. For now, let’s deal with right now.</div></div>')+
+    '<label class="moment-body" for="gm-cash" style="display:block;margin-bottom:8px">Be straight with me — how much have you actually got on you right now?</label>'+
+    '<input type="number" inputmode="decimal" id="gm-cash" placeholder="'+curSym()+' on hand" style="margin-bottom:10px">'+
+    '<button class="btn" onclick="_gambleStakes('+i+')">Show me the truth about this money</button>'+
+    '<button class="btn quiet" onclick="_momentWin('+i+')">The wave’s passing — I’m good</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
     '</div>';
   document.body.appendChild(m);
   try{ if(typeof haptic==='function') haptic('tap'); }catch(_){}
-  setTimeout(()=>{ const el=document.getElementById('gm-cash'); if(el) el.focus(); }, 300);
 }
 function _gambleStakes(i){
   const cash=parseFloat(document.getElementById('gm-cash')?.value||'')||0;
@@ -2885,18 +2869,18 @@ function _gambleStakes(i){
   let stakesHTML = stakes.length
     ? stakes.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--bd)"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.55">'+s.text+'</span></div>').join('')
     : '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6">'+money(cash)+' kept is '+money(cash)+' you still have at breakfast. Gambled, it’s almost certainly gone — that’s not pessimism, it’s the maths. Keeping it is the only move that’s ever up.</div>';
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
+  const m=document.createElement('div'); m.className='modal-bg open';
   let actionBtns='';
   if(debt){ actionBtns+='<button class="btn primary" onclick="_bookRedirect('+i+','+cash+',\'debt\')" style="margin-bottom:8px">I’ll put it at '+String(debt.n).replace(/'/g,'').replace(/</g,'&lt;').slice(0,24)+' instead</button>'; }
-  if(goal){ actionBtns+='<button class="btn'+(debt?'':' primary')+'" onclick="_bookRedirect('+i+','+cash+',\'goal\')" style="margin-bottom:8px'+(debt?';background:var(--bg3);color:var(--tx)':'')+'">Into '+String(goal.name).replace(/'/g,'').replace(/</g,'&lt;').slice(0,24)+' instead</button>'; }
+  if(goal){ actionBtns+='<button class="btn'+(debt?'':' primary')+'" onclick="_bookRedirect('+i+','+cash+',\'goal\')" style="margin-bottom:8px">Into '+String(goal.name).replace(/'/g,'').replace(/</g,'&lt;').slice(0,24)+' instead</button>'; }
   if(!debt && !goal){ actionBtns+='<button class="btn primary" onclick="closeModal(this);go(\'money\')" style="margin-bottom:8px">Start a fund with it</button>'; }
-  m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto">'+
+  m.innerHTML='<div class="modal moment-sheet">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:4px">'+money(cash)+' — here’s what it really is</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.55;margin-bottom:14px">Same money. One of these you keep. The other, the house keeps.</div>'+
+    '<h3>'+money(cash)+' — here’s what it really is</h3>'+
+    '<div class="modal-sub">Same money. One of these you keep. The other, the house keeps.</div>'+
     '<div style="margin-bottom:16px">'+stakesHTML+'</div>'+
     actionBtns+
-    '<button class="btn" onclick="_gambleWin('+i+','+cash+')" style="background:var(--gr-bg);color:var(--gr);margin-bottom:8px;font-size:var(--t-base)">I’m keeping it in my pocket — done</button>'+
+    '<button class="btn" onclick="_gambleWin('+i+','+cash+')">I’m keeping it in my pocket — done</button>'+
     '<button class="btn quiet" onclick="closeModal(this);openCompanionForUrge()">Still shaky — talk to me</button>'+
     '</div>';
   document.body.appendChild(m);
@@ -2904,7 +2888,7 @@ function _gambleStakes(i){
 }
 // Record that he came here and walked away — a real, tracked win for NOT acting (anti-engagement as
 // the ethic). Never inflates the money ledger with cash that only stayed in his pocket.
-function _gambleWin(i, cash){
+function _gambleWin(i, cash, did){
   loadV(); const v=vices[i];
   if(v){
     v.w=(v.w||0)+1; v.total=(v.total||0)+1; v.lastWin=new Date().toISOString();
@@ -2917,7 +2901,7 @@ function _gambleWin(i, cash){
   closeOpenSheets();
   try{ renderVices(); if(typeof syncToCloud==='function') syncToCloud(); if(typeof haptic==='function') haptic('success'); }catch(_){}
   const kept=cash>0?(curSym()+Math.round(cash).toLocaleString()+' still yours. '):'';
-  showToast('That’s a win — a real one', kept+'The urge passes. What you did here is what changes the number.');
+  theRelease({did: did || kept+'The urge passes. What you did here is what changes the number.'});
 }
 // Book a redirect ONLY as something he actually does — moving cash to debt/savings is a real-world
 // action, so the app confirms he did it rather than fabricating a payment (non-partial truth). Moves
@@ -2956,59 +2940,30 @@ function _confirmRedirect(i, cash, target){
       if(idx>=0){ goals[idx].current=(parseFloat(goals[idx].current)||0)+cash; ls('totry_finance_goals', goals); }
     }
   }catch(_){}
-  _gambleWin(i, 0); // count the moment won; money already booked above, don't double-count as "kept"
   try{ if(typeof renderFinance==='function') renderFinance(); }catch(_){}
-  showToast('Moved — and it counts', curSym()+Math.round(cash).toLocaleString()+' where it builds you instead of the house. Your freedom date just moved.');
+  // count the moment won; money already booked above, don't double-count as "kept"
+  _gambleWin(i, 0, curSym()+Math.round(cash).toLocaleString()+' moved, where it builds you instead of the house.'+(target==='debt'?' Your freedom date just moved.':''));
 }
 
-// The router: the right door for the right vice, always reachable BEFORE the crisis. Money vices get
-// their stakes; behaviour vices get theirs (time, clarity, self-respect — never dollars).
+// The sheet behind the red button. It opens on help; nothing here argues, counts or warns.
 function openMomentStakes(i){
   loadV(); const v=vices[i]; if(!v){ return; }
   const kind=_viceStakeKind(v);
   if(kind==='gambling'){ openGambleMoment(i); return; }
   window.__momentOpenedAt = Date.now();  // the true moment the pull hit — for risk-window learning
   closeOpenSheets();
-  // Only an abstinence goal HAS a clean streak — see viceIsAbstinence. Watch mode has made no
-  // promise, so there is nothing here to keep or end, and saying otherwise is the one thing that
-  // mode exists to prevent.
-  const clean = viceIsAbstinence(v) ? viceCleanDays(v) : 0;
-  let body='', extra='';
-  if(kind==='substance'){
-    // What NOT buying right now is worth, plus where it's already going instead.
-    const pic=viceSpendPicture(v);
-    const saved=pic?Math.max(0,pic.net):0;
-    const nextBuy=pic&&pic.nextBuyInDays!=null?pic.nextBuyInDays:null;
-    body='This craving is a wave — it peaks and falls whether or not you feed it — often inside twenty minutes or so, sometimes longer. You don’t have to win forever right now. Just outlast this one.';
-    const bits=[];
-    if(clean>0) bits.push({icon:'leaf', text:clean+' day'+(clean===1?'':'s')+' clean. This is the moment that keeps it, or ends it — nothing else does.'});
-    if(saved>0) bits.push({icon:'wallet', text:curSym()+Math.round(saved).toLocaleString()+' already reclaimed by not buying. Falling now spends the streak AND restarts the meter.'});
-    if(nextBuy!=null) bits.push({icon:'clock', text:'You don’t need to buy for another '+nextBuy+' day'+(nextBuy===1?'':'s')+'. This urge is trying to move that up. It’s lying about how much you need it.'});
-    bits.push({icon:'bulb', text:'What’s this really about right now — tired, bored, stressed, alone? The urge is usually managing something else. Name that, and it loosens.'});
-    extra=bits.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--bd)"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.55">'+s.text+'</span></div>').join('');
-  } else {
-    // Behaviour: never money. Time, clarity, self-respect, and what the urge is managing.
-    body='This is a wave, not a command. It rises and it passes — often fifteen or twenty minutes, sometimes longer — and it passes faster when you don’t argue with it. You’re not fighting forever. Just this one.';
-    const bits=[
-      {icon:'leaf', text:(clean>0?clean+' day'+(clean===1?'':'s')+' clean — this exact moment is the whole streak. ':'')+'Ten minutes from now this feeling is smaller. You just have to still be standing then.'},
-      {icon:'shield', text:'What you’re protecting here doesn’t show up on any balance sheet — the clear head tomorrow, the self-respect, being able to look people in the eye. That’s the real reward, and it’s only earned in moments exactly like this one.'},
-      {icon:'bulb', text:'What’s underneath it — lonely, understimulated, avoiding something? This is almost never about the thing itself. Name what it’s managing and it loses its grip.'},
-    ];
-    extra=bits.map(s=>'<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--bd)"><span style="flex:none;color:var(--go);line-height:1">'+svgIcon(s.icon,16)+'</span><span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.55">'+s.text+'</span></div>').join('');
-  }
-  const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto">'+
+  // Somebody keeping it in check still has what they bought. It is the one fact worth saying here.
+  const pic=(kind==='substance' && !viceIsAbstinence(v)) ? viceSpendPicture(v) : null;
+  const next=(pic && pic.nextBuyInDays!=null) ? pic.nextBuyInDays : null;
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:6px">You came here first</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:16px">'+body+'</div>'+
+    '<h3>You came here first</h3>'+
+    '<div class="moment-body">This is a wave. It rises and it passes. You only have to outlast this one.'+
+      (next>0 ? ' And you don’t need to buy for another '+plural(next,'day')+'.' : '')+'</div>'+
     _planCardHTML(i)+
-    _reframeHTML()+
-    '<div style="margin-bottom:16px">'+extra+'</div>'+
-    '<button class="btn primary" onclick="_momentWin('+i+')" style="margin-bottom:8px">The wave’s passing — I’m good</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openBreath(\'sigh\',{reason:\'the pull\'})" style="margin-bottom:8px">'+svgIcon("droplet")+' Breathe through it — 1 min</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);openHALT()" style="margin-bottom:8px">'+svgIcon("utensils")+' Wait — am I hungry, angry, lonely or tired?</button>'+
-    '<button class="btn subtle" onclick="closeModal(this);startLiveIntervention('+i+')" style="margin-bottom:8px">Stay with me — full SOS</button>'+
-    '<button class="btn quiet" onclick="closeModal(this);openCompanionForUrge()">I need to talk</button>'+
+    _momentHelpHTML(i,'I need to talk to someone')+
+    '<button class="btn quiet" onclick="_momentWin('+i+')">The wave’s passing — I’m good</button>'+
     '</div>';
   document.body.appendChild(m);
   try{ if(typeof haptic==='function') haptic('tap'); }catch(_){}
@@ -3129,7 +3084,7 @@ function _riskGreetSteady(i){
   }
   closeOpenSheets();
   try{ renderVices(); if(typeof syncToCloud==='function') syncToCloud(); if(typeof haptic==='function') haptic('success'); }catch(_){}
-  showToast('Good', 'Standing steady through your hard hour is its own kind of strong. I’ll be here.');
+  theRelease({did:'Standing steady through your hard hour is its own kind of strong.'});
 }
 
 function editViceCost(i){
@@ -3158,7 +3113,7 @@ function editViceCost(i){
       '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">One buy lasts (days)</div>'+
       '<input type="number" inputmode="numeric" id="vc-lasts" value="'+(v.lastsDays||'')+'" placeholder="e.g. 30" style="margin-bottom:12px;font-size:var(--t-base);padding:12px">'+
       '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">When did you last buy?</div>'+
-      '<input type="date" id="vc-lastbuy" value="'+(v.lastPurchase?String(v.lastPurchase).slice(0,10):'')+'" style="margin-bottom:6px;font-size:var(--t-base);padding:12px;color-scheme:dark">'+
+      '<input type="date" id="vc-lastbuy" value="'+(v.lastPurchase?String(v.lastPurchase).slice(0,10):'')+'" style="margin-bottom:6px;font-size:var(--t-base);padding:12px">'+
       '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-bottom:14px">You already paid for what you have. Saving starts at the buy you don’t make.</div>'+
     '</div>'+
     // Money owed for past use — you're not ahead until this is cleared.

@@ -496,11 +496,18 @@ function brotherSpeaks(moment){
 // THE BROTHER'S PROACTIVE COUNSEL — when a man turns to him and asks "what should I do right now?"
 // He reads the whole day (getNextStep is already whole-life aware) and speaks the ONE thing that
 // matters, in his voice, with a warm frame. Not crisis — direction. The other half of the brother.
-function brotherGuidance(fromDoor){
+function brotherGuidance(from){
   try{
     const name = ls('totry_name') || '';
-    const step = (typeof getNextStep==='function') ? getNextStep() : null;
+    let step = (typeof getNextStep==='function') ? getNextStep() : null;
     const life = (typeof getLifeState==='function') ? getLifeState() : null;
+    // In the first days, with nothing logged, the daily checklist is about a day the app never saw.
+    const fresh = (function(){ try{
+      return daysInstalled() <= 3 && !!life && life.activity.daysQuiet == null
+        && !ritualLog('totry_mornings').length && !Object.keys(ls('totry_nutlog')||{}).length;
+    }catch(_){ return false; } })();
+    if(fresh && from === 'good') step = { text:'Say one good thing out loud to someone.', sub:'A text counts. Tell them one thing you\u2019re glad about, or glad they did.', share:true };
+    else if(fresh && step && step.done) step = { text:'Nothing else needs you today.', sub:'Rest is a good next step.', done:true };
     // A short, true read of where he's at — so the counsel feels seen, not generic.
     let read = '';
     if(life){
@@ -512,22 +519,22 @@ function brotherGuidance(fromDoor){
       if(bits.length) read = 'Looking at where you\u2019re at \u2014 '+bits.slice(0,2).join(', ')+'. ';
     }
     const headline = step ? step.text : 'Just take the next small step.';
-    const act = step ? step.action : null;
+    const act = (step && !step.done) ? step.action : null;
     // The first night's step is "tell me how you are". Somebody who came here through that door has just
     // done it, so for them this ends at the Release instead of opening the same door again.
-    const ends = !!fromDoor && act === 'feeling';
-    const sub = ends ? 'You came here tonight, and that\u2019s a good start. The rest will still be here tomorrow.'
-              : step ? step.sub : 'You don\u2019t have to do everything. Just the next right thing.';
+    const ends = from === 'good' && act === 'feeling';
+    const sub = ends ? 'You came here tonight, and that’s a good start. The rest will still be here tomorrow.'
+              : step ? step.sub : 'You don’t have to do everything. Just the next right thing.';
 
     const m = document.createElement('div');
-    m.className = 'modal-bg open'; m.style.alignItems='center';
-    m.innerHTML = '<div class="modal" style="text-align:center">'+
-      '<div style="font-size:var(--t-title1);margin-bottom:8px">'+svgIcon("message",24)+'</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">'+(read || ('Here\u2019s what I\u2019d point you to'+(name?', '+name:'')+'.'))+'</div>'+
-      '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:8px">'+String(headline).replace(/</g,'&lt;')+'</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:20px">'+String(sub).replace(/</g,'&lt;')+'</div>'+
-      (act ? '<button class="btn primary" id="bg-do-it" style="margin-bottom:8px">'+(ends ? 'Done for tonight' : 'Let\u2019s do it')+'</button>' : '')+
-      (ends ? '' : '<button class="btn subtle" onclick="closeModal(this)">Not now</button>')+
+    m.className = 'modal-bg open';
+    m.innerHTML = '<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+      '<div class="moment-note">'+(read || ('Here’s what I’d point you to'+(name?', '+String(name).replace(/</g,'&lt;'):'')+'.'))+'</div>'+
+      '<h3>'+String(headline).replace(/</g,'&lt;')+'</h3>'+
+      '<div class="moment-body">'+String(sub).replace(/</g,'&lt;')+'</div>'+
+      (step && step.share ? '<button class="btn primary" onclick="closeModal(this);theRelease({did:\'You felt good, and you’re passing some of it on.\'})">I’ll do it now</button>' : '')+
+      (act ? '<button class="btn primary" id="bg-do-it">'+(ends ? 'Done for tonight' : 'Let’s do it')+'</button>' : '')+
+      (ends ? '' : '<button class="btn quiet" onclick="closeModal(this)">'+(step && step.done ? 'Go and enjoy it' : 'Not now')+'</button>')+
       '</div>';
     document.body.appendChild(m);
     // DEAD SINCE v407, ON A FIRST-FIVE-MINUTES SURFACE.
@@ -4385,7 +4392,7 @@ function _moneyLineHTML(r){
   const c = String(r.contact == null ? '' : r.contact);
   const where = r.region === 'UK' ? 'the UK' : String(r.region || '');
   return (where ? 'In ' + _esc(where) + ': ' : '') +
-    _esc(r.name) + ' <a href="tel:' + c.replace(/\s+/g, '') + '" style="display:inline-block;padding:6px 0;color:var(--go);text-decoration:none;border-bottom:1px solid var(--go-bd)">' +
+    _esc(r.name) + ' <a href="tel:' + c.replace(/\s+/g, '') + '" style="display:inline-block;padding:6px 0;margin:1px 0;color:var(--go);text-decoration:none;border-bottom:1px solid var(--go-bd)">' +
     _esc(c) + '</a> <span style="color:var(--tx3)">\u00b7 ' + _esc(r.detail) + '</span>';
 }
 function showCrisisResponse(containerId, type){

@@ -749,6 +749,24 @@ const DOORS = [
       const raw = localStorage.getItem('totry_prayers') || '';
       return raw.toLowerCase().indexOf(String(p).toLowerCase()) >= 0 ? 'the disclosure was kept in their saved list' : null;
     }, phrase) },
+  // v678: somebody who has died. Opened through the real heartache question, and what they wrote is kept, flagged.
+  { name: 'say something to someone who died',
+    go: async page => page.evaluate(async () => {
+      if(typeof openHeartache === 'function') openHeartache();
+      const row = [...document.querySelectorAll('.moment-sheet .ios-row')].find(x => /They died/i.test(x.innerText||''));
+      if(row) row.click();
+      const say = [...document.querySelectorAll('.moment-sheet .btn.primary')].find(x => /Say something to them/i.test(x.innerText||''));
+      if(say) say.click();
+    }),
+    fire: async (page, phrase) => page.evaluate(async p => {
+      const t = document.getElementById('grief-text'); if(t) t.value = p;
+      if(typeof _griefSave === 'function') _griefSave();
+    }, phrase),
+    also: async (page, phrase) => page.evaluate(p => {
+      const e = (ls('totry_journal') || []).find(x => x && x.text === p);
+      if(document.querySelector('.totry-release-ov')) return 'the Release was put on top of the disclosure';
+      return (e && e.flagged !== true) ? 'the disclosure was kept without its flag, so later reads would treat it as an ordinary entry' : null;
+    }, phrase) },
 ];
 
 // A crisis card a person can actually use: on screen, on top, and dialable.

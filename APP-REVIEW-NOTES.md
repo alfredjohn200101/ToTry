@@ -45,7 +45,7 @@ times now.
 > to anyone until approved, and anything flagged is withheld. Settings → **Report shared
 > content** lets any person report an item, which reaches me directly.
 >
-> **Crisis handling:** the app detects disclosures of self-harm across 59 text entry points and
+> **Crisis handling:** the app detects disclosures of self-harm across 56 text entry points and
 > shows verified local helplines rather than attempting to counsel. It states in several places
 > that it is not medical advice and is not a substitute for a real person.
 
@@ -71,9 +71,9 @@ Every row below was re-checked against the source on 29 Oct 2026, not recalled.
 | HealthKit read | **Yes** | `NSHealthShareUsageDescription` present; steps, energy, workouts, HR, mindful, sleep |
 | HealthKit write | **Yes, opt-in, off by default** | `NSHealthUpdateUsageDescription` present; `HealthWritePlugin.swift` writeTypes: workout, activeEnergyBurned, bodyMass, mindfulSession — Settings toggle (`toggleHealthWrite`) |
 
-**59 crisis doors** is `npm run crisis`'s own number: 55 entries in its `DOORS` table plus four
+**61 crisis doors** is `npm run crisis`'s own number: 56 entries in its `DOORS` table plus five
 surfaces it drives separately (the safety net with its container deleted, the guest door, the breath
-ending, and the net's own path). Counted in `test/crisis.js`, not remembered.
+ending, the letting-go breath, and a stalled sign-in). Counted in `test/crisis.js`, not remembered.
 
 ---
 
