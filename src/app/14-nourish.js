@@ -773,6 +773,7 @@ function nutSearchTypeahead(q){
   const res=document.getElementById('nut-search-results');
   if(_nutSearchTimer){ clearTimeout(_nutSearchTimer); _nutSearchTimer=null; }
   window.__nutSeq = (window.__nutSeq || 0) + 1;   // whatever the last keystroke was still fetching is stale
+  currentMealSlot();   // an old choice lapses before typing can renew it
   if(window.__addMeal) window.__addMealAt = Date.now();
   nutAddingRender();
   if(q.length<2){ if(res) res.innerHTML=''; _nutLastQuery=''; return; }
@@ -2033,6 +2034,7 @@ function logEstimatedMeal(){
   const meal=window.__pendingMeal;
   if(!meal){ showToast('Nothing to log','Describe a meal first.'); return; }
   const t=meal.total||{};
+  if(window.__recipeSearch && _recipeTake(meal.name || 'Meal', '', nutPick(t))){ window.__pendingMeal = null; return; }
   const today=nutDayKey();
   const log=ls('totry_nutlog')||{};
   if(!log[today]) log[today]=[];
@@ -3342,12 +3344,36 @@ function _recipeFromSearch(){
       if(typeof showToast === 'function') showToast('Open a recipe first', 'Build or edit one, then search.');
       return;
     }
+    const r = window.__editingRecipe, nm = document.getElementById('recipe-name'), sv = document.getElementById('recipe-servings');
+    if(nm) r.name = nm.value.trim();   // the sheet is about to close, and they come back to it
+    if(sv) r.servings = parseInt(sv.value) || 1;
     window.__recipeSearch = true;
     closeOpenSheets();
-    const el = document.getElementById('nut-search-in');
+    const res = document.getElementById('nut-search-results'); if(res) res.innerHTML = '';
+    const el = document.getElementById('nut-search-in'); if(el) el.value = '';
+    nutAddingRender(); renderYours();
     if(el){ try{ el.focus(); el.scrollIntoView({ block:'center' }); }catch(_){ } }
     if(typeof showToast === 'function') showToast('Pick an ingredient', 'The next food you add goes into your recipe, not today\u2019s log.');
   }catch(_){ }
+}
+
+// Picking an ingredient? Then this food goes into the open recipe, not the diary, whichever button chose
+// it, and they are back in the recipe. The flag is spent either way, so it cannot reach the next meal.
+function _recipeTake(name, amount, src){
+  if(typeof window === 'undefined' || !window.__recipeSearch) return false;
+  window.__recipeSearch = false;
+  if(!window.__editingRecipe) return false;
+  const ing = { name: name + (amount ? ' (' + amount + ')' : '') };
+  NUTRIENTS.forEach(function(k){ if(typeof src[k] === 'number' && isFinite(src[k])) ing[k] = src[k]; });
+  window.__editingRecipe.ingredients.push(ing);
+  document.getElementById('serving-modal')?.classList.remove('open');
+  const inp = document.getElementById('nut-search-in'); if(inp) inp.value = '';
+  const res = document.getElementById('nut-search-results'); if(res) res.innerHTML = '';
+  showToast('Ingredient added', ing.name);
+  haptic('tick');
+  // editRecipe clones what it is given, so handing it the unsaved edit is safe.
+  try{ editRecipe(window.__editingRecipeIdx, window.__editingRecipe); }catch(_){ }
+  return true;
 }
 
 function _recipeAddFromFood(food, grams){
@@ -3367,8 +3393,11 @@ function _recipeAddFromFood(food, grams){
 
 function editRecipe(idx, prefill){
   const recipes = ls('totry_recipes') || [];
-  const recipe = idx >= 0 ? recipes[idx] : (prefill || {name: '', ingredients: [], servings: 1});
+  // The edit handed back comes first: read from the store, an ingredient just added to it was lost.
+  const recipe = prefill || (idx >= 0 ? recipes[idx] : {name: '', ingredients: [], servings: 1});
   if(!recipe) return;
+  window.__recipeSearch = false;
+  nutAddingRender(); renderYours();
   
   window.__editingRecipe = JSON.parse(JSON.stringify(recipe));
   window.__editingRecipeIdx = idx;
@@ -3955,6 +3984,7 @@ function openServingModal(food){
   updateServingPreview();
   const sheet = document.getElementById('serving-modal');
   sheet.classList.toggle('no-nums', nutGentle());
+  sheet.classList.toggle('for-recipe', !!window.__recipeSearch);
   sheet.classList.add('open');
 }
 function selectMealChip(meal){
@@ -4055,33 +4085,11 @@ function addFoodToLog(){
   // gramsEquiv rule that fixed the 100x-sodium bug. Re-deriving it would be a second implementation
   // of the one thing in this function that has already been got wrong twice.
   //
-  // The flag is consumed unconditionally, the way lookupBarcode learned to: left set by a path that
-  // did not complete, the person's NEXT ordinary food log would silently land in a recipe they were
-  // no longer building.
-  if(typeof window !== 'undefined' && window.__recipeSearch){
-    window.__recipeSearch = false;
-    if(window.__editingRecipe){
-      // "150g", not "150 \u00d7 g". entry.serving is the UNIT for a weighed food (__exact) and the
-      // serving's own name otherwise, so the two read completely differently and only one of them
-      // wants a multiplication sign.
-      const _u = String(entry.serving || '');
-      const _amt = (_u === 'g' || _u === 'ml')
-        ? ((entry.qty || 1) + _u)
-        : ((entry.qty || 1) + ' \u00d7 ' + (_u || 'serving'));
-      const ing = { name: entry.name + ' (' + _amt + ')' };
-      NUTRIENTS.forEach(function(k){ if(typeof entry[k] === 'number' && isFinite(entry[k])) ing[k] = entry[k]; });
-      window.__editingRecipe.ingredients.push(ing);
-      document.getElementById('serving-modal')?.classList.remove('open');
-      const _in = document.getElementById('nut-search-in'); if(_in) _in.value = '';
-      const _rr = document.getElementById('nut-search-results'); if(_rr) _rr.innerHTML = '';
-      if(typeof showToast === 'function') showToast('Ingredient added', ing.name);
-      if(typeof haptic === 'function') haptic('tick');
-      // Back to the recipe they were building, with the edit they had not saved yet — editRecipe
-      // clones its prefill, so handing it the live object is safe.
-      try{ editRecipe(window.__editingRecipeIdx, window.__editingRecipe); }catch(_){ }
-      return;
-    }
-  }
+  // "150g", not "150 \u00d7 g": entry.serving is the UNIT for a weighed food (__exact) and the serving's
+  // own name otherwise. One of them is just its name.
+  const _u = String(entry.serving || ''), _n = entry.qty || 1;
+  const _amt = (_u === 'g' || _u === 'ml') ? _n + _u : (_n === 1 && _u) ? _u : _n + ' \u00d7 ' + (_u || 'serving');
+  if(!window.__editingEntry && _recipeTake(entry.name, _amt, entry)) return;
 
   const today=nutDayKey();
   // Edit mode: replace the original entry in place (keep its id + historical timestamp)
@@ -4182,16 +4190,21 @@ function addFoodToLog(){
 // (with servings/macros) keyed by name, tracking how often + how recently it's eaten.
 // Single source of truth for "what meal is it right now" — used by time-aware logging,
 // quick-log slotting, and the serving modal default. Was duplicated in 4 places.
-// "Add food" under a meal sets window.__addMeal, and that beats the clock for every way of logging.
+// "Add food" under a meal sets window.__addMeal, and that beats the clock for every way of logging,
+// until ten minutes after the last thing added. The lapse is here so that no way of logging can miss it.
 function currentMealSlot(){
-  const picked = (typeof window !== 'undefined') ? window.__addMeal : null;
-  if(picked) return picked;
+  const w = (typeof window !== 'undefined') ? window : {};
+  if(w.__addMeal && w.__addMealAt && Date.now() - w.__addMealAt > 600000) w.__addMeal = null;
+  if(w.__addMeal) return w.__addMeal;
   const h = new Date().getHours();
   return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
 }
 function nutMealWord(slot){ return ({breakfast:'Breakfast', lunch:'Lunch', dinner:'Dinner'})[slot] || 'Snacks'; }
+// Where the next food goes, in words: a recipe while an ingredient is being picked, else the meal.
+function nutAddingTo(){ return window.__recipeSearch ? 'your recipe' : nutMealWord(currentMealSlot()); }
 function nutAddFood(meal){
   window.__addMeal = meal; window.__addMealAt = Date.now();
+  window.__recipeSearch = false;
   nutAddingRender();
   renderYours();
   const inp = document.getElementById('nut-search-in');
@@ -4200,28 +4213,31 @@ function nutAddFood(meal){
   (inp.closest('.logbar') || inp).scrollIntoView({ behavior:'smooth', block:'start' });
 }
 function nutAddDone(){
+  const recipe = window.__recipeSearch && window.__editingRecipe;
   window.__addMeal = null;
+  window.__recipeSearch = false;
   window.__nutSeq = (window.__nutSeq || 0) + 1;   // a search still in flight must not repaint
   if(_nutSearchTimer){ clearTimeout(_nutSearchTimer); _nutSearchTimer = null; }
   const inp = document.getElementById('nut-search-in'); if(inp){ inp.value = ''; inp.blur(); }
   const res = document.getElementById('nut-search-results'); if(res) res.innerHTML = '';
   nutAddingRender();
   renderYours();
+  if(recipe) editRecipe(window.__editingRecipeIdx, recipe);   // back to the recipe, unsaved edit and all
 }
-// Says where the next food will go, while a meal is chosen or something is being typed. The choice
-// lapses ten minutes after the last thing added, and only here, so the words and the meal agree.
+// Says where the next food will go, while a meal or a recipe is chosen or something is being typed.
 function nutAddingRender(){
   const el = document.getElementById('nut-adding');
   if(!el) return;
-  if(window.__addMeal && Date.now() - (window.__addMealAt || 0) > 600000) window.__addMeal = null;
+  const to = nutAddingTo(), recipe = window.__recipeSearch;
   const typed = ((document.getElementById('nut-search-in') || {}).value || '').trim().length >= 2;
-  if(!window.__addMeal && !typed){ el.innerHTML = ''; return; }
-  el.innerHTML = '<span>Adding to <b>' + nutMealWord(currentMealSlot()) + '</b>' +
-      (nutIsToday() ? '' : ', ' + _escFew(nutDayLabel())) + '</span>' +
+  if(!window.__addMeal && !recipe && !typed){ el.innerHTML = ''; return; }
+  el.innerHTML = '<span>Adding to <b>' + to + '</b>' +
+      ((recipe || nutIsToday()) ? '' : ', ' + _escFew(nutDayLabel())) + '</span>' +
     '<button type="button" onclick="nutAddDone()">Done</button>';
 }
 // One confirmation for every way of logging: it always says which meal the food went to.
 function nutAdded(meal, name, detail){
+  if(window.__addMeal) currentMealSlot();   // lapses it first: a sheet confirmed hours later must not renew it
   if(window.__addMeal) window.__addMealAt = Date.now();
   showToast('Added to ' + nutMealWord(meal), name + ((detail && !nutGentle()) ? ' \u2014 ' + detail : ''));
 }
@@ -4296,14 +4312,14 @@ async function saveMealGroup(meal){
   showToast('Meal saved ✓', name + ' — log it any time from Yours.');
   renderYours();
 }
-function logSavedMeal(id){
+function logSavedMeal(id, slot){
   const saved = ls('totry_saved_meals')||[];
   const m = saved.find(x=>x.id===id);
   if(!m){ return; }
   const today = nutDayKey();
   const log = ls('totry_nutlog')||{};
   if(!log[today]) log[today]=[];
-  const meal = currentMealSlot();
+  const meal = slot || currentMealSlot();   // the one the button named, if a button named one
   m.items.forEach(it => {
     log[today].push({ id: Date.now()+Math.floor(Math.random()*100000), name:it.name, brand:it.brand||'', serving:it.serving||'1 serving', qty:it.qty||1, ...nutPick(it), meal:meal, source:it.source||'', ts:(typeof nutStampFor==='function'?nutStampFor():new Date().toISOString()) });
   });
@@ -4329,14 +4345,14 @@ async function deleteSavedMeal(id){
 function openSavedMeal(id){
   const sm = (ls('totry_saved_meals')||[]).find(x => x.id === id);
   if(!sm) return;
-  const g = (typeof nutGentle==='function' && nutGentle());
+  const g = (typeof nutGentle==='function' && nutGentle()), slot = currentMealSlot();
   const m = document.createElement('div'); m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
     '<h3 style="margin-bottom:14px">' + _escFew(sm.name) + '</h3>' +
     iosList((sm.items||[]).map(i => iosRow({ title:i.name,
       sub:(i.serving || '1 serving') + ((i.qty && Number(i.qty) !== 1) ? ' \u00d7 ' + i.qty : ''),
       value: g ? '' : Math.round(i.cal||0) + ' cal' })), {}) +
-    '<button class="btn primary" onclick="closeModal(this);logSavedMeal(' + _jsCode(JSON.stringify(id)) + ')" style="margin-bottom:8px">Add to ' + nutMealWord(currentMealSlot()) + '</button>' +
+    '<button class="btn primary" onclick="closeModal(this);logSavedMeal(' + _jsCode(JSON.stringify(id) + ',' + JSON.stringify(slot)) + ')" style="margin-bottom:8px">Add to ' + nutMealWord(slot) + '</button>' +
     '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
     '<button class="btn quiet" style="color:var(--re)" onclick="closeModal(this);deleteSavedMeal(' + _jsCode(JSON.stringify(id)) + ')">Delete this meal</button>' +
   '</div>';
@@ -4402,6 +4418,7 @@ function _quickServing(food){
 }
 function quickLogSearchFood(food){
   const _qs = _quickServing(food);
+  if(window.__recipeSearch && _recipeTake(food.name, _qs.label, nutPick(_qs))) return;
   const today = nutDayKey();
   const log = ls('totry_nutlog') || {};
   if(!log[today]) log[today] = [];
@@ -4424,6 +4441,10 @@ function quickLogRecent(name){
   const f = recents.find(x => x.name.toLowerCase().trim() === name.toLowerCase().trim());
   if(!f){ showToast('Not found', 'Search for it instead.'); return; }
   const _qs = _quickServing(f);
+  if(window.__recipeSearch && _recipeTake(f.name, _qs.label, nutPick(_qs))){
+    const all = document.getElementById('yours-body'); if(all) closeModal(all);
+    return;
+  }
   const today = nutDayKey();
   const log = ls('totry_nutlog') || {};
   if(!log[today]) log[today] = [];
@@ -4454,7 +4475,8 @@ function _yoursItems(slot){
            (all ? here / all * 20 : 0) + Math.min(here, 20) * 3 + (o.fav ? 12 : 0);
   };
   const call = (fn, arg) => fn + '(' + JSON.stringify(arg) + ')';
-  const recipes = ls('totry_recipes') || [];
+  const forRecipe = typeof window !== 'undefined' && window.__recipeSearch;   // an ingredient is a food, not a dish
+  const recipes = (!forRecipe && ls('totry_recipes')) || [];
   const eaten = {}, key = (n) => String(n || '').toLowerCase().trim();
   if(recipes.length){
     const mine = new Set(recipes.map(r => key(r.name)));
@@ -4472,7 +4494,7 @@ function _yoursItems(slot){
     return { kind:'recipe', name:r.name, label:'Recipe, 1 serving', cal:Math.round(sum('cal')), pro:Math.round(sum('pro')),
              score:rank(eaten[key(r.name)] || {}), plus:'logRecipeAsMeal(' + i + ',1)', open:'logRecipeAsMeal(' + i + ')' };
   });
-  (ls('totry_saved_meals') || []).forEach(m => {
+  ((!forRecipe && ls('totry_saved_meals')) || []).forEach(m => {
     const items = m.items || [];
     const guess = (m.meal === slot || new RegExp('\\b' + slot, 'i').test(m.name || '')) ? { [slot]:2 } : {};
     out.push({ kind:'meal', name:m.name, label:'Saved meal, ' + items.length + ' item' + (items.length === 1 ? '' : 's'),
@@ -4505,19 +4527,34 @@ function _yoursRow(it, sheet){
       '" aria-label="Log ' + _escFew(it.name) + '">' + svgIcon('plus',18) + '</button>' });
 }
 // The three likeliest for this meal, above the diary. `refresh` redraws an open See all sheet too.
+let _yoursPainted = null;   // which meal the shelf was drawn for, and whether it was chosen
+function _yoursKey(){ return currentMealSlot() + (window.__addMeal ? ' chosen' : ''); }
+// Left open, the meal moves on by itself: a choice lapses, lunch becomes dinner. Redraw only then, and
+// the plan's next meal whenever they come back to it.
+function _nutCheckMeal(back){
+  try{
+    const pane = document.getElementById('tab-nourish');
+    if(document.hidden || !_yoursPainted || !pane || getComputedStyle(pane).display === 'none') return;
+    const moved = _yoursKey() !== _yoursPainted;
+    if(moved){ nutAddingRender(); renderYours(true); }
+    if(moved || back === true) renderFuelPlanCard();
+  }catch(_){ }
+}
 function renderYours(refresh){
   const box = document.getElementById('nut-yours'), hd = document.getElementById('nut-yours-hd');
   if(!box) return;
   const slot = currentMealSlot(), all = _yoursItems(slot);
+  _yoursPainted = _yoursKey();
   box.innerHTML = all.slice(0,3).map(it => _yoursRow(it)).join('') +
     (all.length > 3 ? iosRow({ title:'See all', tint:true, chevron:false, onclick:'openYours()' }) : '');
   if(hd){
-    hd.textContent = 'Yours for ' + ({ breakfast:'breakfast', lunch:'lunch', dinner:'dinner' }[slot] || 'a snack');
+    hd.textContent = window.__recipeSearch ? 'Yours' : 'Yours for ' + ({ breakfast:'breakfast', lunch:'lunch', dinner:'dinner' }[slot] || 'a snack');
     hd.style.display = all.length ? '' : 'none';
   }
   const sheet = refresh && document.getElementById('yours-body');
-  if(sheet) sheet.innerHTML = _yoursAll();
+  if(sheet){ sheet.innerHTML = _yoursAll(); document.getElementById('yours-to').textContent = _yoursTo(); }
 }
+function _yoursTo(){ return 'Adding to ' + nutAddingTo().toLowerCase() + '. Tap + to add it, or the name to change how much.'; }
 function _yoursAll(){
   const all = _yoursItems(currentMealSlot());
   const part = (kind, header) => {
@@ -4530,7 +4567,7 @@ function openYours(){
   const m = document.createElement('div'); m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
     '<h3 style="margin-bottom:4px">Yours</h3>' +
-    '<p style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:18px;line-height:1.4">Adding to ' + nutMealWord(currentMealSlot()).toLowerCase() + '. Tap + to add it, or the name to change how much.</p>' +
+    '<p id="yours-to" style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:18px;line-height:1.4">' + _yoursTo() + '</p>' +
     '<div id="yours-body">' + _yoursAll() + '</div>' +
     '<button class="btn" onclick="closeModal(this)">Done</button>' +
   '</div>';
@@ -5014,8 +5051,8 @@ function _nutCheckRollover(){
   }catch(_){ }
 }
 try{
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) _nutCheckRollover(); });
-  setInterval(_nutCheckRollover, 60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden){ _nutCheckRollover(); _nutCheckMeal(true); } });
+  setInterval(function(){ _nutCheckRollover(); _nutCheckMeal(); }, 60000);
 }catch(_){ }
 const NUT_DAY_MIN = -120;
 function nutViewDate(){ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+_nutDayOff); return d; }
@@ -6763,6 +6800,7 @@ function editFoodEntry(date, id){
   Object.keys(en).forEach(k => { if(CORE.indexOf(k) === -1 && typeof en[k] === 'number'){ food[k] = en[k] / qty; } });
   openServingModal(food);
   window.__editingEntry = { date, id };
+  document.getElementById('serving-modal')?.classList.remove('for-recipe');   // a diary row stays a diary row
   const q = document.getElementById('sm-qty'); if(q) q.value = qty;
   if(en.meal && typeof selectMealChip === 'function') selectMealChip(en.meal);
   // openServingModal() reset the quantity to 1 and previewed ONE serving. Setting .value from JS

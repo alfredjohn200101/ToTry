@@ -10314,7 +10314,7 @@ H.section('the food search can feed a recipe, and cannot leak into tomorrow\'s d
     // _microNum travels WITH addFoodToLog: H.load extracts functions BY NAME, so a helper the
     // function under test now calls is absent unless it is named here — and an absent helper
     // throws from inside the real code path, which is this repo's recorded H.load trap.
-    const fns = H.load(['addFoodToLog', '_microNum'], {
+    const fns = H.load(['addFoodToLog', '_microNum', '_recipeTake'], {
       window: win, currentFood, NUTRIENTS,
       document: { getElementById: el, querySelector: () => null },
       ls: (k, v) => (v === undefined ? (k === 'totry_nutlog' ? log : null) : (k === 'totry_nutlog' ? Object.assign(log, v) : v)),
@@ -10446,8 +10446,8 @@ H.section('a plan is an intention; only what actually happened reaches the diary
 
   const build = (plan, opts) => {
     const state = { log:{}, plan: plan };
-    const fns = H.load(['_fuelLogPlan','_fuelAteMeal','_fuelPlanRows','nutPick','_fuelMealSlot'], {
-      NUTRIENTS,
+    const fns = H.load(['_fuelLogPlan','_fuelAteMeal','_fuelPlanRows','nutPick','_fuelMealSlot','_planMealName'], {
+      NUTRIENTS, nutGentle: () => false,
       ls: (k, v) => {
         if(k === 'totry_meal_plan') return v === undefined ? state.plan : (state.plan = v);
         if(k === 'totry_recipes') return RECIPES;
@@ -11592,7 +11592,7 @@ H.section('a logged plan lands in the meals it was built for, not all in Snacks'
     // ASYNC AND CONFIRMED NOW: the whole-day path asks before it claims anything, because a plan is
     // an intention and the diary has to be what actually happened. The slot mapping this section
     // exists for is unchanged, so the stub says yes and the assertions stand.
-    const { _fuelLogPlan } = H.load(['_fuelMealSlot', '_fuelLogPlan', '_fuelPlanRows', 'nutPick'], {
+    const { _fuelLogPlan } = H.load(['_fuelMealSlot', '_fuelLogPlan', '_fuelPlanRows', 'nutPick', '_planMealName'], {
       ls: (k, v) => { if(v === undefined) return store[k]; store[k] = v; return v; },
       showToast: () => {}, haptic: () => {}, syncToCloud: () => {},
       renderNutritionLog: () => {}, renderNutrition: () => {}, updateTrackerDisplay: () => {},

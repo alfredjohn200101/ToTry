@@ -122,13 +122,29 @@ function _fuelNextMeal(plan, hr){
     return ms[i] && ms[i].ateOn !== today && hr < until(i) && !(s === 'dinner' && dined);
   });
 }
+// Does this fast mean not eating at this hour? Lent has its meals, an eating window is open unless its
+// own clock is running, and Ramadan's table is laid at sunset.
+function _fuelNotEating(s, plan){
+  if(!s) return false;
+  const d = new Date(), hr = d.getHours();
+  if(s.id === 'ramadan'){
+    const t = ls('totry_fast_times') || {}, now = String(hr).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+    if(t.key === _salahDateStr() && t.fajr && t.maghrib) return now >= t.fajr.slice(0,5) && now < t.maghrib.slice(0,5);
+    return hr >= 4 && hr < 21;   // no times known for where they are, so the longest day it could be
+  }
+  if(s.id === 'uposatha') return hr >= 12;
+  if(s.id === 'window'){ const f = getFastingState(); return !!f.startTs && Date.now() - f.startTs < (parseInt(f.protocol, 10) || 16) * 3600000; }
+  // Nine days of other foods, so only a plan made for them.
+  if(s.id === 'navratri') return (Number(plan.generatedAt) || 0) < Date.now() - s.dayN * 86400000;
+  return s.id === 'own' && (s.total || 3) <= 3 && s.dayN <= 3;   // one kept for longer is not a fast from all food
+}
 function _fuelNextHtml(plan){
   const gentle = nutGentle(), n = plan.meals.length, today = dayKeyOf();
   const days = Math.floor((Date.now() - (Number(plan.generatedAt) || 0)) / 86400000);
   const recent = []; for(let d = 0; d < 7; d++) recent.push(dayKeyOf(new Date(Date.now() - d * 86400000)));
   const inUse = days <= 7 || plan.meals.some(function(m){ return m && recent.indexOf(m.ateOn) > -1; });
-  // A fast is not a day to be offered lunch, and an old plan nobody eats from is not offered either.
-  const i = (inUse && !fastSeasonNow()) ? _fuelNextMeal(plan, new Date().getHours()) : -1;
+  // Nobody is offered a meal in the hours they are fasting, nor one from an old plan they do not eat from.
+  const i = (inUse && !_fuelNotEating(fastSeasonNow(), plan)) ? _fuelNextMeal(plan, new Date().getHours()) : -1;
   const rows = [];
   if(i > -1){
     const m = plan.meals[i], cal = Math.round(m.cal || 0);
@@ -730,7 +746,8 @@ function _fuelPricesLive(plan){
 // both figure passes so they cannot disagree, and macro groups go BEFORE the bare figures, so "35g P"
 // leaves whole. Joined groups are unambiguous in any case; a lone one is read only in capitals and,
 // letter first, only with a space or a colon after it, because "C4" is a pre-workout and not a figure.
-function _planMealName(n){
+// `whole` (true) keeps a long dish name whole, for the diary; the cards cut it at sixty.
+function _planMealName(n, whole){
   let s = String(n == null ? '' : n);
   const _u = '(?:k?cals?|calories?|kilojoules?|kj|grams?|g)';
   const _hy = '\\s*[-\u2010\u2011\u2013]?\\s*';
@@ -746,7 +763,7 @@ function _planMealName(n){
   s = s.replace(/\s[—–-]\s*[PCF]$/, '');                       // a dangling " — P"
   s = s.replace(/\s+(?:with|and|plus|&|\+)$/i, '');             // "Oats with" once the figure has gone
   s = s.replace(/^[\s,;:·|—–-]+|[\s,;:·|—–-]+$/g, '').trim();
-  return (s || 'Meal').slice(0, 60);
+  return whole === true ? (s || 'Meal') : (s || 'Meal').slice(0, 60);
 }
 
 // THE DINNER, LOGGED SOME OTHER WAY (v675 review). Only the plan's own Log buttons set ateOn, so
@@ -981,7 +998,7 @@ function _fuelRenderPlan(plan){
   const _todayKey = (typeof dayKeyOf==='function') ? dayKeyOf() : '';
   const mealsHtml = (plan.meals||[]).map(function(mm, i){
     return '<div style="padding:10px 0;border-top:1px solid var(--bd)">'+
-      '<div style="display:flex;justify-content:space-between;gap:8px"><div style="font-size:var(--t-base);font-weight:500;color:var(--tx)">'+_esc(mm.name||'Meal')+(mm.mine?'<span style="font-size:var(--t-cap);color:var(--go);font-weight:400;margin-left:6px">one of yours</span>':'')+'</div><div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);white-space:nowrap">'+(_gentle?'':(R(mm.cal||0)+' cal \u00b7 '+R(mm.pro||0)+'p \u00b7 '+R(mm.carbs||0)+'c \u00b7 '+R(mm.fat||0)+'f'))+'</div></div>'+
+      '<div style="display:flex;justify-content:space-between;gap:8px"><div style="font-size:var(--t-base);font-weight:500;color:var(--tx)">'+_esc(_gentle ? _planMealName(mm.name, true) : (mm.name||'Meal'))+(mm.mine?'<span style="font-size:var(--t-cap);color:var(--go);font-weight:400;margin-left:6px">one of yours</span>':'')+'</div><div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);white-space:nowrap">'+(_gentle?'':(R(mm.cal||0)+' cal \u00b7 '+R(mm.pro||0)+'p \u00b7 '+R(mm.carbs||0)+'c \u00b7 '+R(mm.fat||0)+'f'))+'</div></div>'+
       '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.5;margin-top:3px">'+_esc(mm.items||'')+'</div>'+
       (mm.why?'<div style="font-size:var(--t-cap);color:var(--go);line-height:1.5;margin-top:5px;font-style:italic">'+_esc(mm.why)+'</div>':'')+
       '<button onclick="_fuelSwapMeal('+i+')" style="margin-top:6px;background:none;border:none;color:var(--tx3);font-size:var(--t-cap);cursor:pointer;font-family:var(--font-text);letter-spacing:0.03em">↻ swap this meal</button>'+
@@ -1232,7 +1249,7 @@ async function _fuelAteMeal(i){
   const today = dayKeyOf();
   let servings = 1;
   try{
-    const a = await askText('How much of it did you have?', mm.name || 'This meal',
+    const a = await askText('How much of it did you have?', _planMealName(mm.name, true),
       { value:'1', type:'number', confirmLabel:'Log it' });
     if(a === null || a === undefined || a === '') return;          // they backed out; nothing is claimed
     servings = parseFloat(a); if(!isFinite(servings) || servings <= 0) return;
@@ -1266,7 +1283,7 @@ function _fuelPlanRows(plan, idxs, servings){
   const out = [];
   idxs.forEach(function(i, n){
     const mm = plan.meals[i]; if(!mm) return;
-    const row = { id: Date.now()+n, name: mm.name||'Meal', serving: String(mm.items||'').slice(0,120)||'1 serving',
+    const row = { id: Date.now()+n, name: _planMealName(mm.name, true), serving: String(mm.items||'').slice(0,120)||'1 serving',
       qty: 1, meal: _fuelMealSlot(mm.name, i, plan.meals.length),
       cal: Math.round((mm.cal||0)*mult), pro: Math.round((mm.pro||0)*mult*10)/10,
       carb: Math.round((mm.carbs||0)*mult*10)/10, fat: Math.round((mm.fat||0)*mult*10)/10,
@@ -1286,6 +1303,7 @@ function _fuelPlanRows(plan, idxs, servings){
         NUTRIENTS.forEach(function(k){ if(typeof one[k] === 'number' && isFinite(one[k])) row[k] = one[k]; });
         row.serving = (mult === 1) ? '1 serving' : (mult + ' servings');
         row.source = 'Your recipe';
+        if(!nutGentle()) row.name = r.name;   // their own name for it, so its history stays together
       }
     }
     out.push(row);
@@ -1308,7 +1326,7 @@ async function _fuelLogPlan(btn){
   // planned day into the diary on one tap — an intention recorded as a fact. Whatever else it is,
   // the diary has to be the thing that actually happened, or nothing built on top of it is worth
   // reading. Asked plainly, with the count, so "yes" means yes.
-  const names = idxs.map(function(i){ return plan.meals[i].name || 'a meal'; }).join(', ');
+  const names = idxs.map(function(i){ return _planMealName(plan.meals[i].name, true); }).join(', ');
   const ok = (typeof askConfirm === 'function')
     ? await askConfirm('Did you eat ' + (idxs.length === plan.meals.length ? 'the whole plan' : 'the rest of it') + ' today?\n\n' + names + '\n\nOnly say yes if that is what actually happened \u2014 anything else and it is better to log the meals one at a time.')
     : true;
