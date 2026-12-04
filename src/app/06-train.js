@@ -39,14 +39,14 @@ function _applyGeneratedPlan(days, goal){
 }
 function setupTraining(){
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center">'+
+  m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);margin-bottom:4px">Set up your training</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">So the coach knows what you’re doing — and tells you today’s session.</div>'+
+    '<h3>Set up your training</h3>'+
+    '<div class="modal-sub">So the coach knows what you’re doing — and tells you today’s session.</div>'+
     '<div style="font-size:var(--t-cap);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">Days a week</div>'+
-    '<div class="ts-days" style="display:flex;gap:6px;justify-content:center;margin-bottom:16px"></div>'+
+    '<div class="ts-days" style="display:flex;gap:6px;margin-bottom:16px"></div>'+
     '<div style="font-size:var(--t-cap);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">Main goal</div>'+
-    '<div class="ts-goals" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:18px"></div>'+
+    '<div class="ts-goals" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px"></div>'+
     '<button class="btn primary ts-build" style="margin-bottom:8px">Build my plan</button>'+
     '<button class="btn ts-else subtle" style="margin-bottom:8px">I already train elsewhere (Hevy / my own)</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
@@ -54,7 +54,7 @@ function setupTraining(){
   document.body.appendChild(m);
   const st={days:3, goal:'build'};
   const daysWrap=m.querySelector('.ts-days'), goalsWrap=m.querySelector('.ts-goals');
-  const chip=(txt,active)=>{ const b=document.createElement('button'); b.textContent=txt; b.style.cssText='padding:8px 13px;border-radius:18px;border:1px solid '+(active?'var(--go)':'var(--bd)')+';background:'+(active?'var(--go-bg)':'var(--bg3)')+';color:var(--tx);font-size:13px;cursor:pointer'; return b; };
+  const chip=(txt,active)=>{ const b=document.createElement('button'); b.textContent=txt; b.type='button'; b.className='qb'+(active?' on':''); b.setAttribute('aria-pressed',active?'true':'false'); return b; };
   function renderChips(){
     daysWrap.innerHTML=''; [2,3,4,5,6].forEach(d=>{ const b=chip(d, st.days===d); b.onclick=()=>{st.days=d;renderChips();}; daysWrap.appendChild(b); });
     goalsWrap.innerHTML=''; [['build','Build muscle'],['lose','Lose fat'],['strength','Get stronger'],['general','General']].forEach(g=>{ const b=chip(g[1], st.goal===g[0]); b.onclick=()=>{st.goal=g[0];renderChips();}; goalsWrap.appendChild(b); });
@@ -80,9 +80,9 @@ function _breathProof(){
 // THEM — before the wave, not after. Leads with the pre-emptive minute; the deeper support is one tap away.
 function _hardHourBreath(viceName){
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center">'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:8px">Get ahead of it.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:18px">'+(viceName?('This is usually when '+String(viceName).replace(/</g,'&lt;')+' pulls. '):'')+'Nothing has to be happening yet — that’s the point. One slow minute now makes the next hour easier.</div>'+
+  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
+    '<h3>Get ahead of it.</h3>'+
+    '<div class="modal-sub">'+(viceName?('This is usually when '+String(viceName).replace(/</g,'&lt;')+' pulls. '):'')+'Nothing has to be happening yet — that’s the point. One slow minute now makes the next hour easier.</div>'+
     '<button class="btn primary" onclick="closeModal(this);openBreath(\'settle\',{reason:\'hard hour\'})" style="margin-bottom:8px">Breathe through it — 1 min</button>'+
     '<button class="btn subtle" onclick="closeModal(this);_feelThePull()" style="margin-bottom:8px">Talk it through instead</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">I’m okay</button>'+

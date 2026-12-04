@@ -132,7 +132,7 @@ function editGoal(level){
     '<p class="modal-sub">' + prompts[level] + '</p>' +
     '<textarea id="goal-input" style="min-height:140px;line-height:1.45">' + _escFew(current) + '</textarea>' +
     '<button class="btn primary" onclick="saveGoalEdit(\'' + level + '\')" style="margin-top:14px;margin-bottom:8px">Save goal</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   setTimeout(() => document.getElementById('goal-input')?.focus(), 100);

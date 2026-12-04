@@ -136,12 +136,12 @@ function openSeasonPicker(){
   const order = [SEASON_AUTO[t], 'ramadan','lent','navratri','uposatha','window','own'].filter((x,i,a)=>x&&a.indexOf(x)===i);
   const m = document.createElement('div'); m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:4px">A season of fasting</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">Tell me what you’re keeping and the whole app moves with it — how your food is timed, how hard you train, what the day’s word is. No weight talk, no streak, no guilt if you break it.</div>'+
-    order.map(id => { const p = FAST_SEASONS[id]; return '<button class="btn stack" onclick="pickSeason(\''+id+'\')" style="text-align:left;margin-bottom:8px;padding:12px;background:var(--bg3);border:1px solid '+(cur.choice===id?'var(--go-bd)':'var(--bd)')+'">'+
-      '<div style="font-size:var(--t-base);color:var(--tx)">'+p.icon+'&nbsp;&nbsp;'+p.name+'</div>'+
-      '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:3px">'+p.how+'</div></button>'; }).join('')+
-    (SEASON_AUTO[t] ? '<button class="btn outline" onclick="pickSeason(\'auto\')" style="margin-bottom:8px">Let it find '+FAST_SEASONS[SEASON_AUTO[t]].name+' on its own</button>' : '')+
+    '<h3>A season of fasting</h3>'+
+    '<div class="modal-sub">Tell me what you’re keeping and the whole app moves with it — how your food is timed, how hard you train, what the day’s word is. No weight talk, no streak, no guilt if you break it.</div>'+
+    '<div class="moment-list">'+iosList(order.map(id => { const p = FAST_SEASONS[id], on = cur.choice===id;
+      return iosRow({ title:p.name, sub:p.how, onclick:'pickSeason(\''+id+'\')', label:(on?p.name+', the one you keep':''),
+        chevron:!on, trailing:(on?'<span style="color:var(--go);flex:none;display:flex">'+svgIcon('check',18)+'</span>':'') }); }))+'</div>'+
+    (SEASON_AUTO[t] ? '<button class="btn" onclick="pickSeason(\'auto\')" style="margin-bottom:8px">Let it find '+FAST_SEASONS[SEASON_AUTO[t]].name+' on its own</button>' : '')+
     '<button class="btn quiet" onclick="endSeason();closeModal(this)">Not keeping one</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
   document.body.appendChild(m);
@@ -501,7 +501,7 @@ function openGivingRecord(){
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div><h3>What you’ve given</h3><div class="modal-sub">Your own record, and nothing more.</div>'+
     '<div class="ios-list" id="giving-record" style="margin-bottom:14px">'+_givingRecordRows()+'</div>'+
-    '<button class="btn" onclick="closeModal(this)">Close</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
   document.body.appendChild(m);
 }
 // ── FINANCE ───────────────────────────────────────────────────

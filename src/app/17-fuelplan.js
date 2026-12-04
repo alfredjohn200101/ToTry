@@ -178,8 +178,8 @@ function openFuelPlan(force){
 }
 
 // Small chip helpers (no rebuild — toggle DOM state directly so inputs never reset).
-function _fuelChipOn(el){ el.classList.add('on'); el.style.borderColor='var(--go-bd)'; el.style.background='var(--go-bg)'; el.style.color='var(--go)'; }
-function _fuelChipOff(el){ el.classList.remove('on'); el.style.borderColor='var(--bd)'; el.style.background='transparent'; el.style.color='var(--tx2)'; }
+function _fuelChipOn(el){ el.classList.add('on'); el.setAttribute('aria-pressed','true'); }
+function _fuelChipOff(el){ el.classList.remove('on'); el.setAttribute('aria-pressed','false'); }
 function _fuelSetMeals(el){ document.querySelectorAll('#fuel-meals-row .fuel-chip').forEach(_fuelChipOff); _fuelChipOn(el); }
 function _fuelToggleDiet(el){ if(el.classList.contains('on')) _fuelChipOff(el); else _fuelChipOn(el); }
 // One string for the planner: diet requirements + personal dislikes (hard do-not-include).
@@ -198,26 +198,25 @@ function _fuelElicit(){
   const savedDiet = Array.isArray(p.diet) ? p.diet : [];
   const mealsSel = p.mealsPerDay || 4;
   const suppOn = p.includeSupps !== false;
-  const chipStyle = 'padding:7px 12px;border-radius:100px;border:1px solid var(--bd);background:transparent;color:var(--tx2);font-size:12px;cursor:pointer';
   const meals = [3,4,5].map(n =>
-    '<button type="button" class="fuel-chip'+(mealsSel===n?' on':'')+'" data-n="'+n+'" onclick="_fuelSetMeals(this)" style="'+chipStyle+(mealsSel===n?';border-color:var(--go-bd);background:var(--go-bg);color:var(--go)':'')+'">'+n+' meals</button>'
+    '<button type="button" class="fuel-chip'+(mealsSel===n?' on':'')+'" data-n="'+n+'" onclick="_fuelSetMeals(this)" aria-pressed="'+(mealsSel===n)+'">'+n+' meals</button>'
   ).join('');
   const diets = dietChips.map(d => {
     const on = savedDiet.indexOf(d) >= 0;
-    return '<button type="button" class="fuel-chip'+(on?' on':'')+'" data-diet="'+d+'" onclick="_fuelToggleDiet(this)" style="'+chipStyle+(on?';border-color:var(--go-bd);background:var(--go-bg);color:var(--go)':'')+'">'+d+'</button>';
+    return '<button type="button" class="fuel-chip'+(on?' on':'')+'" data-diet="'+d+'" onclick="_fuelToggleDiet(this)" aria-pressed="'+on+'">'+d+'</button>';
   }).join('');
   // Personal dislikes — not a diet, just "don't give me this". One tap beats typing it out.
   const dislikeChips = ['Mushrooms','Seafood','Fish','Eggs','Tofu','Olives','Onion','Coriander','Spicy food','Beetroot','Blue cheese','Liver'];
   const savedDislikes = Array.isArray(p.dislikes) ? p.dislikes : [];
   const dislikes = dislikeChips.map(d => {
     const on = savedDislikes.indexOf(d) >= 0;
-    return '<button type="button" class="fuel-chip'+(on?' on':'')+'" data-dislike="'+d+'" onclick="_fuelToggleDiet(this)" style="'+chipStyle+(on?';border-color:var(--go-bd);background:var(--go-bg);color:var(--go)':'')+'">'+d+'</button>';
+    return '<button type="button" class="fuel-chip'+(on?' on':'')+'" data-dislike="'+d+'" onclick="_fuelToggleDiet(this)" aria-pressed="'+on+'">'+d+'</button>';
   }).join('');
   const m = document.createElement('div');
   m.className='modal-bg open'; m.id='fuel-elicit-modal'; m.style.alignItems='flex-end';
   m.innerHTML = '<div class="modal" style="text-align:left;max-height:88vh;overflow-y:auto">'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);margin-bottom:4px">Let’s build your fuel plan</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:16px">Around your real life — not a generic diet. I already know you’re <b style="color:var(--tx)">'+ctx.goalLabel+'</b>'+((typeof nutGentle==='function' && nutGentle()) ? '' : ' at about <b style="color:var(--tx)">'+ctx.cal+' cal</b> and <b style="color:var(--tx)">'+ctx.pro+'g protein</b>')+', so I’ll plan around that. A few quick things:</div>'+
+    '<h3>Let’s build your fuel plan</h3>'+
+    '<div class="modal-sub">Around your real life — not a generic diet. I already know you’re <b style="color:var(--tx)">'+ctx.goalLabel+'</b>'+((typeof nutGentle==='function' && nutGentle()) ? '' : ' at about <b style="color:var(--tx)">'+ctx.cal+' cal</b> and <b style="color:var(--tx)">'+ctx.pro+'g protein</b>')+', so I’ll plan around that. A few quick things:</div>'+
     '<div class="eyebrow" style="margin-bottom:6px">Weekly grocery budget</div>'+
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><span style="font-size:var(--t-base);color:var(--tx2)">'+curSym()+'</span><input type="number" id="fuel-budget" inputmode="numeric" placeholder="e.g. 120" value="'+(p.budget||'')+'" style="flex:1"></div>'+
     '<div class="eyebrow" style="margin-bottom:6px">Meals per day</div>'+
@@ -229,9 +228,9 @@ function _fuelElicit(){
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="fuel-dislike-row">'+dislikes+'</div>'+
     '<input type="text" id="fuel-diet-free" placeholder="Allergies, foods you hate, anything else..." value="'+String(p.restrictions||'').replace(/"/g,'&quot;')+'" style="width:100%;margin-bottom:16px">'+
     iosList([_fuelRecipeRow('setup')])+
-    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px"><div><div style="font-size:var(--t-base);color:var(--tx);font-weight:500">Include supplements?</div><div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.4">Only real, evidence-backed, food-first. Optional.</div></div><button type="button" id="fuel-supp-toggle" data-on="'+(suppOn?'1':'0')+'" class="fuel-chip'+(suppOn?' on':'')+'" onclick="_fuelToggleSupp(this)" style="'+chipStyle+(suppOn?';border-color:var(--go-bd);background:var(--go-bg);color:var(--go)':'')+'">'+(suppOn?'Yes':'No')+'</button></div>'+
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px"><div><div style="font-size:var(--t-base);color:var(--tx);font-weight:500">Include supplements?</div><div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.4">Only real, evidence-backed, food-first. Optional.</div></div><button type="button" id="fuel-supp-toggle" data-on="'+(suppOn?'1':'0')+'" class="fuel-chip'+(suppOn?' on':'')+'" onclick="_fuelToggleSupp(this)" aria-pressed="'+suppOn+'">'+(suppOn?'Yes':'No')+'</button></div>'+
     '<button class="btn primary" onclick="_fuelElicitSave()">Next: pick my shop →</button>'+
-    '<button class="btn" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:6px" onclick="closeModal(this)">Not now</button>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
     '</div>';
   document.body.appendChild(m);
 }
@@ -371,8 +370,8 @@ function _fuelFinishSave(vals){
 function _fuelSafetyModal(){
   const m = document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML = '<div class="modal" style="text-align:left">'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:10px">Let’s keep this about fuelling you</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">A plan should build the person you’re becoming, not shrink you. I’ll keep your calories in a healthy range and never push a crash. If food or your body has felt heavy lately, talking to a real person is strength — not failure.</div>'+
+    '<h3>Let’s keep this about fuelling you</h3>'+
+    '<div class="modal-sub">A plan should build the person you’re becoming, not shrink you. I’ll keep your calories in a healthy range and never push a crash. If food or your body has felt heavy lately, talking to a real person is strength — not failure.</div>'+
     '<button class="btn primary" onclick="closeModal(this);_fuelFinishSave(window._fuelPendingVals)">Build me a healthy plan</button>'+
     '<button class="btn" style="background:none;color:var(--tx2);margin-top:8px;background:var(--fill2)" onclick="closeModal(this);if(typeof bridgeToRealHelp===\'function\')bridgeToRealHelp(\'heavy\')">Point me to real help</button>'+
     '</div>';
@@ -402,23 +401,22 @@ function _fuelShopPicker(settingsOnly){
   const saved = _fuelShopChains(p);
   const auChains = ['Woolworths','Coles','Aldi','IGA'];
   const all = auChains.slice(); saved.forEach(function(s){ if(all.indexOf(s)<0) all.push(s); });
-  const chipStyle = 'padding:7px 12px;border-radius:100px;border:1px solid var(--bd);background:transparent;color:var(--tx2);font-size:12px;cursor:pointer';
   const chips = all.map(function(c){
     const on = saved.indexOf(c) >= 0;
-    return '<button type="button" class="fuel-shop-chip'+(on?' on':'')+'" data-shop="'+String(c).replace(/"/g,'&quot;')+'" onclick="_fuelToggleShop(this)" style="'+chipStyle+(on?';border-color:var(--go-bd);background:var(--go-bg);color:var(--go)':'')+'">'+_esc(c)+'</button>';
+    return '<button type="button" class="fuel-shop-chip'+(on?' on':'')+'" data-shop="'+String(c).replace(/"/g,'&quot;')+'" onclick="_fuelToggleShop(this)" aria-pressed="'+on+'">'+_esc(c)+'</button>';
   }).join('');
   const m = document.createElement('div');
   m.className='modal-bg open'; m.id='fuel-shop-modal'; m.style.alignItems='flex-end';
   m.innerHTML = '<div class="modal" style="text-align:left">'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);margin-bottom:4px">Where do you shop?</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:16px">Pick every shop you use — I’ll build one shopping list, split by store so you know exactly what to get where.</div>'+
+    '<h3>Where do you shop?</h3>'+
+    '<div class="modal-sub">Pick every shop you use — I’ll build one shopping list, split by store so you know exactly what to get where.</div>'+
     '<div class="eyebrow" style="margin-bottom:6px">Country</div>'+
     '<input type="text" id="fuel-country" value="'+String(country).replace(/"/g,'&quot;')+'" style="width:100%;margin-bottom:16px">'+
     '<div class="eyebrow" style="margin-bottom:6px">Your shops (pick any)</div>'+
     '<div id="fuel-shops-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+chips+'</div>'+
     '<div style="display:flex;gap:8px;margin-bottom:18px"><input type="text" id="fuel-shop-add" placeholder="Add another shop (any country)..." style="flex:1"><button class="btn subtle" style="width:auto;padding:0 16px" onclick="_fuelAddShop()">Add</button></div>'+
     '<button class="btn primary" onclick="'+(settingsOnly?'_fuelShopSave(false)':'_fuelShopGenerate()')+'">'+(settingsOnly?'Save':'Build my plan \u2192')+'</button>'+
-    '<button class="btn" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:6px" onclick="closeModal(this)">Not now</button>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
     '</div>';
   document.body.appendChild(m);
 }
@@ -895,7 +893,7 @@ async function _fuelGenerate(){
   const lead = getPreworkoutLead();
   const preworkout = _fuelComputePreworkout(lead); // concrete pre-gym meal times from their real schedule
   const load = document.createElement('div'); load.className='modal-bg open'; load.id='fuel-loading'; load.style.alignItems='center';
-  load.innerHTML = '<div class="modal" style="text-align:center"><div style="font-size:var(--t-title1);margin-bottom:10px">'+svgIcon("utensils",24)+'</div><div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:6px">Building your plan…</div><div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6">Fitting your targets, budget and training, and building your shopping list.</div></div>';
+  load.innerHTML = '<div class="modal" style="text-align:center"><div style="font-size:var(--t-title1);margin-bottom:10px">'+svgIcon("utensils",24)+'</div><h3>Building your plan…</h3><div class="modal-sub">Fitting your targets, budget and training, and building your shopping list.</div></div>';
   document.body.appendChild(load);
   let brief=''; try{ if(typeof getLifeState==='function') brief = getLifeState().brief || ''; }catch(_){ brief=''; }
   // RESOLVE THE CONTRADICTION FOR A NUMBERS-OFF PERSON. The brief embedded above tells the model
@@ -1064,8 +1062,8 @@ function _fuelRenderPlan(plan){
   const _budgetUnknown = budget>0 && !overBudget && !_t.complete;
   const m = document.createElement('div'); m.className='modal-bg open'; m.id='fuel-plan-modal'; m.style.alignItems='flex-end';
   m.innerHTML = '<div class="modal" style="text-align:left;max-height:90vh;overflow-y:auto">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx)">Your fuel plan</div><button onclick="closeModal(this)" style="background:none;border:none;color:var(--tx3);font-size:var(--t-xl);cursor:pointer">×</button></div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">'+[_gentle ? '' : R(dayCal)+' cal', _esc(p.chain||'')].filter(Boolean).join(' \u00b7 ')+'</div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><h3>Your fuel plan</h3><button onclick="closeModal(this)" style="background:none;border:none;color:var(--tx3);font-size:var(--t-xl);cursor:pointer">×</button></div>'+
+    '<div class="modal-sub">'+[_gentle ? '' : R(dayCal)+' cal', _esc(p.chain||'')].filter(Boolean).join(' \u00b7 ')+'</div>'+
     '<div class="eyebrow" style="margin-bottom:2px">A day to repeat this week</div>'+
     mealsHtml+ macroRow+ targetHtml+ todayHtml+ microHtml+ timingHtml+
     '<div class="eyebrow" id="fuel-shop-h" style="margin:16px 0 4px">Weekly shopping list</div>'+shopHtml+
@@ -1171,8 +1169,8 @@ function _fuelFlexToday(){
   const _gentle = (typeof nutGentle==='function' && nutGentle());
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="text-align:left">'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:10px">Going out? Enjoy it.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">A meal out, a buffet, a night with people — that’s a life, not a failure. One meal won’t undo your week; what you do <i>most</i> days is what shapes you. The plan is a guide, not a cage.'+((tgt&&!_gentle)?(' You’ve still got about <b style="color:var(--tx)">'+left+' cal</b> to your target today if you want a rough anchor — or just be present and pick it up tomorrow.'):'')+'</div>'+
+    '<h3>Going out? Enjoy it.</h3>'+
+    '<div class="modal-sub">A meal out, a buffet, a night with people — that’s a life, not a failure. One meal won’t undo your week; what you do <i>most</i> days is what shapes you. The plan is a guide, not a cage.'+((tgt&&!_gentle)?(' You’ve still got about <b style="color:var(--tx)">'+left+' cal</b> to your target today if you want a rough anchor — or just be present and pick it up tomorrow.'):'')+'</div>'+
     '<button class="btn primary" onclick="closeModal(this);if(typeof go===\'function\')go(\'nourish\');setTimeout(function(){var i=document.getElementById(\'nut-search-in\');if(i)i.focus();},350)">Log what I ate</button>'+
     '<button class="btn" style="margin-top:8px;background:none;color:var(--tx2);background:var(--fill2)" onclick="closeModal(this);if(typeof haptic===\'function\')haptic(\'tap\');if(typeof showToast===\'function\')showToast(\'Enjoy it\',\'You’re living, not failing. Back on track tomorrow.\')">Just enjoy it — back tomorrow</button>'+
     '</div>';
@@ -1729,8 +1727,8 @@ function openEventLogger(){
   for(let h=5; h<=23; h++){ for(let mn=0; mn<60; mn+=15){ const v=String(h).padStart(2,'0')+':'+String(mn).padStart(2,'0'); const ampm=h<12?'am':'pm'; const h12=h%12===0?12:h%12; timeOpts+='<option value="'+v+'">'+h12+':'+String(mn).padStart(2,'0')+' '+ampm+'</option>'; } }
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   m.innerHTML='<div class="modal" style="max-height:90vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:4px">Add to your week.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:18px">Pick the day(s), set a time, done.</div>'+
+    '<h3>Add to your week.</h3>'+
+    '<div class="modal-sub">Pick the day(s), set a time, done.</div>'+
     '<div class="lbl">What is it?</div>'+
     '<input type="text" id="ev-title" placeholder="e.g. Work shift, Lecture, Gym, Mass" style="margin-bottom:14px">'+
     '<div class="lbl">Which day(s)?</div>'+
@@ -1747,7 +1745,7 @@ function openEventLogger(){
     '</div>'+
     '<label style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--bg3);border-radius:var(--rm);margin-bottom:18px;cursor:pointer"><span style="font-size:var(--t-base);color:var(--tx)">Repeats every week</span><input type="checkbox" id="ev-recurring" checked style="width:auto;transform:scale(1.3)"></label>'+
     '<button class="btn primary" style="padding:14px;margin-bottom:8px" onclick="_saveEventFromModal()">Add to week</button>'+
-    '<button class="btn" onclick="document.getElementById(\'event-modal\')?.remove()" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm)">Cancel</button>'+
+    '<button class="btn quiet" onclick="document.getElementById(\'event-modal\')?.remove()">Cancel</button>'+
   '</div>';
   document.body.appendChild(m);
   m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
@@ -1969,11 +1967,11 @@ function openCSVImport(){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:6px">Import transactions</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:14px">Export a CSV from your banking app (most banks let you do this), then upload it here. ToTry reads the date, description, and amount, auto-sorts each into a category, and lets you review before saving. The file itself is never uploaded \u2014 it\u2019s read on your phone. What you choose to save is stored with the rest of your data, and syncs to your account if you\u2019re signed in.</div>'+
+    '<h3>Import transactions</h3>'+
+    '<div class="modal-sub">Export a CSV from your banking app (most banks let you do this), then upload it here. ToTry reads the date, description, and amount, auto-sorts each into a category, and lets you review before saving. The file itself is never uploaded \u2014 it\u2019s read on your phone. What you choose to save is stored with the rest of your data, and syncs to your account if you\u2019re signed in.</div>'+
     '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-bottom:16px;padding:10px 12px;background:var(--bg3);border-radius:var(--rs)">Works with standard bank exports (columns like Date, Description, Amount). Negative amounts = spending, positive = income.</div>'+
     '<button class="btn primary" onclick="document.getElementById(&quot;csv-import-input&quot;).click()" style="margin-bottom:8px">Choose CSV file</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button></div>';
   document.body.appendChild(m);
 }
 function handleCSVFile(ev){
@@ -2122,12 +2120,12 @@ function _showCSVPreview(rawParsed){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:6px">Review import</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:12px"><b>'+parsed.length+'</b> new: '+expenses.length+' expenses (\u2212'+curSym()+totalExp.toFixed(2)+'), '+income.length+' income (+'+curSym()+totalInc.toFixed(2)+')'+(transfers.length ? ', '+transfers.length+' moved between your own accounts \u2014 not counted as income' : '')+'.'+
+    '<h3>Review import</h3>'+
+    '<div class="modal-sub"><b>'+parsed.length+'</b> new: '+expenses.length+' expenses (\u2212'+curSym()+totalExp.toFixed(2)+'), '+income.length+' income (+'+curSym()+totalInc.toFixed(2)+')'+(transfers.length ? ', '+transfers.length+' moved between your own accounts \u2014 not counted as income' : '')+'.'+
       (dupes.length ? ' <span style="color:var(--tx3)">'+dupes.length+' already imported \u2014 skipped, not double-counted.</span>' : '')+'</div>'+
     '<div style="margin-bottom:14px">'+preview+(parsed.length>8?'<div style="font-size:var(--t-cap);color:var(--tx3);text-align:center;padding-top:8px">+ '+(parsed.length-8)+' more</div>':'')+'</div>'+
     '<button class="btn primary" onclick="confirmCSVImport()" style="margin-bottom:8px">Import all '+parsed.length+'</button>'+
-    '<button class="btn" onclick="closeModal(this);_csvPending=[]">Cancel</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this);_csvPending=[]">Cancel</button></div>';
   document.body.appendChild(m);
 }
 function confirmCSVImport(){
@@ -2259,9 +2257,9 @@ function openSpendingRead(justImported){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal" style="max-height:86vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:4px">'+(justImported?'Here’s how it looks':'Your money, honestly')+'</div>'+
-    (justImported?'<div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">'+justImported+' new transactions read.</div>':'<div style="height:10px"></div>')+
+    '<h3>'+(justImported?'Here’s how it looks':'Your money, honestly')+'</h3>'+
+    (justImported?'<div class="modal-sub">'+justImported+' new transactions read.</div>':'<div style="height:10px"></div>')+
     spendingReadHTML()+
-    '<button class="btn" onclick="closeModal(this)">Close</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
   document.body.appendChild(m);
 }

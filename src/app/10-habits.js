@@ -546,18 +546,18 @@ function openHabitAnchor(hi){
     return '<button type="button" class="qb" style="margin:0 6px 6px 0" onclick="var e=document.getElementById(\'hab-anchor\');if(e)e.value=this.textContent">'+a+'</button>';
   }).join('');
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">Anchor it to something you already do</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:6px">After I\u2026 I will '+_escFew(h.n).toLowerCase()+'.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.55;margin-bottom:14px">A habit with no cue waits on motivation, and motivation doesn\u2019t show up daily. Tied to something already in your day, it just happens. Same move as the plans you lock in at the Feeling Door \u2014 decide it now, while you\u2019re clear.</div>'+
+  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
+    '<h3>'+_escFew(h.n)+'</h3>'+
+    '<div class="modal-sub">Anchor it to something you already do. A habit with no cue waits on motivation, and motivation doesn\u2019t show up daily. Tied to something already in your day, it just happens.</div>'+
+    '<div class="eyebrow">I\u2019ll do it after\u2026</div>'+
     '<input type="text" id="hab-anchor" maxlength="70" placeholder="e.g. I make my coffee" value="'+_escFew(cur)+'" style="font-size:var(--t-base);padding:12px;margin-bottom:10px">'+
+    '<div style="display:flex;flex-wrap:wrap;margin-bottom:10px">'+chips+'</div>'+
     // The target was write-once at creation. Someone who typed it wrong, or left it blank and then
     // found their week being measured against days that merely passed, had no way back to it short of
     // deleting the habit and its ticks. This row is the habit's own editor, opened from the very line
     // that reads "3 of 3 this week", so it is where the target belongs.
     '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">Days a week you are aiming for</div>'+
     '<input type="number" id="hab-pw" min="1" max="7" placeholder="blank for most days" value="'+((h.pw>=1&&h.pw<=7)?h.pw:'')+'" style="font-size:var(--t-base);padding:12px;margin-bottom:14px">'+
-    '<div style="display:flex;flex-wrap:wrap;justify-content:center;margin-bottom:14px">'+chips+'</div>'+
     '<button class="btn primary" style="margin-bottom:8px" onclick="saveHabitAnchor('+hi+')">Lock in my anchor</button>'+
     (cur?'<button class="btn quiet" onclick="clearHabitAnchor('+hi+')" style="margin-bottom:4px">Remove the anchor</button>':'')+
     '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
@@ -682,7 +682,7 @@ function openManageHabits(){
     '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:12px;line-height:1.55">Small and few beats long and forgotten. Removing one is a choice, not a failure.</p>'+
     rows+
     '<button class="btn primary" style="margin-top:14px;margin-bottom:8px" onclick="closeModal(this);openAddHabit()">+ Add a habit</button>'+
-    '<button class="btn" onclick="closeModal(this)">Done</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Done</button></div>';
   document.body.appendChild(m);
 }
 

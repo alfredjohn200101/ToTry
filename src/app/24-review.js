@@ -395,7 +395,7 @@ function showWeeklySynthesisModal(synthesis){
     '<p style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:14px;font-style:italic">From your coach. Take a minute with this.</p>' +
     statsHtml +
     '<div style="font-family:var(--font-serif);font-size:var(--t-base);color:var(--tx);line-height:1.75;font-style:italic;background:var(--go-bg);border-left:3px solid var(--go);padding:14px;border-radius:0 10px 10px 0;margin-bottom:14px" class="synth-said">' + _escFew(String(synthesis.text || '')).replace(/\n/g, '<br>') + '</div>' +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   onDeviceNoteInto(m.querySelector('.synth-said'), { byPhone: !!synthesis.ph, noProvider: synthesis.ph === 'np' });
   document.body.appendChild(m);
@@ -565,7 +565,7 @@ function showYearInReview(year){
     m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
       '<h3>' + year + ' in review</h3>' +
       '<div class="ios-empty"><div class="ios-empty-body">No data logged in ' + year + ' yet. Come back at year-end.</div></div>' +
-      '<button class="btn" onclick="closeModal(this)">Close</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
     '</div>';
     document.body.appendChild(m);
     return;
@@ -579,7 +579,7 @@ function showYearInReview(year){
     // The motto is the app speaking, so it is said in the app's own face — upright, not a centred
     // italic in the scripture face, which is reserved for scripture.
     '<div class="card year-motto"><div class="card-say">“The least we can do everyday, is to try.”</div><p class="card-body">You did. ' + stats.daysTried + ' time' + (stats.daysTried===1?'':'s') + ' this year.</p></div>' +
-    '<button class="btn sheet-alt" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet sheet-alt" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
   haptic('celebrate');
@@ -614,7 +614,7 @@ function showSynthesisHistory(){
     m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
       '<h3>Past Sundays</h3>' +
       '<div class="ios-empty"><div class="ios-empty-body">No weekly syntheses yet. One generates each Sunday automatically — based on your week\'s data.</div></div>' +
-      '<button class="btn" onclick="closeModal(this)">Close</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
     '</div>';
     document.body.appendChild(m);
     return;
@@ -644,7 +644,7 @@ function showSynthesisHistory(){
     '<h3>Past Sundays</h3>' +
     '<p class="modal-sub">' + syntheses.length + ' week' + (syntheses.length === 1 ? '' : 's') + ' reflected</p>' +
     '<div class="ios-list sheet-list">' + itemsHtml + '</div>' +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -672,7 +672,7 @@ function viewSingleSynthesis(idx){
     // list above already escaped its preview of the same text; this line did not).
     '<div class="card synth-text">'+String(s.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')+'</div>'+
     '<button class="btn" onclick="showSynthesisHistory()">Back to list</button>'+
-    '<button class="btn sheet-alt" onclick="closeModal(this)">Close</button>'+
+    '<button class="btn quiet sheet-alt" onclick="closeModal(this)">Close</button>'+
   '</div>';
   document.body.appendChild(m);
   // A weekly read the phone wrote says so under it here too (v676 fix), from the tag the check-in stored.
@@ -819,9 +819,9 @@ function deliverLetter(id){
   m.innerHTML='<div class="modal" style="max-width:90vw">'+
     '<div class="modal-handle"></div>'+
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;text-align:center;margin-bottom:6px">Letter from '+writtenDate+' · Day '+((typeof letterDay==='function'?letterDay(letter):letter.writtenDay) ?? '?')+'</div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-hd);color:var(--tx);text-align:center;margin-bottom:18px;font-style:italic">A message from past you.</div>'+
+    '<h3>A message from past you.</h3>'+
     '<div style="background:var(--bg3);border-radius:var(--rs);padding:16px;font-family:var(--font-display);font-weight:700;font-size:var(--t-base);color:var(--tx);line-height:1.7;white-space:pre-wrap;margin-bottom:14px">'+_escFew(letter.text)+'</div>'+
-    '<button class="btn" onclick="closeModal(this)">Close</button>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>'+
   '</div>';
   document.body.appendChild(m);
   haptic('celebrate');

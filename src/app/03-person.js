@@ -141,8 +141,8 @@ function openCycleLog(){
   const today=_cycDayKey();
   const m=document.createElement('div'); m.className='modal-bg open';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:4px">Log a period start</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.55;margin-bottom:14px">Day one \u2014 the first day of real bleeding. That is all I need. Everything else is optional.</div>'+
+    '<h3>Log a period start</h3>'+
+    '<div class="modal-sub">Day one \u2014 the first day of real bleeding. That is all I need. Everything else is optional.</div>'+
     '<div class="lbl">Start date</div>'+
     '<input type="date" id="cyc-date" value="'+today+'" max="'+today+'" style="margin-bottom:14px">'+
     '<div class="lbl">Flow (optional)</div><div class="qbtns" id="cyc-flow">'+
@@ -153,7 +153,7 @@ function openCycleLog(){
     '</div>'+
     '<div id="cyc-err" style="display:none;color:var(--re);font-size:var(--t-sm);margin-bottom:10px"></div>'+
     '<button class="btn primary" onclick="saveCycleLog(this)" style="margin-bottom:8px">Save cycle log</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>'+
     '<div style="font-size:var(--t-mini);color:var(--tx3);line-height:1.5;margin-top:12px;text-align:center">Stays on this device unless you switch backup on yourself.</div>'+
   '</div>';
   document.body.appendChild(m); haptic('tap');
@@ -483,8 +483,8 @@ function brotherSpeaks(moment){
     m.className = 'modal-bg open'; m.style.alignItems='center';
     m.innerHTML = '<div class="modal" style="text-align:center">'+
       '<div style="font-size:var(--t-title1);margin-bottom:8px">'+svgIcon("message",24)+'</div>'+
-      '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:10px">'+title+'</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:20px">'+body+'</div>'+
+      '<h3>'+title+'</h3>'+
+      '<div class="modal-sub">'+body+'</div>'+
       '<button class="btn primary" onclick="closeModal(this)" style="margin-bottom:'+(secondary?'8px':'0')+'">'+primary+'</button>'+
       (secondary ? '<button class="btn subtle" onclick="closeModal(this);'+(secondaryAct==='companion'?'openCompanionForUrge()':'')+'">'+secondary+'</button>' : '')+
       '</div>';
@@ -1904,8 +1904,8 @@ function aiAskSheet(what, opts){
   const m = document.createElement('div');
   m.className = 'modal-bg open'; m.id = 'ai-ask-sheet';
   m.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ai-ask-title">'+
-    '<div id="ai-ask-title" style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:600;color:var(--tx);margin-bottom:10px">Let the coach read your data?</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">'+
+    '<h3 id="ai-ask-title">Let the coach read your data?</h3>'+
+    '<div class="modal-sub">'+
       (what ? '<p style="margin:0 0 10px">' + esc(what) + (phone ? ' needs an AI provider.' : ' uses the coach.') + '</p>' : '')+
       // What a yes adds, said for what it is: some things go straight to a provider, and much of the writing
       // still tries the phone first.
@@ -1922,7 +1922,7 @@ function aiAskSheet(what, opts){
     '</div>'+
     '<button class="btn primary" onclick="aiAllow(this)">' + (phone ? 'Yes, use an AI provider too' : 'Turn on the coach') + '</button>'+
     ((phone && !providerOnly) ? '<button class="btn" id="ai-keep-phone" style="margin-top:8px" onclick="aiKeepOnPhone(this)">Keep it on this phone</button>' : '')+
-    '<button class="btn" style="margin-top:8px" onclick="closeModal(this)">Not now</button>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
     '<button class="btn subtle" style="margin-top:4px" onclick="closeModal(this);if(typeof showPrivacyPolicy===\'function\')showPrivacyPolicy()">Read the privacy policy</button>'+
   '</div>';
   document.body.appendChild(m);
@@ -5160,7 +5160,7 @@ function editJourneyStart(){
     '<input type="date" id="journey-start-in" class="sheet-field" value="'+currentDate+'" max="'+today+'">' +
     '<div class="btn-row">' +
       '<button class="btn primary" onclick="saveJourneyStart()">Save date</button>' +
-      '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
     '</div>' +
     '<div class="sheet-block">' +
       '<div class="lbl">Start a new chapter</div>' +
@@ -8349,7 +8349,7 @@ function openSoulToday(){
   m.className='modal-bg open'; m.id='soul-today-modal';
   m.innerHTML = '<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);text-transform:uppercase;letter-spacing:0.01em;color:var(--go);margin-bottom:4px">'+dateLabel+'</div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:18px">How your day is going</div>'+
+    '<h3>How your day is going</h3>'+
 
     // Soul state first — the inner day
     (streakHtml?('<div class="lbl">Holding the line</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">'+streakHtml+'</div>'):'')+
@@ -8368,7 +8368,7 @@ function openSoulToday(){
 
     // Prayer still one tap away (just not its own hub card)
     '<button class="btn primary" style="padding:14px;margin-bottom:8px" onclick="document.getElementById(\'soul-today-modal\')?.remove();openPrayerSection()">'+_escFew(_soulTodayCta())+' \u2192</button>'+
-    '<button class="btn" onclick="document.getElementById(\'soul-today-modal\')?.remove()" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm)">Close</button>'+
+    '<button class="btn quiet" onclick="document.getElementById(\'soul-today-modal\')?.remove()">Close</button>'+
   '</div>';
   document.body.appendChild(m);
   m.addEventListener('click', e=>{ if(e.target===m) m.remove(); });
@@ -8529,7 +8529,7 @@ function completeMorning(){
       _m.style.alignItems = 'center';
       _m.innerHTML = '<div class="modal" style="max-width:92vw"><div class="modal-handle"></div>' +
         '<div id="morning-crisis-slot"></div>' +
-        '<button class="btn" onclick="closeModal(this)" style="background:transparent;color:var(--tx3);font-size:var(--t-sm);margin-top:10px;background:var(--fill2)">Close</button></div>';
+        '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
       document.body.appendChild(_m);
       if(typeof showCrisisResponse === 'function') showCrisisResponse('morning-crisis-slot', _mCrisis);
     }catch(_){ }

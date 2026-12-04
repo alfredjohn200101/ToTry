@@ -137,8 +137,8 @@ function logModerateOver(){
     m.innerHTML='<div class="modal">'+
       '<div class="modal-handle"></div>'+
       '<div class="eyebrow" style="color:var(--go);text-align:center">A check-in you asked for</div>'+
-      '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin:8px 0 12px">Is this still serving you?</div>'+
-      '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">When you set this up, you asked me to gently check in if you went over your limit a few times. You\'ve now gone over '+recentOver+' times in the last two weeks. No judgment — only you know what that means. So, honestly: is keeping this "in check" still working, or is part of you wondering if quitting would be freer?</div>'+
+      '<h3>Is this still serving you?</h3>'+
+      '<div class="modal-sub">When you set this up, you asked me to gently check in if you went over your limit a few times. You\'ve now gone over '+recentOver+' times in the last two weeks. No judgment — only you know what that means. So, honestly: is keeping this "in check" still working, or is part of you wondering if quitting would be freer?</div>'+
       '<button class="btn primary" onclick="closeModal(this)" style="margin-bottom:8px">It\'s working — keep tracking it</button>'+
       '<button class="btn" onclick="switchViceToQuit('+curVice+');closeModal(this)" style="background:var(--bg3);margin-bottom:8px">I want to try quitting it instead</button>'+
       '<button class="btn" onclick="closeModal(this);go(\'coach\');setTimeout(()=>{if(typeof sendCoachPrompt===\'function\')sendCoachPrompt(\'I asked the app to check in on something I\\\'m moderating, and I\\\'ve gone over my limit a few times. Help me think honestly about whether moderation is working for me or whether I should quit.\');},400)" style="background:var(--bg3);border:1px solid var(--bd)">Talk it through with my Coach</button>'+
@@ -147,8 +147,8 @@ function logModerateOver(){
     // Honest, not catastrophic. No streak reset, no "relapse" language.
     m.innerHTML='<div class="modal">'+
       '<div class="modal-handle"></div>'+
-      '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:10px">Noticed honestly.</div>'+
-      '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">You went past your limit this time — and you\'re honest enough to mark it. That awareness is exactly how moderation is learned. No streak lost, no shame. Just notice the pattern and adjust next time.</div>'+
+      '<h3>Noticed honestly.</h3>'+
+      '<div class="modal-sub">You went past your limit this time — and you\'re honest enough to mark it. That awareness is exactly how moderation is learned. No streak lost, no shame. Just notice the pattern and adjust next time.</div>'+
       (function(){ const _l=_faithLine('So, whether you eat or drink... do all to the glory of God.');
         return _l ? '<div style="text-align:center;font-style:italic;font-family:var(--font-serif);font-size:var(--t-base);color:var(--tx3);margin-bottom:16px">\u201c'+_escFew(_l)+'\u201d</div>' : ''; })()+
       '<button class="btn primary" onclick="closeModal(this)" style="margin-bottom:8px">Got it</button>'+
@@ -183,8 +183,8 @@ function promptLossDate(){
   m.style.alignItems='center';
   m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:6px">When did it happen?</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">Be honest with yourself. Set the real day and time — your clock will count correctly from that exact moment.</div>'+
+    '<h3>When did it happen?</h3>'+
+    '<div class="modal-sub">Be honest with yourself. Set the real day and time — your clock will count correctly from that exact moment.</div>'+
     '<div style="display:flex;gap:8px;margin-bottom:12px">'+
       '<input type="date" id="loss-date-input" max="'+todayStr+'" value="'+todayStr+'" style="flex:1;font-size:var(--t-base);padding:11px">'+
       '<input type="time" id="loss-time-input" value="'+hh+':'+mm+'" style="width:110px;font-size:var(--t-base);padding:11px">'+
@@ -212,8 +212,8 @@ function promptMassAddLosses(){
   m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:6px">Add past slips honestly.</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">For '+(v.n||'this habit')+'. Add each day it really happened — no more, no less. Your streak and totals will be rebuilt to match the true timeline.</div>'+
+    '<h3>Add past slips honestly.</h3>'+
+    '<div class="modal-sub">For '+(v.n||'this habit')+'. Add each day it really happened — no more, no less. Your streak and totals will be rebuilt to match the true timeline.</div>'+
     '<div id="mal-rows" style="margin-bottom:10px"></div>'+
     '<button class="btn" onclick="addMassLossRow()" style="background:var(--bg3);font-size:var(--t-base);margin-bottom:14px">+ Add another day</button>'+
     '<button class="btn primary" onclick="commitMassAddLosses()" style="margin-bottom:8px">Log these honestly</button>'+
@@ -510,8 +510,8 @@ function postUrgeReflection(viceName){
   m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--go);font-style:italic;margin-bottom:6px">Last time you beat it, what helped?</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:16px">10 seconds now makes the next fight easier. Optional.</div>'+
+    '<h3>Last time you beat it, what helped?</h3>'+
+    '<div class="modal-sub">10 seconds now makes the next fight easier. Optional.</div>'+
     '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">What set it off?</div>'+
     '<input type="text" id="pur-trigger" placeholder="stress, boredom, a person, late night..." style="margin-bottom:12px">'+
     '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">What got you through?</div>'+
@@ -1499,11 +1499,10 @@ async function openRecoveryTimeline(i){
   const m = document.createElement('div');
   m.className='modal-bg open'; m.id='recovery-timeline-modal';
   m.innerHTML = '<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div class="src-tag" style="color:var(--gr);margin-bottom:4px">'+(_moderate?'WHAT HOLDING YOUR LINE IS WORTH':'WHAT YOU\u2019RE EARNING')+'</div>'+
-    '<div style="font-size:var(--t-xl);font-weight:500;color:var(--tx);margin-bottom:2px">'+String(v.n||'Your streak').replace(/</g,'&lt;')+'</div>'+
-    '<div style="font-size:var(--t-base);color:var(--go);font-family:var(--font-text);margin-bottom:16px">'+(_moderate ? ((function(){ let _d=0; try{ _d=(typeof _calDaysSince==='function' && v.startDate)?_calDaysSince(v.startDate)+1:0; }catch(_){ } return _d>0 ? ('day '+_d+' of keeping it in check') : 'keeping it in check'; })()) : (days+' day'+(days===1?'':'s')+' clean'))+(viceMoneySaved(v)>0?(' \u00b7 '+curSym()+viceMoneySaved(v).toLocaleString()+' reclaimed'):'')+'</div>'+
+    '<h3>'+(_moderate?'What holding your line is worth':'What you\u2019re earning')+'</h3>'+
+    '<div class="modal-sub">'+String(v.n||'Your streak').replace(/</g,'&lt;')+' \u00b7 '+(_moderate ? ((function(){ let _d=0; try{ _d=(typeof _calDaysSince==='function' && v.startDate)?_calDaysSince(v.startDate)+1:0; }catch(_){ } return _d>0 ? ('day '+_d+' of keeping it in check') : 'keeping it in check'; })()) : (days+' day'+(days===1?'':'s')+' clean'))+(viceMoneySaved(v)>0?(' \u00b7 '+curSym()+viceMoneySaved(v).toLocaleString()+' reclaimed'):'')+'</div>'+
     '<div id="recovery-timeline-body"><div style="font-size:var(--t-sm);color:var(--tx3);text-align:center;padding:20px">Loading what your body and soul are gaining\u2026</div></div>'+
-    '<button class="btn" onclick="closeModal(this)" style="margin-top:14px">Close</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
   document.body.appendChild(m);
   let _timelineWasResearched = false;
   let timeline = _recoveryTimelineFor(type);
@@ -1928,8 +1927,8 @@ function openResetAll(){
   const m = document.createElement('div');
   m.className = 'modal-bg open'; m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:6px">Start again.</div>' +
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">' + list.length + ' things you are fighting. Two ways to begin, and they are different.</div>' +
+    '<h3>Start again.</h3>' +
+    '<div class="modal-sub">' + list.length + ' things you are fighting. Two ways to begin, and they are different.</div>' +
     '<button class="btn primary" style="margin-bottom:8px" onclick="closeModal(this);setTimeout(function(){resetAllVices(false)},220)">Day one again</button>' +
     '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.55;margin-bottom:14px;text-align:center">Each clean count goes to zero. Everything you have been through stays \u2014 the day of the fight does not move.</div>' +
     '<button class="btn" style="margin-bottom:8px;background:var(--re-bg);color:var(--re)" onclick="closeModal(this);setTimeout(function(){resetAllVices(true)},220)">Clear the history too</button>' +
@@ -1954,14 +1953,13 @@ function openMultiSlip(){
   const m = document.createElement('div');
   m.className = 'modal-bg open'; m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:6px">What did tonight touch?</div>' +
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">Tick what it reached. Once is enough \u2014 you do not have to tell me four times.</div>' +
-    list.map(function(x){
-      return '<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;margin-bottom:8px;background:var(--bg3);border-radius:var(--rm);font-size:var(--t-base);color:var(--tx);cursor:pointer">' +
-        '<input type="checkbox" class="ms-v" value="' + x.i + '" style="width:20px;height:20px;flex:none;margin:0">' +
-        '<span>' + _escFew(x.v.n) + '</span></label>';
-    }).join('') +
-    '<button class="btn primary" style="margin-top:6px;margin-bottom:8px" onclick="confirmMultiSlip(this)">That is what happened</button>' +
+    '<h3>What did tonight touch?</h3>' +
+    '<div class="modal-sub">Tick what it reached. Once is enough \u2014 you do not have to tell me four times.</div>' +
+    '<div class="moment-list">' + iosList(list.map(function(x){
+      return '<label class="ios-row" style="cursor:pointer"><span class="ios-row-body"><span class="ios-row-title" style="display:block">' + _escFew(x.v.n) + '</span></span>' +
+        '<input type="checkbox" class="ms-v" value="' + x.i + '" style="width:22px;height:22px;flex:none;margin:0;accent-color:var(--go-fill)"></label>';
+    })) + '</div>' +
+    '<button class="btn primary" style="margin-bottom:8px" onclick="confirmMultiSlip(this)">That is what happened</button>' +
     '<button class="btn quiet" onclick="closeModal(this)">Not now</button>' +
   '</div>';
   document.body.appendChild(m);
@@ -2329,18 +2327,18 @@ function changeViceMode(i){
   m.className = 'modal-bg open'; m.style.alignItems = 'center';
   const opt = (mode, title, sub) => {
     const on = cur === mode;
-    return '<button '+(on?'disabled':'onclick="_pickViceMode('+i+',\''+mode+'\')"')+
-      ' style="width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border-radius:var(--rm);border:1px solid '+(on?'var(--go-bd)':'var(--bd)')+
-      ';background:'+(on?'var(--go-bg)':'var(--bg3)')+';color:'+(on?'var(--go)':'var(--tx)')+';font-size:var(--t-base);cursor:'+(on?'default':'pointer')+'">'+
-      title+(on?' <span style="font-size:var(--t-cap);opacity:0.8">\u00b7 current</span>':'')+
-      '<span style="display:block;font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:3px">'+sub+'</span></button>';
+    // The one in force is a line with a check, not a button that does nothing.
+    return iosRow({ title:title, sub:sub, chevron:false, onclick:(on?'':'_pickViceMode('+i+',\''+mode+'\')'),
+      trailing:(on?'<span style="color:var(--go);flex:none;display:flex" role="img" aria-label="Current">'+svgIcon('check',18)+'</span>':'') });
   };
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:6px">'+_escFew(v.n)+'</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:16px">What do you actually want with this right now? You can change it whenever the truth changes.</div>'+
-    opt('watch','Just watching','No goal, no streak, no line. I log it and show you the shape of it. Nothing to keep or break.')+
-    opt('moderate','Keeping it in check','A limit you set for yourself, and how often you stay within it.')+
-    opt('quit','Quitting','Aiming for zero, with a clean-day streak from the day you start.')+
+    '<h3>'+_escFew(v.n)+'</h3>'+
+    '<div class="modal-sub">What do you actually want with this right now? You can change it whenever the truth changes.</div>'+
+    '<div class="moment-list">'+iosList([
+      opt('watch','Just watching','No goal, no streak, no line. I log it and show you the shape of it. Nothing to keep or break.'),
+      opt('moderate','Keeping it in check','A limit you set for yourself, and how often you stay within it.'),
+      opt('quit','Quitting','Aiming for zero, with a clean-day streak from the day you start.')
+    ])+'</div>'+
     '<div id="change-mode-extra"></div>'+
     '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:4px">Cancel</button>'+
     '</div>';
@@ -2464,8 +2462,8 @@ function editViceStart(i){
   m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal">' +
     '<div class="modal-handle"></div>' +
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:6px">' + v.n + '</div>' +
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:16px">When did your current streak actually start?</div>' +
+    '<h3>' + v.n + '</h3>' +
+    '<div class="modal-sub">When did your current streak actually start?</div>' +
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">Streak start date</div>' +
     '<input type="date" id="edit-vice-start" value="' + currentStart + '" max="' + today + '" style="margin-bottom:14px;font-size:var(--t-base);padding:12px">' +
     '<p style="font-size:var(--t-cap);color:var(--tx3);line-height:1.6;margin-bottom:14px">If you quit before installing ToTry, set the real date so your day count matches your life.</p>' +
@@ -2911,12 +2909,12 @@ function _bookRedirect(i, cash, target){
   closeOpenSheets();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   const where = target==='debt' ? (_priorityDebt()||{}).n : (_priorityGoal()||{}).name;
-  m.innerHTML='<div class="modal" style="text-align:center">'+
+  m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:10px">Do it now, while you’re here.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:18px">Move the '+money(cash)+' to '+String(where||'it').replace(/</g,'&lt;')+' in your banking app — right now, before the moment cools. Then tell me it’s done and I’ll move your freedom date to match. I won’t log money you didn’t actually move.</div>'+
+    '<h3>Do it now, while you’re here.</h3>'+
+    '<div class="modal-sub">Move the '+money(cash)+' to '+String(where||'it').replace(/</g,'&lt;')+' in your banking app — right now, before the moment cools. Then tell me it’s done and I’ll move your freedom date to match. I won’t log money you didn’t actually move.</div>'+
     '<button class="btn primary" onclick="_confirmRedirect('+i+','+cash+',\''+target+'\')" style="margin-bottom:8px">Done — I moved it</button>'+
-    '<button class="btn" onclick="_gambleWin('+i+','+cash+')" style="background:var(--gr-bg);color:var(--gr);margin-bottom:8px;font-size:var(--t-base)">Couldn’t right now, but I’m not gambling it</button>'+
+    '<button class="btn" onclick="_gambleWin('+i+','+cash+')" style="margin-bottom:8px">Couldn’t right now, but I’m not gambling it</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Back</button>'+
     '</div>';
   document.body.appendChild(m);
@@ -3050,12 +3048,12 @@ function _maybeRiskWindowGreeting(){
     const trig=hit.p.topTrigger?(' It’s often '+hit.p.topTrigger+' that starts it.'):'';
     const _hitAct=(hit.v.kind==='letgo')?'openLettingGo()':('openMomentStakes('+hit.idx+')'); // letting-go → the grief door, not the substance-stakes door
     const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-    m.innerHTML='<div class="modal" style="text-align:center">'+
+    m.innerHTML='<div class="modal">'+
       '<div class="modal-handle"></div>'+
-      '<div style="font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);line-height:1.3;margin-bottom:10px">I’m here.</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:18px">'+hi+'this is usually the hardest stretch for you with '+String(hit.v.n).replace(/</g,'&lt;')+'.'+trig+' Nothing has to be happening — I just wanted to be here before it does. How are you, honestly?</div>'+
+      '<h3>I’m here.</h3>'+
+      '<div class="modal-sub">'+hi+'this is usually the hardest stretch for you with '+String(hit.v.n).replace(/</g,'&lt;')+'.'+trig+' Nothing has to be happening — I just wanted to be here before it does. How are you, honestly?</div>'+
       '<button class="btn primary" onclick="closeModal(this);'+_hitAct+'" style="margin-bottom:8px">The pull’s here — walk me through it</button>'+
-      '<button class="btn" onclick="_riskGreetSteady('+hit.idx+')" style="background:var(--gr-bg);color:var(--gr);margin-bottom:8px;font-size:var(--t-base)">I’m steady '+_steadyWhen()+'</button>'+
+      '<button class="btn" onclick="_riskGreetSteady('+hit.idx+')" style="margin-bottom:8px">I’m steady '+_steadyWhen()+'</button>'+
       '<button class="btn quiet" onclick="closeModal(this)">Just checking in — I’m fine</button>'+
       '</div>';
     document.body.appendChild(m);
@@ -3093,8 +3091,8 @@ function editViceCost(i){
   const m = document.createElement('div');
   m.className = 'modal-bg open'; m.style.alignItems='center';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:6px">'+String(v.n).replace(/</g,'&lt;')+'</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:16px">What did this cost you when it was active? Every clean day turns that into reclaimed money.</div>'+
+    '<h3>'+String(v.n).replace(/</g,'&lt;')+'</h3>'+
+    '<div class="modal-sub">What did this cost you when it was active? Every clean day turns that into reclaimed money.</div>'+
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">Amount ('+curSym()+')</div>'+
     '<input type="number" inputmode="decimal" id="vc-amount" value="'+(v.costAmount||'')+'" placeholder="e.g. 25" style="margin-bottom:12px;font-size:var(--t-base);padding:12px">'+
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">Per</div>'+

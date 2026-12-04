@@ -234,7 +234,7 @@ function showAddAppPicker(){
         '</button>').join('') +
     '</div></div>';
   });
-  modalHtml += '<button class="btn" onclick="closeModal(this)">Cancel</button>';
+  modalHtml += '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>';
   
   const m = document.createElement('div');
   m.className = 'modal-bg open';

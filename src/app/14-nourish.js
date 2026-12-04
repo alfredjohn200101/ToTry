@@ -1066,7 +1066,7 @@ function openCustomFoodCreator(prefillName){
       '<input type="checkbox" id="cf-save-library" checked style="width:auto;margin:0"> Save to my foods for next time' +
     '</label>' +
     '<button class="btn primary" onclick="saveCustomFood()" style="margin-bottom:8px">Add to today</button>' +
-    '<button class="btn" onclick="closeModal(this)" style="background:transparent;background:var(--fill2)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   setTimeout(()=>document.getElementById(prefillName?'cf-serving':'cf-name')?.focus(),80);
@@ -1580,8 +1580,8 @@ function _renderPhotoMeal(){
           '</div>'
         : '')+
       '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin:12px 0 6px">Add to</div>'+
-      '<div style="display:flex;gap:6px;margin-bottom:10px">'+
-        meals.map(mm=>'<button onclick="_pmMeal(\''+mm[0]+'\')" style="flex:1;padding:8px 2px;border-radius:var(--rs);border:1px solid '+(sel===mm[0]?'var(--go)':'var(--bd)')+';background:'+(sel===mm[0]?'var(--go)':'var(--bg3)')+';color:'+(sel===mm[0]?'var(--on-tint)':'var(--tx2)')+';font-size:var(--t-cap);cursor:pointer">'+svgIcon(mm[1],13)+' '+mm[2]+'</button>').join('')+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'+
+        meals.map(mm=>'<button type="button" class="qb'+(sel===mm[0]?' on':'')+'" aria-pressed="'+(sel===mm[0])+'" onclick="_pmMeal(\''+mm[0]+'\')">'+mm[2]+'</button>').join('')+
       '</div>'+
       '<button class="btn primary" onclick="_pmLog()">Add '+pm.items.length+' item'+(pm.items.length===1?'':'s')+' to log</button>'+
       // Save the CORRECTED meal so re-logging is identical forever — the consistency Cal AI can\'t give
@@ -1798,14 +1798,12 @@ function renderHungerNudge(){
 function openHungerCheck(){
   closeOpenSheets();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center;max-height:90vh;overflow-y:auto">'+
+  m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:6px">Hungry — or something else?</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">No wrong answer, no judgement. One honest second before you eat — the thing a calorie count can never tell you.</div>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
-      _HUNGER_REASONS.map(r=>'<button onclick="_hungerPick(\''+r.id+'\')" style="display:flex;align-items:center;gap:9px;padding:13px;border-radius:var(--rm);background:var(--bg3);color:var(--tx);font-size:var(--t-base);cursor:pointer;text-align:left"><span style="font-size:var(--t-hd);flex-shrink:0">'+r.emoji+'</span><span>'+r.label+'</span></button>').join('')+
-    '</div>'+
-    '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:12px">Skip</button>'+
+    '<h3>Hungry — or something else?</h3>'+
+    '<div class="modal-sub">No wrong answer, no judgement. One honest second before you eat — the thing a calorie count can never tell you.</div>'+
+    '<div class="moment-list moment-picks">'+iosList(_HUNGER_REASONS.map(r=>iosRow({ title:r.emoji+'\u2002'+r.label, onclick:'_hungerPick(\''+r.id+'\')' })))+'</div>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Skip</button>'+
   '</div>';
   document.body.appendChild(m); if(typeof haptic==='function') haptic('tap');
 }
@@ -1831,10 +1829,10 @@ function _hungerPick(id){
   else if(r.move==='breath') moveBtn='<button class="btn primary" onclick="closeModal(this);openBreath(\'settle\',{reason:\'eating\'})" style="margin-bottom:8px">One slow breath first</button>';
   else if(r.move==='act') moveBtn='<button class="btn primary" onclick="closeModal(this)" style="margin-bottom:8px">Water / a 2-min move first</button>';
   const mm=document.createElement('div'); mm.className='modal-bg open'; mm.style.alignItems='center';
-  mm.innerHTML='<div class="modal" style="text-align:center">'+
+  mm.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:10px">'+r.t+'</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:18px">'+r.b+'</div>'+
+    '<h3>'+r.t+'</h3>'+
+    '<div class="modal-sub">'+r.b+'</div>'+
     moveBtn+
     '<button class="btn subtle" onclick="closeModal(this)">Eat anyway — no shame</button>'+
     patternLine+
@@ -3118,7 +3116,7 @@ function openRecipeBuilder(from){
       '<button class="btn primary" onclick="openPasteRecipe(' + (from === 'plan' ? "'plan'" : '') + ')" style="flex:1">'+svgIcon("file")+' Paste a recipe</button>' +
       '<button class="btn" onclick="newRecipe()" style="flex:1;background:var(--bg3)">+ Build manually</button>' +
     '</div>' +
-    '<button class="btn" onclick="closeModal(this)">Done</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Done</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -3143,7 +3141,7 @@ function openPasteRecipe(from){
     '<textarea id="paste-recipe-text" placeholder="https://… a link to the recipe\n\nor the lines themselves:\n500g chicken breast\n2 cups basmati rice\n1 tbsp olive oil\n1 onion\n\nMakes 4 servings" style="min-height:150px;font-size:var(--t-base);line-height:1.5;margin-bottom:12px"></textarea>'+
     '<button class="btn primary" onclick="parsePastedRecipe()" style="margin-bottom:8px">Build the recipe</button>'+
     '<button class="btn" style="margin-bottom:8px;background:var(--bg3);font-size:var(--t-sm)" onclick="document.getElementById(\'recipe-shot-input\').click()">'+svgIcon("camera")+' Use a screenshot instead</button>'+
-    '<button class="btn" onclick="closeModal(this);_recipeBack()">Cancel</button>'+
+    '<button class="btn quiet" onclick="closeModal(this);_recipeBack()">Cancel</button>'+
   '</div>';
   document.body.appendChild(m);
   setTimeout(function(){ var t=document.getElementById('paste-recipe-text'); if(t) t.focus(); }, 200);
@@ -3427,7 +3425,7 @@ function editRecipe(idx, prefill){
     '</div>' +
     '<div id="recipe-totals" style="background:var(--bg3);border-radius:var(--rs);padding:10px;margin-bottom:14px;font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx2);text-align:center"></div>' +
     '<button class="btn primary" onclick="saveCurrentRecipe()" style="margin-bottom:8px">Save recipe</button>' +
-    '<button class="btn" onclick="closeModal(this);_recipeBack()">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this);_recipeBack()">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   renderRecipeIngredients();
@@ -3654,17 +3652,14 @@ function openRepeatDay(){
   const lwCount = (log[lwKey]&&log[lwKey].length) ? log[lwKey].length : 0;
   const lwDow = _rd(7).toLocaleDateString('en-AU',{weekday:'long'});
   const row=(label, count, act)=>{
-    const dead = !count;
-    return '<button '+(dead?'disabled':'onclick="closeModal(this);'+act+'"')+
-      ' style="width:100%;text-align:left;padding:13px 14px;background:var(--bg3);border-radius:var(--rm);margin-bottom:8px;color:'+(dead?'var(--tx3)':'var(--tx)')+';font-size:var(--t-sm);cursor:'+(dead?'default':'pointer')+';opacity:'+(dead?'0.45':'1')+'">'+
-      label+'<span style="display:block;font-size:var(--t-cap);color:var(--tx3);margin-top:2px">'+(count?(count+' item'+(count>1?'s':'')+' to copy'):'nothing logged')+'</span></button>';
+    // Nothing to copy: the row is a plain line, not a button that does nothing.
+    return iosRow({ title:label, value:(count?plural(count,'item'):'Nothing logged'), cls:(count?'':'is-dim'), onclick:(count?'closeModal(this);'+act:'') });
   };
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:6px">Repeat a day</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">Copy a previous day&rsquo;s meals into today</div>'+
-    row('Yesterday', yCount, 'repeatYesterdayMeals()')+
-    row('This '+lwDow+', last week', lwCount, 'repeatLastWeekday()')+
+    '<h3>Repeat a day</h3>'+
+    '<div class="modal-sub">Copy a previous day&rsquo;s meals into today</div>'+
+    '<div class="moment-list">'+iosList([row('Yesterday', yCount, 'repeatYesterdayMeals()'), row('Last '+lwDow, lwCount, 'repeatLastWeekday()')])+'</div>'+
     '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:4px">Cancel</button>'+
     '</div>';
   document.body.appendChild(m);
@@ -3723,7 +3718,7 @@ function repeatMealsFrom(daysAgo, label){
     '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:10px">Pick which meals to log '+((typeof nutIsToday==='function' && !nutIsToday() && typeof nutDayLabel==='function') ? ('on '+nutDayLabel()) : 'today')+'.</p>' +
     '<div id="repeat-yesterday-list">' + itemsHtml + '</div>' +
     '<button class="btn primary" onclick="confirmRepeatYesterday()" style="margin-top:10px;margin-bottom:8px">Log selected</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -3876,10 +3871,10 @@ function openPortionGuide(){
   ];
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:4px">Estimate by hand</div>'+
-    '<div class="empty-note">No scale? Your hand is always with you. A rough log beats no log.</div>'+
-    rows.map(r=>'<div style="display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid var(--bd)"><div style="font-size:var(--t-title1);flex-shrink:0;width:34px;text-align:center">'+r[0]+'</div><div><div style="font-size:var(--t-base);color:var(--tx);font-weight:500">'+r[1]+'</div><div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.5">'+r[2]+'</div></div></div>').join('')+
-    '<button class="btn subtle" onclick="closeModal(this)" style="margin-top:14px">Got it</button>'+
+    '<h3>Estimate by hand</h3>'+
+    '<div class="modal-sub">No scale? Your hand is always with you. A rough log beats no log.</div>'+
+    '<div class="moment-list">'+iosList(rows.map(r=>iosRow({ title:r[0]+'\u2002'+r[1], sub:r[2] })))+'</div>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Got it</button>'+
   '</div>';
   document.body.appendChild(m); if(typeof haptic==='function') haptic('tap');
 }
@@ -4569,7 +4564,7 @@ function openYours(){
     '<h3 style="margin-bottom:4px">Yours</h3>' +
     '<p id="yours-to" style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:18px;line-height:1.4">' + _yoursTo() + '</p>' +
     '<div id="yours-body">' + _yoursAll() + '</div>' +
-    '<button class="btn" onclick="closeModal(this)">Done</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Done</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -6178,8 +6173,8 @@ async function openWarmupCalc(){
   m.style.alignItems='center';
   m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:4px">Warmup ramp → '+w+'kg</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">Rest ~45–60s between warmup sets.</div>'+
+    '<h3>Warmup ramp → '+w+'kg</h3>'+
+    '<div class="modal-sub">Rest ~45–60s between warmup sets.</div>'+
     ramp.map(s=>'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid var(--bd)">'+
       '<span style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx3)">'+s.pct+'</span>'+
       '<span style="font-size:var(--t-base);color:var(--tx)">'+wFmt(s.wt)+' <span style="color:var(--tx3);font-size:var(--t-sm)">'+s.reps+'</span></span>'+
@@ -6925,8 +6920,8 @@ function showLowCalorieCare(){
   m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal">' +
     '<div class="modal-handle"></div>' +
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:10px;line-height:1.3">A gentle word, friend.</div>' +
-    '<p style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:12px">That goal is quite low — lower than what most bodies need to function and recover well. You know yourself best, and this stays your choice. But this app exists to help you become more, not less, and I\'d be failing you if I didn\'t say that out loud.</p>' +
+    '<h3>A gentle word, friend.</h3>' +
+    '<p class="modal-sub">That goal is quite low — lower than what most bodies need to function and recover well. You know yourself best, and this stays your choice. But this app exists to help you become more, not less, and I\'d be failing you if I didn\'t say that out loud.</p>' +
     '<p style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:14px">If food or your body feels like a hard place right now, you don\'t have to carry that alone. Talking to a doctor or a trained, caring person can change everything — that\'s strength, not weakness.</p>' +
     '<button class="btn primary" onclick="closeModal(this)" style="margin-bottom:8px">I hear you</button>' +
     '<button class="btn" onclick="showEDSupport()" style="background:var(--bg3);font-size:var(--t-base)">Find support</button>' +
@@ -6962,7 +6957,7 @@ function showEDSupport(){
       '<div style="font-size:var(--t-hd);margin-top:2px"><a href="tel:131114" style="color:var(--go);text-decoration:none;border-bottom:1px solid var(--go-bd)">13 11 14</a></div>' +
       '<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:4px">24/7 crisis support</div>' +
     '</div>' +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }

@@ -172,7 +172,7 @@ function editSplitDay(dayIdx){
       routines.map(r=>'<option value="'+_escFew(r.name)+'"'+(day.routine===r.name?' selected':'')+'>'+_escFew(r.name)+'</option>').join('')+
     '</select>'+
     '<button class="btn primary" onclick="saveSplitDay('+dayIdx+')" style="margin-bottom:8px">Save day</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button></div>';
   document.body.appendChild(m);
 }
 
@@ -216,7 +216,7 @@ async function showRoutineRecommender(){
       '<option value="beginner">Beginner (under 1 year)</option><option value="intermediate" selected>Intermediate (1-3 years)</option><option value="advanced">Advanced (3+ years)</option>'+
     '</select>'+
     '<button class="btn primary" onclick="generateRecommendation()" style="margin-bottom:8px">Generate my split</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button></div>';
   document.body.appendChild(m);
 }
 
@@ -260,7 +260,7 @@ async function generateRecommendation(){
   }catch(e){
     console.error('Recommendation failed:',e);
     const modal=document.querySelector('.modal-bg.open .modal');
-    if(modal)modal.innerHTML='<div class="modal-handle"></div><p style="font-size:var(--t-base);color:var(--re);text-align:center;padding:14px">Could not generate recommendation. Check your connection.</p><button class="btn" onclick="closeModal(this)">Close</button>';
+    if(modal)modal.innerHTML='<div class="modal-handle"></div><p style="font-size:var(--t-base);color:var(--re);text-align:center;padding:14px">Could not generate recommendation. Check your connection.</p><button class="btn quiet" onclick="closeModal(this)">Close</button>';
   }
 }
 
@@ -353,7 +353,7 @@ function viewBodyPhoto(idx){
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);text-align:center;margin-bottom:4px">'+entry.date+'</div>'+
     '<div style="font-size:var(--t-base);font-weight:500;color:var(--tx);text-align:center;margin-bottom:8px">'+(entry.weight!=null&&entry.weight!==''?((typeof wFmt==='function')?wFmt(entry.weight):(entry.weight+'kg')):'')+'</div>'+
     (entry.note?'<div style="font-size:var(--t-sm);color:var(--tx2);text-align:center;font-style:italic;margin-bottom:10px">'+_escFew(entry.note)+'</div>':'')+
-    '<button class="btn" onclick="closeModal(this)" style="margin-top:8px">Close</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
   document.body.appendChild(m);
 }
 
@@ -762,15 +762,14 @@ function openViceStage(i){
   const cur=v.stage||'';
   const rows=Object.keys(VICE_STAGES).map(function(k){
     const s=VICE_STAGES[k]; const on=cur===k;
-    return '<button onclick="setViceStage('+i+',\''+k+'\')" style="width:100%;text-align:left;padding:12px 13px;background:'+(on?'var(--go-bg)':'var(--bg3)')+';border:1px solid '+(on?'var(--go-bd)':'var(--bd)')+';border-radius:var(--rm);margin-bottom:8px;cursor:pointer">'+
-      '<div style="font-size:var(--t-base);color:var(--tx)">'+s.label+'</div>'+
-      '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:2px">'+s.blurb+'</div></button>';
-  }).join('');
+    return iosRow({ title:s.label, sub:s.blurb, html:true, chevron:false, label:(on?s.label+', where you are now':''),
+      trailing:(on?'<span style="color:var(--go);flex:none;display:flex">'+svgIcon('check',18)+'</span>':''), onclick:'setViceStage('+i+',\''+k+'\')' });
+  });
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:6px">Where are you with '+_escFew(v.n)+' right now?</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">Honestly \u2014 not where you think you should be. Handing quit-tactics to someone who\u2019s still deciding just makes them dig in. I\u2019d rather offer you the right thing. Change it any day; going backwards is part of it.</div>'+
-    rows+
+    '<h3>Where are you with '+_escFew(v.n)+' right now?</h3>'+
+    '<div class="modal-sub">Honestly \u2014 not where you think you should be. Handing quit-tactics to someone who\u2019s still deciding just makes them dig in. I\u2019d rather offer you the right thing. Change it any day; going backwards is part of it.</div>'+
+    '<div class="moment-list moment-picks">'+iosList(rows)+'</div>'+
     '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:2px">Not now</button>'+
   '</div>';
   document.body.appendChild(m);
@@ -1140,8 +1139,8 @@ function fightVice(i){
   m.style.alignItems='center';
   m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:6px">'+_escFew(v.n)+'</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:18px">What\'s happening?</div>'+
+    '<h3>'+_escFew(v.n)+'</h3>'+
+    '<div class="modal-sub">What\'s happening?</div>'+
     '<button class="btn primary stack" style="margin-bottom:8px;padding:14px;font-size:var(--t-base);text-align:left;line-height:1.4" onclick="startLiveIntervention('+i+')">'+
       '<div style="font-weight:600">'+svgIcon("shield")+' Fighting right now</div>'+
       '<div style="font-size:var(--t-cap);opacity:0.85;font-weight:400;margin-top:3px">Open the live SOS &mdash; breathing, '+(faithNudgeWords().id==='secular'?'a reflection':(curFaith().scriptureWord||'a reflection'))+', win/loss</div>'+
@@ -1187,7 +1186,7 @@ function startLiveIntervention(i){
       html+='<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:4px">You are '+cleanDays+' day'+(cleanDays===1?'':'s')+' in</div>';
     }
     if(why){
-      html+='<div style="font-size:var(--t-base);color:var(--tx);font-style:italic;font-family:var(--font-serif);line-height:1.5">Remember why: "'+_escFew(why)+'"</div>';
+      html+='<div style="font-size:var(--t-base);color:var(--tx);font-style:italic;font-family:var(--font-serif);line-height:1.5">Remember why: \u201c'+_escFew(why)+'\u201d</div>';
     }
     reminderEl.innerHTML=html;
     reminderEl.style.display=html?'block':'none';
@@ -1206,12 +1205,12 @@ function startQuickLog(i){
   m.style.alignItems='center';
   m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:14px">'+_escFew(v.n)+'</div>'+
+    '<h3>'+_escFew(v.n)+'</h3>'+
     
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">How did it go?</div>'+
     '<div style="display:flex;gap:8px;margin-bottom:14px">'+
-      '<button class="btn" id="ql-win-btn" style="flex:1;padding:12px;border:2px solid var(--bd)" onclick="setQLOutcome(true)">I beat it</button>'+
-      '<button class="btn" id="ql-loss-btn" style="flex:1;padding:12px;border:2px solid var(--bd)" onclick="setQLOutcome(false)">It happened</button>'+
+      '<button class="btn" id="ql-win-btn" style="flex:1;margin:0" aria-pressed="false" onclick="setQLOutcome(true)">I beat it</button>'+
+      '<button class="btn" id="ql-loss-btn" style="flex:1;margin:0" aria-pressed="false" onclick="setQLOutcome(false)">It happened</button>'+
     '</div>'+
     
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">Intensity (1-10)</div>'+
@@ -1221,7 +1220,7 @@ function startQuickLog(i){
     '<input type="text" id="ql-trigger" placeholder="stress, boredom, certain person..." style="margin-bottom:12px">'+
     
     '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px">Anything you want to remember? (optional)</div>'+
-    '<textarea id="ql-note" placeholder="What you felt, what helped, what didn\'t..." style="height:60px;resize:none;margin-bottom:14px;font-size:var(--t-base)"></textarea>'+
+    '<textarea id="ql-note" placeholder="What you felt, what helped, what didn\u2019t..." style="height:60px;resize:none;margin-bottom:14px;font-size:var(--t-base)"></textarea>'+
     
     '<button class="btn primary" onclick="saveQuickLog()" style="margin-bottom:8px">Save this fight</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>'+
@@ -1240,10 +1239,9 @@ function setQLOutcome(won){
     if(_w){ _w.setAttribute('role','button'); _w.setAttribute('aria-pressed', won ? 'true' : 'false'); }
     if(_l){ _l.setAttribute('role','button'); _l.setAttribute('aria-pressed', won ? 'false' : 'true'); }
   }catch(_){ }
-  document.getElementById('ql-win-btn').style.borderColor = won ? 'var(--gr)' : 'var(--bd)';
-  document.getElementById('ql-win-btn').style.background = won ? 'var(--gr-bg)' : '';
-  document.getElementById('ql-loss-btn').style.borderColor = !won ? 'var(--re)' : 'var(--bd)';
-  document.getElementById('ql-loss-btn').style.background = !won ? 'var(--re-bg)' : '';
+  // Both answers take the same fill. A slip painted red on the sheet where somebody is being honest is a telling-off.
+  document.getElementById('ql-win-btn').classList.toggle('primary', !!won);
+  document.getElementById('ql-loss-btn').classList.toggle('primary', !won);
   haptic('light');
 }
 
@@ -1434,8 +1432,8 @@ function _celebrateFirstWin(){
   m.className = 'modal-bg open'; m.style.alignItems='center';
   m.innerHTML = '<div class="modal" style="text-align:center">'+
     '<div style="font-size:var(--t-2xl);margin-bottom:10px">'+svgIcon("sprout",31)+'</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:10px">Your first one'+(name?', '+name:'')+'.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:20px">This is the one that matters most \u2014 not because it\u2019s the hardest, but because it\u2019s the proof that you can. Every road starts with a single honest step, and you just took it. I\u2019ll be here for the next one, and the one after that.</div>'+
+    '<h3>Your first one'+(name?', '+name:'')+'.</h3>'+
+    '<div class="modal-sub">This is the one that matters most \u2014 not because it\u2019s the hardest, but because it\u2019s the proof that you can. Every road starts with a single honest step, and you just took it. I\u2019ll be here for the next one, and the one after that.</div>'+
     '<button class="btn primary" onclick="closeModal(this)">This is the beginning</button>'+
     '</div>';
   document.body.appendChild(m);
@@ -1737,8 +1735,8 @@ function openWindDown(){
   ];
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:8px">Land the day.</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">Four small things, same order every night. It works by repetition, not willpower \u2014 your body learns the sequence and starts winding down before you do.</div>'+
+    '<h3>Land the day.</h3>'+
+    '<div class="modal-sub">Four small things, same order every night. It works by repetition, not willpower \u2014 your body learns the sequence and starts winding down before you do.</div>'+
     steps.map(function(x){ return '<div style="display:flex;gap:11px;align-items:flex-start;margin-bottom:11px">'+
       '<div style="font-size:var(--t-hd);flex-shrink:0;width:26px;text-align:center;color:var(--go)">'+(svgIcon(x[0],18)||x[0])+'</div>'+
       '<div style="flex:1"><div style="font-size:var(--t-base);color:var(--tx);margin-bottom:2px">'+x[1]+'</div>'+
@@ -1802,8 +1800,8 @@ function openRecoveryBridge(){
   }
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:8px">People who do this properly.</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">I am a tool, and a tool is not enough on its own. None of these is better than the others — different people need different rooms. Pick whichever you would actually walk into.</div>'+
+    '<h3>People who do this properly.</h3>'+
+    '<div class="modal-sub">I am a tool, and a tool is not enough on its own. None of these is better than the others — different people need different rooms. Pick whichever you would actually walk into.</div>'+
     opts.map(function(o){
       const _mk=svgIcon(o[0]);
       const _mark=_mk?('<span style="color:var(--go)">'+_mk+'</span>'):o[0];
@@ -1837,8 +1835,8 @@ function openServiceExit(){
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="text-align:center"><div class="modal-handle"></div>'+
     '<div style="font-size:var(--t-2xl);margin-bottom:8px;color:var(--go)">'+(svgIcon(a[0],26)||a[0])+'</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:10px">'+a[1]+'</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:8px">'+a[2]+'</div>'+
+    '<h3>'+a[1]+'</h3>'+
+    '<div class="modal-sub">'+a[2]+'</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:18px">An urge points you inward, at yourself. The quickest way out is not to think harder about it \u2014 it is to turn and do one small thing for someone else.</div>'+
     '<button class="btn primary" style="margin-bottom:8px" onclick="closeModal(this);theRelease({did:\'You turned outward instead of inward \u2014 and did something real for someone else.\'})">I\u2019m doing it</button>'+
     '<button class="btn subtle" onclick="closeModal(this);openServiceExit()" style="margin-bottom:8px">Give me another</button>'+
@@ -1894,8 +1892,8 @@ function bridgeToRealHelp(reason){
     m.className='modal-bg open'; m.style.alignItems='center';
     m.innerHTML = '<div class="modal" style="text-align:left">'+
       '<div style="text-align:center;font-size:var(--t-title1);margin-bottom:8px">'+svgIcon("users",24)+'</div>'+
-      '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:12px">You don\u2019t have to carry this alone</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">'+lead+' Reaching for a real person is one of the strongest things you can do \u2014 it\u2019s what the strongest people do.</div>'+
+      '<h3>You don\u2019t have to carry this alone</h3>'+
+      '<div class="modal-sub">'+lead+' Reaching for a real person is one of the strongest things you can do \u2014 it\u2019s what the strongest people do.</div>'+
       '<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:10px">'+
         '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">Real people who can help</div>'+
         '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.9">'+
@@ -2085,8 +2083,8 @@ function openFeelingNow(){
 function _feelingNowStep1(){
   const b=document.getElementById('feelingnow-body'); if(!b) return;
   b.innerHTML=
-    '<div style="font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:6px">You\u2019re here. That\u2019s the hardest part.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:16px">What are you feeling right now? Say it however it comes \u2014 no need to make it neat.</div>'+
+    '<h3>You\u2019re here. That\u2019s the hardest part.</h3>'+
+    '<div class="modal-sub">What are you feeling right now? Say it however it comes \u2014 no need to make it neat.</div>'+
     '<textarea id="feelingnow-input" placeholder="e.g. I want to gamble / I\u2019m so horny I can\u2019t think / everything at once and I just want to numb it..." style="min-height:80px;margin-bottom:10px"></textarea>'+
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">'+
       '<button class="ftag" onclick="_feelingQuick(\'the urge to gamble\')">Gambling</button>'+
@@ -2097,7 +2095,7 @@ function _feelingNowStep1(){
       '<button class="ftag" onclick="_feelingQuick(\'low and heavy\')">Heavy / low</button>'+
     '</div>'+
     '<button class="btn primary" style="padding:15px" onclick="_feelingNowGo()">Help me through it</button>'+
-    '<button class="btn" onclick="document.getElementById(\'feelingnow-modal\')?.remove()" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:8px">I\u2019m okay now</button>';
+    '<button class="btn quiet" onclick="document.getElementById(\'feelingnow-modal\')?.remove()">I\u2019m okay now</button>';
   setTimeout(()=>{ try{ document.getElementById('feelingnow-input').focus(); }catch(_){ } }, 200);
 }
 function _feelingQuick(text){
@@ -2133,7 +2131,7 @@ async function _feelingNowGo(){
       const _c = detectCrisis(feeling);
       if(_c){
         b.innerHTML = '<div id="fn-crisis-slot"></div>'+
-          '<button class="btn" onclick="_feelNowClose()">Close</button>';
+          '<button class="btn quiet" onclick="_feelNowClose()">Close</button>';
         if(typeof showCrisisResponse==='function') showCrisisResponse('fn-crisis-slot', _c);
         return;
       }
@@ -2160,7 +2158,7 @@ async function _feelingNowGo(){
     '</div>'+
     '<button class="btn primary" style="padding:15px" onclick="_feelingNowWon()">It\u2019s passing \u2014 I got through it</button>'+
     '<button class="btn" onclick="_feelingNowStillHard()" style="background:var(--bg3);margin-top:8px;font-size:var(--t-base)">Still really hard</button>'+
-    '<button class="btn" onclick="document.getElementById(\'feelingnow-modal\')?.remove()" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:6px">Close</button>';
+    '<button class="btn quiet" onclick="document.getElementById(\'feelingnow-modal\')?.remove()">Close</button>';
   haptic('light');
   // Generate the personal redirect in the background — shaped by exactly what they said + who they are.
   try{
@@ -2198,14 +2196,14 @@ function _feelingNowStillHard(){
   // fighting for. Falls back to the feeling-specific cost note if that's all they've set.
   const why = ((ls('totry_why')||'').trim()) || ((ls('totry_feeling_cost')||'').trim());
   b.innerHTML=
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:12px">Okay. Stay with me.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">Picture it honestly: if you give in right now, how do you feel in twenty minutes? You already know, and it isn\u2019t what you want. You only have to get through this one moment, and getting through it once makes the next one easier.</div>'+
+    '<h3>Okay. Stay with me.</h3>'+
+    '<div class="modal-sub">Picture it honestly: if you give in right now, how do you feel in twenty minutes? You already know, and it isn\u2019t what you want. You only have to get through this one moment, and getting through it once makes the next one easier.</div>'+
     (why
       ? ('<div style="padding:12px;background:var(--go-bg);border-radius:var(--rm);font-size:var(--t-base);color:var(--tx);line-height:1.65;margin-bottom:14px;white-space:pre-wrap">This is what you\u2019re fighting for:\n\n'+why.replace(/</g,'&lt;')+'</div>')
       : ('<button class="btn" onclick="_feelingNowSetWhy()" style="background:var(--bg3);color:var(--go);margin-bottom:14px;font-size:var(--t-base)">'+svgIcon("edit")+' Write what you\u2019re fighting for</button>'))+
     '<button class="btn primary" style="padding:15px" onclick="document.getElementById(\'feelingnow-modal\')?.remove();openNeedTalk()">Talk to my Coach now</button>'+
     '<button class="btn" onclick="_feelingNowWon()" style="background:var(--bg3);margin-top:8px">It\u2019s passing \u2014 I got through it</button>'+
-    '<button class="btn" onclick="_feelingNowStep1()" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:6px">Back</button>';
+    '<button class="btn quiet" onclick="_feelingNowStep1()">Back</button>';
   haptic('medium');
 }
 // Quick in-the-moment capture of "what you're fighting for" — saved to the same durable why the
@@ -2213,11 +2211,11 @@ function _feelingNowStillHard(){
 function _feelingNowSetWhy(){
   const b=document.getElementById('feelingnow-body'); if(!b) return;
   b.innerHTML=
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:8px">What are you fighting for?</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:12px">In your own words. The people you love, the person you\u2019re becoming, what giving in costs you. The app will hold this in front of you when it\u2019s hard.</div>'+
+    '<h3>What are you fighting for?</h3>'+
+    '<div class="modal-sub">In your own words. The people you love, the person you\u2019re becoming, what giving in costs you. The app will hold this in front of you when it\u2019s hard.</div>'+
     '<textarea id="feelingnow-why-input" placeholder="For my future family... / I\u2019m done letting myself down... / what gambling is costing me..." style="min-height:110px;margin-bottom:10px"></textarea>'+
     '<button class="btn primary" style="padding:14px" onclick="_feelingNowSaveWhy()">Save it</button>'+
-    '<button class="btn" onclick="_feelingNowStillHard()" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:6px">Back</button>';
+    '<button class="btn quiet" onclick="_feelingNowStillHard()">Back</button>';
   setTimeout(()=>{ try{ document.getElementById('feelingnow-why-input').focus(); }catch(_){ } }, 200);
 }
 function _feelingNowSaveWhy(){
@@ -2249,8 +2247,8 @@ function _feelingNowWon(){
   b.innerHTML=
     '<div style="text-align:center;padding:16px 8px">'+
       '<div style="font-size:40px;margin-bottom:10px">\u2713</div>'+
-      '<div style="font-family:var(--font-serif);font-size:var(--t-title1);font-style:italic;color:var(--tx);margin-bottom:10px">You just chose yourself.</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:18px">That\u2019s the whole thing, right there. Not forever \u2014 just now, this once. And you did it. The version of you they all see? That was you.</div>'+
+      '<h3>You just chose yourself.</h3>'+
+      '<div class="modal-sub">That\u2019s the whole thing, right there. Not forever \u2014 just now, this once. And you did it. The version of you they all see? That was you.</div>'+
     '</div>'+
     '<button class="btn primary" style="padding:15px" onclick="document.getElementById(\'feelingnow-modal\')?.remove();theRelease({did:\'You chose yourself — not forever, just now, this once. And you did it.\'})">'+((typeof faithAssent==='function')?faithAssent():'Amen')+'</button>';
   haptic('celebrate');
@@ -2930,7 +2928,7 @@ function openCompanion(th){
     // Grace first, always. Not "you slipped" — the app knows, and saying it back is a scoreboard.
     if(kind === 'slip')      subEl.textContent = "I know something gave way. Whatever happened, you came back — that is the part that counts.";
     else if(kind === 'urge') subEl.textContent = "You felt something earlier and I never heard how it went. No wrong answer.";
-    else                     subEl.textContent = h >= 21 || h < 5 ? "Late one. No wrong answer — I'm just here." : "No wrong answer. I'm just here.";
+    else                     subEl.textContent = h >= 21 || h < 5 ? "Late one. No wrong answer — I\u2019m just here." : "No wrong answer. I\u2019m just here.";
   }
   ov.classList.add('open'); document.getElementById('companion-backdrop')?.classList.add('open');
   // Move the reader INTO the sheet, and remember where to put them back. Without this a screen-reader

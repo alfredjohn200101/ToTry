@@ -457,13 +457,13 @@ function openMobilityAssessment(){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal" style="max-height:92vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:4px">Mobility check</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">Rate each area honestly: 1 = very tight, 5 = full, easy range. No camera \u2014 just try the movement and score how it feels. Re-check every few weeks to see progress.</div>'+
+    '<h3>Mobility check</h3>'+
+    '<div class="modal-sub">Rate each area honestly: 1 = very tight, 5 = full, easy range. No camera \u2014 just try the movement and score how it feels. Re-check every few weeks to see progress.</div>'+
     MOBILITY_JOINTS.map(j =>
       '<div style="margin-bottom:14px"><div style="font-size:var(--t-base);color:var(--tx);margin-bottom:2px">' + j.label + '</div>'+
       '<div style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:8px;line-height:1.4">' + j.test + '</div>'+
       '<div style="display:flex;gap:6px" id="mob-row-' + j.id + '">'+
-      [1,2,3,4,5].map(n => '<button onclick="_pickMob(\'' + j.id + '\',' + n + ')" data-v="' + n + '" class="mob-dot" style="flex:1;padding:10px 0;border-radius:var(--rs);border:1px solid ' + ((prof[j.id]===n)?'var(--go)':'var(--bd)') + ';background:' + ((prof[j.id]===n)?'var(--go-bg)':'var(--bg3)') + ';color:' + ((prof[j.id]===n)?'var(--go)':'var(--tx2)') + ';font-size:var(--t-sm)">' + n + '</button>').join('')+
+      [1,2,3,4,5].map(n => '<button onclick="_pickMob(\'' + j.id + '\',' + n + ')" data-v="' + n + '" class="qb mob-dot' + ((prof[j.id]===n)?' on':'') + '" aria-label="' + j.label + ', ' + n + ' of 5" aria-pressed="' + (prof[j.id]===n) + '" style="flex:1">' + n + '</button>').join('')+
       '</div></div>'
     ).join('')+
     '<button class="btn primary" onclick="saveMobilityAssessment()" style="margin-bottom:8px;margin-top:6px">Save my mobility profile</button>'+
@@ -476,9 +476,7 @@ function _pickMob(joint, val){
   const row = document.getElementById('mob-row-' + joint);
   if(row){ row.querySelectorAll('.mob-dot').forEach(b => {
     const on = parseInt(b.dataset.v) === val;
-    b.style.border = '1px solid ' + (on?'var(--go)':'var(--bd)');
-    b.style.background = on?'var(--go-bg)':'var(--bg3)';
-    b.style.color = on?'var(--go)':'var(--tx2)';
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on?'true':'false');
   }); }
 }
 function saveMobilityAssessment(){

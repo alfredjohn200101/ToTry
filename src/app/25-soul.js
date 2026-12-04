@@ -852,7 +852,7 @@ function openShareCustomizer(){
       ).join('') +
     '</div>' +
     '<button class="btn primary" onclick="createCustomShareCard()" style="margin-bottom:8px">Generate share card</button>' +
-    '<button class="btn" onclick="closeModal(this)">Back</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Back</button>' +
   '</div>';
   document.body.appendChild(m);
   
@@ -1198,7 +1198,7 @@ function renderCustomShareCard(prefs){
       '<div style="display:flex;flex-direction:column;gap:8px">' +
         '<button class="btn primary" onclick="downloadShareCard(\'' + url + '\')">Download</button>' +
         (navigator.share ? '<button class="btn" onclick="shareCardNative(\'' + url + '\')">Share to apps</button>' : '') +
-        '<button class="btn" onclick="closeModal(this);window.URL.revokeObjectURL(\'' + url + '\')">Close</button>' +
+        '<button class="btn quiet" onclick="closeModal(this);window.URL.revokeObjectURL(\'' + url + '\')">Close</button>' +
       '</div></div>';
     document.body.appendChild(m);
     haptic('celebrate');

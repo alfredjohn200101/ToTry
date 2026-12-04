@@ -120,7 +120,7 @@ function openTransactionLogger(){
     '<div class="eyebrow">Note (optional)</div>' +
     '<input type="text" id="trans-note" placeholder="What was it for..." style="margin-bottom:14px">' +
     '<button class="btn primary" onclick="saveTransaction()" style="margin-bottom:8px">Save transaction</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   window.__transType = 'expense';
@@ -223,8 +223,8 @@ function openAllTransactions(){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:4px">Everything you have logged</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">' + list.length + ' entries. Tap one to correct it.</div>'+
+    '<h3>Everything you have logged</h3>'+
+    '<div class="modal-sub">' + list.length + ' entries. Tap one to correct it.</div>'+
     Object.keys(byMonth).map(function(k){
       const rows = byMonth[k];
       const tot = rows.filter(function(t){ return t.type==='expense'; }).reduce(function(a,t){ return a+(t.amount||0); },0);
@@ -238,7 +238,7 @@ function openAllTransactions(){
             '<span style="font-family:var(--font-text);color:' + color + ';flex-shrink:0">' + sign + curSym() + _moneyG(t.amount||0) + '</span></div>';
         }).join('');
     }).join('') +
-    '<button class="btn subtle" onclick="closeModal(this)" style="margin-top:16px">Close</button>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>'+
   '</div>';
   document.body.appendChild(m);
 }
@@ -496,7 +496,7 @@ function openSubscriptionLogger(){
     '<div class="eyebrow">Note (optional)</div>' +
     '<input type="text" id="sub-note" placeholder="Why you have it" style="margin-bottom:14px">' +
     '<button class="btn primary" onclick="saveSubscription()" style="margin-bottom:8px">Save subscription</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   setTimeout(() => document.getElementById('sub-name')?.focus(), 100);
@@ -586,7 +586,7 @@ function openFormModal(title, subtitle, fields, submitLabel, onSubmit){
     fieldHtml+
     '<div id="fm-error" role="alert" aria-live="assertive" style="display:none;color:var(--re);font-size:var(--t-sm);margin-bottom:10px"></div>'+
     '<button class="btn primary" id="fm-submit" style="margin-bottom:8px">'+submitLabel+'</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button></div>';
   document.body.appendChild(m);
   const getVals = () => { const v={}; fields.forEach(f=>{ const el=document.getElementById('fm-'+f.id); v[f.id] = el? el.value.trim() : ''; }); return v; };
   document.getElementById('fm-submit').onclick = () => {
@@ -1132,7 +1132,7 @@ function openBillLogger(){
       '<div style="flex:1"><div class="eyebrow">Due date</div><input type="date" id="bill-due"></div>' +
     '</div>' +
     '<button class="btn primary" onclick="saveBill()" style="margin-bottom:8px">Save bill</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   setTimeout(() => document.getElementById('bill-name')?.focus(), 100);
@@ -1273,7 +1273,7 @@ function openBudgetLogger(){
       '</div>'
     ).join('') + '</div>' +
     '<button class="btn primary" onclick="saveBudgets()" style="margin-top:14px;margin-bottom:8px">Save budgets</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -1371,7 +1371,7 @@ function openAssetLogger(){
     '<div class="eyebrow">Current value ('+curSym()+')</div>' +
     '<input type="number" id="asset-value" step="0.01" placeholder="0.00" style="margin-bottom:14px">' +
     '<button class="btn primary" onclick="saveAsset()" style="margin-bottom:8px">Save asset</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   setTimeout(() => document.getElementById('asset-name')?.focus(), 100);

@@ -974,8 +974,8 @@ function showUnderageFuelNote(){
     m.className = 'modal-bg open'; m.style.alignItems = 'center';
     m.innerHTML = '<div class="modal" style="text-align:center">'+
       '<div style="font-size:var(--t-2xl);margin-bottom:8px">'+svgIcon("users",26)+'</div>'+
-      '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:12px">This one is not mine to set.</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">The equation behind this calculator was built on adults, and a body that is still growing needs more than it does \u2014 not less. A weight-loss target at your age belongs with your GP or a dietitian, who can look at the whole picture. That is not me brushing you off; it is the one honest answer I have.</div>'+
+      '<h3>This one is not mine to set.</h3>'+
+      '<div class="modal-sub">The equation behind this calculator was built on adults, and a body that is still growing needs more than it does \u2014 not less. A weight-loss target at your age belongs with your GP or a dietitian, who can look at the whole picture. That is not me brushing you off; it is the one honest answer I have.</div>'+
       '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.65;margin-bottom:18px">Everything else here still works. Log your food, train, sleep, and let the rest look after itself for now \u2014 that is what actually builds a body at your age anyway.</div>'+
       '<button class="btn primary" onclick="closeModal(this)">Understood</button>'+
     '</div>';

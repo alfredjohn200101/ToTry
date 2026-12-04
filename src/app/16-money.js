@@ -32,7 +32,7 @@ function openDebtOrder(){
     '<div class="ios-list" style="margin-bottom:14px">' +
       row('snowball', 'Smallest first', 'Each one you finish is a win that keeps you going. Some call it the snowball.') +
       row('avalanche', 'Highest interest first', 'Costs the least overall. Some call it the avalanche.') +
-    '</div><button class="btn" onclick="closeModal(this)">Cancel</button></div>';
+    '</div><button class="btn quiet" onclick="closeModal(this)">Cancel</button></div>';
   document.body.appendChild(m);
 }
 // The two things a stewardship tool owes you that we were never saying: what the debt actually

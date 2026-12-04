@@ -869,9 +869,10 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
 .sos-vice-name{font-family:var(--font-display);font-size:var(--t-2xl);font-weight:700;color:var(--re);text-align:center;margin-bottom:6px}
 .sos-phase-q{font-family:var(--font-display);font-size:22px;color:var(--tx);text-align:center;margin-bottom:20px;line-height:1.3;font-weight:700}
 .sos-loc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
-.sos-loc-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px 10px;border-radius:var(--r);border:1px solid var(--bd2);background:var(--bg3);cursor:pointer;font-family:var(--font-text);transition:all 0.15s}
-.sos-loc-btn:active{border-color:var(--go-bd);background:var(--go-bg);transform:scale(0.97)}
-.sos-loc-icon{font-size:32px}
+.sos-loc-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;padding:16px 10px;border-radius:var(--r);border:0;background:var(--bg2);cursor:pointer;font-family:var(--font-text);transition:all 0.15s}
+.sos-loc-btn:active{background:var(--go-bg);transform:scale(0.97)}
+.sos-loc-icon{display:flex;color:var(--go)}
+.sos-loc-icon .ic{width:24px;height:24px}
 .sos-loc-label{font-size:var(--t-base);font-weight:500;color:var(--tx);text-align:center;line-height:1.3}
 .sos-action-box{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r);padding:22px;text-align:center;margin-bottom:24px}
 .sos-action-icon{font-size:44px;margin-bottom:14px}
@@ -1927,9 +1928,9 @@ hr,.divider{border:0 !important;height:.5px !important;background:var(--bd) !imp
 .btn.stack>div+div{color:var(--tx2) !important;font-weight:400 !important;font-size:15px !important}
 
 /* Capsule choices (chips): iOS bordered-prominent capsules. Selected = tint fill. */
-.qb,.meal-chip,.vchip,.sleep-opt,.dr-btn,.mood-btn,.qa-meal{font-family:var(--font-text) !important;font-size:15px !important;font-weight:500 !important;letter-spacing:-0.004em !important;
+.qb,.ftag,.fuel-chip,.fuel-shop-chip,.meal-chip,.vchip,.sleep-opt,.dr-btn,.mood-btn,.qa-meal{font-family:var(--font-text) !important;font-size:15px !important;font-weight:500 !important;letter-spacing:-0.004em !important;
   background:var(--fill) !important;border:0 !important;color:var(--tx) !important;border-radius:100px !important;box-shadow:none !important}
-.meal-chip.selected,.vchip.on,.vchip.selected,.dr-btn.on,.mood-btn.on,.sleep-opt.on,.qa-meal.on,.qa-meal.selected,.qb.on,.qb.active{background:var(--go-fill) !important;color:var(--on-tint) !important}
+.meal-chip.selected,.vchip.on,.vchip.selected,.dr-btn.on,.mood-btn.on,.sleep-opt.on,.qa-meal.on,.qa-meal.selected,.qb.on,.qb.active,.fuel-chip.on,.fuel-shop-chip.on{background:var(--go-fill) !important;color:var(--on-tint) !important}
 
 /* ── Segmented control ──────────────────────────────────────────────────────────────────────────── */
 .fight-sub-tabs,.body-sub-tabs,.reflect-sub-tabs,.pt-tabs,.seg{display:flex !important;gap:0 !important;background:var(--fill2) !important;border:0 !important;border-radius:9px !important;padding:2px !important;margin:6px 0 16px !important}
@@ -2069,7 +2070,7 @@ button.ios-row:active,a.ios-row:active,.ios-row[onclick]:active{background:var(-
    as iOS bars do; a text counter beside a centred title crowded it. */
 .hdr:not([data-tab="home"]) .day-chip{display:none !important}
 /* Capsules at iOS proportions: 34pt tall, 15pt label. The old .qb padding made them 52px. */
-.qb,.meal-chip,.vchip,.sleep-opt,.dr-btn,.qa-meal{min-height:34px;padding:6px 14px !important;line-height:1.3 !important}
+.qb,.ftag,.fuel-chip,.fuel-shop-chip,.meal-chip,.vchip,.sleep-opt,.dr-btn,.qa-meal{min-height:34px;padding:6px 14px !important;line-height:1.3 !important}
 
 /* The wordmark in the bar on Today. The greeting is Today's large title, so no compact title competes with it. */
 .nav-wordmark{font-size:27px !important;line-height:1 !important;padding-bottom:2px}
@@ -4081,6 +4082,11 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
 .modal{background:var(--sheet) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;
   box-shadow:inset 0 .5px 0 var(--glass-hi),0 -12px 48px rgba(0,0,0,.28) !important}
 .modal .card,.modal .ios-list,.modal .ios-stat{background:var(--cell) !important}
+/* A panel written as "background:var(--bg3)" is the SHEET'S own colour in light, so it drew as loose
+   indented text. On a sheet a panel is a cell. Not progress tracks (they carry a px height). */
+.modal div[style*="background:var(--bg3)"]:not([style*="height:5px"]):not([style*="height:6px"]){background:var(--cell) !important}
+/* A button after a list needs the same air a list has above it. */
+.moment-list+.btn:not(.quiet){margin-top:14px !important}
 /* A sheet is focused when it opens so a screen reader starts inside it — and the container then drew a
    tint focus ring along its whole top edge. The CONTAINER never shows one; every control inside it keeps
    its own :focus-visible ring, which is where a keyboard user needs it. */
@@ -5765,7 +5771,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
   <button id="nut-secondary-open" class="sec-open" onclick="toggleNutSecondary()" aria-expanded="false">
     <span class="sec-open-t">Water, fasting &amp; cycling</span>
     <span class="sec-open-c" id="nut-secondary-sum">not tracking these</span>
-    <span class="sec-open-ch">›</span>
+    <span class="sec-open-ch"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
   </button>
   <div id="nut-secondary" style="display:none">
   <!-- ── WATER + FASTING (secondary trackers) ── -->
@@ -6594,7 +6600,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
   <button id="wk-open" class="sec-open" onclick="toggleWeeklyCheckin()" aria-expanded="false">
     <span class="sec-open-t">Weekly check-in</span>
     <span class="sec-open-c" id="wk-open-sum">about 4 minutes</span>
-    <span class="sec-open-ch">›</span>
+    <span class="sec-open-ch"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
   </button>
   <div id="wk-body" style="display:none">
   <!-- The card said "WEEKLY CHECK-IN" in 12px tint capitals directly under the section header that
@@ -7682,7 +7688,7 @@ Amen.</div></div>
          see is the opposite of what this app is for; a lapse is feedback, not failure, and the
          honest option must never be the one that is hidden. Solid --re at full opacity; it stays
          visually secondary through its size and its underline, which is what secondary should mean. -->
-    <button class="btn" style="margin-top:6px;font-size:var(--t-cap);color:var(--re);background:transparent;border:none;text-decoration:underline;min-height:44px" onclick="logHonestlyBeforeIntervention()">It already happened. Tell me the truth.</button>
+    <button class="btn quiet" style="margin-top:6px;color:var(--re)" onclick="logHonestlyBeforeIntervention()">It already happened. Tell me the truth.</button>
   </div>
   <div class="sos-phase" id="sos-p1">
     <div class="sos-phase-lbl">Step 1 of 3 &#8212; Break the moment</div>

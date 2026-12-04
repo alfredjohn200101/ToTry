@@ -414,7 +414,7 @@ const EXAMEN_STEPS = [
     n: 1,
     title: 'Gratitude',
     sub: 'What gifts did God give you today?',
-    body: 'Big or small. A meal. A laugh. A breath of fresh air. A moment you didn\'t fall when you could have. Take a minute. Notice them.',
+    body: 'Big or small. A meal. A laugh. A breath of fresh air. A moment you didn\u2019t fall when you could have. Take a minute. Notice them.',
     field: 'gratitude',
     placeholder: 'List three things you are grateful for from today...',
     minHeight: 100
@@ -423,7 +423,7 @@ const EXAMEN_STEPS = [
     n: 2,
     title: 'Petition',
     sub: 'Ask for the grace to see today truly.',
-    body: 'A short prayer: "God, give me the eyes to see today as You saw it. Not what I want to see. Not the version that makes me feel good. The truth."',
+    body: 'A short prayer: “God, give me the eyes to see today as You saw it. Not what I want to see. Not the version that makes me feel good. The truth.”',
     field: 'petition',
     placeholder: '(Optional) Write your own prayer asking for clarity...',
     minHeight: 80
@@ -432,7 +432,7 @@ const EXAMEN_STEPS = [
     n: 3,
     title: 'Review',
     sub: 'Walk through your day.',
-    body: 'From the moment you woke up to right now. Don\'t edit yet. Just remember. The conversations. The choices. The thoughts you returned to. Where did you feel close to God? Where did you feel far?',
+    body: 'From the moment you woke up to right now. Don’t edit yet. Just remember. The conversations. The choices. The thoughts you returned to. Where did you feel close to God? Where did you feel far?',
     field: 'review',
     placeholder: 'Walk through what actually happened today...',
     minHeight: 140
@@ -441,7 +441,7 @@ const EXAMEN_STEPS = [
     n: 4,
     title: 'Repent',
     sub: 'Where did you fall short? Where did you act in love?',
-    body: 'Be specific. Not "I was a bad person" — but "I snapped at her when she asked about dinner." And on the other side: "I called my mum even though I didn\'t feel like it." Confess the first. Receive the second.',
+    body: 'Be specific. Not “I was a bad person” — but “I snapped at her when she asked about dinner.” And on the other side: “I called my mum even though I didn’t feel like it.” Confess the first. Receive the second.',
     field: 'repent',
     placeholder: 'Be specific. Both the falls and the wins...',
     minHeight: 120
@@ -450,7 +450,7 @@ const EXAMEN_STEPS = [
     n: 5,
     title: 'Renewal',
     sub: 'One resolution for tomorrow.',
-    body: 'Not ten. One. Specific. Doable. "I will not check my phone before prayer." "I will text her first." "I will go to bed by 10:30." This is the seed. Plant it now.',
+    body: 'Not ten. One. Specific. Doable. “I will not check my phone before prayer.” “I will text her first.” “I will go to bed by 10:30.” This is the seed. Plant it now.',
     field: 'renewal',
     placeholder: 'One specific thing I will do tomorrow...',
     minHeight: 80
@@ -487,7 +487,7 @@ function showExamenStep(idx){
     '<p class="card-body">' + step.body + '</p>' +
     '<textarea id="examen-input" class="examen-field" placeholder="' + step.placeholder + '" style="min-height:' + step.minHeight + 'px">' + _escFew(_examenAnswers[step.field] || '') + '</textarea>' +
     '<div class="btn-row">' +
-      (idx > 0 ? '<button class="btn" onclick="examenBack(' + idx + ')">Back</button>' : '') +
+      (idx > 0 ? '<button class="btn quiet" onclick="examenBack(' + idx + ')">Back</button>' : '') +
       '<button class="btn primary" onclick="examenNext(' + idx + ')">' + (isLast ? ('Complete ' + _examenNoun()) : 'Continue') + '</button>' +
     '</div>' +
     '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:8px">Exit (progress lost)</button>' +
@@ -568,7 +568,7 @@ function showExamenHistory(){
       // The rename reached the two <h3>s and nothing else, so a secular person read "Past reviews"
       // directly above "No examens logged yet", and a Muslim "Past muhāsabas" above "3 examens walked".
       '<p class="empty-note">No ' + _examenNoun().toLowerCase() + 's logged yet. Begin one tonight — it builds the practice.</p>' +
-      '<button class="btn" onclick="closeModal(this)">Close</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
     '</div>';
     document.body.appendChild(m);
     return;
@@ -589,7 +589,7 @@ function showExamenHistory(){
     '<h3>Past ' + _examenNoun().toLowerCase() + 's</h3>' +
     '<p class="modal-sub">' + log.length + ' ' + _examenNoun().toLowerCase() + (log.length === 1 ? '' : 's') + ' walked</p>' +
     '<div class="ios-list" style="max-height:60vh;overflow-y:auto;margin-bottom:14px">' + itemsHtml + '</div>' +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -873,7 +873,7 @@ function showDayActivityDetail(dateKey){
       '<div class="eyebrow">' + dateKey + '</div>' +
       '<h3 style="margin-bottom:8px">A quiet day</h3>' +
       '<p class="empty-note">Nothing logged this day. That\'s okay — rest is part of the rhythm.</p>' +
-      '<button class="btn" onclick="closeModal(this)">Close</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
     '</div>';
     document.body.appendChild(m);
     return;
@@ -888,7 +888,7 @@ function showDayActivityDetail(dateKey){
         (it.text ? '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.5">' + (it.mood ? it.mood + ' ' : '') + it.text.replace(/</g, '&lt;') + '</div>' : '') +
       '</div>').join('') +
     '</div>' +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -1136,7 +1136,7 @@ function completeEvening(){
       _m.style.alignItems = 'center';
       _m.innerHTML = '<div class="modal" style="max-width:92vw"><div class="modal-handle"></div>' +
         '<div id="evening-crisis-slot"></div>' +
-        '<button class="btn" onclick="closeModal(this)" style="background:transparent;color:var(--tx3);font-size:var(--t-sm);margin-top:10px;background:var(--fill2)">Close</button></div>';
+        '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
       document.body.appendChild(_m);
       if(typeof showCrisisResponse === 'function') showCrisisResponse('evening-crisis-slot', _evCrisis);
     }catch(_){ }

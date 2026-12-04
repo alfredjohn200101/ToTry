@@ -80,7 +80,7 @@ function _showStravaModal(){
       '</div>' +
       '<p style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:14px">Strava integration is live but limited to a small number of connected athletes right now. As the app grows and broader API access is approved, this opens up to everyone.</p>' +
       '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px;line-height:1.6;font-style:italic">In the meantime, you can manually log cardio in the Train tab \u2014 same outcome, just one extra tap.</p>' +
-      '<button class="btn" onclick="closeModal(this)">Got it</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Got it</button>' +
     '</div>';
     document.body.appendChild(m);
     try{ const st = ls('totry_strava_last'); if(st){ const f = document.createElement('div'); f.style.cssText='font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-align:center;margin-top:10px'; f.textContent='Last sync: ' + new Date(st.ts).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}) + ' \u00b7 ' + st.count + ' pulled \u00b7 one-way (Strava \u2192 ToTry)'; const mm = m.querySelector('.modal'); if(mm) mm.appendChild(f); } }catch(_){}

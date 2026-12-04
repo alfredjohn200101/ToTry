@@ -31,7 +31,7 @@ function openCreateExercise(prefillName){
       '<span style="font-size:var(--t-sm);color:var(--tx2);line-height:1.5">Share with the community<br><span style="color:var(--tx3)">Off by default — this stays private to you. Tick to add it to ToTry\u2019s shared library so other users can find it too.</span></span>'+
     '</label>'+
     '<button class="btn primary" onclick="saveCustomExercise()" style="margin-bottom:8px">Create &amp; add to workout</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button></div>';
   document.body.appendChild(m);
   setTimeout(()=>{ const n=document.getElementById('cx-name'); if(n && !prefillName) n.focus(); }, 100);
 }
@@ -282,7 +282,7 @@ async function showExerciseForm(name){
     '<h3 style="margin-bottom:4px">' + _escFew(name) + '</h3>' +
     '<p id="ex-form-status" style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:14px">Looking up form &amp; instructions\u2026</p>' +
     '<div id="ex-form-body" style="text-align:center;padding:20px"><p class="pulsing" style="font-style:italic;color:var(--tx3)">Looking up...</p></div>' +
-    '<button class="btn" onclick="closeModal(this)" style="margin-top:14px">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
   
@@ -1322,7 +1322,7 @@ function openEditTraining(unifiedId){
       '<div id="session-proof-wrap">'+_renderProofChips(unifiedId)+'</div>'+
       '<div class="ios-footnote tr-flush">For your weekly review. Synced from Strava \u2014 edit it in Strava; you can remove it from ToTry here.</div></div>'+
       '<button class="btn danger tr-sheet-go" onclick="deleteTraining(&quot;strava&quot;,&quot;'+rawId+'&quot;)">Remove from ToTry</button>'+
-      '<button class="btn tr-sheet-alt" onclick="closeModal(this)">Cancel</button></div>';
+      '<button class="btn quiet tr-sheet-alt" onclick="closeModal(this)">Cancel</button></div>';
     document.body.appendChild(m);
     return;
   }
@@ -1366,7 +1366,7 @@ function openEditTraining(unifiedId){
       '<div id="session-proof-wrap">'+_renderProofChips(unifiedId)+'</div>'+
       (fromHevy ? '<div class="ios-footnote tr-flush">For your weekly review. Synced from Hevy \u2014 edit the exercises in Hevy; you can remove it from ToTry here.</div>' : '<div class="ios-footnote tr-flush">For your weekly review. You logged this one here; set-by-set editing is not in yet \u2014 for now you can remove it and log it again.</div>')+'</div>'+
       '<button class="btn danger tr-sheet-go" onclick="deleteTraining(&quot;workout&quot;,&quot;'+w.id+'&quot;)">Remove from ToTry</button>'+
-      '<button class="btn tr-sheet-alt" onclick="closeModal(this)">Cancel</button></div>';
+      '<button class="btn quiet tr-sheet-alt" onclick="closeModal(this)">Cancel</button></div>';
     document.body.appendChild(m);
     return;
   }
@@ -1388,7 +1388,7 @@ function openEditTraining(unifiedId){
     '<input type="date" id="edit-cardio-date" class="tr-field" value="'+dateStr+'">'+
     '<button class="btn primary tr-sheet-go" onclick="saveEditTraining(&quot;'+w.id+'&quot;)">Save changes</button>'+
     '<button class="btn danger tr-sheet-alt" onclick="deleteTraining(&quot;workout&quot;,&quot;'+w.id+'&quot;)">Delete workout</button>'+
-    '<button class="btn tr-sheet-alt" onclick="closeModal(this)">Cancel</button></div>';
+    '<button class="btn quiet tr-sheet-alt" onclick="closeModal(this)">Cancel</button></div>';
   document.body.appendChild(m);
   // Pre-fill fields after the select renders them.
   renderEditCardioFields();
@@ -1589,7 +1589,7 @@ function logCardioManually(){
     '<div class="ios-header tr-flush">When</div>'+
     '<input type="date" id="cardio-date" class="tr-field">'+
     '<div class="tr-session-actions"><button class="btn primary" onclick="saveCardioManually()">Save workout</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button></div></div>';
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button></div></div>';
   document.body.appendChild(m);
   // Default the date to today.
   const di = document.getElementById('cardio-date');
@@ -2088,7 +2088,7 @@ function _showAllHevyRoutines(){
     const sub=exs.length?(exs.length+' exercise'+(exs.length>1?'s':'')):'tap to start';
     return '<button class="routine-row" onclick="document.getElementById(\'hevy-all-modal\')?.remove();startHevyRoutine(&#39;'+String(r.hevyId!=null?r.hevyId:(r.id!=null?r.id:'')).replace(/[\\\'"]/g,'')+'&#39;)" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 13px;margin-bottom:6px;background:var(--bg3);border-radius:var(--rm);cursor:pointer"><div style="flex:1;min-width:0"><div style="font-size:var(--t-base);color:var(--tx);font-weight:500">'+String(r.title||r.name).replace(/</g,'&lt;')+'</div><div style="font-size:var(--t-cap);color:var(--tx3);margin-top:2px">'+sub+'</div></div><span style="color:var(--go);font-size:var(--t-base)">Start &rarr;</span></button>';
   }).join('');
-  m.innerHTML='<div class="modal" style="max-height:85vh;overflow-y:auto"><div class="modal-handle"></div><div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:4px">Your Hevy routines</div><div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:16px">'+hevy.length+' imported</div>'+rows+'<button class="btn" onclick="document.getElementById(\'hevy-all-modal\')?.remove()" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:6px">Close</button></div>';
+  m.innerHTML='<div class="modal" style="max-height:85vh;overflow-y:auto"><div class="modal-handle"></div><h3>Your Hevy routines</h3><div class="modal-sub">'+hevy.length+' imported</div>'+rows+'<button class="btn quiet" onclick="document.getElementById(\'hevy-all-modal\')?.remove()">Close</button></div>';
   document.body.appendChild(m); m.addEventListener('click',e=>{if(e.target===m)m.remove();});
 }
 async function startHevyRoutine(id){
@@ -2202,7 +2202,7 @@ function showRoutineBuilderModal(){
     '</div>' +
     
     '<button class="btn primary" onclick="saveBuilderRoutine()" style="margin-bottom:8px">Save routine</button>' +
-    '<button class="btn" onclick="closeModal(this)" style="background:transparent;background:var(--fill2)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   
@@ -2318,8 +2318,8 @@ function openGoalRoutine(){
   const m=document.createElement('div');
   m.className='modal-bg open';
   m.innerHTML='<div class="modal" style="max-height:92vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:6px">Build from your goal</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">Tell me your goal, how many days you can train, and any equipment or limits. I\u2019ll draft a routine you can save and tweak \u2014 a starting point, not gospel.</div>'+
+    '<h3>Build from your goal</h3>'+
+    '<div class="modal-sub">Tell me your goal, how many days you can train, and any equipment or limits. I\u2019ll draft a routine you can save and tweak \u2014 a starting point, not gospel.</div>'+
     '<textarea id="goal-routine-input" placeholder="e.g. Build muscle, 4 days a week, full gym, bad left shoulder so easy on overhead pressing" style="min-height:90px;margin-bottom:10px"></textarea>'+
     '<button class="btn primary" id="goal-routine-btn" onclick="generateGoalRoutine()">Draft my routine</button>'+
     '<div id="goal-routine-out" style="margin-top:14px"></div>'+
@@ -2642,7 +2642,7 @@ function renderWorkoutHistory(){
         // `_jsCode(JSON.stringify(...))` and left these two. Both receivers compare with `==`
         // (2533, 2553), so a string literal is correct for a numeric id too.
         '<div class="tr-session-actions"><button class="btn primary" onclick="reloadSession('+_jsCode(JSON.stringify(s.id))+');this.closest(\'.modal-bg\').remove()">Repeat session</button>'+
-        '<button class="btn" onclick="this.closest(\'.modal-bg\').remove()">Close</button></div>'+
+        '<button class="btn quiet" onclick="this.closest(\'.modal-bg\').remove()">Close</button></div>'+
         '<button class="btn quiet tr-delete" onclick="deleteWorkoutFromHistory('+_jsCode(JSON.stringify(s.id))+')">Delete this session</button></div>';
       document.body.appendChild(m);
     };
@@ -3089,19 +3089,13 @@ const STARTER_TEMPLATES = [
 function openRoutineTemplates(){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
-  let cards = '';
-  STARTER_TEMPLATES.forEach((t, i) => {
-    cards += '<div style="background:var(--bg3);border-radius:var(--rm);padding:14px;margin-bottom:10px;cursor:pointer" onclick="previewTemplate(' + i + ')">' +
-      '<div style="font-size:var(--t-base);color:var(--tx);margin-bottom:4px">' + t.name + '</div>' +
-      '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5">' + t.description + '</div>' +
-      '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);margin-top:6px;text-transform:uppercase;letter-spacing:0.01em">' + t.days.length + ' day' + (t.days.length > 1 ? 's' : '') + ' · Tap to preview</div>' +
-    '</div>';
-  });
+  const cards = '<div class="moment-list moment-picks">' + iosList(STARTER_TEMPLATES.map((t, i) =>
+    iosRow({ title:t.name, sub:t.description, value:plural(t.days.length,'day'), onclick:'previewTemplate(' + i + ')' }))) + '</div>';
   m.innerHTML = '<div class="modal" style="max-height:88vh"><div class="modal-handle"></div>' +
-    '<h3 style="margin-bottom:6px">Starter templates</h3>' +
-    '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">Proven routines used by lifters worldwide. Pick one to import as your weekly split.</p>' +
+    '<h3>Starter templates</h3>' +
+    '<div class="modal-sub">Proven routines used by lifters worldwide. Pick one to import as your weekly split.</div>' +
     cards +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -3115,17 +3109,14 @@ function previewTemplate(idx){
   m.className = 'modal-bg open';
   let daysHtml = '';
   t.days.forEach((d, i) => {
-    daysHtml += '<div style="background:var(--bg3);border-radius:var(--rm);padding:12px;margin-bottom:8px">' +
-      '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:4px">Day ' + (i+1) + ' · ' + d.focus + '</div>' +
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">' + d.exercises.map(e => '• ' + e).join('<br>') + '</div>' +
-    '</div>';
+    daysHtml += iosList(d.exercises.map(e => iosRow({ title:e })), { header:'Day ' + (i+1) + ' · ' + d.focus });
   });
   m.innerHTML = '<div class="modal" style="max-height:90vh"><div class="modal-handle"></div>' +
-    '<h3 style="margin-bottom:4px">' + t.name + '</h3>' +
-    '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px;line-height:1.5">' + t.description + '</p>' +
-    daysHtml +
+    '<h3>' + t.name + '</h3>' +
+    '<div class="modal-sub">' + t.description + '</div>' +
+    '<div class="moment-list moment-picks">' + daysHtml + '</div>' +
     '<button class="btn primary" onclick="importTemplate(' + idx + ')" style="margin-bottom:8px">Import as my split</button>' +
-    '<button class="btn" onclick="closeModal(this)">Back</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Back</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -3240,7 +3231,7 @@ function showExerciseProgress(exName){
     m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
       '<h3 style="margin-bottom:8px">' + _escFew(exName) + '</h3>' +
       '<p class="empty-note">No logged sessions for this exercise yet.</p>' +
-      '<button class="btn" onclick="closeModal(this)">Close</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
     '</div>';
     document.body.appendChild(m);
     return;
@@ -3269,7 +3260,7 @@ function showExerciseProgress(exName){
     '<path d="' + pathData + '" stroke="var(--go)" stroke-width="2" fill="none"/>' +
     points +
     '<text x="' + padL + '" y="' + (h - 6) + '" style="font-family:var(--font-rounded)" font-size="12" fill="var(--tx3)">' + dataPoints[0].date.replace(/^.+?, /, '') + '</text>' +
-    '<text x="' + (w - padR - 50) + '" y="' + (h - 6) + '" style="font-family:var(--font-rounded)" font-size="12" fill="var(--tx3)">' + dataPoints[dataPoints.length-1].date.replace(/^.+?, /, '') + '</text>' +
+    '<text x="' + (w - 4) + '" y="' + (h - 6) + '" text-anchor="end" style="font-family:var(--font-rounded)" font-size="12" fill="var(--tx3)">' + dataPoints[dataPoints.length-1].date.replace(/^.+?, /, '') + '</text>' +
   '</svg>';
   
   // Last 5 sessions table
@@ -3289,18 +3280,18 @@ function showExerciseProgress(exName){
   const progressKg = last.est1RM - first.est1RM;
   const progressPct = first.est1RM > 0 ? Math.round((progressKg / first.est1RM) * 100) : 0;
   const progressLine = dataPoints.length > 1 ?
-    '<div style="text-align:center;background:var(--bg3);border:1px solid ' + (progressKg >= 0 ? 'var(--gr-bd)' : 'var(--re-bd)') + ';border-radius:var(--rs);padding:10px;margin-bottom:12px">' +
+    '<div style="background:var(--bg3);border-radius:var(--rm);padding:12px 16px;margin-bottom:12px">' +
       '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em">Progress since first session</div>' +
       '<div style="font-size:var(--t-hd);color:' + (progressKg >= 0 ? 'var(--gr)' : 'var(--re)') + ';margin-top:2px">' + (progressKg >= 0 ? '+' : '') + progressKg + 'kg (' + (progressPct >= 0 ? '+' : '') + progressPct + '%)</div>' +
     '</div>' : '';
   
   m.innerHTML = '<div class="modal" style="max-height:90vh"><div class="modal-handle"></div>' +
-    '<h3 style="margin-bottom:4px">' + _escFew(exName) + '</h3>' +
-    '<p style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:12px">Estimated 1RM (Epley formula) over time</p>' +
+    '<h3>' + _escFew(exName) + '</h3>' +
+    '<div class="modal-sub">Estimated one-rep max over time</div>' +
     progressLine +
     svg +
     tableHtml +
-    '<button class="btn" onclick="closeModal(this)" style="margin-top:14px">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }

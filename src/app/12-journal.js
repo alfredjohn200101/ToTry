@@ -61,7 +61,7 @@ function openQuickJournal(){
     
     '<textarea id="qj-text" placeholder="What\'s going on..." style="min-height:120px;font-size:var(--t-base);line-height:1.6;margin-bottom:14px" autofocus></textarea>' +
     '<button class="btn primary" onclick="saveQuickJournal()" style="margin-bottom:8px">Save entry</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   
@@ -237,7 +237,7 @@ function journalMeetCrisis(kind, back, opts){
     m.style.zIndex = '1000';   // setup covers the whole screen at 999; toasts (1200) and the app lock stay above this
     m.innerHTML = '<div class="modal" style="max-width:92vw"><div class="modal-handle"></div>' +
       '<div id="jgate-crisis-slot"></div>' +
-      '<button class="btn" onclick="closeModal(this)" style="background:transparent;color:var(--tx3);font-size:var(--t-sm);margin-top:10px;background:var(--fill2)">Close</button>' +
+      '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
       ((back && back.label && back.onclick)
         ? '<button class="btn quiet" onclick="closeModal(this);' + back.onclick + '" style="margin-top:6px">' + _escFew(back.label) + '</button>'
         : '') + '</div>';
@@ -294,7 +294,7 @@ function saveEntry(){
       m.style.alignItems = 'center';
       m.innerHTML = '<div class="modal" style="max-width:92vw"><div class="modal-handle"></div>' +
         '<div id="journal-crisis-slot"></div>' +
-        '<button class="btn" onclick="closeModal(this)" style="background:transparent;color:var(--tx3);font-size:var(--t-sm);margin-top:10px;background:var(--fill2)">Close</button></div>';
+        '<button class="btn quiet" onclick="closeModal(this)">Close</button></div>';
       document.body.appendChild(m);
       if(typeof showCrisisResponse === 'function') showCrisisResponse('journal-crisis-slot', _jCrisis);
     }catch(_){ }
@@ -326,7 +326,7 @@ function renderJournal(){
   const sheet=(top, mood, body, actions)=>{const m=document.createElement('div');m.className='modal-bg open';
     m.innerHTML='<div class="modal"><div class="modal-handle"></div><div class="eyebrow">'+top+'</div><div class="je-sheet-mood">'+mood+'</div><div class="je-sheet-body">'+body+'</div>'+actions+'</div>';document.body.appendChild(m);};
   const qa=(q, a)=>'<div class="je-q">'+q+'</div><div class="selectable">'+a.replace(/</g,"&lt;")+'</div>';
-  const closeBtn='<button class="btn" onclick="this.closest(\'.modal-bg\').remove()">Close</button>';
+  const closeBtn='<button class="btn quiet" onclick="this.closest(\'.modal-bg\').remove()">Close</button>';
   all.forEach(rec=>{
     const e=rec.e;
     const item=document.createElement('div');item.className='j-entry';

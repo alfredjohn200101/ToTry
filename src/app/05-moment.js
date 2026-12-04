@@ -463,10 +463,9 @@ function _letGoWentBack(i){
   try{ if(typeof loadV==='function') loadV(); const v=vices[i]; if(v){ v.urgelog=v.urgelog||[]; v.urgelog.push(Date.now()); if(typeof saveV==='function') saveV(); } }catch(_){}
   closeOpenSheets();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center"><div class="modal-handle"></div>'+
-    '<div style="font-size:var(--t-title1);margin-bottom:8px">🕊️</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:10px">Noticed, not judged.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:18px">Reaching back is part of letting go, not the end of it. Nothing resets \u2014 you\u2019re still on the way. What do you need right now?</div>'+
+  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
+    '<h3>Noticed, not judged.</h3>'+
+    '<div class="modal-sub">Reaching back is part of letting go, not the end of it. Nothing resets \u2014 you\u2019re still on the way. What do you need right now?</div>'+
     '<button class="btn primary" style="margin-bottom:8px" onclick="closeModal(this);openLettingGo()">Help me with this moment</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">I\u2019m okay</button>'+
   '</div>';
@@ -721,10 +720,10 @@ function _impulseFeeling(what, amt){
   const safe=_jsAttr(what);          // for the onclick attribute — see _jsAttr in 00-boot
   const shown=_escFew(what);         // for anything the person reads
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center;max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:6px">What’s underneath it?</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">Naming the feeling takes some of the heat out of it. That’s not a trick — it’s the same thing that works on any other urge.</div>'+
-    _IMPULSE_FEELINGS.map(function(f,i){ return '<button class="btn" onclick="_impulseHold(\''+safe+'\','+amt+','+i+')" style="text-align:left;margin-bottom:8px;padding:12px;background:var(--bg3);font-size:var(--t-base)">'+f[0]+'&nbsp;&nbsp;'+f[1]+'</button>'; }).join('')+
+  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
+    '<h3>What’s underneath it?</h3>'+
+    '<div class="modal-sub">Naming the feeling takes some of the heat out of it. That’s not a trick — it’s the same thing that works on any other urge.</div>'+
+    '<div class="moment-list moment-picks">'+iosList(_IMPULSE_FEELINGS.map(function(f,i){ return iosRow({ title:f[0]+'\u2002'+f[1], onclick:'_impulseHold(\''+safe+'\','+amt+','+i+')' }); }))+'</div>'+
     '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
   '</div>';
   document.body.appendChild(m);
@@ -736,9 +735,9 @@ function _impulseHold(what, amt, fi){
   const safe=String(what).replace(/</g,'&lt;');
   const why=(ls('totry_why')||'').trim();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center;max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
+  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
     '<div style="font-size:var(--t-title1);margin-bottom:8px">'+f[0]+'</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">'+f[2]+'</div>'+
+    '<div class="moment-body">'+f[2]+'</div>'+
     '<div style="background:var(--bg3);border-radius:var(--rm);padding:13px 15px;margin-bottom:14px;text-align:left">'+
       '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:6px">The 24-hour hold</div>'+
       '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">Don’t decide now — decide tomorrow. About seven in ten urges to buy are gone within a day, and the ones that aren’t are usually the ones worth having. I’ll ask you about <b style="color:var(--tx)">'+safe+'</b> then.</div>'+
@@ -939,16 +938,15 @@ function openToolkit(){
   const myLine=(_tkStore().myLine||'').trim();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:90vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:6px">The tools I use with you.</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">Two minutes each. Learn one somewhere calm and it works far better at 11pm, because you\u2019ll recognise it. Nothing to finish here \u2014 no streak, no score. Pick one up and put me down.</div>'+
+    '<h3>The tools I use with you.</h3>'+
+    '<div class="modal-sub">Two minutes each. Learn one somewhere calm and it works far better at 11pm, because you\u2019ll recognise it. Nothing to finish here \u2014 no streak, no score. Pick one up and put me down.</div>'+
     (myLine?'<div style="background:var(--go-bg);border-radius:var(--rm);padding:11px 13px;margin-bottom:12px"><div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:5px">The sentence you told me about</div><div style="font-size:var(--t-base);color:var(--tx);line-height:1.55;font-style:italic">\u201c'+_escFew(myLine)+'\u201d</div></div>':'')+
-    _TOOLKIT.map(function(l){
-      const hi=(l.id===sug);
-      return '<button class="btn stack" onclick="openLesson(\''+l.id+'\')" style="text-align:left;margin-bottom:8px;padding:13px;background:'+(hi?'var(--go-bg)':'var(--bg3)')+';border:1px solid '+(hi?'var(--go-bd)':'var(--bd)')+';display:block;width:100%">'+
-        (hi?'<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:5px">Maybe start here</div>':'')+
-        '<div style="font-size:var(--t-base);color:var(--tx);margin-bottom:3px"><span style="color:var(--go)">'+svgIcon(l.ic,16)+'</span>&nbsp;&nbsp;'+l.t+'</div>'+
-        '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.5">'+l.st+'</div></button>';
-    }).join('')+
+    // The one to start with leads in its own group; the shelf is one list under it.
+    '<div class="moment-list moment-picks">'+(function(){
+      const row=function(l){ return iosRow({ icon:l.ic, tone:'blue', title:l.t, sub:l.st, html:true, onclick:'openLesson(\''+l.id+'\')' }); };
+      const first=_TOOLKIT.filter(function(l){ return l.id===sug; }), rest=_TOOLKIT.filter(function(l){ return l.id!==sug; });
+      return (first.length?iosList(first.map(row),{header:'Maybe start here'}):'')+iosList(rest.map(row));
+    })()+'</div>'+
     '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.65;margin:10px 0 12px;text-align:left">'+_TK_NOT_THERAPY+'</div>'+
     '<button class="btn subtle" onclick="closeModal(this);if(typeof bridgeToRealHelp===\'function\')bridgeToRealHelp(\'heavy\')" style="margin-bottom:8px">'+svgIcon("users")+' This is bigger than a skill \u2014 point me to real help</button>'+
     '<button class="btn quiet" onclick="closeModal(this)" style="margin:0">Close</button>'+
@@ -968,7 +966,7 @@ function openLesson(id){
   m.innerHTML='<div class="modal" style="max-height:90vh;overflow-y:auto">'+
     '<div class="modal-handle"></div>'+
     '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:7px">'+svgIcon(l.ic,13)+'&nbsp; about 2 minutes</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:12px">'+l.t+'</div>'+
+    '<h3>'+l.t+'</h3>'+
     (again?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.55;margin-bottom:12px;font-style:italic">You\u2019ve picked this one up before. Good \u2014 repetition is how a skill stops being information and starts being a reflex.</div>':'')+
     l.idea.map(function(p){ return '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.75;margin-bottom:12px">'+p+'</div>'; }).join('')+
     (fLine?'<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.75;margin-bottom:12px;padding-left:11px;border-left:2px solid var(--go-bd)">'+fLine+'</div>':'')+
@@ -999,7 +997,7 @@ function _tkPractice(id){
   const yourVal=(id==='values'&&typeof getValues==='function')?getValues():null;
   const valLine=(yourVal&&yourVal.v&&yourVal.v.length)?'<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">You already told me one of yours: <span style="color:var(--go)">'+_escFew(yourVal.v[0])+'</span>. Start there.</div>':'';
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center;max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
+  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
     '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;text-transform:uppercase;margin-bottom:8px">One tiny practice \u2014 now</div>'+
     '<div style="font-size:var(--t-base);color:var(--tx);line-height:1.75;margin-bottom:14px;text-align:left">'+l.prac+'</div>'+
     valLine+
@@ -1049,30 +1047,28 @@ function _tkDone(id){
 // app: every answer resolves INSIDE the app's own pillars — food, grounding, the person you love,
 // rest — instead of being generic advice. Meet the need and the urge often loses its grip on its own.
 const _HALT = [
-  { k:'h', icon:'🍽', label:'Hungry', sub:'or just running on empty',
+  { k:'h', ic:'utensils', tone:'orange', label:'Hungry', sub:'Or just running on empty',
     line:'Then that’s the first thing. An empty tank makes everything harder to hold — cravings included. Eat something real before you fight anything.',
     cta:'I’m going to eat', act:"theRelease({did:'You’re feeding the real need instead of the urge.'})", log:"go('nourish')" },
-  { k:'a', icon:'🔥', label:'Angry', sub:'wound up, something’s sitting badly',
+  { k:'a', ic:'flame', tone:'red', label:'Angry', sub:'Wound up, something’s sitting badly',
     line:'Anger is energy with nowhere to go, and it will happily take the nearest exit. Cool the heat first — then decide anything.',
     cta:'Cool it down — 1 min', act:"openBreath('cool',{reason:'halt'})" },
-  { k:'l', icon:'🫂', label:'Lonely', sub:'disconnected, on your own with it',
+  { k:'l', ic:'users', tone:'teal', label:'Lonely', sub:'Disconnected, on your own with it',
     line:'This one matters most. Isolation feeds the urge and contact starves it — reaching one real person does more here than any technique.',
     cta:'Reach someone', act:"_reachOneNow()" },
-  { k:'t', icon:'😴', label:'Tired', sub:'wrung out, no fuel left',
+  { k:'t', ic:'moon', tone:'indigo', label:'Tired', sub:'Wrung out, no fuel left',
     line:'Then this isn’t a character problem, it’s a battery problem. Willpower is thinnest when you’re depleted — go gentle and get horizontal earlier than you think.',
     cta:'Wind down', act:"openBreath('sleep',{reason:'halt'})" }
 ];
 function openHALT(){
   closeOpenSheets();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  m.innerHTML='<div class="modal" style="text-align:center;max-height:88vh;overflow-y:auto">'+
+  m.innerHTML='<div class="modal">'+
     '<div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:6px">Before anything else — what’s actually going on?</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">An urge is often a different need wearing a disguise. Pick whichever is truest right now. More than one can be.</div>'+
-    _HALT.map(function(h){ return '<button class="btn" onclick="_haltPick(\''+h.k+'\')" style="text-align:left;margin-bottom:8px;padding:13px;background:var(--bg3)">'+
-      '<div style="font-size:var(--t-base);color:var(--tx)">'+h.icon+'&nbsp;&nbsp;'+h.label+'</div>'+
-      '<div style="font-size:var(--t-cap);color:var(--tx3);margin-left:26px">'+h.sub+'</div></button>'; }).join('')+
-    '<button class="btn" onclick="closeModal(this);openCompanionForUrge()" style="background:transparent;color:var(--tx3);font-size:var(--t-sm);margin-top:2px;background:var(--fill2)">None of these — just stay with me</button>'+
+    '<h3>Before anything else — what’s actually going on?</h3>'+
+    '<div class="modal-sub">An urge is often a different need wearing a disguise. Pick whichever is truest right now. More than one can be.</div>'+
+    '<div class="moment-list">'+iosList(_HALT.map(function(h){ return iosRow({ icon:h.ic, tone:h.tone, title:h.label, sub:h.sub, onclick:'_haltPick(\''+h.k+'\')' }); }))+'</div>'+
+    '<button class="btn quiet" onclick="closeModal(this);openCompanionForUrge()">None of these — just stay with me</button>'+
   '</div>';
   document.body.appendChild(m);
   if(typeof haptic==='function') haptic('tap');
@@ -1379,7 +1375,7 @@ function _blessPicker(){
     const cur=s.few[s.lovedIdx]||{};
     return '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px">'+
       s.few.map(function(p,i){ const on=(i===s.lovedIdx);
-        return '<button class="btn" style="width:auto;margin:0;padding:6px 11px;font-size:var(--t-sm);background:'+(on?'var(--go-bg)':'var(--bg3)')+';border:1px solid '+(on?'var(--go-bd)':'var(--bd)')+';color:'+(on?'var(--go)':'var(--tx2)')+'" onclick="_blessPick('+i+')">'+_escFew(p.name)+(yourFewMuted(p)?' <span style="color:var(--tx3);font-size:var(--t-mini)">\u00B7 held quietly</span>':'')+'</button>';
+        return '<button type="button" class="qb'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_blessPick('+i+')">'+_escFew(p.name)+(yourFewMuted(p)?' \u00B7 held quietly':'')+'</button>';
       }).join('')+'</div>'+
       // Held quietly = someone lost, or someone it isn't safe to contact. They can still be blessed.
       (yourFewMuted(cur)?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.55;margin-bottom:10px;font-style:italic">You hold them quietly \u2014 no reminders, ever. You can still wish them well. For someone you\u2019ve lost, this may be the only thing left to give them, and it counts.</div>':'');
@@ -1448,11 +1444,11 @@ function _blessRender(){
   s.cands=(s.few||[]).filter(function(p){ return p && !yourFewMuted(p); });
   const chips = s.cands.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px">'+
     s.cands.map(function(p,i){ const on=(s.reach===p.name);
-      return '<button class="btn" style="width:auto;margin:0;padding:7px 12px;font-size:var(--t-sm);background:'+(on?'var(--go-bg)':'var(--bg3)')+';border:1px solid '+(on?'var(--go-bd)':'var(--bd)')+';color:'+(on?'var(--go)':'var(--tx2)')+'" onclick="_blessReach('+i+')">'+_escFew(p.name)+'</button>';
+      return '<button type="button" class="qb'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_blessReach('+i+')">'+_escFew(p.name)+'</button>';
     }).join('')+'</div>' : '';
   b.innerHTML='<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;margin-bottom:8px">INTO CONNECTION</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:8px">Now make one of them real.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-bottom:14px">Wishing someone well is where this starts, not where it ends. Name ONE person you\u2019ll actually reach out to \u2014 today, not one day.</div>'+
+    '<h3>Now make one of them real.</h3>'+
+    '<div class="modal-sub">Wishing someone well is where this starts, not where it ends. Name ONE person you\u2019ll actually reach out to \u2014 today, not one day.</div>'+
     chips+
     '<input type="text" id="bless-reach" maxlength="40" value="'+_escFew(s.reach)+'" placeholder="'+(s.cands.length?'\u2026or someone else':'Who will you reach out to?')+'" oninput="_blessReachTyped(this.value)" style="margin-bottom:14px;text-align:center">'+
     '<button class="btn primary" style="margin-bottom:8px" onclick="_blessGo()">I\u2019m going to them now</button>'+
@@ -1545,22 +1541,21 @@ function _vsRender(){
   const b=document.getElementById('vs-body'); if(!b) return; const s=_vsS;
   if(s.phase===1){
     b.innerHTML='<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;margin-bottom:8px">WHAT MATTERS \u00B7 1 OF 3</div>'+
-      '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:6px">Pick the five you\u2019d defend.</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:12px">Not the five that sound good \u2014 the five you\u2019d actually give something up for. There is no right answer here and nothing is scored. Redo it whenever you like.</div>'+
+      '<h3>Pick the five you\u2019d defend.</h3>'+
+      '<div class="modal-sub">Not the five that sound good \u2014 the five you\u2019d actually give something up for. There is no right answer here and nothing is scored. Redo it whenever you like.</div>'+
       '<div style="font-family:var(--font-text);font-size:var(--t-mini);letter-spacing:0.01em;margin-bottom:10px;color:'+(s.picked.length===5?'var(--go)':'var(--tx3)')+'">'+s.picked.length+' of 5 chosen</div>'+
-      VALUES.map(function(v){ const on=s.picked.indexOf(v[0])>=0;
-        return '<button class="btn stack" onclick="_vsToggle(\''+v[0]+'\')" style="text-align:left;margin-bottom:6px;padding:11px 12px;background:'+(on?'var(--go-bg)':'var(--bg3)')+';border:1px solid '+(on?'var(--go-bd)':'var(--bd)')+'">'+
-          '<div style="font-size:var(--t-base);color:'+(on?'var(--go)':'var(--tx)')+'">'+v[1]+'</div>'+
-          '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:2px">'+v[2]+'</div></button>';
-      }).join('')+
+      '<div class="moment-list">'+iosList(VALUES.map(function(v){ const on=s.picked.indexOf(v[0])>=0;
+        return iosRow({ title:v[1], sub:v[2], html:true, chevron:false, onclick:'_vsToggle(\''+v[0]+'\')', label:(on?v[1]+', chosen':''),
+          trailing:(on?'<span style="color:var(--go);flex:none;display:flex">'+svgIcon('check',18)+'</span>':'') });
+      }))+'</div>'+
       '<button class="btn primary" style="margin-top:10px;margin-bottom:8px" onclick="_vsPhase(2)">Order them \u203A</button>'+
       '<button class="btn quiet" onclick="closeModal(this)">Not now</button>';
     return;
   }
   if(s.phase===2){
     b.innerHTML='<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;margin-bottom:8px">WHAT MATTERS \u00B7 2 OF 3</div>'+
-      '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:6px">Now put them in order.</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:12px">When two of them pull against each other \u2014 and they will \u2014 which one wins? That\u2019s all the order means.</div>'+
+      '<h3>Now put them in order.</h3>'+
+      '<div class="modal-sub">When two of them pull against each other \u2014 and they will \u2014 which one wins? That\u2019s all the order means.</div>'+
       s.picked.map(function(id,i){
         return '<div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd)">'+
           '<div style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--go);width:16px">'+(i+1)+'</div>'+
@@ -1573,8 +1568,8 @@ function _vsRender(){
     return;
   }
   b.innerHTML='<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);letter-spacing:0.01em;margin-bottom:8px">WHAT MATTERS \u00B7 3 OF 3</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:6px">'+valLabel(s.picked[0])+' is your first.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:12px">One line: why that one? This is the sentence I\u2019ll hand back to you when a hard choice comes. Optional \u2014 blank is fine.</div>'+
+    '<h3>'+valLabel(s.picked[0])+' is your first.</h3>'+
+    '<div class="modal-sub">One line: why that one? This is the sentence I\u2019ll hand back to you when a hard choice comes. Optional \u2014 blank is fine.</div>'+
     '<textarea id="vs-why" maxlength="160" placeholder="e.g. because I\u2019d rather be the person my kids describe than the one they explain" style="min-height:76px;font-size:var(--t-base);line-height:1.5;margin-bottom:14px">'+_escFew(s.why)+'</textarea>'+
     '<button class="btn primary" style="margin-bottom:8px" onclick="_vsSave()">Hold me to this</button>'+
     '<button class="btn quiet" onclick="_vsPhase(2)">\u2039 Back</button>';
@@ -1743,8 +1738,8 @@ function _breathSafetyGate(cb){
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="text-align:center">'+
     '<div style="font-size:var(--t-2xl);margin-bottom:8px">⚠️</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:10px">One quick check</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">This one is more intense — fast breathing. <b style="color:var(--tx)">Skip it</b> if you’re pregnant, have heart, blood-pressure or breathing conditions, or get panic attacks. Never do it while driving or in water. Sit down first, and stop if you feel dizzy.</div>'+
+    '<h3>One quick check</h3>'+
+    '<div class="modal-sub">This one is more intense — fast breathing. <b style="color:var(--tx)">Skip it</b> if you’re pregnant, have heart, blood-pressure or breathing conditions, or get panic attacks. Never do it while driving or in water. Sit down first, and stop if you feel dizzy.</div>'+
     '<button class="btn primary" id="b-safe-ok" style="margin-bottom:8px">I understand — continue</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
   '</div>';
@@ -1755,17 +1750,13 @@ function openBreathMenu(){
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   const ids = ['settle','sigh','box','cool','sleep', _breathFaithOn()?'prayer':'presence','energize','surf'];
   const mw = ls('totry_mindful_week')||0;
-  const mindfulLine = (mw>0) ? '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);letter-spacing:0.01em;margin-bottom:14px">'+mw+' min of stillness this week · across all your apps</div>' : '';
+  const mindfulLine = (mw>0) ? '<div class="moment-note">'+mw+' min of stillness this week · across all your apps</div>' : '';
   const _pf = _breathProof();
-  const proofLine = (_pf && _pf.n>0) ? '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.5;margin-bottom:14px;font-style:italic">Breathing brought the wave down '+_pf.n+' of your last '+_pf.m+' times.</div>' : '';
-  let html='<div class="modal" style="text-align:center"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);margin-bottom:4px">Take a breath.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:'+((mw>0||proofLine)?'10px':'16px')+'">The one work you can always do. Pick what fits right now.</div>'+mindfulLine+proofLine;
-  ids.forEach(id=>{ const p=_protoFor(id); html+=
-    '<button class="btn" onclick="closeModal(this);openBreath(\''+id+'\')" style="text-align:left;margin-bottom:8px;padding:12px 14px">'+
-      '<div style="font-size:var(--t-base);color:var(--tx)">'+p.name+(p.intense?' <span style="color:var(--tx3);font-size:var(--t-mini)">· intense</span>':'')+'</div>'+
-      '<div style="font-size:var(--t-cap);color:var(--tx3)">'+p.why+'</div>'+
-    '</button>'; });
+  const proofLine = (_pf && _pf.n>0) ? '<div class="moment-note">Breathing brought the wave down '+_pf.n+' of your last '+_pf.m+' times.</div>' : '';
+  let html='<div class="modal"><div class="modal-handle"></div>'+
+    '<h3>Take a breath.</h3>'+
+    '<div class="modal-sub">The one work you can always do. Pick what fits right now.</div>'+mindfulLine+proofLine;
+  html+='<div class="moment-list">'+iosList(ids.map(id=>{ const p=_protoFor(id); return iosRow({ title:p.name, sub:p.why, value:(p.intense?'Intense':''), onclick:'closeModal(this);openBreath(\''+id+'\')' }); }))+'</div>';
   html+='<button class="btn quiet" onclick="closeModal(this)" style="margin-top:4px">Not now</button></div>';
   m.innerHTML=html; document.body.appendChild(m); if(typeof haptic==='function') haptic('tap');
 }
@@ -2076,7 +2067,7 @@ function openCBA(i){
 
 // 2.3 — DEADS. Named escapes, so a craving has more answers than "hold on".
 const _DEADS=[
-  ['clock','Delay','Not "no" \u2014 just not now. Set fifteen minutes and decide at the end of it. Most of the wave is gone by then.'],
+  ['clock','Delay','Not \u201cno\u201d \u2014 just not now. Set fifteen minutes and decide at the end of it. Most of the wave is gone by then.'],
   ['walk','Escape','Leave the room. Not a metaphor \u2014 the actual room. Most urges are half-made of where you\u2019re standing.'],
   ['leaf','Accept','Stop wrestling it. Let it be there, unfought, and watch it move. It always does.'],
   ['target','Distract','Something with your hands and a bit of friction \u2014 cold water, a walk, tidying, press-ups. Not a screen.'],
@@ -2086,12 +2077,10 @@ function openDEADS(){
   closeOpenSheets();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:6px">Five ways through.</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:15px">Enduring it is only one of them, and usually the hardest. Pick whichever you could actually do in the next minute.</div>'+
-    _DEADS.map(function(d){ return '<div style="background:var(--bg3);border-radius:var(--rm);padding:12px 14px;margin-bottom:8px">'+
-      '<div style="font-size:var(--t-base);color:var(--tx);margin-bottom:2px"><span style="color:var(--go)">'+svgIcon(d[0],16)+'</span>&nbsp;&nbsp;'+d[1]+'</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.55">'+d[2]+'</div></div>'; }).join('')+
-    '<button class="btn primary" style="margin-top:4px" onclick="closeModal(this);theRelease({did:\'You picked a way through instead of white-knuckling it.\'})">Doing one now</button>'+
+    '<h3>Five ways through.</h3>'+
+    '<div class="modal-sub">Enduring it is only one of them, and usually the hardest. Pick whichever you could actually do in the next minute.</div>'+
+    '<div class="moment-list">'+iosList(_DEADS.map(function(d){ return iosRow({ icon:d[0], tone:'blue', title:d[1], sub:d[2] }); }))+'</div>'+
+    '<button class="btn primary" onclick="closeModal(this);theRelease({did:\'You picked a way through instead of white-knuckling it.\'})">Doing one now</button>'+
     '<button class="btn quiet" onclick="closeModal(this);openToolkit()" style="margin-top:8px">Learn these properly when it\u2019s quiet \u2192</button>'+
     '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:6px">Back</button>'+
   '</div>';
@@ -2114,8 +2103,8 @@ function openVicePlan(i){
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="max-height:92vh;overflow-y:auto">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-display);font-size:var(--t-xl);font-weight:700;color:var(--tx);margin-bottom:2px">Your plan for '+String(v.n).replace(/</g,'&lt;')+'</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);line-height:1.5;margin-bottom:16px">' +
+    '<h3>Your plan for '+String(v.n).replace(/</g,'&lt;')+'</h3>'+
+    '<div class="modal-sub">' +
       (v.mode ? 'Why it matters to you, and the moves that actually help. Change the goal any time.'
               : 'However you want to handle it \u2014 I\u2019ll shape everything around this. No wrong answer.') +
     '</div>'+
@@ -2125,14 +2114,8 @@ function openVicePlan(i){
     // not listening. When it is already answered, this shows the answer and offers to change it; the
     // sheet then leads with the two things nobody has asked yet.
     (v.mode
-      ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;' +
-          'padding:10px 12px;background:var(--bg3);border-radius:var(--rm)">' +
-          '<div style="font-size:var(--t-sm);color:var(--tx2)">Goal: <span style="color:var(--tx)">' +
-            _escFew(v.mode==='quit' ? 'quit it' : v.mode==='moderate' ? 'keep it in check' : 'just watching') +
-          '</span></div>' +
-          '<button onclick="this.closest(\'.modal\').querySelector(\'.vp-mode\').style.display=\'flex\';this.parentNode.style.display=\'none\'" ' +
-            'style="background:none;border:none;color:var(--go);font-size:var(--t-sm);cursor:pointer;min-height:30px;padding:0 4px">Change</button>' +
-        '</div>'
+      ? '<div class="moment-list vp-goal">' + iosList([iosRow({ title:'The goal', value:(v.mode==='quit' ? 'Quit it' : v.mode==='moderate' ? 'Keep it in check' : 'Just watching'),
+          onclick:"this.closest('.modal').querySelector('.vp-mode').style.display='flex';this.closest('.vp-goal').style.display='none'" })]) + '</div>'
       : '<div style="font-size:var(--t-cap);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">The goal</div>')+
     '<div class="vp-mode" style="display:' + (v.mode ? 'none' : 'flex') + ';gap:6px;margin-bottom:16px"></div>'+
     '<div class="vp-line-wrap" style="display:none;margin-bottom:16px">'+
@@ -2144,22 +2127,22 @@ function openVicePlan(i){
     '<div style="font-size:var(--t-cap);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:8px">When it pulls hardest, what helps you?</div>'+
     '<div class="vp-moves" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px"></div>'+
     '<button class="btn primary vp-save">Save my plan</button>'+
-    '<button class="btn quiet" onclick="closeModal(this)" style="margin-top:6px">Not now</button>'+
-      '<div style="display:flex;gap:8px;margin-bottom:8px">'+
-      '<button class="btn subtle" onclick="closeModal(this);openCBA('+i+')" style="flex:1;margin:0">'+svgIcon("scale")+' The honest ledger</button>'+
-      '<button class="btn subtle" onclick="closeModal(this);openWalkBack('+i+')" style="flex:1;margin:0">'+svgIcon("search")+' How did I get there?</button>'+
-    '</div>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'scale', tone:'indigo', title:'The honest ledger', onclick:'closeModal(this);openCBA('+i+')' }),
+      iosRow({ icon:'search', tone:'teal', title:'How did I get there?', onclick:'closeModal(this);openWalkBack('+i+')' })
+    ])+'</div>'+
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button>'+
     '</div>';
   document.body.appendChild(m);
   const modeWrap=m.querySelector('.vp-mode'), lineWrap=m.querySelector('.vp-line-wrap');
   function renderMode(){
     modeWrap.innerHTML='';
-    [['quit','Quit it'],['moderate','Moderate it'],['watch','Just watch it']].forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=o[1]; const on=mode===o[0]; b.style.cssText='flex:1;padding:9px 4px;border-radius:var(--rm);border:1px solid '+(on?'var(--go)':'var(--bd)')+';background:'+(on?'var(--go-bg)':'var(--bg3)')+';color:var(--tx);font-size:13px;cursor:pointer'; b.onclick=()=>{mode=o[0];renderMode();}; modeWrap.appendChild(b); });
+    [['quit','Quit it'],['moderate','Moderate it'],['watch','Just watch it']].forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=o[1]; const on=mode===o[0]; b.className='qb'+(on?' on':''); b.setAttribute('aria-pressed',on?'true':'false'); b.style.flex='1'; b.onclick=()=>{mode=o[0];renderMode();}; modeWrap.appendChild(b); });
     lineWrap.style.display = mode==='moderate' ? 'block' : 'none';
   }
   renderMode();
   const movesWrap=m.querySelector('.vp-moves');
-  MOVES.forEach(mv=>{ const b=document.createElement('button'); b.type='button'; b.textContent=mv; const on=chosen.has(mv); b.style.cssText='padding:7px 11px;border-radius:var(--r);border:1px solid '+(on?'var(--go)':'var(--bd)')+';background:'+(on?'var(--go-bg)':'var(--bg3)')+';color:'+(on?'var(--tx)':'var(--tx2)')+';font-size:12px;cursor:pointer'; b.onclick=()=>{ if(chosen.has(mv)){chosen.delete(mv);b.style.borderColor='var(--bd)';b.style.background='var(--bg3)';b.style.color='var(--tx2)';}else{chosen.add(mv);b.style.borderColor='var(--go)';b.style.background='var(--go-bg)';b.style.color='var(--tx)';} }; movesWrap.appendChild(b); });
+  MOVES.forEach(mv=>{ const b=document.createElement('button'); b.type='button'; b.textContent=mv; const on=chosen.has(mv); b.className='qb'+(on?' on':''); b.setAttribute('aria-pressed',on?'true':'false'); b.onclick=()=>{ if(chosen.has(mv)) chosen.delete(mv); else chosen.add(mv); const s=chosen.has(mv); b.classList.toggle('on',s); b.setAttribute('aria-pressed',s?'true':'false'); }; movesWrap.appendChild(b); });
   m.querySelector('.vp-save').onclick=()=>{
     if(typeof loadV==='function') loadV();
     const vv=(typeof vices!=='undefined'&&vices[i])?vices[i]:null; if(!vv){ m.remove(); return; }
@@ -2238,8 +2221,8 @@ function _coldPlunge(){
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal" style="text-align:center">'+
     '<div style="font-size:var(--t-2xl);margin-bottom:8px">'+svgIcon("snow",28)+'</div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:10px">Go cold.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">Turn it all the way cold at the end of your shower. It will feel like too much for about fifteen seconds, and then it will not. Breathe out slowly \u2014 do not hold your breath.</div>'+
+    '<h3>Go cold.</h3>'+
+    '<div class="modal-sub">Turn it all the way cold at the end of your shower. It will feel like too much for about fifteen seconds, and then it will not. Breathe out slowly \u2014 do not hold your breath.</div>'+
     '<div id="cold-clock" role="timer" aria-live="polite" style="font-family:var(--font-rounded);font-variant-numeric:tabular-nums;font-size:44px;color:var(--go);line-height:1;margin-bottom:6px">1:30</div>'+
     '<div id="cold-sub" style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:16px">Ninety seconds. Start it when the water turns.</div>'+
     '<button class="btn primary" id="cold-go" style="margin-bottom:8px">Start</button>'+
@@ -2281,8 +2264,8 @@ function _reachOneNow(){
   if(!s || !s.person){
     m.innerHTML='<div class="modal" style="text-align:center">'+
       '<div style="font-size:var(--t-2xl);margin-bottom:8px">'+svgIcon("users",28)+'</div>'+
-      '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:10px">Reach out to one person.</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:16px">Isolation feeds the flatness; contact starves it. One message, to one person who is good for you \u2014 it does not have to be deep.</div>'+
+      '<h3>Reach out to one person.</h3>'+
+      '<div class="modal-sub">Isolation feeds the flatness; contact starves it. One message, to one person who is good for you \u2014 it does not have to be deep.</div>'+
       '<button class="btn primary" onclick="closeModal(this);if(typeof openYourFew===\'function\')openYourFew()" style="margin-bottom:8px">Add the people I carry</button>'+
       '<button class="btn quiet" onclick="closeModal(this)" style="margin:0">Not now</button>'+
     '</div>';
@@ -2292,7 +2275,7 @@ function _reachOneNow(){
                                  : ('It has been '+s.days+' day'+(s.days===1?'':'s')+'.');
     m.innerHTML='<div class="modal" style="text-align:center">'+
       '<div style="font-size:var(--t-2xl);margin-bottom:8px">'+svgIcon("users",28)+'</div>'+
-      '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.3;margin-bottom:6px">Message '+nm+'.</div>'+
+      '<h3>Message '+nm+'.</h3>'+
       '<div style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:12px">'+since+'</div>'+
       '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">'+reachFillName(s.prompt||'Say one true thing. It does not have to be deep.', nm)+'</div>'+
       (s.reframe?'<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:16px">'+s.reframe+'</div>':'')+
@@ -2334,17 +2317,14 @@ function openNaturalHighs(){
   // don't mis-frame their planned use as "flat after quitting". Help shaped to what they chose.
   let _days=-1; try{ if(typeof loadV==='function')loadV(); const _vs=(typeof vices!=='undefined'&&Array.isArray(vices))?vices:[]; const _quit=_vs.filter(v=>((v.mode||'quit')!=='moderate') && v.kind!=='letgo'); if(_quit.length && typeof viceCleanDays==='function') _days=Math.max.apply(null,_quit.map(v=>viceCleanDays(v)||0)); }catch(_){}
   const _phase=(_days>=1)?_recoveryPhaseNote(_days):null;
-  const _phaseLine=_phase?'<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);letter-spacing:0.03em;line-height:1.55;margin-bottom:14px">'+_phase+'</div>':'';
+  const _phaseLine=_phase?'<div class="moment-note">'+_phase+'</div>':'';
   const _intro=_phase?'Feeling flat after quitting is the reward system healing — not you failing. These rebuild it for real. Pick one and go.':'A real hit of clean dopamine beats the fake one every time — no crash, and it makes the pull quieter. Pick one and go.';
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
-  let html='<div class="modal" style="text-align:center;max-height:92vh;overflow-y:auto"><div class="modal-handle"></div>'+
-    '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);margin-bottom:4px">Chase a real high.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:'+(_phase?'10px':'16px')+'">'+_intro+'</div>'+_phaseLine;
-  HIGHS.forEach(h=>{ html+=
-    '<button class="btn" onclick="_pickHigh(\''+h[0]+'\')" style="text-align:left;margin-bottom:8px;padding:12px 14px;display:flex;align-items:center;gap:11px">'+
-      '<span style="flex-shrink:0;display:flex;align-items:center;color:var(--go)">'+svgIcon(h[1],20)+'</span>'+
-      '<span style="flex:1"><span style="font-size:var(--t-base);color:var(--tx);display:block">'+h[2]+'</span><span style="font-size:var(--t-cap);color:var(--tx3);line-height:1.45">'+h[3]+'</span></span>'+
-    '</button>'; });
+  let html='<div class="modal"><div class="modal-handle"></div>'+
+    '<h3>Chase a real high.</h3>'+
+    '<div class="modal-sub">'+_intro+'</div>'+_phaseLine;
+  const TONES={move:'orange',cold:'blue',sun:'yellow',connect:'teal',breath:'green'};
+  html+='<div class="moment-list">'+iosList(HIGHS.map(h=>iosRow({ icon:h[1], tone:TONES[h[0]], title:h[2], sub:h[3], onclick:'_pickHigh(\''+h[0]+'\')' })))+'</div>';
   html+='<button class="btn quiet" onclick="closeModal(this)" style="margin-top:4px">Not now</button></div>';
   m.innerHTML=html; document.body.appendChild(m); if(typeof haptic==='function') haptic('tap');
 }

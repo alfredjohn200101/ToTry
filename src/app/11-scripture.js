@@ -494,7 +494,7 @@ function showVerseToast(context, customTitle){
       '<div style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--go);letter-spacing:0.01em">' + v.ref + '</div>' +
     '</div>' +
     '<button class="btn primary" onclick="saveContextualVerse(\'' + String(v.ref||'').replace(/'/g, "\\'") + '\',\'' + String(v.text||'').replace(/'/g, "\\'") + '\');closeModal(this)" style="margin-top:14px;margin-bottom:8px">Save this verse</button>' +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -1126,6 +1126,7 @@ async function loadBibleChapter(){
       };
       container.appendChild(row);
     });
+    try{ document.querySelector('#br-chapter-display .verse-tools').style.display=''; }catch(_){ }
     // Study notes (Tyndale Open Study Notes, free via helloao) — collapsed by default.
     let notesWrap = document.getElementById('br-study-notes');
     if(!notesWrap){
@@ -1138,7 +1139,8 @@ async function loadBibleChapter(){
     window.__currentChapterRef = { bookId: bookId, bookName: book.name, chapter: chapter };
   }else{
     document.getElementById('br-chapter-display').style.display='block';
-    document.getElementById('br-chapter-title').textContent='Could not load';
+    document.getElementById('br-chapter-title').textContent=book.name+' '+chapter;
+    try{ document.querySelector('#br-chapter-display .verse-tools').style.display='none'; }catch(_){ }
     // THE REASON WAS ALWAYS WRONG. lastError was assigned first by the ESV branch and every later
     // failure used `lastError = lastError || ...`, so whatever actually broke, the person was told
     // the problem was a missing ESV key. Offline, that reads as "this app needs a key I do not have"
@@ -1149,12 +1151,13 @@ async function loadBibleChapter(){
     // who opened this to read scripture, instead of an error and nothing.
     const _off = (typeof navigator !== 'undefined' && navigator.onLine === false);
     const _why = _off ? 'You are offline \u2014 the chapter text lives online.'
-                      : (lastError ? _escFew(lastError) : '');
+                      : 'Nothing I read it from answered. Give it a minute and try again.';
+    // Which source broke is for the console; "jsdelivr failed" is not a sentence to show someone who came to read.
+    try{ console.warn('chapter load:', lastError); }catch(_){ }
     // The reason is the card's supporting sentence, the kept verse is the passage role under the label
     // role, and "Try again" is the quiet action — each was a hand-set size in a hand-set grey, and the
     // label was 11px tint capitals typed in upper case.
-    let _html = '<p class="card-body flush">Could not load ' +
-      _escFew(book.name + ' ' + chapter) + '. ' + _why + '</p>';
+    let _html = '<p class="card-body flush">This chapter hasn\u2019t loaded. ' + _why + '</p>';
     try{
       const _pool = [].concat.apply([], Object.keys(CONTEXTUAL_VERSES || {}).map(function(k){ return CONTEXTUAL_VERSES[k] || []; }));
       if(_pool.length){

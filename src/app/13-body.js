@@ -125,7 +125,7 @@ function _wkCrisisRespond(c){
       m.innerHTML = '<div class="modal" style="max-width:92vw">' +
         '<div class="modal-handle"></div>' +
         '<div id="wk-crisis-slot"></div>' +
-        '<button class="btn" onclick="closeModal(this)" style="background:transparent;color:var(--tx3);font-size:var(--t-sm);margin-top:10px;background:var(--fill2)">Close</button>' +
+        '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
       '</div>';
       document.body.appendChild(m);
       showCrisisResponse('wk-crisis-slot', c);
@@ -585,7 +585,7 @@ async function generateWeeklyCoachResponse(entry){
       box.className = 'modal';
       box.innerHTML = '<div class="modal-handle"></div>'+
         '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;text-align:center;margin-bottom:8px">Your coach response</div>'+
-        '<div style="font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;text-align:center;margin-bottom:16px">For this week.</div>';
+        '<h3>For this week.</h3>';
       const said = document.createElement('div');
       said.style.cssText = 'font-size:var(--t-sm);line-height:1.75;color:var(--tx2);white-space:pre-wrap;margin-bottom:18px';
       said.innerHTML = _escFew(_resp);
@@ -1294,7 +1294,7 @@ function openQuickWeightLog(){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
-    '<h3 style="margin-bottom:6px">Log today\'s weight</h3>' +
+    '<h3>Log today\u2019s weight</h3>' +
     '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">Just the number. The deeper check-in is for Sundays.</p>' +
     '<div style="margin-bottom:14px">' +
       // The placeholder beneath this label is already converted (wFmt), and saveQuickWeight already
@@ -1387,7 +1387,7 @@ function openMeasurementLogger(){
       '</div>' +
     '</details>' +
     '<button class="btn primary" onclick="saveMeasurement()" style="margin-bottom:8px">Save snapshot</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
 }
@@ -1602,7 +1602,7 @@ function openProgressPhotoViewer(id){
     '<div class="lbl">' + p.date + '</div>' +
     '<img loading="lazy" decoding="async" src="' + p.dataUrl + '" style="width:100%;border-radius:var(--rm);background:#000;margin-bottom:12px">' +
     '<button class="btn danger" onclick="deleteProgressPhoto(' + p.id + ')" style="margin-bottom:8px">Delete this photo</button>' +
-    '<button class="btn" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
 }

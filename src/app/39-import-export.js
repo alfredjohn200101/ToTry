@@ -193,8 +193,8 @@ function confirmScaleScreenshotEntry(weight, p){
   m.style.alignItems = 'center';
   m.innerHTML = '<div class="modal" style="max-height:90vh;overflow-y:auto">'+
     '<div class="modal-handle"></div>'+
-    '<div style="text-align:center;font-family:var(--font-serif);font-size:var(--t-xl);color:var(--tx);font-style:italic;margin-bottom:4px">I read your scale</div>'+
-    '<div style="text-align:center;font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">Check the weight and correct it if I misread, then save.</div>'+
+    '<h3>I read your scale</h3>'+
+    '<div class="modal-sub">Check the weight and correct it if I misread, then save.</div>'+
     '<div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">'+
       '<div style="flex:1"><label style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;display:block;margin-bottom:4px">Weight (kg)</label>'+
       '<input type="number" id="shot-weight" step="0.1" value="'+weight+'" style="width:100%;font-size:var(--t-xl);text-align:center;padding:10px;font-family:var(--font-text)"></div>'+
