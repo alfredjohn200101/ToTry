@@ -693,20 +693,14 @@ function doNextStep(){
   if(!fn){ if(key) console.warn('unknown next-step action:', key); return; }
   try{ fn(el.dataset.actionArg || ''); }catch(e){ console.warn('next step action failed', e); }
 }
+// Today's circle ticks the habit, here and in the evening alike: one ring, one toggle. The six days before
+// it are only a record. No score and no streak; a planned rest day is not a miss.
 function renderHomeHabits(){
   autoTickHabits();
   loadH();
   const ti = tIdx();
   const list = document.getElementById('home-habit-list');
   if(!list) return;
-  list.innerHTML = '';
-  // The two scores and the instructions are a stat pair ABOVE the card and a footnote BELOW it now,
-  // so the card holds only the grid. Both are hidden until there is something to put in them.
-  const sumBox = document.getElementById('home-habit-summary');
-  const noteBox = document.getElementById('home-habit-note');
-  if(sumBox){ sumBox.innerHTML=''; sumBox.style.display='none'; }
-  if(noteBox){ noteBox.textContent=''; noteBox.style.display='none'; }
-
   if(!habits.length){
     // Used to read "Add them in Settings" — there is no habit UI in Settings, so this sent every new
     // user looking for something that does not exist. Now it offers the thing directly, in the
@@ -717,228 +711,31 @@ function renderHomeHabits(){
     '</div><button class="btn" onclick="openAddHabit()">Add your first habit</button>';
     return;
   }
-  
-  // Build the LAST 7 DAYS rolling history (today inclusive on the right edge).
-  // We read habit history if it exists, otherwise fall back to this week's d[] array
-  // mapping Monday=0..Sunday=6 onto the last 7 calendar days.
-  const today = new Date();
-  const dayLabels = [];
-  for(let offset = 6; offset >= 0; offset--){
-    const d = new Date(today.getTime() - offset * 86400000);
-    dayLabels.push({
-      letter: ['S','M','T','W','T','F','S'][d.getDay()],
-      isToday: offset === 0,
-      offset: offset, // 6 = oldest, 0 = today
-      date: d
-    });
-  }
-  
-  // Helper to read habit completion for a given offset (0=today, 1=yesterday, ...)
-  // We use the d[] array indexed by getDay()-style mapping where d[0]=Monday..d[6]=Sunday
-  // Today's index in d[] is ti. So offset N back = (ti - N + 7) % 7.
-  const cellFor = (habit, offset) => {
-    const idx = ((ti - offset) % 7 + 7) % 7;
-    return habit.d[idx] === 1;
-  };
-  
-  // Header: past 7 days perfect-day count
-  // Only days this week are knowable (the ring holds Monday->Sunday of the current week), so counting
-  // six days back claimed knowledge of days whose slots belong to a different week.
-  let pastPerfect = 0;
-  // DAYS WE CAN ACTUALLY SPEAK TO: ones that have happened this week AND that the person has had
-  // the app for. Counting from Monday alone graded days before they installed — someone who signed
-  // up on a Saturday met a card reading "0/5 perfect" and six rows of "0/5 this week", a verdict on
-  // five days they had never seen. getDayCount() is 1 on the first day, so this is 0 then, and the
-  // card falls to its own "starts today" / "day one" copy.
-  const _daysHere = (typeof getDayCount === 'function') ? Math.max(0, getDayCount() - 1) : 6;
-  // ...but never argue with their own data. A tick on an earlier day this week is proof they were
-  // here for it, whatever the install date says — a restored backup, a reinstall, a device clock
-  // that moved. Clamping on getDayCount() alone told someone with three sessions logged this week
-  // that it was their first day.
-  let _tickedBack = 0;
-  for(let off = 1; off <= Math.min(6, ti); off++){
-    if(habits.some(h => cellFor(h, off))) _tickedBack = off;
-  }
-  const knowable = Math.min(6, ti, Math.max(_daysHere, _tickedBack));
-  // Counted INCLUSIVE of today, because the seven cells beside these captions include today. The
-  // loops started at off=1 while the row rendered a tick for off=0, so every caption sat exactly
-  // one behind its own ticks: "5/5 this week" printed next to six green cells.
-  const elapsed = knowable + 1;
-  // A HABIT WITH A WEEKLY TARGET CANNOT MAKE A DAY IMPERFECT. v565 taught the habit ROW about h.pw and
-  // stopped there, so someone who lifts three times a week and has hit all three read "2/4 perfect" in
-  // 18px at the top of this card while the row 40px below it said "3 of 3 \u2713". One week, measured two
-  // ways, and the headline is the one that judges. A day a target habit is not due is not a failure, so
-  // only genuinely daily habits can decide whether a day was perfect.
-  const _isDaily = h => !(h && h.pw >= 1 && h.pw <= 6);
-  const _dailyHabits = habits.filter(_isDaily);
-  for(let off = 0; off <= knowable; off++){
-    if(_dailyHabits.length && _dailyHabits.every(h => cellFor(h, off))) pastPerfect++;
-  }
-  // And when EVERY habit is a weekly target there are no perfect days to count — "0/4 perfect" would be
-  // a verdict on a week the person may be winning. Measure the week itself instead.
-  const _weeklyOnly = !_dailyHabits.length && habits.length > 0;
-  let _wkHits = 0, _wkTarget = 0;
-  if(_weeklyOnly) habits.forEach(h => {
-    _wkTarget += h.pw;
-    for(let off = 0; off <= knowable; off++) if(cellFor(h, off)) _wkHits++;
-  });
-  const todayDone = habits.filter(h => cellFor(h, 0)).length;
-  const todayTotal = habits.length;
-  
-  // THE SCORES ARE STAT TILES, NOT A PANEL INSIDE THE CARD. This was a --bg3 box nested inside the
-  // habit card \u2014 a card inside a card \u2014 with the two labels in one grey and the two numbers in two
-  // different greys, the right-hand one wearing a DOTTED UNDERLINE to suggest it could be tapped.
-  // They are the same tiles Money and Grow use, on the ground above the card, and the tappable one
-  // says so in the tint, which is how iOS says it.
-  const summary = sumBox || list;
-  summary.innerHTML =
-    '<div class="ios-stat">' +
-      '<div class="ios-stat-label">' + (knowable ? 'This week so far' : 'This week') + '</div>' +
-      '<div class="ios-stat-value" style="font-size:22px">' +
-        (knowable
-          ? (_weeklyOnly ? (_wkHits + ' of ' + _wkTarget + ' this week' + (_wkHits >= _wkTarget ? ' \u2713' : ''))
-                         : (pastPerfect + '/' + elapsed + ' perfect'))
-          : 'starts today') + '</div>' +
-    '</div>' +
-    '<div class="ios-stat" style="cursor:pointer" id="home-habit-today">' +
-      '<div class="ios-stat-label">Today so far</div>' +
-      '<div class="ios-stat-value" style="font-size:22px;color:var(--go)">' + todayDone + '/' + todayTotal + '</div>' +
-    '</div>';
-  if(sumBox) sumBox.style.display = '';
-  // This card counted the day and offered no way to move it. The grid is deliberately read-only
-  // (ticking belongs to the evening, where it is one step of closing the day) \u2014 but "0/3" with no
-  // route is a scoreboard with no game. The score itself is now the door to the tick list.
-  const _todayTile = summary.querySelector('#home-habit-today');
-  if(_todayTile) _todayTile.onclick = function(){
-    if(typeof go !== 'function') return;
-    go('reflect');
-    // go('reflect') lands on evening step 0 — the mood question — and the tick boxes are on step 3,
-    // so "tap today's score to tick them off" put the person three taps from any tick box. Land on
-    // the step that actually HOLDS the list, found at runtime rather than hardcoded, because the
-    // evening's step anchors have been renumbered before and a magic 3 would rot silently.
-    let _tries = 0;
-    const _land = function(){
-      const tl = document.getElementById('evening-habit-tick-list');
-      const holder = tl && tl.closest ? tl.closest('[data-mstep]') : null;
-      const n = holder ? parseInt(holder.getAttribute('data-mstep'), 10) : NaN;
-      if(isFinite(n) && typeof eveningStep === 'function'){ eveningStep(n); return; }
-      if(++_tries < 12) setTimeout(_land, 90);   // the flow renders on a timeout after go()
-    };
-    setTimeout(_land, 120);
-  };
-  
-  // Day-letter row across the top
-  const headerRow = document.createElement('div');
-  // The name column used to be 1 of 8 EQUAL columns, which on a 375px iPhone left it 36px wide — so
-  // every habit rendered as "Mor…", "No v…", "Pra…" and the grid became unreadable at a glance. The day
-  // cells only ever hold a tick or a dot, so they are clamped small and the name takes what is left.
-  headerRow.style.cssText = 'display:grid;grid-template-columns:minmax(84px,1.6fr) repeat(7,minmax(16px,22px));gap:3px;align-items:center;margin-bottom:4px;padding:0;max-width:100%';
-  headerRow.innerHTML = '<div></div>' + dayLabels.map(d =>
-    '<div style="font-family:var(--font-text);font-size:13px;text-align:center;color:' + (d.isToday ? 'var(--go)' : 'var(--tx3)') + '">' + d.letter + '</div>'
-  ).join('');
-  list.appendChild(headerRow);
-  
-  // Each habit as a row: name on left, last 7 day cells on right (oldest left, today right)
-  habits.forEach((h, hi) => {
-    const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:minmax(84px,1.6fr) repeat(7,minmax(16px,22px));gap:3px;align-items:center;padding:10px 0;border-top:.5px solid var(--bd);max-width:100%';
-    
-    // Past 6 days hit count for at-a-glance pattern
-    let pastHits = 0;
-    for(let off = 0; off <= knowable; off++) if(cellFor(h, off)) pastHits++;
-    // Against a TARGET when the person set one, against elapsed days when they did not. Someone who
-    // lifts three times a week and has done all three was reading "3/5 this week" — measured against
-    // days that merely passed, so two planned rest days looked like two failures. With a target it
-    // reads "3 of 3 this week" and goes green, which is the truth.
-    const _pw = (h && h.pw >= 1 && h.pw <= 7) ? h.pw : null;
-    const _weekHits = (function(){ let n = 0; for(let off = 0; off <= knowable; off++) if(cellFor(h, off)) n++; return n; })();
-    const pastColor = _pw
-      ? (_weekHits >= _pw ? 'var(--gr)' : _weekHits >= Math.ceil(_pw * 0.6) ? 'var(--go)' : 'var(--tx3)')
-      : (pastHits >= 5 ? 'var(--gr)' : pastHits >= 3 ? 'var(--go)' : 'var(--tx3)');
-    
-    const nameCell = document.createElement('div');
-    nameCell.style.cssText = 'min-width:0;overflow:hidden';
-    const _anc = habitAnchor(h);
-    // The name is the door to the anchor. The 7 cells stay read-only exactly as before — this is
-    // not ticking, so it doesn't break the "ticking lives in the evening" rule.
-    nameCell.style.cursor = 'pointer';
-    // The name carried a DOTTED UNDERLINE to advertise its tap, and its two sub-lines sat at 11px in
-    // two different colours. The name is a plain row title; both sub-lines are the one 13pt footnote
-    // size, and the tap is advertised the way iOS advertises one \u2014 the anchor line in the tint.
-    nameCell.innerHTML =
-      '<div style="font-size:17px;letter-spacing:-0.006em;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + _escFew(h.n) + '</div>' +
-      (_anc
-        ? '<div style="font-family:var(--font-text);font-size:13px;color:var(--go);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">after ' + _escFew(_anc) + '</div>'
-        : (!window.__anchorHintShown ? (window.__anchorHintShown = true, '<div style="font-family:var(--font-text);font-size:13px;color:var(--go);margin-top:1px">Anchor it to a cue</div>') : '')) +
-      '<div style="font-family:var(--font-text);font-size:13px;color:' + pastColor + ';margin-top:1px">' + (knowable ? ((_pw ? (_weekHits + ' of ' + _pw + (_weekHits >= _pw ? ' \u2713' : '')) : (pastHits + '/' + elapsed)) + ' this week') : 'day one') + '</div>';
-    nameCell.onclick = function(){ if(typeof openHabitAnchor==='function') openHabitAnchor(hi); };
-    row.appendChild(nameCell);
-    
-    // 7 day cells: index 0 = 6 days ago (leftmost), index 6 = today (rightmost)
-    dayLabels.forEach((dl, idx) => {
-      const offset = 6 - idx; // 6=oldest, 0=today
-      const done = cellFor(h, offset);
-      const isToday = dl.isToday;
-      // Days before this Monday sit outside what the ring can speak to — its seven slots describe the
-      // CURRENT week only. Drawing them as empty circles read as "you missed that day", which is a
-      // different lie from the stale ticks that used to appear there. Shown as unknown instead.
-      const unknown = offset > ti;
-      
-      const cell = document.createElement('div');
-      let bg, border, color, mark;
-      
-      // FILLED OR EMPTY, NEVER DOTTED. Each state here was a different BORDER — dotted for no record,
-      // dashed for today, solid green for done — so one row of seven days read as four kinds of sketch
-      // outline, which is as generated-looking as this screen gets. A day is a dot: filled when it
-      // happened, an empty recess when it did not, a tint ring on today. And the mark inside was set
-      // in "DM Mono, monospace", a family this app does not ship — every one of these cells has been
-      // rendering in the browser's own Courier.
-      if(unknown){
-        bg = 'transparent';
-        border = '0';
-        color = 'var(--tx3)';
-        mark = '\u2013';                       // en dash: no record, not a miss
-      } else if(done){
-        bg = isToday ? 'var(--go)' : 'var(--gr)';
-        border = '0';
-        color = 'var(--on-tint)';
-        mark = '✓';
-      } else if(isToday){
-        bg = 'var(--fill2)';
-        border = '1.5px solid var(--go)';
-        color = 'var(--go)';
-        mark = '';
-      } else {
-        bg = 'var(--fill2)';
-        border = '0';
-        color = 'var(--tx3)';
-        mark = '';
-      }
-
-      cell.style.cssText =
-        'width:100%;max-width:26px;aspect-ratio:1/1;min-height:24px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;' +
-        'font-family:var(--font-rounded);font-size:13px;font-weight:600;box-sizing:border-box;' +
-        'background:' + bg + ';border:' + border + ';color:' + color + ';user-select:none' +
-        '';   // no cursor:pointer — this grid is deliberately read-only (see below), so it must not
-              // advertise a tap it will not honour.
-
-      cell.textContent = mark;
-      // Home grid is READ-ONLY — an at-a-glance view of the last 7 days. Habits auto-tick from
-      // logged activity; manual ticking lives in the evening reflection, not here.
-      row.appendChild(cell);
-    });
-    
-    list.appendChild(row);
-  });
-  
-  // THE INSTRUCTIONS ARE A FOOTNOTE, NOT A STRIP. This was three separate instructions joined by
-  // middots, centred, at 11px, inside the card \u2014 the "Manage \u00b7 edit \u00b7 remove" shape that reads as
-  // generated wherever it appears. Two sentences, at the one footnote size, outside the card, where
-  // iOS puts the note that explains a grouped section.
-  if(noteBox){
-    noteBox.textContent = 'Tap a name to anchor it to something you already do. Tap today\u2019s score to tick them off \u2014 the last six days run to the left.';
-    noteBox.style.display = '';
-  }
+  // Six days back to today. The ring holds Monday to Sunday of this week, so a day before Monday, or before
+  // the habit was theirs to keep, is a dash: no record, not a miss.
+  const offs = [6,5,4,3,2,1,0];
+  const cell = (h, off) => h.d[((ti - off) % 7 + 7) % 7] === 1;
+  const here = (typeof daysInstalled === 'function') ? daysInstalled() - 1 : 6;
+  list.innerHTML = '<div class="hab-row hab-hd" aria-hidden="true"><span></span>' + offs.map(off => {
+      const d = new Date(); d.setDate(d.getDate() - off);
+      return '<span' + (off ? '' : ' class="on"') + '>' + 'SMTWTFS'[d.getDay()] + '</span>';
+    }).join('') + '</div>' +
+    habits.map((h, hi) => {
+      const since = h.c ? _calDaysSince(h.c) : here;
+      let n = 0; for(let off = 0; off <= ti; off++) if(cell(h, off)) n++;
+      const pw = (h.pw >= 1 && h.pw <= 7) ? h.pw : 0;
+      const anc = habitAnchor(h), done = cell(h, 0);
+      return '<div class="hab-row">' +
+        '<button type="button" class="hab-name" onclick="openHabitAnchor(' + hi + ')"><span class="hab-n">' + _escFew(h.n) + '</span>' +
+          (anc ? '<span class="hab-sub tint">after ' + _escFew(anc) + '</span>' : '') +
+          (n ? '<span class="hab-sub">' + n + (pw ? ' of ' + pw : '') + ' this week</span>' : '') + '</button>' +
+        offs.slice(0, 6).map(off => {
+          const on = off <= ti && cell(h, off), none = off > ti || (off > since && !on);
+          return '<span aria-hidden="true" class="hab-day' + (none ? ' none' : on ? ' on' : '') + '">' + (none ? '\u2013' : on ? svgIcon('check', 12) : '') + '</span>';
+        }).join('') +
+        '<button type="button" class="hab-tick" role="checkbox" aria-checked="' + done + '" aria-label="' + _escFew(h.n) + ', today" onclick="toggleEveningHabit(' + hi + ')">' +
+          '<span class="tick' + (done ? ' is-on' : '') + '">' + svgIcon('check', 14) + '</span></button></div>';
+    }).join('');
 }
 
 

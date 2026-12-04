@@ -3073,12 +3073,23 @@ button.vr:active{opacity:.5}
   letter-spacing:-0.004em;text-transform:none;color:var(--go);padding:9px 0 17px;margin:-9px 0 -17px}
 .hd-action:active{opacity:.4}
 
-/* Today's habits. The card carried a nested --bg3 panel (a card inside a card) holding two scores,
-   a dotted underline standing in for a tap affordance, and a centred 11px strip of three
-   instructions joined by middots. Scores are stat tiles above the card; the strip is the section's
-   footnote below it; the affordances are the tint, which is what iOS uses to say "this is a link". */
-#home-habit-summary .ios-stat-value{font-size:22px}
-#home-habit-note{padding-top:9px}
+/* Today's habits: the name, six days of record, and today's circle, which is the one the evening ticks.
+   The circle sits in a 44pt button that overhangs the row's end, so it lines up with the card's edge. */
+.hab-row{display:grid;grid-template-columns:minmax(84px,1fr) repeat(6,minmax(16px,20px)) 34px;gap:3px;align-items:center}
+.hab-row+.hab-row{border-top:.5px solid var(--bd)}
+.hab-hd{font-size:13px;color:var(--tx3);text-align:center;margin-bottom:4px}
+.hab-hd .on{color:var(--go);padding-left:6px}
+.hab-name{min-width:0;min-height:44px;padding:9px 0;background:none;border:0;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
+.hab-name span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hab-n{font-size:17px;letter-spacing:-0.006em;color:var(--tx)}
+.hab-sub{font-size:13px;color:var(--tx3);margin-top:1px}
+.hab-sub.tint{color:var(--go)}
+.hab-day{width:100%;aspect-ratio:1/1;border-radius:50%;background:var(--fill2);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--tx3)}
+.hab-day.on{background:var(--gr);color:var(--on-tint)}
+.hab-day.on .ic{stroke-width:3}
+.hab-day.none{background:none}
+.hab-tick{width:44px;height:44px;margin:0 -8px 0 -2px;padding:0;background:none;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.hab-tick .tick:not(.is-on){box-shadow:inset 0 0 0 1.5px var(--go)}
 /* The last row in a grouped set does not draw a separator — iOS ends the group with the surface. */
 #firstrun-steps>div:last-child{border-bottom:0 !important}
 
@@ -4836,11 +4847,9 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <span>Today&#8217;s habits</span>
     <button class="hd-action" onclick="openManageHabits()" aria-label="Add or edit your habits">Add or edit</button>
   </div>
-  <div id="home-habit-summary" class="ios-stats" style="display:none;margin-bottom:12px"></div>
   <div class="card">
     <div id="home-habit-list"></div>
   </div>
-  <div id="home-habit-note" class="ios-footnote" style="display:none"></div>
 
   <!-- The day's word, on a surface of its own. Scripture keeps New York — a reading face.
        ONE VERSE CARD, NOT TWO. Soul draws the same content as a card with its label INSIDE as an

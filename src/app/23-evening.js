@@ -257,17 +257,22 @@ function renderEveningHabitTickList(){
   });
 }
 
+// The one hand toggle, for this list and for today's circle on Home.
 function toggleEveningHabit(hi){
   loadH();
   const ti = tIdx();
   habits[hi].d[ti] = habits[hi].d[ti] === 1 ? 0 : 1;
   habits[hi].t = Date.now();                  // by hand; autoTickHabits never sets it
+  if(habits[hi].d[ti]) delete habits[hi].off; else habits[hi].off = dayKeyOf();
   saveH();
   // Ticking one here IS the person making the list theirs — the same signal adding one gives. The
   // first-run checklist used to infer that from "any d[] slot is 1", which autoTickHabits satisfies on
   // its own, so the step arrived pre-ticked on a brand-new install. Set the flag from a real act.
   try{ ls('totry_habits_touched', true); }catch(_){}
+  const held = document.activeElement && document.activeElement.classList.contains('hab-tick');
   renderEveningHabitTickList();
+  renderHomeHabits();
+  if(held) try{ document.querySelectorAll('#home-habit-list .hab-tick')[hi].focus(); }catch(_){}   // keeps VoiceOver's place
   haptic('light');
 }
 

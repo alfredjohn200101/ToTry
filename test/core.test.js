@@ -11989,8 +11989,8 @@ H.section('Today and the week: the title is not in a box, and the small text has
   H.ok(!/DM Mono/.test(hh), 'the day cells no longer name a font the app does not ship');
   H.ok(!/dotted/.test(hh) && !/dashed/.test(hh), 'and no cell or label is drawn with a dotted or dashed border');
   H.ok(!/--t-micro/.test(hh) && !/\b11(\.5)?px/.test(hh), 'nothing in the habit card is set at 11px');
-  H.ok(/home-habit-summary/.test(hh) && /ios-stat-value/.test(hh), 'the two scores are stat tiles, not a panel nested in the card');
-  H.ok(/home-habit-note/.test(hh), 'and the instructions are the section footnote, outside the card');
+  // v678 H3: today's circle is the tick, so the two scores and the instructions are gone. Run in test/finish/22.
+  H.ok(!/home-habit-summary|home-habit-note/.test(html) && !/ios-stat/.test(hh), 'no score tiles and no instructions around the habit card');
 
   // ── 6. THE VERSE'S TWO CONTROLS ARE ONE ICON LANGUAGE AT ONE SIZE ─────────────────────────────
   // A WHITE HEART SUIT at 20px beside a SHARE ARROW at 16px: two neighbouring controls, two sizes,

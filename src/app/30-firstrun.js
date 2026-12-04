@@ -18,7 +18,7 @@ function getFirstRunSteps(){
   // ticks "No vice today" for a person who has merely NAMED something to fight, so on a brand-new
   // install the step was already ✓ before they had touched a habit at all. A checklist that
   // congratulates you for work you have not done teaches you to ignore it. Both real acts — adding
-  // one (10-habits.js) and ticking one in the evening (23-evening.js) — now set the flag themselves.
+  // one (10-habits.js) and ticking one (23-evening.js) — now set the flag themselves.
   const hasHabits = !!ls('totry_habits_touched');
   const coachHistory = ls('totry_coach_history') || [];
   return [
