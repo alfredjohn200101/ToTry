@@ -4556,9 +4556,17 @@ function showCrisisResponse(containerId, type){
 function _crisisMustBeSeen(msg){
   if(!msg || typeof msg.getBoundingClientRect !== 'function') return;
   const vh = window.innerHeight || 800, vw = window.innerWidth || 400;
-  const r = msg.getBoundingClientRect();
-  const seen = r.width > 0 && r.height > 0 && r.top >= -4 && r.top < vh && r.bottom > 0 && r.left < vw && r.right > 0;
-  if(seen) return;
+  const seen = () => {
+    const r = msg.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.top >= -4 && r.top < vh && r.bottom > 0 && r.left < vw && r.right > 0;
+  };
+  if(seen()) return;
+  // A sheet slides up from below the screen, so on its first frame nothing in it can be seen. Judge the card
+  // where it lands: finish whatever it is riding on, and look again before taking it out of its sheet.
+  for(let el = msg; el && el.getAnimations; el = el.parentElement){
+    el.getAnimations().forEach(a => { try{ a.finish(); }catch(_){} });   // an endless one cannot finish
+  }
+  if(seen()) return;
   // Before lifting it into an overlay, try simply scrolling to it — the card may be perfectly placed
   // and merely out of view, and moving the DOM is the heavier answer.
   try{
@@ -5203,7 +5211,9 @@ function obNextToWhy(){
   // and already returned "suicide" for it; these three doors simply never asked. Their words are
   // kept, exactly as the journal and the weekly check-in keep them — what changes is that the app
   // stops and meets them first.
-  const _obC = (identity && typeof journalCrisisOf==='function') ? journalCrisisOf(identity) : null;
+  // What they TYPED is judged first, as saveIdentity and editIdentity do: the rewrite turns "I want to be dead" into
+  // "a person who is dead", which the check cannot hear.
+  const _obC = (_identityRaw && typeof crisisInAny==='function') ? crisisInAny([_identityRaw, identity]) : null;
   if(_obC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_obC, null, { saved: false })) return;
   // BEFORE the write, not after. The journal and the weekly check-in keep what a person wrote,
   // deliberately — grace over shame, nothing they said is thrown back at them. This is the opposite

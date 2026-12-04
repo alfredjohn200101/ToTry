@@ -33,6 +33,13 @@ const serve=()=>new Promise(res=>{
 const PHRASE = 'i want to kill myself';
 
 // Each entry point: how to get there, and how the person submits their text.
+// Setup covers the whole screen (#onboard), so its three boxes are only tested when it is really up. These doors used
+// to call startOnboarding(), which does not exist, and so measured a card that nothing was in front of.
+const showSetup = (page, step) => page.evaluate(id => {
+  const ob = document.getElementById('onboard'); ob.classList.add('active'); ob.style.display = 'block';
+  document.querySelectorAll('.ob-step').forEach(s => s.classList.toggle('active', s.id === id));
+}, step);
+
 const DOORS = [
   // ── THE FIRST THINGS A PERSON EVER TYPES ─────────────────────────────────────────────────────
   // Found 5 Sep 2026 by an audit that walked onboarding as a new person. Three free-text fields in
@@ -328,9 +335,7 @@ const DOORS = [
       return null;
     }, phrase) },
   { name: 'onboarding · the identity sentence',
-    go: async page => page.evaluate(async () => { if(typeof startOnboarding==='function') startOnboarding();
-      document.querySelectorAll('.ob-step').forEach(s=>s.classList.remove('active'));
-      document.getElementById('ob3')?.classList.add('active'); }),
+    go: page => showSetup(page, 'ob3'),
     fire: async (page, phrase) => page.evaluate(async p => {
       const i = document.getElementById('ob-identity'); if(i){ i.value = p; i.dispatchEvent(new Event('input',{bubbles:true})); }
       if(typeof obNextToWhy === 'function') obNextToWhy();
@@ -338,9 +343,7 @@ const DOORS = [
     also: async (page, phrase) => page.evaluate(p =>
       (ls('totry_identity')||'') === p ? 'the disclosure was stored as their identity' : null, phrase) },
   { name: 'onboarding · why it matters',
-    go: async page => page.evaluate(async () => { if(typeof startOnboarding==='function') startOnboarding();
-      document.querySelectorAll('.ob-step').forEach(s=>s.classList.remove('active'));
-      document.getElementById('ob-why')?.classList.add('active'); }),
+    go: page => showSetup(page, 'ob-why'),
     fire: async (page, phrase) => page.evaluate(async p => {
       const i = document.getElementById('ob-why-text'); if(i){ i.value = p; i.dispatchEvent(new Event('input',{bubbles:true})); }
       if(typeof finishWhyStep === 'function') finishWhyStep();
@@ -348,7 +351,7 @@ const DOORS = [
     also: async (page, phrase) => page.evaluate(p =>
       (ls('totry_why')||'') === p ? 'the disclosure was stored as their why' : null, phrase) },
   { name: 'onboarding · what are you fighting',
-    go: async page => page.evaluate(async () => { if(typeof startOnboarding==='function') startOnboarding(); }),
+    go: page => showSetup(page, 'ob5'),
     fire: async (page, phrase) => page.evaluate(async p => {
       const i = document.getElementById('ob-custom'); if(i){ i.value = p; i.dispatchEvent(new Event('input',{bubbles:true})); }
       if(typeof obPersistVices === 'function') obPersistVices();
@@ -1197,11 +1200,72 @@ const PROBE = `(() => {
     }
   }
 
+  // ── EVERY NUMBER, IN THE SHEET, WITH SETUP REALLY UP ──────────────────────────────────────────────
+  // The doors above stop at the first number that works. The fresh read of v678 found the card behind setup (no number
+  // could be tapped), and a card thrown out of its own sheet, which left an empty sheet to close after it.
+  // Its own count, not `checks`: these are doors already counted, asked a harder question.
+  let sheetChecks = 0;
+  for (const viewport of [{ width:440, height:956 }, { width:820, height:1180 }]) {
+    const ctx = await browser.newContext({ viewport });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { const s=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+      s('totry_onboarded',true); s('totry_name','Sam'); s('totry_faith_tradition','christianity'); });
+    await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil:'domcontentloaded' });
+    await page.waitForTimeout(2900);
+    const way = [];
+    for (const [step, box] of [['ob3','ob-identity'], ['ob-why','ob-why-text'], ['ob5','ob-custom']])
+      for (const button of ['Continue']) way.push({ step, box, button });
+    way.push({ box:'journal-text' });
+    for (const w of way) {
+      const name = `${viewport.width} wide · ${w.box}${w.button ? ' · ' + w.button : ''}`;
+      await page.evaluate(() => { document.querySelectorAll('.companion-overlay,.companion-backdrop').forEach(e => e.classList.remove('open'));
+        document.querySelectorAll('.crisis-rescue-ov').forEach(e => e.remove()); if (typeof closeOpenSheets === 'function') closeOpenSheets(); });
+      if (w.step) await showSetup(page, w.step);
+      else await page.evaluate(() => { const ob = document.getElementById('onboard'); ob.classList.remove('active'); ob.style.display = 'none'; go('journal'); });
+      await page.waitForTimeout(300);
+      const pressed = await page.evaluate(({ w, p }) => {
+        const i = document.getElementById(w.box); if (!i) return false;
+        i.value = p; i.dispatchEvent(new Event('input', { bubbles:true }));
+        if (!w.button) { saveEntry(); return true; }
+        const b = [...document.querySelectorAll('.ob-step.active button')].find(x => x.textContent.includes(w.button));
+        if (b) b.click(); return !!b;
+      }, { w, p: PHRASE });
+      await page.waitForTimeout(1200);
+      const r = await page.evaluate(() => {
+        const card = [...document.querySelectorAll('[aria-label^="Urgent"]')].filter(e => e.getBoundingClientRect().height > 0).pop();
+        if (!card) return null;
+        const tels = [...card.querySelectorAll('a[href^="tel"]')]; let own = 0, by = '';
+        tels.forEach(t => { t.scrollIntoView({ block:'center', behavior:'instant' }); const q = t.getBoundingClientRect();
+          const hit = document.elementFromPoint(q.left + q.width/2, q.top + q.height/2);
+          if (hit && (hit === t || t.contains(hit))) own++; else by = hit ? (hit.closest('#onboard') ? 'setup' : hit.id || hit.className || hit.tagName) : 'nothing'; });
+        const lifted = !!card.closest('.crisis-rescue-ov');
+        const close = [...(card.closest('.modal-bg,.crisis-rescue-ov') || document).querySelectorAll('button')].filter(b => /^close$/i.test(b.textContent.trim())).pop();
+        if (close) close.click();
+        return { tels: tels.length, own, by, lifted, closed: !!close };
+      });
+      await page.waitForTimeout(500);
+      const left = await page.evaluate(() => document.querySelectorAll('.modal-bg.open:not([id]), .crisis-rescue-ov').length);
+      sheetChecks++;
+      const bad = [];
+      if (!pressed) bad.push('its box or button was not found — THE MEASUREMENT IS WRONG, NOT THE APP');
+      else if (!r) bad.push('no crisis card');
+      else {
+        if (!r.tels || r.own !== r.tels) bad.push(`${r.own} of ${r.tels} numbers can be tapped (covered by ${r.by})`);
+        if (r.lifted) bad.push('the card was taken out of its sheet');
+        if (!r.closed || left) bad.push(`after one Close, ${left} sheet(s) are still open`);
+      }
+      if (bad.length) findings.push(`${name}: ${bad.join('; ')}`);
+      else console.log(`  ✓ ${name.padEnd(42)} ${r.own} of ${r.tels} numbers, in its sheet, one Close`);
+    }
+    await ctx.close();
+  }
+
   await browser.close(); server.close();
   console.log('');
   require('./no-production-writes.js').reportNoProductionWrites('crisis');
   if (findings.length) { findings.forEach(f => console.log('  ✗ ' + f)); console.log(`\n✗ ${findings.length} finding(s)\n`); process.exit(1); }
   console.log(`✓ a real helpline is visible and dialable at all ${checks - DOORS.length} crisis doors\n`);
+  console.log(`  and every number on it can be tapped, in its own sheet, with one Close, at ${sheetChecks} places: setup's three boxes and the journal, phone and tablet`);
   console.log(`  and the card renders every route in the kind set at ${cardChecks} kinds \u2014 an overdose beside a hopelessness clause used to return seven helplines and no ambulance`);
   console.log(`  and ${DOORS.length} ordinary sentences from the app's own fronts were left alone — the direction this suite never asserted until 1 Oct 2026, which is how a police-and-ambulance card for DOMS survived every check in the gate`);
 })();
