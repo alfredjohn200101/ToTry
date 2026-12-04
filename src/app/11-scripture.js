@@ -1496,30 +1496,40 @@ async function generateIntentionPrayer(pfx){
   // used it once, and Christian from then on. Reset to the same noun the label was built from.
   finally{ if(btn){ btn.textContent='Write my '+_prayerNoun(); btn.disabled=false; } }
 }
-// Saint prayers library — fetches the actual prayer text via AI (authentic, well-known prayers) + save.
-async function showSaintPrayer(saint, title){
-  const out = document.getElementById('saint-prayer-out');
-  if(!out) return;
-  out.style.display='block';
-  // "Couldn't reach the library right now" named a failure that had not happened.
-  if(typeof aiOff==='function' && aiOff()){
-    out.innerHTML=(typeof aiOffHtml==='function')?aiOffHtml('Bringing this prayer across'):'';
-    return;
-  }
-  out.innerHTML='<p class="pulsing tr-loading">Bringing '+saint+'\u2019s words...</p>';
-  try{
-    const sys='You provide the authentic, traditional text of well-known Catholic prayers exactly as commonly prayed. Return only the prayer text, no commentary or title.';
-    const prompt='Give the traditional English text of the prayer "'+title+'" attributed to '+saint+'. Just the prayer itself, line breaks preserved.';
-    const text=await api(sys,[],prompt,600);
-    if(text && text.trim()){
-      window.__lastSaintPrayer = text.trim();
-      // The prayer's name is its title in the ToTry face, the saint the line under it, and the words
-      // are prayer text: it was all one 11px tint caps strip joined by a middot, over italic serif.
-      out.innerHTML='<div class="card-title">'+title+'</div><p class="card-foot saint-by">'+saint+'</p>'+
-        '<div class="passage prayer-words">'+text.trim().replace(/</g,'&lt;')+'</div>'+
-        '<button class="btn prayer-save" onclick="savePrayerToList(window.__lastSaintPrayer, &apos;'+saint.replace(/'/g,'')+'&apos;)">Save to my '+_prayerNoun()+'s</button>'+aiTag();
-    } else { out.innerHTML='<p class="card-foot">Couldn\u2019t load that prayer right now.</p>'; }
-  }catch(e){ out.innerHTML='<p class="card-foot">Couldn\u2019t reach the library right now.</p>'; }
+// THE SAINTS' PRAYERS, IN THE APP. Each is copied word for word from the public-domain book named in `from`,
+// so it reads the same every time and needs no connection. A saint with no such text is left out.
+const SAINT_PRAYERS = {
+  francis: { title:'Peace Prayer', who:'Attributed to St Francis of Assisi',
+    from:'First printed in French in 1912, with no author named. This English is from the Friends’ Intelligencer, January 1927.',
+    text:'Lord, make me an instrument of your peace;\nwhere there is hatred, let me sow love;\nwhere there is injury, pardon;\nwhere there is discord, union;\nwhere there is doubt, faith;\nwhere there is despair, hope;\nwhere there is darkness, light;\nand where there is sadness, joy.\n\nO Divine Master, grant that I may not so much seek\nto be consoled, as to console;\nto be understood, as to understand;\nto be loved, as to love;\nfor it is in giving that we receive,\nit is in pardoning that we are pardoned,\nand it is in dying that we are born to eternal life.\nAmen.' },
+  ignatius: { title:'Suscipe', who:'St Ignatius of Loyola',
+    from:'From his Spiritual Exercises. English from F. X. Lasance, My Prayer-Book, 1908.',
+    text:'Take, O Lord, and receive all my liberty, my memory, my understanding and my whole will.\nThou hast given me all that I am and all that I possess; I surrender it all to Thee that Thou mayest dispose of it according to Thy will.\nGive me only Thy love and Thy grace; with these I will be rich enough, and will have no more to desire.' },
+  teresa: { title:'Let nothing disturb thee', who:'St Teresa of Ávila',
+    from:'Her bookmark, “Nada te turbe”. English from F. X. Lasance, My Prayer-Book, 1908.',
+    text:'Let nothing disturb thee.\nLet nothing affright thee.\nAll things are passing;\nGod only is changeless.\nPatience gains all things.\nWho hath God wanteth nothing —\nAlone God sufficeth.' },
+  aquinas: { title:'Before study', who:'St Thomas Aquinas',
+    from:'“Concede mihi, misericors Deus”. English from F. X. Lasance, My Prayer-Book, 1908.',
+    text:'Grant me grace, O merciful God, to desire ardently all that is pleasing to Thee, to examine it prudently, to acknowledge it truthfully, and to accomplish it perfectly, for the praise and glory of Thy name. Amen.' },
+  augustine: { title:'Too late did I love Thee', who:'St Augustine',
+    from:'Confessions, Book X, chapter 27. English by J. G. Pilkington, 1886.',
+    text:'Too late did I love Thee, O Fairness, so ancient, and yet so new! Too late did I love Thee! For behold, Thou wert within, and I without, and there did I seek Thee; I, unlovely, rushed heedlessly among the things of beauty Thou madest. Thou wert with me, but I was not with Thee. Those things kept me far from Thee, which, unless they were in Thee, were not. Thou calledst, and criedst aloud, and forcedst open my deafness. Thou didst gleam and shine, and chase away my blindness. Thou didst exhale odours, and I drew in my breath and do pant after Thee. I tasted, and do hunger and thirst. Thou didst touch me, and I burned for Thy peace.' },
+  patrick: { title:'The Breastplate', who:'Attributed to St Patrick',
+    from:'Lines from the longer prayer. English by Kuno Meyer, Selections from Ancient Irish Poetry, 1911.',
+    text:'I arise to-day\nThrough a mighty strength, the invocation of the Trinity,\nThrough belief in the threeness,\nThrough confession of the oneness\nOf the Creator of Creation.\n\nI arise to-day\nThrough God’s strength to pilot me:\nGod’s might to uphold me,\nGod’s wisdom to guide me,\nGod’s eye to look before me,\nGod’s ear to hear me,\nGod’s word to speak for me,\nGod’s hand to guard me,\nGod’s way to lie before me,\nGod’s shield to protect me,\nGod’s host to save me\nFrom snares of devils,\nFrom temptations of vices,\nFrom every one who shall wish me ill,\nAfar and anear,\nAlone and in a multitude.\n\nChrist with me, Christ before me, Christ behind me,\nChrist in me, Christ beneath me, Christ above me,\nChrist on my right, Christ on my left,\nChrist when I lie down, Christ when I sit down, Christ when I arise.' },
+  newman: { title:'I will trust Him', who:'St John Henry Newman',
+    from:'Lines from his Meditations and Devotions, 1893.',
+    text:'God has created me to do Him some definite service; He has committed some work to me which He has not committed to another. I have my mission—I never may know it in this life, but I shall be told it in the next.\n\nTherefore I will trust Him. Whatever, wherever I am, I can never be thrown away. If I am in sickness, my sickness may serve Him; in perplexity, my perplexity may serve Him; if I am in sorrow, my sorrow may serve Him.\n\nHe does nothing in vain; He may prolong my life, He may shorten it; He knows what He is about. He may take away my friends, He may throw me among strangers, He may make me feel desolate, make my spirits sink, hide the future from me—still He knows what He is about.' },
+};
+function showSaintPrayer(id){
+  const out = document.getElementById('saint-prayer-out'), p = SAINT_PRAYERS[id];
+  if(!out || !p) return;
+  out.style.display = 'block';
+  // The prayer's name is its title in the ToTry face, the saint the line under it, and the words are prayer text.
+  out.innerHTML = '<div class="card-title">' + _escFew(p.title) + '</div><p class="card-foot saint-by">' + _escFew(p.who) + '</p>' +
+    '<div class="passage prayer-words selectable">' + _escFew(p.text) + '</div>' +
+    '<p class="card-foot">' + _escFew(p.from) + '</p>' +
+    '<button class="btn prayer-save" onclick="savePrayerToList(SAINT_PRAYERS.' + id + '.text, SAINT_PRAYERS.' + id + '.who)">Save to my ' + _prayerNoun() + 's</button>';
 }
 
 async function generatePrayerFor(situation, verse){

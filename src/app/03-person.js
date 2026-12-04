@@ -6022,13 +6022,13 @@ function applyFaithLabels(){
     };
     set('soul-still-desc', still[t]||still.christianity);
     // The Blessing — named honestly per path. Metta is Buddhist; the others have their own word.
-    const blessT={christianity:'Pray for the people you carry',islam:'Du\u2019a for the people you carry',hinduism:'Maitri \u2014 goodwill, one at a time',buddhism:'Metta \u2014 loving-kindness',secular:'Wish them well \u2014 one at a time'};
+    const blessT={christianity:'Pray for others',islam:'Du\u2019a for others',hinduism:'Maitri',buddhism:'Metta',secular:'Well-wishing'};
     const blessD={
-      christianity:'Hold them before God one at a time \u2014 yourself, someone you love, a stranger, someone difficult, everyone. Ends by naming one to actually go to.',
-      islam:'Make du\u2019a for them one at a time \u2014 yourself, someone you love, a stranger, someone difficult, everyone. Ends by naming one to actually go to.',
-      hinduism:'Goodwill without conditions \u2014 yourself, someone you love, a stranger, someone difficult, all beings. Ends by naming one to actually go to.',
-      buddhism:'The classic practice \u2014 self, a loved one, a stranger, a difficult person, all beings. Ends by naming one to actually go to.',
-      secular:'Deliberately wish one person well, then widen \u2014 yourself, someone you love, a stranger, someone difficult, everyone. Ends with one to actually go to.'
+      christianity:'For the people you carry, one at a time before God. Ends with one to actually go to.',
+      islam:'For the people you carry, one at a time. Ends with one to actually go to.',
+      hinduism:'Goodwill without conditions, one person at a time. Ends with one to actually go to.',
+      buddhism:'Loving-kindness: yourself first, then one person at a time. Ends with one to actually go to.',
+      secular:'Wish the people you carry well, one at a time. Ends with one to actually go to.'
     };
     const _pl=(typeof planLastLine==='function')?planLastLine():'';
     // Someone three days into a plan was still being sold the idea of plans, with the only fact they
@@ -6725,6 +6725,8 @@ function _selectMantra(i){ try{ ls('totry_mantra',i); }catch(_){} window.__pract
 function _paintPractice(){
   const el=document.getElementById('practice-content'); if(!el) return;
   const st=window.__practice||{kind:'dhikr',phase:0,count:0}; const cfg=_PRACTICE[st.kind]; const phases=_practicePhases(st.kind); const ph=phases[st.phase];
+  // This repaints the whole screen, the box under the counter included: what is half-written in it stays.
+  const _draft=(document.getElementById('fh-prayer-intention')||{}).value||'';
   const ttl=document.getElementById('practice-title'); if(ttl) ttl.textContent=cfg.title;
   const sub=document.getElementById('practice-sub'); if(sub) sub.textContent=cfg.sub;
   // go('practice') copied "Practice" into the navigation bar before this renamed the screen "Dhikr".
@@ -6751,6 +6753,7 @@ function _paintPractice(){
     '<button class="btn quiet" onclick="_practiceReset()">Reset</button></div>'+namesBtn;
   // The intention composer lives under the practice, so this tab is a HOME and not one exercise.
   try{ if(typeof faithHomeHTML === 'function') el.innerHTML += faithHomeHTML(); }catch(_){ }
+  const _box=document.getElementById('fh-prayer-intention'); if(_box && _draft) _box.value=_draft;
 }
 // ── A HOME FOR "WHAT'S ON MY HEART", FOR EVERY TRADITION ─────────────────────────────────────────
 // The app had exactly ONE intention composer — type what is weighing on you, get a prayer written for it
@@ -6815,8 +6818,10 @@ function faithHomeHTML(){
       '<textarea id="fh-prayer-intention" class="field-tall" placeholder="' + _escFew(ph) + '"></textarea>' +
       '<button class="btn primary" id="fh-prayer-btn" onclick="generateIntentionPrayer(\'fh-prayer\')">' +
         _escFew(secular ? 'Write my reflection' : ('Write my ' + noun)) + '</button>' +
+      '<button class="btn" onclick="keepOwnPrayer()">Keep my own words</button>' +
       '<div id="fh-prayer-out" class="fh-out" style="display:none"></div>' +
-    '</div>';
+    '</div>' +
+    '<div id="fh-kept">' + (typeof keptPrayersHTML === 'function' ? keptPrayersHTML() : '') + '</div>';
 }
 
 function _practiceTap(){
@@ -8059,7 +8064,7 @@ function openSoulToday(){
   m.addEventListener('click', e=>{ if(e.target===m) m.remove(); });
   if(typeof haptic==='function') haptic('tap');
 }
-function openPrayerSection(){
+function openPrayerSection(toKept){
   // GATED, like its three siblings. openScripture, openTodayAnchor and openPractice all branch on
   // faithTradition(); this one did not, and its destination is the Christian "The Word" tab — the saints'
   // prayers (St Francis, Padre Pio, Aquinas), the 66-book Bible reader, and markPrayerAnswered's "How did
@@ -8077,7 +8082,12 @@ function openPrayerSection(){
   // where they can say what is actually on their heart and be answered in their own voice. Routing to
   // openPractice() alone was not enough: only dhikr and japa exist, so Buddhism and secular landed on a
   // breath menu with nowhere to bring a specific worry.
-  if(typeof openFaithHome === 'function') { openFaithHome(); return; }
+  if(typeof openFaithHome === 'function') {
+    openFaithHome();
+    // From a search result: land on what they kept, not on the counter above it.
+    if(toKept) setTimeout(function(){ try{ document.getElementById('fh-kept').scrollIntoView({ block:'start' }); }catch(_){ } }, 120);
+    return;
+  }
   if(typeof go === 'function') go('soul');
 }
 // openPrayerModal() lived here — superseded by the Prayer tab (setBibleTab('prayer') +

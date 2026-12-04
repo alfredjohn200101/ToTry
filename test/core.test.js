@@ -17611,7 +17611,9 @@ H.section('the argument-shaped doors are gated, and none celebrates over a discl
   {
     const mk = (note) => {
       let saved = null, met = false, toast = null, verse = false, haptics = [];
-      const r = run(['markPrayerAnswered'], {
+      // v678: the words come from _keptWords(), one set per path; this drives the Christian one.
+      const r = run(['_keptWords', 'markPrayerAnswered'], {
+        faithTradition: () => 'christianity', _prayerNoun: () => 'prayer',
         askText: () => Promise.resolve(note),
         ls: (k, v) => { if(v === undefined) return [{ id: 7, text: 'for mum' }]; saved = v; },
         renderPrayers: () => {}, haptic: h => haptics.push(h),
@@ -22622,7 +22624,8 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   //     shows up as a named failure rather than as a count moving by one. Three of these blamed the
   //     PERSON — "Try describing your goal differently" told somebody their words were the problem
   //     when nothing had been sent.
-  [['searchBible', 11], ['generateIntentionPrayer', 11], ['showSaintPrayer', 11],
+  //     (showSaintPrayer left this list in v678: the saints' prayers are in the app and ask no model.)
+  [['searchBible', 11], ['generateIntentionPrayer', 11],
    ['generatePrayerFor', 11], ['parsePastedRecipe', 14], ['_fuelGenerate', 17],
    ['_fuelAddSnack', 17], ['_fuelSwapMeal', 17], ['_fuelLivePrices', 17],
    ['generateWeeklyContent', 21], ['generateWeeklyReflection', 21],
