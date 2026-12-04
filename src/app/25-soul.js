@@ -367,7 +367,7 @@ function initWhyTab(){
   }
   // Identity + season now live here (moved from Settings).
   const idEl = document.getElementById('settings-identity');
-  if(idEl) idEl.value = ls('totry_identity') || '';
+  if(idEl) idEl.value = _identityForEdit(ls('totry_identity'));
   if(typeof renderSeasonSettings === 'function') renderSeasonSettings();
   if(typeof renderRelationships === 'function') renderRelationships();
   if(typeof renderValuesCard === 'function') renderValuesCard();
@@ -1059,11 +1059,12 @@ function renderCustomShareCard(prefs){
     y += 16;
     ctx.fillStyle = '#D9C18C';
     ctx.font = '500 11px "Outfit", sans-serif';
-    ctx.fillText('I AM BECOMING', 540, y);
+    const _idp = _identityParts(identity);
+    ctx.fillText(_idp.lead ? 'I AM BECOMING' : 'IN MY OWN WORDS', 540, y);
     y += 28;
     ctx.fillStyle = '#F5EBD2';
     ctx.font = 'italic 400 26px "Cormorant Garamond", Georgia, serif';
-    const cleaned = identity.replace(/^I am becoming a person who /i, '...a person who ');
+    const cleaned = _idp.lead.replace(/^I am becoming /i, '...') + _idp.words;
     // wrap to ~50 chars per line
     const words = cleaned.split(' ');
     const lines = [];

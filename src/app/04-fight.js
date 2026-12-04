@@ -507,15 +507,14 @@ function showMorningFocus(){
   const identity=ls('totry_identity');
   if(identityEl){
     if(identity){
-      // Strip "I am becoming a person who" prefix to focus on the becoming part
-      const becomingPart=identity.replace(/^I am becoming a person who /i,'');
+      const _idp=_identityParts(identity);
       identityEl.style.cursor='pointer'; identityEl.setAttribute('onclick','editIdentity()'); identityEl.title='Tap to edit';
       // Their own words in the label colour at weight 600 (.affirm-identity em) — they were painted
       // green, the colour this app keeps for "kept" and "clean", on a sentence that is neither.
       // AND ESCAPED. This is the person's own sentence (onboarding's identity field, or editIdentity)
       // and it went into innerHTML raw — "<img src=x onerror=…>" typed as who you are becoming ran here
       // every morning. Found while restyling this line; _escFew is the evening's escaper, hoisted.
-      identityEl.innerHTML='I am becoming a person who <em>'+_escFew(becomingPart)+'</em>';
+      identityEl.innerHTML=_escFew(_idp.lead)+'<em>'+_escFew(_idp.words)+'</em>';
     }else{
       identityEl.style.cursor='pointer'; identityEl.setAttribute('onclick','editIdentity()');
       identityEl.innerHTML='<span class="affirm-set">Name who you’re becoming — the person today is for. Tap to set it.</span>';

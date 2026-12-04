@@ -166,7 +166,7 @@ function saveIdentity(){
 // Set/edit "who you're becoming" right where it's shown — no hunting through Settings. Used by the
 // morning's identity line so its empty state invites and acts, instead of pointing elsewhere.
 function editIdentity(){
-  const cur = (ls('totry_identity')||'').replace(/^I am becoming a person who /i,'');
+  const cur = _identityForEdit(ls('totry_identity'));
   if(typeof openFormModal!=='function'){ if(typeof go==='function') go('settings'); return; }
   openFormModal('Who you’re becoming','Finish the sentence. This is the person today is for — you can change it anytime.',[{id:'identity',label:'I am becoming a person who…',type:'text',placeholder:'keeps their promises, even to themselves',value:cur}],'Save',(vals)=>{
     const t=(vals.identity||'').trim(); if(!t) return 'Just name one thing.';
@@ -527,10 +527,8 @@ if(typeof initSettingsTab==='function'){
   window.initSettingsTab=function(){
     _origInitSettings();
     setTimeout(()=>{
-      const id=ls('totry_identity')||'';
-      const v=id.replace(/^i am becoming a person who /i,'');
       const idEl=document.getElementById('settings-identity');
-      if(idEl)idEl.value=v;
+      if(idEl)idEl.value=_identityForEdit(ls('totry_identity'));
       renderSeasonSettings();
     },60);
   };

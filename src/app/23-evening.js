@@ -105,6 +105,26 @@ function eveningFinished(){
   const foot = panel.querySelector('.mstep-foot'); if(foot) foot.style.display = 'none';
   panel.classList.remove('stepped');
 }
+// THE ENDING. The check-in is saved, so the day is closed: only the ending is on screen, with the five
+// questions offered inside it to anyone who has not done them tonight. renderEveningFlow() brings the page back.
+function showEveningDone(){
+  const panel = document.getElementById('reflect-panel-evening');
+  const done = document.getElementById('evening-done');
+  if(!panel || !done) return;
+  eveningFinished();
+  panel.classList.add('ritual-ended');
+  const extra = document.getElementById('evening-done-examen');
+  if(extra) extra.style.display = _examenDoneToday() ? 'none' : '';
+  done.style.display = 'block';
+  const tab = document.getElementById('tab-reflect'); if(tab) tab.scrollTop = 0;
+}
+// What the closing words sit on top of: the evening's ending if tonight is already saved, not the form again.
+function _examenSavedUnderneath(){
+  const tick = document.getElementById('examen-done-today'); if(tick) tick.style.display = '';
+  if(_eveningSavedToday()) showEveningDone();
+}
+function _eveningSavedToday(){ const t = dayKeyOf(); return ritualLog('totry_evenings').some(function(e){ return e && e.ts && dayKeyOf(e.ts) === t; }); }
+function _examenDoneToday(){ const t = dayKeyOf(); return (ls('totry_examens')||[]).some(function(e){ return e && e.ts && dayKeyOf(e.ts) === t; }); }
 function eveningShowAll(){
   const panel = document.getElementById('reflect-panel-evening');
   if(!panel) return;
@@ -120,6 +140,8 @@ function renderEveningFlow(){
   const tab = document.getElementById('tab-reflect');
   if(!panel) return;
   if(tab) tab.classList.add('dusk');
+  panel.classList.remove('ritual-ended');
+  const _done0 = document.getElementById('evening-done'); if(_done0) _done0.style.display = 'none';
   if(ls('totry_evening_flow') === 'all'){
     panel.classList.remove('stepped');
     if(!panel.querySelector('.mstep-restep')){
@@ -281,19 +303,18 @@ function toggleEveningHabit(hi){
 // flattened: each is called what it actually is, and the theistic step becomes an honest self-
 // accounting where there is no deity to petition.
 // The card was labelled twice — "THE LAST STEP — YOUR EXAMEN" in capitals above it (a sentence, with a
-// dash in it) and this eyebrow in 12px tint capitals inside it. The eyebrow is the section's one label
-// now, and "this closes your day, do it last" was already the card's own blurb, so `label` went.
+// dash in it) and this eyebrow in 12px tint capitals inside it. The eyebrow is the section's one label now.
 const _EXAMEN_FACE = {
   christianity:{ noun:'Examen', eyebrow:'Ignatian Examen · 5 steps',
-    title:'Walk through your day with God.', blurb:'A 600-year-old practice. Five questions. This closes your day — do it last.', cta:'Begin the Examen' },
+    title:'Walk through your day with God.', blurb:'A 600-year-old practice. Five questions, if you have five more minutes.', cta:'Begin the Examen' },
   islam:{ noun:'Muhāsaba', eyebrow:'Muhāsaba · 5 steps',
-    title:'Take account of your day before Allah.', blurb:'Muhāsaba — the nightly self-accounting the scholars urged. Five questions. This closes your day.', cta:'Begin the muhāsaba' },
+    title:'Take account of your day before Allah.', blurb:'Muhāsaba — the nightly self-accounting the scholars urged. Five questions, if you have five more minutes.', cta:'Begin the muhāsaba' },
   hinduism:{ noun:'Reflection', eyebrow:'Evening reflection · 5 steps',
-    title:'Look back over your day with honesty.', blurb:'Svādhyāya — the practice of self-study. Five questions. This closes your day.', cta:'Begin the reflection' },
+    title:'Look back over your day with honesty.', blurb:'Svādhyāya — the practice of self-study. Five questions, if you have five more minutes.', cta:'Begin the reflection' },
   buddhism:{ noun:'Reflection', eyebrow:'Evening reflection · 5 steps',
-    title:'Look back over your day with clear eyes.', blurb:'The nightly reflection the Buddha taught Rāhula — look at what you did, kindly and without flinching. Five questions.', cta:'Begin the reflection' },
+    title:'Look back over your day with clear eyes.', blurb:'The nightly reflection the Buddha taught Rāhula — look at what you did, kindly and without flinching. Five questions, if you have five more minutes.', cta:'Begin the reflection' },
   secular:{ noun:'Review', eyebrow:'Evening review · 5 steps',
-    title:'Go back over the day, honestly.', blurb:'Seneca did this nightly: what did I do, where did I fall short, what will I do better. Five questions. This closes your day.', cta:'Begin the review' }
+    title:'Go back over the day, honestly.', blurb:'Seneca did this nightly: what did I do, where did I fall short, what will I do better. Five questions, if you have five more minutes.', cta:'Begin the review' }
 };
 // The noun the door used, for everything inside — see the note on _EXAMEN_FACE.
 // The stored field is called 'repent' forever; only its LABEL belongs to a tradition.
@@ -344,6 +365,7 @@ function applyFaithExamen(){
     // check-in" beneath this card, so Begin is the card's own grey button.
     const btn = card.querySelector('button.examen-begin'); if(btn) btn.textContent = f.cta;
   }
+  const doneBtn = document.querySelector('#evening-done-examen .examen-begin'); if(doneBtn) doneBtn.textContent = f.cta;
 }
 // Swap the divine language in a step for the person's tradition. For non-theistic paths the
 // "petition" becomes a request of oneself rather than of a deity — honest, not bolted on.
@@ -502,6 +524,7 @@ function saveExamen(){
   if(typeof journalMeetCrisis === 'function' && journalMeetCrisis(_exCrisis)) return;
   if(typeof updateExamenCount === 'function') updateExamenCount();
   closeOpenSheets();
+  if(typeof _examenSavedUnderneath === 'function') _examenSavedUnderneath();
   
   // Show closing prayer
   const m = document.createElement('div');
@@ -515,7 +538,7 @@ function saveExamen(){
       '<div class="examen-attr">'+_escFew(_examenClose().r)+'</div>' +
     '</div>' +
     '<div class="prayer-box" style="margin-bottom:14px"><div class="prayer-text">'+_escFew(((typeof _EVE_PRAYERS!=='undefined' && _EVE_PRAYERS[(typeof faithTradition==='function'?faithTradition():'secular')]) || _EVE_PRAYERS.secular).text)+'</div></div>' +
-    '<button class="btn primary" onclick="closeModal(this)">Rest in peace tonight</button>' +
+    '<button class="btn primary" onclick="closeModal(this)">Sleep well</button>' +
   '</div>';
   document.body.appendChild(m);
   haptic('celebrate');
@@ -1070,14 +1093,9 @@ function completeEvening(){
   // list because you're doing it right now) lands ticked, plus anything else logged today.
   if(typeof autoTickHabits === 'function') autoTickHabits();
   if(typeof renderHomeHabits === 'function') renderHomeHabits();
-  // Has the examen been done today? It's the closing act — if not done, gently point there
-  // instead of falsely declaring the day complete.
-  const today=dayKeyOf();
-  const examenToday=(ls('totry_examens')||[]).some(e=>e.ts && dayKeyOf(e.ts)===today);
-  const done=document.getElementById('evening-done');
 
   // THE CRISIS RESPONSE FIRES FIRST, AND UNCONDITIONALLY.
-  // It used to live inside the !examenToday branch below — the one that ends in `return;` — so whether a
+  // It used to live inside an examen-not-done branch that ended in `return;` — so whether a
   // person disclosing something serious got the crisis card depended on whether they had already ticked
   // an unrelated evening ritual. Examen done: no card at all, a success haptic, and a "Want to share
   // today?" prompt two seconds later. That is the app celebrating on top of a disclosure.
@@ -1099,40 +1117,9 @@ function completeEvening(){
     return;                       // no examen nudge, no completion, no share prompt on top of this
   }
 
-  if(!examenToday){
-    haptic('tap');
-    // Save the reflection, but the day isn't fully closed until the examen is done.
-    // The examen lives on the LAST step now, not further down one long page. "Scroll up to begin it"
-    // sent people looking the wrong way, and scrollIntoView on a card whose step has hidden it does
-    // nothing at all — so the nudge pointed at something that was not on the screen. Take them there.
-    const _panel = document.getElementById('reflect-panel-evening');
-    const _stepped = !!(_panel && _panel.classList.contains('stepped'));
-    const card = document.getElementById('examen-card');
-    const _holder = card && card.closest('[data-mstep]');
-    if(_stepped && _holder){
-      if(typeof showToast==='function') showToast('Reflection saved','One last thing \u2014 your examen closes the day.');
-      if(typeof eveningStep === 'function') eveningStep(Number(_holder.getAttribute('data-mstep')));
-    } else {
-      if(typeof showToast==='function') showToast('Reflection saved','One last thing \u2014 your examen closes the day. Scroll up to begin it.');
-      if(card) card.scrollIntoView({behavior:'smooth',block:'center'});
-    }
-    // A class, not an inline box-shadow: .card sets box-shadow:none !important, so the inline ring that
-    // was meant to say "here" never drew at all.
-    if(card){ card.classList.add('is-called'); setTimeout(()=>{card.classList.remove('is-called');},2000); }
-    return;
-  }
-  if(done){
-    done.style.display='block';
-    if(typeof eveningFinished==='function') eveningFinished();
-    done.scrollIntoView({behavior:'smooth'});
-  }
+  // Saved is done. The examen is an extra inside the ending, never a condition of it, and nothing pops up after.
+  showEveningDone();
   haptic('success');
-  // Offer share card now that the day is genuinely complete (reflection + examen).
-  setTimeout(()=>{
-    askConfirm('Day closed.', 'Reflection and examen both done. Want a card to share it?',
-      { confirmLabel:'Make a card', cancelLabel:'Not tonight', danger:false })
-      .then(function(ok){ if(ok) generateShareCard(); });
-  },2000);
 }
 function initEveningTab(){
   // The Ignatian Examen is Catholic; other paths keep the universal journal + wins + rating.

@@ -7599,7 +7599,8 @@ function updateHubBackBar(name, within){
   let target=null, label=null, act=null;
   if(within && within.label){ label=within.label; act=within.onclick; }
   else{
-    const parent=TAB_PARENT[name];
+    // The evening and the morning sit under Soul but are usually opened from Today: back goes where they came from.
+    const parent=((name==='reflect' || name==='morning') && window.__prevTab==='home') ? 'home' : TAB_PARENT[name];
     if(parent){ target=parent; label=HUB_LABELS[parent]||'Back'; }
     else if(name === 'coach'){
       // Coach is parentless (floating button): back to wherever the person came from.
@@ -8370,10 +8371,9 @@ function renderAdaptiveMorning(){
       ' You\'re back at it. That\'s what counts.';
   }
   else if(_yKnown && yEvening && yRating >= 4 && yHabitsDone === yHabitsTotal && yHabitsTotal > 0){
-    // Perfect day yesterday — challenge them
-    tagText = 'Yesterday — locked in';
+    tagText = 'Yesterday';
     headlineText = 'Yesterday was a strong day.';
-    bodyText = 'You hit ' + yHabitsDone + '/' + yHabitsTotal + ' habits and rated it ' + ['','rough','hard','okay','good','strong'][yRating] + '. The challenge today: don\'t coast on yesterday\'s win. Do one thing harder than you did then.';
+    bodyText = 'You hit ' + yHabitsDone + '/' + yHabitsTotal + ' habits and called it ' + ['','rough','hard','okay','good','strong'][yRating] + '. Nothing to prove today. Just the next small thing.';
   }
   else if(yEvening && yRating <= 2){
     // Rough day yesterday — encourage
@@ -8381,25 +8381,15 @@ function renderAdaptiveMorning(){
     headlineText = 'Yesterday was rough. Today is new.';
     // The scripture and "one prayer" are the Christian row of faithNudgeWords(), not every reader's.
     const _nw = faithNudgeWords();
-    bodyText = (yEvening.release ? 'You wrote: "' + yEvening.release + '". ' : '') + 'You don\'t have to carry it forward. ' + _nw.fresh + ' Start small today — one habit, one win, one ' + _nw.act.replace(/^an? /, '') + '.';
+    // A night that raised the safety check is never quoted back at them the next morning.
+    bodyText = (yEvening.release && !yEvening.flagged ? 'You wrote: "' + yEvening.release + '". ' : '') + 'You don\'t have to carry it forward. ' + _nw.fresh + ' Start small today — one habit, one win, one ' + _nw.act.replace(/^an? /, '') + '.';
   }
-  else if(_yKnown && yHabitsTotal > 0 && yHabitsDone === 0){
-    // Skipped everything yesterday
-    tagText = 'Yesterday — missed';
-    headlineText = 'You skipped your habits yesterday.';
-    bodyText = 'No shame — but notice it. Pick the one habit that matters most today and just do that one. Build momentum from the smallest possible action.';
-  }
-  else if(_yKnown && yHabitsTotal > 0 && yHabitsDone < yHabitsTotal / 2){
-    // Half-effort yesterday
-    tagText = 'Yesterday — partial';
-    headlineText = 'Yesterday was half there.';
-    bodyText = 'You hit ' + yHabitsDone + '/' + yHabitsTotal + ' habits. Today, finish the ones you missed. The smallest action beats the best intention.';
-  }
+  // A day with few or no ticks says nothing about itself: it falls through to 'A new day'.
   else if(!yEvening){
     // No evening reflection yesterday
     tagText = 'A new day';
     { const _v = activeVerses()[_dailyIndex(activeVerses().length)]; headlineText = '“' + _v.t + '” — ' + _v.r; }
-    bodyText = 'You didn\'t reflect last night — that\'s okay. The day in front of you matters more than the one behind. Set your intention below.';
+    bodyText = 'The day in front of you matters more than the one behind. Set your intention below.';
   }
   else {
     // Default morning, decent day yesterday

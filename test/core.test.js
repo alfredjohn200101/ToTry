@@ -2703,9 +2703,10 @@ H.section('a crisis response is never conditional, and never destroys the app')
   //    and when it was ticked the app fired a success haptic and asked "Want to share today?" instead.
   const ce = code.slice(code.indexOf('function completeEvening('), code.indexOf('function completeEvening(') + 9000);
   const iCrisis = ce.indexOf('if(_evCrisis)');
-  const iExamen = ce.indexOf('if(!examenToday)');
-  H.ok(iCrisis > 0 && iExamen > 0, 'both branches exist');
-  H.ok(iCrisis < iExamen, 'the crisis response runs BEFORE the examen branch, not inside it');
+  // v678: the examen branch is gone. Saving is what ends the evening, so the ending is what the crisis response must beat.
+  const iEnding = ce.indexOf('showEveningDone()');
+  H.ok(iCrisis > 0 && iEnding > 0, 'both branches exist');
+  H.ok(iCrisis < iEnding, 'the crisis response runs BEFORE the ending is shown, not inside it');
   H.eq((ce.match(/if\(_evCrisis\)/g) || []).length, 1, 'there is exactly one crisis branch, not a stale copy');
 }
 

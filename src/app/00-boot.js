@@ -1617,11 +1617,15 @@ function _identitySentence(typed){
   // types; the sentence Home greets them with is the one already in totry_identity. So a stored
   // "I am becoming a person who I am disciplined" is taken apart and re-made, which also makes this
   // function idempotent: a correct sentence passes straight back out.
-  const already = t.match(/^i am becoming a person who\s+(.*)$/i);
+  const already = t.match(/^i am becoming a person who\s+([\s\S]*)$/i);
   if(already){
-    const rest = (already[1] || '').trim();
+    let rest = (already[1] || '').trim();
     if(!rest) return '';
-    if(!/^(?:i\s*am\b|i'?m\b|who\b)/i.test(rest) && !/^[.\u2026]/.test(rest)){
+    // What v677 and earlier stored for "someone who shows up", "a man who...", "I want to be patient" and
+    // an iPhone's curly "I\u2019m steady": the frame around words that already were the whole answer.
+    const inner = rest.replace(/^is\s+(?=(?:i|someone|somebody)\b)/i, '');
+    if(/^(?:someone|somebody|a|an|the)\s+\S/i.test(inner) || /^i(?:['\u2019](?:m|d)\b|\s+(?:want|wanna|would)\b)/i.test(inner)) rest = inner;
+    else if(!/^(?:i\s*am\b|i['\u2019]?m\b|who\b)/i.test(rest) && !/^[.\u2026]/.test(rest)){
       // Shape is right; REBUILD it anyway so the prefix and the fragment's lead are canonical.
       // Returning `t` here left a stored "a person Who keeps their promises" capitalised, which
       // two renderers silently corrected and a third did not — the same sentence, two screens,
@@ -1632,31 +1636,54 @@ function _identitySentence(typed){
   }
   // Already a complete "I am becoming ..." sentence. The old test only recognised it when it
   // continued "a person who", so "I am becoming the man I said I would be" got prefixed again.
-  if(lower.startsWith('i am becoming')) return t;
+  if(/^i['\u2019]?m becoming\b/i.test(t)) return _identitySentence(t.replace(/^i['\u2019]?m/i, 'I am'));
+  if(lower.startsWith('i am becoming')) return t.slice(13).trim() ? 'I am becoming' + t.slice(13) : '';
+  // "I want to be patient" / "to be a better father": the wish is the frame, so only what it names is kept.
+  // "I want to stop drinking" names an act, not a person. It is a whole sentence already, so it stands alone.
+  const wish = t.match(/^(?:(?:i\s+(?:just\s+|really\s+)?(?:want|wish|hope)|i\s+would\s+like|i['\u2019]d\s+like)\s+to|i\s+wanna|to)\s+(?:be|become)\s+([\s\S]+)$/i) || t.match(/^be(?:come|coming)?\s+([\s\S]+)$/i);
+  if(wish) return _identitySentence(wish[1]);
+  if(/^(?:i\s+(?!am\b)\S|i['\u2019](?:d|ll|ve)\b|my\s)/i.test(t)) return t.charAt(0).toUpperCase() + t.slice(1);
   // "who ..." — their words, with the joining "who" lowercased so it reads as one sentence.
   if(/^who\b/i.test(t)) return 'I am becoming a person ' + t.charAt(0).toLowerCase() + t.slice(1);
   // "I am X" / "I'm X" is already a first-person clause. The old code prefixed it anyway and made
   // "a person who I am X". The subject becomes the relative pronoun, so the verb agrees: "is".
-  const fp = t.match(/^(?:i\s*am|i'?m)\b\s*(.*)$/i);
+  const fp = t.match(/^(?:i\s*am|i['\u2019]?m)\b\s*([\s\S]*)$/i);
   if(fp){
     const rest = (fp[1] || '').trim();
     if(!rest) return '';                       // they typed only "I am" — nothing to become yet
+    if(/^(?:someone|somebody)\s+\S/i.test(rest)) return 'I am becoming ' + _identityLead(rest);
     return 'I am becoming a person who is ' + _identityLead(rest);
   }
   // A NOUN PHRASE IS NOT A VERB PHRASE, and v637 forced every answer into the "who ..." frame.
   // The repo's OWN seeded person is "A man who is present, steady, and keeps his word." — which
   // read perfectly — and came back as "a person who a man who is present...". Anything opening
   // with an article is already the thing they are becoming, so it needs no "person who" at all.
-  if(/^(?:a|an|the)\s+\S/i.test(t)) return 'I am becoming ' + _identityLead(t);
+  if(/^(?:a|an|the|someone|somebody)\s+\S/i.test(t)) return 'I am becoming ' + _identityLead(t);
+  if(/^(?:man|woman|person|father|mother|dad|mum|mom|husband|wife|son|daughter|brother|sister|friend)\s+(?:who|that)\b/i.test(t)) return 'I am becoming a ' + t.charAt(0).toLowerCase() + t.slice(1);
   // An ADJECTIVE needs the linking verb the frame leaves out: "Sober" -> "who IS sober", not
   // "who sober". A third-person verb does not: "keeps their promises" is already complete.
   // The test is the one English gives for free — a 3rd-person singular verb ends in s — plus the
   // negations and modals that do not.
+  // "Show up for my kids", "never give up": the bare verb people write first, made to agree with "who".
+  t = t.replace(/^do(?=n['\u2019]?t\b)/i, 'does').replace(/^((?:never|always|still)\s+)?(keep|show|stay|put|love|live|stand|tell|choose|take|get|give|make|work|pray|train|read|listen|lead|serve|protect|help|walk|fight|follow|trust|speak|wake|turn|come|save|treat|finish|go|do|try)(?=\s|$)/i,
+    function(_, adv, v){ return (adv || '') + (/^try$/i.test(v) ? v.slice(0, 2) + 'ies' : v + (/^(?:finish|go|do)$/i.test(v) ? 'es' : 's')); });
   const w0 = (t.match(/^[A-Za-z'\u2019]+/) || [''])[0];
-  const isVerb = /s$/i.test(w0) ||
-    /^(?:do|does|don'?t|doesn'?t|won'?t|can'?t|cannot|will|would|can|never|always|still|refuse|refuses)$/i.test(w0);
+  const isVerb = (/s$/i.test(w0) && !/(?:ss|ous)$/i.test(w0)) ||
+    /^(?:do|does|don['\u2019]?t|doesn['\u2019]?t|won['\u2019]?t|can['\u2019]?t|cannot|will|would|can|never|always|still|refuse|refuses)$/i.test(w0);
   if(!isVerb && w0) return 'I am becoming a person who is ' + _identityLead(t);
   return 'I am becoming a person who ' + _identityLead(t);
+}
+// The same sentence in two pieces, for the places that show it: the frame, and the part that is theirs.
+// `lead` is '' when their sentence stands on its own.
+function _identityParts(stored){
+  const s = _identitySentence(stored);
+  const m = s.match(/^(I am becoming (?:a person who\s+)?)([\s\S]+)$/i);
+  return m ? { lead: m[1].replace(/\s+$/, ' '), words: m[2] } : { lead: '', words: s };
+}
+// What goes back in the edit box: the words that, saved again unchanged, make the same sentence.
+function _identityForEdit(stored){
+  const s = _identitySentence(stored), w = _identityParts(stored).words;
+  return _identitySentence(w) === s ? w : s;
 }
 // Lowercase the first letter of a fragment that now follows "who", but ONLY when it is plainly a
 // sentence capital. A faith-rooted app must not render "who christ is at the centre", so the names
@@ -1705,11 +1732,13 @@ function _wallClockZToUtc(stamp){
 function _identityNeedsRepair(stored){
   const t = String(stored == null ? '' : stored).trim();
   if(!t) return false;
-  const m = t.match(/^i am becoming a person who\s+(.*)$/i);
+  const m = t.match(/^i am becoming a person who\s+([\s\S]*)$/i);
   if(!m) return false;                                   // not a sentence this app composed
   const rest = (m[1] || '').trim();
   if(!rest) return false;
-  if(/^(?:i\s*am\b|i'?m\b|who\b)/i.test(rest)) return true;   // doubled subject
+  if(/^(?:i\s*am\b|i['\u2019]?m\b|who\b)/i.test(rest)) return true;   // doubled subject
+  if(/^(?:is\s+)?(?:someone|somebody|i\s+(?:want|wanna|would)|i['\u2019](?:m|d))\b/i.test(rest)) return true;   // the frame around a whole answer
+  if(/^(?:a|an|the)\s+\S/i.test(rest)) return true;       // "a person who a man who is present"
   if(/^[.\u2026]/.test(rest)) return true;                       // the placeholder's own ellipsis
   if(/^[A-Z][a-z'\u2019]*(?:\s|$)/.test(rest)) return true;      // a capital stranded mid-sentence
   // The joining "who" itself, capitalised. It sits INSIDE the prefix this match consumed

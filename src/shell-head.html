@@ -3629,14 +3629,15 @@ input.list-field:not([type="checkbox"]):not([type="radio"]):not([type="range"]){
 .ritual-done-title{font-family:var(--font-display);font-size:34px;font-weight:500;line-height:1.1;letter-spacing:0;color:var(--tx);margin-bottom:10px}
 .ritual-done-line{font-size:17px;line-height:1.41;letter-spacing:-0.006em;color:var(--tx2);max-width:320px;margin:0 auto}
 .ritual-done .btn{margin-top:22px}
+.ritual-ended > *:not(#evening-done){display:none !important}
+.ritual-done .card{text-align:left;margin:28px 0 0}
+.ritual-done .card .btn{margin-top:12px}
 /* The name, signed in its own face and gold — the one place the ritual says it. */
 .ritual-brand{font-family:var(--font-brand);font-style:italic;font-size:1.12em;color:var(--brand)}
 
 /* The examen card and the evening's reach-out, from the card roles. */
 #examen-card{margin-bottom:16px}
 #examen-card .card-body{margin-bottom:12px}
-/* Asked to look here by completeEvening(). A class because .card's box-shadow is !important. */
-#examen-card.is-called{box-shadow:0 0 0 2px var(--go) !important}
 .examen-past .ios-row-sub{display:-webkit-box !important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #examen-card .btn.quiet{margin:2px 0 -8px}
 .examen-done{margin:8px 0 0}
@@ -7066,14 +7067,14 @@ Amen.</div></div>
     <div id="tgt-card" class="tgt-block">
       <div id="tgt-body"></div>
     </div>
-    <!-- Ignatian Examen — THE FINAL, defining step of the evening. Once done, the day is closed.
+    <!-- Ignatian Examen — an optional extra: saving the check-in is what closes the day.
          It was labelled twice: "THE LAST STEP — YOUR EXAMEN" in capitals above the card, and
          "IGNATIAN EXAMEN · 5 STEPS" in 12px tint capitals inside it. One label, outside, where every
          other section on this screen carries its own; applyFaithExamen() names it per tradition. -->
     <div class="lbl" id="examen-label">Ignatian Examen · 5 steps</div>
     <div class="card ritual-card" id="examen-card">
       <div class="card-title">Walk through your day with God.</div>
-      <p class="card-body">A 600-year-old practice. Five questions. This closes your day — do it last.</p>
+      <p class="card-body">A 600-year-old practice. Five questions, if you have five more minutes.</p>
       <button class="btn examen-begin" onclick="startExamen()">Begin the Examen</button>
       <button class="btn quiet" onclick="showExamenHistory()"><span>View past <span id="examen-noun-plural">examens</span> (<span id="examen-count">0</span>)</span></button>
       <div id="examen-done-today" class="vice-pledge examen-done" style="display:none"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><polyline points="20,6 9,17 4,12"/></svg><span><span id="examen-done-noun">Examen</span> complete for today.</span></div>
@@ -7083,7 +7084,13 @@ Amen.</div></div>
     <div id="evening-done" class="ritual-done" style="display:none">
       <div class="ritual-done-title">Day complete. Rest well.</div>
       <div class="ritual-done-line">You showed up today — and that means more than you think. The least any of us can do, every single day, is at least <em class="ritual-brand">ToTry</em>. Tomorrow’s a fresh one.</div>
-    <button class="btn primary" onclick="go('home')">Back to Today</button>
+      <button class="btn primary" onclick="go('home')">Back to Today</button>
+      <div class="card" id="evening-done-examen">
+        <div class="card-title">If you have five more minutes</div>
+        <p class="card-body">Five quiet questions about today. The day is closed either way.</p>
+        <button class="btn examen-begin" onclick="startExamen()">Begin the Examen</button>
+      </div>
+      <button class="btn quiet" onclick="renderEveningFlow()">Change something I wrote</button>
     </div>
   </div>
 
