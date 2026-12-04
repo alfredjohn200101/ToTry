@@ -2457,13 +2457,13 @@ function openViceManage(i){
       // been through, which is the right default; this is for when the record itself is what you
       // want gone. Both exist because neither is what everybody means by "reset".
       row('Clear its history and start from nothing', 'curVice='+i+';resetViceCompletely('+i+')'))+
-    // MONEY IS NOT THE STAKE FOR EVERY FIGHT. _viceStakeKind already knows this — the in-the-moment
+    // MONEY IS NOT THE STAKE FOR EVERY FIGHT. _fightCosts knows which — the in-the-moment
     // card has always refused to price a porn or masturbation win in dollars — but the settings sheet
     // still offered "Track the money it costs" for every vice, which asks a person what their lust
     // costs in pounds. It does not cost pounds, and being asked implies the app has not understood
     // what they are fighting. Offered only where money is genuinely part of it; anything already set
     // stays visible so nobody's existing figure silently disappears.
-    ((typeof _viceStakeKind === 'function' && _viceStakeKind(v) === 'behaviour' && !v.costAmount)
+    ((!_fightCosts(v) && !v.costAmount)
       ? ''
       : row(v.costAmount?('Money it costs &middot; '+curSym()+viceMoneySaved(v).toLocaleString()+' reclaimed'):'Track the money it costs', 'editViceCost('+i+')')) +
     row('Change what I want with this \u2014 now: '+viceModeLabel(v), 'changeViceMode('+i+')')+
@@ -2682,6 +2682,16 @@ function _viceStakeKind(v){
   if(/gambl|bet|punt|pokie|casino|lotto|lottery/.test(n)) return 'gambling';
   if(/smok|cig|tobac|nicotine|vape|weed|cannabis|drink|alcohol|booze|beer|wine/.test(n)) return 'substance';
   return 'behaviour';
+}
+// Whether money is part of this fight, so whether it may be asked what it costs. Never for lust, a temper or a binge, and a
+// name it doesn't know is not asked. Broader than the kinds above, which only choose the words for a hard moment.
+function _fightCosts(v){
+  const n = String((v && v.n) || '').toLowerCase().trim();
+  if(!n || viceMode(v) === 'letgo') return false;
+  return _viceStakeKind(v) !== 'behaviour' || ['nicotine','alcohol','opioid','sedative','gambling'].includes(classifyVice(n)) ||
+    /^(ice|speed|acid|crack|ket)$|\b(pot|coke|dope|hash|drugs?|pills?|snus|kava|zyns?|nangs?|mdma|lsd|onlyfans|escorts?|uber ?eats|door ?dash)\b/.test(n) ||
+    /marijuana|ganja|cocaine|\bmeth(s|amph\w*)?\b|ketamine|ecstasy|shrooms|steroid|painkiller|takeaway|takeout|loot ?box|\bbuy|purchas|\bshop(?!lift)/.test(n) ||
+    /spend(?!.*\b(time|hours?|days?|nights?)\b)/.test(n);
 }
 // The priority debt (the one the current strategy says to hit first) and what a one-off payment
 // against it would move. Returns null when there's no debt to speak to.
@@ -3169,6 +3179,7 @@ function saveViceCost(i){
   saveV();
   closeOpenSheets();
   renderVices();
+  try{ renderFinance(); }catch(_){ }  // Money opens this sheet too, and is still on screen behind it
   const saved = viceMoneySaved(vices[i]);
   showToast('Saved', saved>0 ? (curSym()+saved.toLocaleString()+' reclaimed so far \u2014 see it in Money.') : 'Cost tracked.');
   haptic('success');

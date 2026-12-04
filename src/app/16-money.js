@@ -436,13 +436,14 @@ function renderFinance(){
     // A figure typed into the old weekly form is still theirs and still shown; the form itself is gone.
     if(ls('totry_vs') && typeof renderReclaimed==='function') renderReclaimed();
   }
-  // What a fight cost is set on the fight. This is the one door to it from here, and only where money is part of it.
+  // What a fight cost is set on the fight. This is the one door to it from here, only where money is part of it, and only
+  // for one they are quitting: nothing is reclaimed from the others. An old weekly figure can't grow until it is set there.
   const ra = document.getElementById('reclaim-add');
   if(ra){
-    const i = _hasCostModel || ls('totry_vs') || typeof _viceStakeKind !== 'function' ? -1
-      : (vices||[]).findIndex(v => v && v.kind !== 'letgo' && _viceStakeKind(v) !== 'behaviour');
+    const i = _hasCostModel ? -1 : (vices||[]).findIndex(v => v && viceIsAbstinence(v) && _fightCosts(v)), old = !!ls('totry_vs');
     ra.innerHTML = i < 0 ? '' : '<div class="ios-section"><div class="ios-list">' +
-      iosRow({ title:'Add what it was costing', sub:'Then I can show what staying clean gives back.', onclick:'editViceCost(' + i + ')' }) + '</div></div>';
+      iosRow({ title: old ? 'Update what it was costing' : 'Add what it was costing',
+        sub: old ? 'Then it grows with every clean day.' : 'Then I can show what staying clean gives back.', onclick:'editViceCost(' + i + ')' }) + '</div></div>';
   }
   renderTransactions();
 }

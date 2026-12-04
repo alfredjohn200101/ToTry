@@ -1649,8 +1649,11 @@ function paydayPlan(o){
   dated.filter(x => x.at < next).forEach(x => take({ kind:'bill', title: x.b.name || x.b.n || 'Bill', due: x.b.due }, owed(x.b)));
   take({ kind:'subs', title:'Subscriptions' }, cents((o.subsMonthly || 0) * share));
   take({ kind:'living', title:'Living' }, cents(o.living));
-  if(left < 0) return { state:'short', next, steps, gap: -left, left:0 };
-  if(left === 0) return { state:'even', next, steps, gap:0, left:0 };
+  const at = d => { const t = d.due && _dueLocalMidnight(d.due); return t && t < next ? t.getTime() : Infinity; };
+  const open = _sortDebtsByStrategy((o.debts || []).filter(d => d && _debtBalance(d) > 0.005), o.strategy);
+  const dueDebts = open.filter(d => at(d) < Infinity).sort((a, c) => at(a) - at(c));
+  if(left < 0) return { state:'short', next, steps, gap: -left, left:0, dueDebts };
+  if(left === 0) return { state:'even', next, steps, gap:0, left:0, dueDebts };
   const g = o.giving || {};
   const measure = g.mode === 'percent' ? cents(o.amount) * (parseFloat(g.percent) || 0) / 100 : g.mode === 'amount' ? cents(g.amount) * share : 0;
   take({ kind:'giving', title: g.word || 'Giving', part: Math.round(measure) > left }, Math.min(left, Math.round(measure)));
@@ -1663,9 +1666,7 @@ function paydayPlan(o){
   });
   take({ kind:'aside', title:'Put by for ' + (far.length === 1 ? far[0].b.name || far[0].b.n || 'a bill' : 'bills coming up'), due: far.length === 1 ? far[0].b.due : '' }, Math.min(left, Math.ceil(need / 100) * 100));
   const free = left;
-  const at = d => { const t = d.due && _dueLocalMidnight(d.due); return t && t < next ? t.getTime() : Infinity; };
-  const open = _sortDebtsByStrategy((o.debts || []).filter(d => d && _debtBalance(d) > 0.005), o.strategy);
-  const order = open.filter(d => at(d) < Infinity).sort((a, c) => at(a) - at(c)).concat(open.filter(d => at(d) === Infinity));
+  const order = dueDebts.concat(open.filter(d => at(d) === Infinity));
   let extra = whole(free / 2);
   order.forEach(d => {
     const c = Math.min(extra, cents(_debtBalance(d)));
@@ -1676,7 +1677,7 @@ function paydayPlan(o){
     const room = o.goal.target > 0 ? cents(o.goal.target - (o.goal.current || 0)) : Infinity;
     take({ kind:'savings', title: o.goal.name || 'Savings', goal: o.goal.id }, Math.min(room, whole(open.length ? free / 4 : free / 2)));
   }
-  return { state:'ok', next, steps, gap:0, left };
+  return { state:'ok', next, steps, gap:0, left, dueDebts };
 }
 function _paySetup(show){
   const s = document.getElementById('pay-setup'), k = document.getElementById('pay-known');
@@ -1726,21 +1727,30 @@ function _showPaydayPlan(plan, amt){
   const rows = plan.steps.map(s => iosRow({ title:s.title, sub:sub(s), value:money(s.cents) })).join('') +
     (plan.state === 'ok' && plan.left > 0 ? iosRow({ title:'Left for you', sub:'To spend or to keep', value:money(plan.left) }) : '') +
     (plan.state === 'short' ? iosRow({ title:'Short by', sub:'Less anything you have already put by', value:money(plan.gap) }) : '');
+  const debt = plan.steps.some(s => s.kind === 'debt'), save = plan.steps.some(s => s.kind === 'savings');
+  // Debts due before the next pay that nothing here goes to. The living figure may already hold the repayment, so it can't say they go unpaid.
+  const dueNow = debt ? [] : plan.dueDebts.map(d => _escFew(d.n) + ' is ' + _dueLabel(d.due).replace(/^D/, 'd'));
+  const due = dueNow.length > 1 ? dueNow.slice(0, -1).join(', ') + ' and ' + dueNow[dueNow.length - 1] : dueNow[0] || '';
+  const line = _moneyLineFor('debt');
+  const help = '<span style="display:block;margin-top:8px">You don\u2019t have to sort it alone. ' +
+    (line ? 'Someone whose job this is will go through it with you, in confidence. ' + _moneyLineHTML(line)
+          : 'If there is a free, not-for-profit debt adviser where you live, this is what they are for.') + '</span>';
   let say = '', body = '';
   if(plan.state === 'short'){
-    const line = _moneyLineFor('debt');
     say = 'This pay doesn\u2019t reach all of it.';
-    body = 'That is a sum, not a verdict on you. Food and a roof come first. ' +
-      (plan.steps.some(s => s.kind === 'bill') ? 'Ring whoever a bill is from and ask for more time, the sooner the better. ' : '') +
-      'Nothing extra goes on debts or savings from this one.' +
-      '<span style="display:block;margin-top:8px">You don\u2019t have to sort it alone. ' +
-      (line ? 'Someone whose job this is will go through it with you, in confidence. ' + _moneyLineHTML(line)
-            : 'If there is a free, not-for-profit debt adviser where you live, this is what they are for.') + '</span>';
+    body = 'That is a sum, not a verdict on you. Food and a roof come first. ' + (due ? due + ' too. ' : '') +
+      (due ? 'Ring whoever you owe and ask for more time, the sooner the better. '
+        : plan.steps.some(s => s.kind === 'bill') ? 'Ring whoever a bill is from and ask for more time, the sooner the better. ' : '') +
+      'Nothing extra goes on debts or savings from this one.' + help;
+  } else if(due){
+    const many = dueNow.length > 1;
+    say = 'This pay is all spoken for.';
+    body = due + ', and nothing extra is left for ' + (many ? 'them' : 'it') + '. If ' + (many ? 'those repayments aren' : 'that repayment isn') +
+      '\u2019t already in your living costs, ring whoever you owe and ask for more time, the sooner the better.' + help;
   } else if(plan.state === 'even'){
     say = 'Covered until ' + until + '.';
     body = 'Bills and living use all of this pay. Nothing spare to share out, and nothing you need to find.';
   }
-  const debt = plan.steps.some(s => s.kind === 'debt'), save = plan.steps.some(s => s.kind === 'savings');
   window.__paydaySteps = plan.steps.filter(s => s.kind === 'debt' || s.kind === 'savings');
   el.innerHTML = '<div class="ios-header">This pay, ' + cs + _moneyGshort(amt) + '</div>' +
     (say ? '<div class="card"><div class="say">' + say + '</div><div class="say-body" style="margin-bottom:0">' + body + '</div></div>' : '') +

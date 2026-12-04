@@ -15,7 +15,7 @@ module.exports = H => {
   const short = plan({ amount: 1200, bills: [REGO], debts: [VISA, CAR], goal: GOAL, giving: { mode: 'percent', percent: 10 } });
   H.eq([short.state, short.gap, kinds(short)], ['short', 59200, 'bill living'], 'bills and living over the pay: short by the real gap, with no giving, debt or savings line');
   const even = plan({ amount: 1792, bills: [REGO], debts: [VISA], goal: GOAL });
-  H.eq([even.state, kinds(even), even.left], ['even', 'bill living', 0], 'debts but nothing left: covered, and it stops there');
+  H.eq([even.state, kinds(even), even.left], ['even', 'bill living', 0], 'nothing left over: it stops there');
 
   H.section('only the bills due before the next pay are held back');
   const set = [REGO, { name: 'Power', amount: 100, due: '2026-12-14' }, { name: 'On payday', amount: 100, due: '2026-12-18' }, { name: 'Insurance', amount: 100, due: '2026-12-30' },
@@ -101,6 +101,23 @@ module.exports = H => {
   const owing = pay({ totry_bills: [{ id: 1, name: 'Rego', amount: 892, due: '2020-01-01' }] }, { 'paid-amt': '1200', 'paid-every': 'week', 'paid-living': '500' });
   owing.L.calcPayday();
   H.ok(/Rego .*overdue/.test(owing.out()) && /Ring whoever a bill is from and ask for more time/.test(owing.out()), 'with a bill in it, it says who to ring, in words that fit one already late');
+  H.section('a debt due before the next pay is never left out of the words');
+  const on = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const said = (amt, living, debts, extra) => { const p = pay(Object.assign({ debts }, extra), { 'paid-amt': amt, 'paid-every': 'fortnight', 'paid-living': living }); p.L.calcPayday(); return p.out(); };
+  const owe = (n, due) => ({ n, t: 600, p: 100, due });
+  const flat = said('1400', '1400', [owe('Visa', on(5))]);
+  H.ok(/all spoken for/.test(flat) && /Visa is due in 5 days, and nothing extra is left for it/.test(flat) && /ring whoever you owe/.test(flat) && /1800 007 007/.test(flat) && !/Covered|nothing you need to find/.test(flat), 'a pay used up exactly, with a debt due: it names it and says who to ring: ' + flat.slice(0, 120));
+  H.ok(/If that repayment isn’t already in your living costs/.test(flat) && !/not covered|isn’t covered|unpaid/i.test(flat), 'and never claims it goes unpaid, because the living figure is asked to hold repayments');
+  H.ok(/Visa is 3 days overdue, and nothing/.test(said('1400', '1200', [owe('Visa', on(-3))], { totry_bills: [{ id: 1, name: 'Power', amount: 200, due: on(3) }] })), 'one already late is said as late');
+  H.ok(/Zip is due today, Visa is due tomorrow and Car is due in 9 days, and nothing extra is left for them\. If those repayments aren’t/.test(said('1400', '1400', [owe('Car', on(9)), owe('Zip', on(0)), owe('Visa', on(1))])), 'several are all named, soonest first');
+  const low = said('700', '900', [owe('Visa', on(5))]);
+  H.ok(/doesn’t reach/.test(low) && /Visa is due in 5 days too\. Ring whoever you owe and ask for more time/.test(low), 'a short pay names it too, with no bill in it');
+  H.ok(/all spoken for/.test(said('1401.5', '1400', [owe('Visa', on(5))])), 'a dollar over even says the same');
+  H.ok([[owe('Visa', '')], [owe('Visa', on(40))], [Object.assign(owe('Visa', on(5)), { p: 600 })], []].every(l => /Covered until/.test(said('1400', '1400', l)) && /nothing you need to find/.test(said('1400', '1400', l))), 'no date, due later, paid off or no debts at all: covered, as before');
+  H.ok(/&lt;img/.test((() => { const p = pay({ debts: [owe('<img src=x>', on(5))] }, { 'paid-amt': '1400', 'paid-every': 'week', 'paid-living': '1400' }); p.L.calcPayday(); return p.d.el['payday-result'].innerHTML; })()), 'a name someone typed is text, not markup');
+  const fine = said('2000', '1400', [owe('Visa', on(5)), owe('Car', on(6))]);
+  H.ok(/Visa .*Due in 5 days, so it goes first \$300/.test(fine) && !/spoken for|1800/.test(fine), 'a pay with room puts it first in the plan, and says nothing more');
+  H.section('payday: the second time, and the plan when there is room');
   const again = pay(s1, {});
   again.L.openPayday();
   H.ok(again.d.el['pay-setup'].style.display === 'none' && again.d.el['pay-known-t'].textContent === 'Paid every week' && /\$1,500/.test(again.d.el['pay-known-s'].textContent), 'the second time it only asks what came in');
@@ -159,6 +176,35 @@ module.exports = H => {
   H.eq(withFight(''), 'true|1|false', 'somebody with sessions keeps their ledger');
   H.eq(['Gambling', 'Pokies', 'Sportsbet', 'online casino'].map(withFight), Array(4).fill('false|1|false'), 'with a gambling fight it is out of sight, and the sessions are kept');
   H.eq(withFight('Vaping'), 'true|1|false', 'another fight does not hide it');
+
+  H.section('anyone whose fight costs money can say what it cost, and nobody else is asked');
+  const chips = [...html.matchAll(/toggleChip\(this,'([^']+)'\)">/g)].map(m => m[1]);
+  const door = (v, store) => {
+    const d = page(), sheet = { style: {} }, st = Object.assign({}, store), vices = [].concat(v).map(x => typeof x === 'string' ? { n: x } : x);
+    d.document.createElement = () => sheet; d.document.body = { appendChild() {} };
+    const L = H.load(['renderFinance', 'openViceManage', '_fightCosts', '_viceStakeKind', 'classifyVice', 'viceMode', 'viceIsAbstinence', '_debtBalance', 'iosRow'], common(st, { document: d.document, debts: [], vices, loadF() {}, loadV() {}, viceModeLabel: () => '',
+      viceMoneySaved: () => 0, totalReclaimed: () => 0, renderMoneyGate() {}, renderReclaimed() {}, renderReclaimedBuysFreedom() {}, viceSpendPicture: () => null, renderTransactions() {}, renderDebtTruth() {}, calcDebtFreeDate() {} }));
+    L.renderFinance(); L.openViceManage(0);
+    const ra = d.el['reclaim-add'].innerHTML;
+    return { money: text(ra), opens: (ra.match(/editViceCost\((\d+)\)/) || [])[1], fight: /Track the money it costs/.test(sheet.innerHTML) };
+  };
+  const both = n => { const r = door(n); return r.money !== '' && r.fight; }, neither = n => { const r = door(n); return r.money === '' && !r.fight; };
+  H.eq([chips.length, chips.filter(both), chips.filter(n => !both(n) && !neither(n))], [12, ['Weed', 'Vaping', 'Gambling', 'Alcohol', 'Overspending'], []], 'of the twelve fights onboarding offers, these five are asked about money, on Money and on the fight');
+  const paid = ['Vape', 'Juul', 'Pot', 'Marijuana', 'Cocaine', 'Coke', 'Meth', 'Ice', 'Snus', 'Kratom', 'Oxy', 'Heroin', 'Xanax', 'Drugs', 'Cigarettes', 'Pokies', 'Online shopping', 'Impulse buying', 'Uber Eats', 'OnlyFans'];
+  H.eq(paid.filter(n => !both(n)), [], 'and so is every other fight that is paid for');
+  const never = ['Lust', 'PMO', 'Porn', 'Temper', 'Binge eating', 'Cutting', 'Self harm', 'Shoplifting', 'Spending too much time alone', 'Spending all night on my phone', 'Method acting', 'Ice cream', 'Potatoes', 'Gossip', 'My ex'];
+  H.eq(never.filter(n => !neither(n)), [], 'and nobody is asked what lust, a temper or a binge costs in money');
+  H.ok(neither({ n: 'My drinking dad', kind: 'letgo' }) && neither({ n: 'Weed', mode: 'letgo' }), 'nor what they are letting go of');
+  const held = door({ n: 'Weed', mode: 'moderate' });
+  H.ok(held.fight && held.money === '', 'a limit, not a quit: it stays on the fight, and Money does not promise what staying clean gives back');
+  H.eq(door(['Anger', 'Lust', 'Vaping']).opens, '2', 'the row on Money opens the fight that costs something, not the first one');
+  const older = door('Vaping', { totry_vs: { weekly: 40, saved: 160 } });
+  H.ok(/Update what it was costing/.test(older.money) && older.fight, 'a figure from the old weekly form can still be brought up to date');
+  H.eq(door({ n: 'Vaping', costAmount: 40 }).money, '', 'once it is told, Money stops asking');
+  const did = [], told = [{ n: 'Vaping' }], box = { 'vc-amount': { value: '40' }, 'vc-per': { value: 'week' } };
+  H.load(['saveViceCost'], common({}, { document: { getElementById: id => box[id] || null, querySelectorAll: () => [] }, vices: told, loadV() {}, saveV: () => did.push('kept ' + told[0].costAmount), renderVices() {},
+    renderFinance: () => did.push('drawn'), viceMoneySaved: () => 160, showToast() {} })).saveViceCost(0);
+  H.eq(did.join(', '), 'kept 40, drawn', 'and the figure is on Money as soon as it is saved, not the next time they open it');
 
   H.section('debts, goals and giving are added from a sheet, and refuse kindly');
   const st = {}, D = { list: [] };
