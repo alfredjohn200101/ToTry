@@ -76,29 +76,75 @@ function getMealPrefs(){
 function saveMealPrefs(p){ ls('totry_meal_prefs', p); if(typeof syncToCloud==='function') syncToCloud(); }
 function getPreworkoutLead(){ const v = ls('totry_preworkout_lead'); return (typeof v==='number' && v>0) ? v : 75; }
 
+// With a plan: the next meal from it, the list and their recipes, under the log bar. Without one: the
+// way to make it, lower down.
 function renderFuelPlanCard(){
-  const sum = document.getElementById('fuel-plan-summary');
-  const btn = document.getElementById('fuel-plan-btn');
-  if(!sum || !btn) return;
-  const p = getMealPrefs();
   const plan = ls('totry_meal_plan');
-  if(plan && plan.meals){
-    sum.innerHTML = '<button class="btn" style="width:100%;margin-bottom:8px;background:var(--bg3);color:var(--go);font-size:var(--t-base);padding:11px" onclick="_fuelViewPlan()">View my plan →</button>'+
-      '<button class="btn quiet" style="width:100%;margin-bottom:10px;font-size:var(--t-cap);color:var(--tx3)" onclick="openFuelPlan(true)">Change my setup</button>';
-    btn.textContent = 'Rebuild my plan';
-    btn.style.background='transparent'; btn.style.border='1px solid var(--bd)'; btn.style.color='var(--tx2)';
-  } else if(p && p.mealsPerDay){
-    const bits = [p.mealsPerDay+' meals/day'];
-    if(p.budget) bits.push(curSym()+_moneyG(p.budget)+'/wk');
-    if(p.chain) bits.push(p.chain);
-    // The setup is a ROAD BACK, not the only road forward — the primary button builds now.
-    sum.innerHTML = '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);margin-bottom:10px">Set up \u00b7 '+_esc(bits.join(' \u00b7 '))+'</div>'+
-      '<button class="btn quiet" style="width:100%;margin-bottom:10px;font-size:var(--t-cap);color:var(--tx3)" onclick="openFuelPlan(true)">Change my setup</button>';
-    btn.textContent = 'Build this week\u2019s plan';
+  const has = !!(plan && Array.isArray(plan.meals) && plan.meals.length);
+  const top = document.getElementById('fuel-plan-next'), low = document.getElementById('fuel-plan-card');
+  // "I ate this" writes to today, so the card is not offered while another day is open.
+  if(top) top.innerHTML = (has && nutIsToday()) ? _fuelNextHtml(plan) : '';
+  if(!low) return;
+  const set = _fuelSetupLine(getMealPrefs());
+  low.innerHTML = has ? '' : iosList([
+    iosRow({ icon:'utensils', tone:'green', title:'Build my fuel plan', sub:set || 'A day of meals to repeat, and the shopping list for it', onclick:'openFuelPlan()' }),
+    _fuelRecipeRow('plan')
+  ].concat(set ? [iosRow({ icon:'settings', tone:'gray', title:'Change my setup', onclick:'openFuelPlan(true)' })] : []),
+  { header:'Your fuel plan', footer:'Built around your goal, your training times, your budget and where you shop.' });
+}
+function _fuelSetupLine(p){
+  if(!p || !p.mealsPerDay) return '';
+  return [p.mealsPerDay + ' meals a day', p.budget ? curSym() + _moneyG(p.budget) + ' a week' : '', p.chain || ''].filter(Boolean).join(' · ');
+}
+// Their recipes, and how to bring one in. "A reel" is left out for somebody whose fight is the scroll.
+function _fuelRecipeRow(from){
+  const n = (ls('totry_recipes') || []).length;
+  const scroll = loadV().some(function(v){ return v && classifyVice(v.n) === 'scrolling'; });
+  const sub = 'Add one from a link' + (scroll ? '' : ', a reel') + ' or a screenshot';
+  const icon = from === 'next' ? {} : { icon:'book', tone:'brown' };
+  return iosRow(Object.assign(icon, (n && from !== 'setup')
+    ? { title:'My recipes', value:String(n), sub:sub, onclick:"openRecipeBuilder('plan')" }
+    : { title:'Cook from your recipes', value:n ? String(n) : '', sub:sub, onclick: from === 'setup' ? '_fuelSetupRecipe()' : "openPasteRecipe('plan')" }));
+}
+// The next meal in the plan that has not been eaten, by the clock: at seven in the evening it is dinner,
+// whether or not breakfast was ever logged. -1 when nothing is left for today.
+function _fuelNextMeal(plan, hr){
+  const ms = plan.meals, today = dayKeyOf();
+  const slots = ms.map(function(m, i){ return _fuelMealSlot(m && m.name, i, ms.length); });
+  const until = function(i){
+    if(slots[i] === 'breakfast') return 12;
+    if(slots[i] === 'lunch') return 16;
+    if(slots[i] === 'dinner') return 24;
+    return slots.indexOf('lunch', i) > -1 ? 12 : slots.indexOf('dinner', i) > -1 ? 18 : 24;   // a snack lasts until the meal after it
+  };
+  const dined = ((ls('totry_nutlog') || {})[today] || []).some(function(e){ return e && e.meal === 'dinner'; });   // some other dinner
+  return slots.findIndex(function(s, i){
+    return ms[i] && ms[i].ateOn !== today && hr < until(i) && !(s === 'dinner' && dined);
+  });
+}
+function _fuelNextHtml(plan){
+  const gentle = nutGentle(), n = plan.meals.length, today = dayKeyOf();
+  const days = Math.floor((Date.now() - (Number(plan.generatedAt) || 0)) / 86400000);
+  const recent = []; for(let d = 0; d < 7; d++) recent.push(dayKeyOf(new Date(Date.now() - d * 86400000)));
+  const inUse = days <= 7 || plan.meals.some(function(m){ return m && recent.indexOf(m.ateOn) > -1; });
+  // A fast is not a day to be offered lunch, and an old plan nobody eats from is not offered either.
+  const i = (inUse && !fastSeasonNow()) ? _fuelNextMeal(plan, new Date().getHours()) : -1;
+  const rows = [];
+  if(i > -1){
+    const m = plan.meals[i], cal = Math.round(m.cal || 0);
+    rows.push(iosRow({ tag:'div', cls:'plan-next', title:_planMealName(m.name), chevron:false, onclick:'_fuelViewPlan()',
+      sub:nutMealWord(_fuelMealSlot(m.name, i, n)).replace('Snacks', 'Snack') + ' from your plan' + ((gentle || !cal) ? '' : ' · ' + cal + ' cal'),
+      trailing:'<button type="button" class="btn row-btn" onclick="event.stopPropagation();_fuelAteMeal(' + i + ')">I ate this</button>' }));
   } else {
-    sum.innerHTML = '';
-    btn.textContent = 'Build my fuel plan';
+    const done = plan.meals.every(function(m){ return m && m.ateOn === today; });
+    rows.push(iosRow({ title:'Your fuel plan', onclick:'_fuelViewPlan()',
+      sub: done ? 'Everything in it is logged today' : inUse ? 'A day to repeat this week' : 'Made ' + (plan.generatedAt ? plural(days, 'day') + ' ago' : 'a while ago') + '. Rebuild it any time' }));
   }
+  const shop = Array.isArray(plan.shopping) ? plan.shopping : [], left = shop.filter(function(s){ return s && !s.got; }).length;
+  if(shop.length) rows.push(iosRow({ title:'Shopping list', onclick:"_fuelViewPlan('shop')",
+    value: !left ? 'All ticked off' : left + (left === shop.length ? ' to get' : ' left') }));
+  rows.push(_fuelRecipeRow('next'));
+  return iosList(rows);
 }
 
 // ONE SWIFT MOTION ONCE IT IS SET UP. This ran the whole elicitation AND the shop picker on every
@@ -131,7 +177,7 @@ function _fuelToggleSupp(el){ const on = el.getAttribute('data-on')==='1'; el.se
 
 function _fuelElicit(){
   const ctx = _fuelCtx();
-  const p = getMealPrefs();
+  const p = Object.assign(getMealPrefs(), window._fuelSetupKeep || {}); window._fuelSetupKeep = null;
   const dietChips = ['Vegetarian','Vegan','Pescatarian','Halal','Kosher','No beef','No pork','Dairy-free','Gluten-free','Nut-free'];
   const savedDiet = Array.isArray(p.diet) ? p.diet : [];
   const mealsSel = p.mealsPerDay || 4;
@@ -166,11 +212,24 @@ function _fuelElicit(){
     '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-bottom:8px">Not a diet — just things you don’t like. I’ll plan around them.</div>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="fuel-dislike-row">'+dislikes+'</div>'+
     '<input type="text" id="fuel-diet-free" placeholder="Allergies, foods you hate, anything else..." value="'+String(p.restrictions||'').replace(/"/g,'&quot;')+'" style="width:100%;margin-bottom:16px">'+
+    iosList([_fuelRecipeRow('setup')])+
     '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px"><div><div style="font-size:var(--t-base);color:var(--tx);font-weight:500">Include supplements?</div><div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.4">Only real, evidence-backed, food-first. Optional.</div></div><button type="button" id="fuel-supp-toggle" data-on="'+(suppOn?'1':'0')+'" class="fuel-chip'+(suppOn?' on':'')+'" onclick="_fuelToggleSupp(this)" style="'+chipStyle+(suppOn?';border-color:var(--go-bd);background:var(--go-bg);color:var(--go)':'')+'">'+(suppOn?'Yes':'No')+'</button></div>'+
     '<button class="btn primary" onclick="_fuelElicitSave()">Next: pick my shop →</button>'+
     '<button class="btn" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);margin-top:6px" onclick="closeModal(this)">Not now</button>'+
     '</div>';
   document.body.appendChild(m);
+}
+
+// Off to add a recipe and back (_recipeBack). What was already chosen waits in memory, never in storage:
+// the typed box is still only judged and saved by _fuelElicitSave.
+function _fuelSetupRecipe(){
+  const on = function(sel, at){ return Array.prototype.map.call(document.querySelectorAll(sel + ' .fuel-chip.on'), function(b){ return b.getAttribute(at); }); };
+  const val = function(id){ return (document.getElementById(id) || {}).value || ''; };
+  const supp = document.getElementById('fuel-supp-toggle');
+  window._fuelSetupKeep = { budget:parseFloat(val('fuel-budget')) || 0, mealsPerDay:parseInt(on('#fuel-meals-row', 'data-n')[0], 10) || 4,
+    diet:on('#fuel-diet-row', 'data-diet'), dislikes:on('#fuel-dislike-row', 'data-dislike'), restrictions:val('fuel-diet-free'),
+    includeSupps:!supp || supp.getAttribute('data-on') === '1' };
+  openPasteRecipe('setup');
 }
 
 function _fuelElicitSave(){
@@ -874,7 +933,13 @@ async function _fuelGenerate(){
   _fuelRenderPlan(plan);
 }
 
-function _fuelViewPlan(){ const plan = ls('totry_meal_plan'); if(plan && plan.meals) _fuelRenderPlan(plan); else openFuelPlan(); }
+function _fuelViewPlan(at){
+  const plan = ls('totry_meal_plan');
+  if(!plan || !plan.meals){ openFuelPlan(); return; }
+  _fuelRenderPlan(plan);
+  const h = at === 'shop' && document.getElementById('fuel-shop-h'), s = h && h.closest('.modal');
+  if(s) s.scrollTop = h.getBoundingClientRect().top - s.getBoundingClientRect().top - 16;
+}
 
 // Concrete pre-gym meal times from the person's REAL scheduled gym events + their personal lead.
 function _fuelComputePreworkout(lead){
@@ -953,7 +1018,7 @@ function _fuelRenderPlan(plan){
     '</div>';
   }
   // Interactive shopping checklist — tap an item off as you shop (persists), per-store progress.
-  const row1 = function(s){ const got=!!s.got; return '<div onclick="_fuelToggleShopItem(this,'+s._i+')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:var(--t-sm);cursor:pointer"><div style="display:flex;align-items:center;gap:9px;flex:1;min-width:0"><span class="fuel-tick" style="width:16px;height:16px;border-radius:4px;border:1px solid '+(got?'var(--go)':'var(--bd2)')+';background:'+(got?'var(--go)':'transparent')+';display:inline-flex;align-items:center;justify-content:center;font-size:var(--t-cap);color:#231803;flex-shrink:0">'+(got?'✓':'')+'</span><span class="fuel-item" style="color:var(--tx2)'+(got?';text-decoration:line-through;opacity:0.45':'')+'">'+_esc(s.item||'')+'</span></div><span class="fuel-price" style="font-family:var(--font-text);color:var(--tx);white-space:nowrap'+(got?';opacity:0.45':'')+'">'+((!s.price && s.fromRecipe) ? _esc(s.fromRecipe) : money(s.price))+'</span></div>'; };
+  const row1 = function(s){ const got=!!s.got; return '<div onclick="_fuelToggleShopItem(this,'+s._i+')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:var(--t-sm);cursor:pointer"><div style="display:flex;align-items:center;gap:9px;flex:1;min-width:0"><span class="fuel-tick" style="width:16px;height:16px;border-radius:4px;border:1px solid '+(got?'var(--go)':'var(--bd2)')+';background:'+(got?'var(--go)':'transparent')+';display:inline-flex;align-items:center;justify-content:center;font-size:var(--t-cap);color:#231803;flex-shrink:0">'+(got?'✓':'')+'</span><span class="fuel-item" style="color:var(--tx2)'+(got?';text-decoration:line-through;opacity:0.45':'')+'">'+_esc(s.item||'')+'</span></div><span class="fuel-price" style="font-family:var(--font-text);color:var(--tx);white-space:nowrap'+(got?';opacity:0.45':'')+'">'+(s.price ? money(s.price) : _esc(s.fromRecipe||''))+'</span></div>'; };
   const shopHtml = (function(){
     const items = (plan.shopping||[]).map(function(s,idx){ s._i=idx; return s; });
     if(!items.length) return '';
@@ -966,7 +1031,7 @@ function _fuelRenderPlan(plan){
       // no price because we do not know what they cost at this person's store — printing "$0.00"
       // beside them says they are free, which is the same lie the row avoids by showing the recipe
       // name where the price would be.
-      const _unpriced = sub === 0 && list.length > 0 && list.every(function(s){ return !s.price && s.fromRecipe; });
+      const _unpriced = list.every(function(s){ return !s.price; });
       return '<div style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1px"><div style="font-size:var(--t-base);font-weight:600;color:var(--go)">'+_esc(k)+' <span style="font-size:var(--t-mini);color:var(--tx3);font-weight:400">'+gotN+'/'+list.length+'</span></div><div style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx3)">'+(_unpriced ? '' : money(sub))+'</div></div>'+list.map(row1).join('')+'</div>';
     }).join('');
   })();
@@ -983,21 +1048,24 @@ function _fuelRenderPlan(plan){
   const m = document.createElement('div'); m.className='modal-bg open'; m.id='fuel-plan-modal'; m.style.alignItems='flex-end';
   m.innerHTML = '<div class="modal" style="text-align:left;max-height:90vh;overflow-y:auto">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx)">Your fuel plan</div><button onclick="closeModal(this)" style="background:none;border:none;color:var(--tx3);font-size:var(--t-xl);cursor:pointer">×</button></div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">'+(_gentle ? 'A full day of eating' : ('A day around '+R(dayCal)+' cal'))+(p.chain?' \u00b7 '+_esc(p.chain):'')+'</div>'+
-    '<div class="eyebrow" style="color:var(--go);margin-bottom:2px">A day of meals</div>'+
+    '<div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:14px">'+[_gentle ? '' : R(dayCal)+' cal', _esc(p.chain||'')].filter(Boolean).join(' \u00b7 ')+'</div>'+
+    '<div class="eyebrow" style="margin-bottom:2px">A day to repeat this week</div>'+
     mealsHtml+ macroRow+ targetHtml+ todayHtml+ microHtml+ timingHtml+
-    '<div class="eyebrow" style="margin:16px 0 4px">Weekly shopping list</div>'+shopHtml+
+    '<div class="eyebrow" id="fuel-shop-h" style="margin:16px 0 4px">Weekly shopping list</div>'+shopHtml+
     '<div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);font-size:var(--t-base)"><div style="color:var(--tx);font-weight:600">Weekly total</div><div style="font-family:var(--font-text);color:'+(overBudget?'var(--re)':(_t.complete?'var(--gr)':'var(--tx2)'))+'">'+(_t.complete?'':'at least ')+money(total)+(budget?(' / '+curSym()+_moneyG(budget)):'')+'</div></div>'+
     (_t.unpriced?('<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:6px;line-height:1.5">'+plural(_t.unpriced,'item')+' '+(_t.unpriced===1?'has':'have')+' no price yet \u2014 mostly what came from your own recipes'+(plan._estimated?', and the rest are estimates':'')+'. Get live prices and this total is the real one.</div>'):'')+
     '<button onclick="_fuelCopyShopList()" style="width:100%;margin-top:8px;background:none;color:var(--tx3);border-radius:var(--rs);padding:8px;font-size:var(--t-cap);cursor:pointer;background:var(--fill2)">Copy shopping list</button>'+
-    (overBudget?'<div style="font-size:var(--t-cap);color:var(--re);margin-top:6px;line-height:1.5">A bit over budget — tap Regenerate for a leaner version, or nudge your budget up.</div>':'')+
+    (overBudget?'<div style="font-size:var(--t-cap);color:var(--re);margin-top:6px;line-height:1.5">A bit over budget. Rebuild the plan below, or change the budget in your setup.</div>':'')+
     (_budgetUnknown?'<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:6px;line-height:1.5">Under budget on what is priced so far \u2014 but not all of it is, so this is not the final answer yet.</div>':'')+
     ((plan._estimated && _t.complete)?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:10px">Prices are estimates — tap “Get live prices”, or confirm in-store.</div>':'')+
     ((!plan._estimated && plan.citations&&plan.citations.length)?'<div style="font-size:var(--t-mini);color:var(--tx3);line-height:1.6;margin-top:8px">Prices checked: '+plan.citations.map(_esc).join(' · ')+'</div>':'')+
     (plan.note?'<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.6;margin-top:12px;font-style:italic">'+_esc(plan.note)+'</div>':'')+
     '<button class="btn primary" style="margin-top:16px" onclick="_fuelLogPlan(this)">Log today’s meals</button>'+
     (plan._estimated?'<button class="btn" style="margin-top:8px;background:var(--bg3);color:var(--go)" onclick="_fuelLivePrices()">Get live prices →</button>':'')+
-    '<button class="btn" style="margin-top:8px;background:none;color:var(--tx2);background:var(--fill2)" onclick="closeModal(this);_fuelGenerate()">↻ Regenerate</button>'+
+    '<div style="margin-top:24px">'+iosList([
+      iosRow({ title:'Change my setup', sub:_fuelSetupLine(p), onclick:'closeModal(this);openFuelPlan(true)' }),
+      iosRow({ title:'Rebuild my plan', sub:'A new day and a new shopping list. What you logged stays.', onclick:'closeModal(this);_fuelGenerate()' })
+    ])+'</div>'+
     '</div>';
   document.body.appendChild(m);
 }
@@ -1107,6 +1175,7 @@ function _fuelToggleShopItem(el, idx){
   if(tick){ tick.style.background = got?'var(--go)':'transparent'; tick.style.borderColor = got?'var(--go)':'var(--bd2)'; tick.textContent = got?'✓':''; }
   if(item){ item.style.textDecoration = got?'line-through':'none'; item.style.opacity = got?'0.45':'1'; }
   if(price){ price.style.opacity = got?'0.45':'1'; }
+  if(typeof renderFuelPlanCard==='function') renderFuelPlanCard();
   // update this store's got/total counter
   try{ const header = el.parentElement.querySelector('div span'); if(header && /^\d+\/\d+$/.test(header.textContent)){ const rows=el.parentElement.querySelectorAll('[onclick^="_fuelToggleShopItem"]'); const done=Array.prototype.filter.call(rows,function(r){ return r.querySelector('.fuel-tick') && r.querySelector('.fuel-tick').textContent==='✓'; }).length; header.textContent = done+'/'+rows.length; } }catch(_){}
   if(typeof haptic==='function') haptic('tap');
@@ -1116,7 +1185,8 @@ function _fuelCopyShopList(){
   const groups={}, order=[]; plan.shopping.forEach(function(s){ const k=(s.shop||'Shopping'); if(!groups[k]){ groups[k]=[]; order.push(k); } groups[k].push(s); });
   let txt='My ToTry shopping list\n';
   order.forEach(function(k){ txt+='\n'+k+':\n'; groups[k].forEach(function(s){ txt+='  - '+(s.item||'')+(s.price?(' ('+curSym()+_moneyG(s.price)+')'):'')+'\n'; }); });
-  txt+='\nTotal: '+curSym()+(plan.total||0);
+  const t=_fuelTotals(plan);
+  if(t.sum) txt+='\nTotal: '+(t.complete?'':'at least ')+curSym()+_moneyG(t.sum)+(_fuelPricesLive(plan)?'':' (estimated prices)');
   try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){ if(typeof showToast==='function') showToast('Copied','Shopping list copied — paste it anywhere.'); }, function(){ if(typeof showToast==='function') showToast('List ready', txt.slice(0,80)); }); return; } }catch(_){}
   if(typeof showToast==='function') showToast('List', txt.slice(0,80));
 }
@@ -1181,9 +1251,8 @@ async function _fuelAteMeal(i){
   if(typeof renderNutritionLog === 'function') renderNutritionLog();
   if(typeof autoTickHabits === 'function') autoTickHabits();
   if(typeof haptic === 'function') haptic('success');
-  const mdl = document.getElementById('fuel-plan-modal'); if(mdl) mdl.remove();
-  _fuelRenderPlan(plan);
-  if(typeof showToast === 'function') showToast('Logged', (mm.name || 'Meal') + (servings === 1 ? '' : ' \u00d7 ' + servings));
+  const mdl = document.getElementById('fuel-plan-modal'); if(mdl){ mdl.remove(); _fuelRenderPlan(plan); }   // tapped on Nourish, it stays there
+  if(typeof nutAdded === 'function') nutAdded(rows[0].meal, _planMealName(mm.name) + (servings === 1 ? '' : ' \u00d7 ' + servings));
 }
 
 // The rows a set of planned meals becomes. One implementation, so the per-meal path and the

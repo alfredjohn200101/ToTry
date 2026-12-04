@@ -3080,7 +3080,9 @@ async function lookupBarcode(barcode){
 
 // ── RECIPE BUILDER ───────────────────────────────────────────
 // Build a custom recipe from ingredients. Save it. Log it as a single meal forever.
-function openRecipeBuilder(){
+// `from` is where a recipe is being added from ('setup' or 'plan'), so saving it lands back there.
+function openRecipeBuilder(from){
+  window.__recipeFrom = from || null;
   const recipes = ls('totry_recipes') || [];
   const m = document.createElement('div');
   m.className = 'modal-bg open';
@@ -3111,7 +3113,7 @@ function openRecipeBuilder(){
     '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:6px">Build meals once, log them in one tap.</p>' +
     listHtml +
     '<div style="display:flex;gap:8px;margin-top:10px;margin-bottom:8px">' +
-      '<button class="btn primary" onclick="openPasteRecipe()" style="flex:1">'+svgIcon("file")+' Paste a recipe</button>' +
+      '<button class="btn primary" onclick="openPasteRecipe(' + (from === 'plan' ? "'plan'" : '') + ')" style="flex:1">'+svgIcon("file")+' Paste a recipe</button>' +
       '<button class="btn" onclick="newRecipe()" style="flex:1;background:var(--bg3)">+ Build manually</button>' +
     '</div>' +
     '<button class="btn" onclick="closeModal(this)">Done</button>' +
@@ -3128,7 +3130,8 @@ function newRecipe(){
 // into a full recipe with macros — the tedious part done in one step. We parse pasted TEXT, not a
 // URL: text parsing is what the model is reliably good at, and it can't fail on a paywalled or
 // unreachable page. The result is always an EDITABLE draft, so a wrong number is a tweak, not a trap.
-function openPasteRecipe(){
+function openPasteRecipe(from){
+  window.__recipeFrom = from || null;
   closeOpenSheets();
   const m=document.createElement('div'); m.className='modal-bg open';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
@@ -3138,10 +3141,20 @@ function openPasteRecipe(){
     '<textarea id="paste-recipe-text" placeholder="https://… a link to the recipe\n\nor the lines themselves:\n500g chicken breast\n2 cups basmati rice\n1 tbsp olive oil\n1 onion\n\nMakes 4 servings" style="min-height:150px;font-size:var(--t-base);line-height:1.5;margin-bottom:12px"></textarea>'+
     '<button class="btn primary" onclick="parsePastedRecipe()" style="margin-bottom:8px">Build the recipe</button>'+
     '<button class="btn" style="margin-bottom:8px;background:var(--bg3);font-size:var(--t-sm)" onclick="document.getElementById(\'recipe-shot-input\').click()">'+svgIcon("camera")+' Use a screenshot instead</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>'+
+    '<button class="btn" onclick="closeModal(this);_recipeBack()">Cancel</button>'+
   '</div>';
   document.body.appendChild(m);
   setTimeout(function(){ var t=document.getElementById('paste-recipe-text'); if(t) t.focus(); }, 200);
+}
+// Back to where a recipe was being added from, once. True when it went somewhere.
+function _recipeBack(saved){
+  const from = window.__recipeFrom, plan = ls('totry_meal_plan'); window.__recipeFrom = null;
+  if(from === 'setup'){ if(saved) showToast('Recipe saved', saved); _fuelElicit(); return true; }
+  if(from !== 'plan' || !saved) return false;
+  const has = !!(plan && plan.meals);
+  showToast(saved + ' saved', has ? 'Rebuild your plan to cook from it.' : 'Your plan can cook from it when you build one.');
+  if(has) _fuelViewPlan(); else if(typeof renderFuelPlanCard === 'function') renderFuelPlanCard();
+  return true;
 }
 // ONE DRAFT PATH FOR EVERY INTAKE. Typed lines, a link and a screenshot all end in the same place:
 // an EDITABLE draft, never a saved fact, which is what makes a wrong guess survivable. Written once
@@ -3385,7 +3398,7 @@ function editRecipe(idx, prefill){
     '</div>' +
     '<div id="recipe-totals" style="background:var(--bg3);border-radius:var(--rs);padding:10px;margin-bottom:14px;font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx2);text-align:center"></div>' +
     '<button class="btn primary" onclick="saveCurrentRecipe()" style="margin-bottom:8px">Save recipe</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn" onclick="closeModal(this);_recipeBack()">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   renderRecipeIngredients();
@@ -3528,9 +3541,10 @@ function saveCurrentRecipe(){
   ls('totry_recipes', recipes);
   
   closeOpenSheets();
-  showToast('Recipe saved', r.name);
   haptic('success');
-  openRecipeBuilder();
+  if(idx < 0 && _recipeBack(r.name)) return;
+  showToast('Recipe saved', r.name);
+  openRecipeBuilder(window.__recipeFrom);
 }
 
 async function deleteRecipe(i){
@@ -3539,7 +3553,7 @@ async function deleteRecipe(i){
   recipes.splice(i, 1);
   ls('totry_recipes', recipes);
   closeOpenSheets();
-  openRecipeBuilder();
+  openRecipeBuilder(window.__recipeFrom);
 }
 
 async function logRecipeAsMeal(i, oneTap){
@@ -5413,6 +5427,7 @@ function renderNutritionLog(){
   const _gentleOn = (typeof nutGentle==='function' && nutGentle());
   nutAddingRender();
   renderYours();
+  if(typeof renderFuelPlanCard==='function') renderFuelPlanCard();
   if(list){
     if(!entries.length){
       const log=ls('totry_nutlog')||{};
