@@ -241,7 +241,7 @@ const ONDEVICE_PARTS = VOICE_PARTS.concat([
   // Deliberately NOT parts: ONDEVICE_SHARE and onDeviceAsk, which are timing and transport, not a prompt.
   ['function surfaceSysTail(surface)', '\n}'],
   ['function _feelingNowPrompt(feeling, name, identity)', '\n}'],
-  ['function _onDeviceOpt(surface, sysFn)', '\n}'],
+  ['function _onDeviceOpt(surface, sysFn, msgFn, tapped)', '\n}'],
   ['const _odSys = ', ';\n'],
   // ── AND THE FAITH GUIDE WAS IN NEITHER STAMP (v676 fix2) ─────────────────────────────────────────
   // safetyNote() appends _guideForPrompt(), which writes curFaith().guide into EVERY safety clause — the
@@ -267,6 +267,13 @@ const ONDEVICE_PARTS = VOICE_PARTS.concat([
   // census refuses either surface sending any other message.
   ['function _sosCoachPrompt(name, v, pb, day, cleanDays, locLabel, why)', '\n}'],
   ['function _weeklyCoachPrompt(entry, prev, dayCount, season, identity, name)', '\n}'],
+  // v678: the PT's compact prompt, the two messages the phone writes unasked, and the line in api() that
+  // picks the phone's message over the provider's. ONDEVICE_OFF is deliberately NOT a part: switching one
+  // surface off after a run must not send the owner back for another.
+  ['function onDevicePTSys()', '\n}'],
+  ['function _morningPrompt(context)', '\n}'],
+  ['function _synthesisPrompt(summary, phone)', '\n}'],
+  ['const _odMsg = ', ';\n'],
 ]);
 function onDeviceFingerprint(htmlArg){ return partsFingerprint(ONDEVICE_PARTS, htmlArg); }
 

@@ -28,7 +28,10 @@ import FoundationModels
 /// guardrails. A guardrail refusal is an ordinary failure: the JS falls back exactly as when every
 /// provider fails, and the crisis gates and the deterministic net in the JS are unchanged.
 ///
-/// A REJECTION CARRIES ONLY A CODE: unavailable | context | guardrail | busy | timeout | error. The
+/// A PERSON'S TAP GOES FIRST. A call marked `background` is one nobody is waiting on (the morning sentence,
+/// the weekly read). A call that is not ends it, with the code `preempted`, and takes the model.
+///
+/// A REJECTION CARRIES ONLY A CODE: unavailable | context | guardrail | busy | preempted | timeout | error. The
 /// message is a fixed word built from the code, never the error's own text, because the JS reads
 /// `err.code` and nothing else, and an error description from the model layer could quote the input.
 @objc(OnDeviceAIPlugin)
@@ -57,9 +60,9 @@ public class OnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
         #endif
     }
 
-    /// respond({ system, prompt, maxTokens, timeoutMs })
+    /// respond({ system, prompt, maxTokens, timeoutMs, background })
     ///   -> { text, ms, maxTokens, contextSize, inputTokens?, outputTokens? }
-    ///   or a rejection whose code is unavailable | context | guardrail | busy | timeout | error.
+    ///   or a rejection whose code is unavailable | context | guardrail | busy | preempted | timeout | error.
     /// History is composed into `prompt` by the JS ("Earlier in this conversation: …"); each call gets a
     /// fresh session, so nothing carries from one call to the next inside the model.
     @objc func respond(_ call: CAPPluginCall) {
@@ -128,21 +131,48 @@ final class OnDeviceOnce: @unchecked Sendable {
 /// that timed out and is still unwinding its cancellation — is told "busy" and takes its ordinary
 /// fallback, instead of queueing behind the first inside the system and missing its own deadline too.
 /// The gate opens when the generation actually ENDS, which is bounded by the reply's token cap.
+/// Each entry has an id, so a generation that ended before it was registered, or after another call took
+/// the gate, can neither leave a stale handle behind nor open somebody else's gate.
 final class OnDeviceRunGate: @unchecked Sendable {
     static let shared = OnDeviceRunGate()
     private let lock = NSLock()
-    private var running = false
+    private var running = 0
+    private var lastId = 0
+    private var endBackground: (() -> Void)?
 
-    func enter() -> Bool {
+    /// The id to hand back to `leave`, or nil when a generation is still running.
+    func enter() -> Int? {
         lock.lock(); defer { lock.unlock() }
-        if running { return false }
-        running = true
+        if running != 0 { return nil }
+        lastId += 1
+        running = lastId
+        endBackground = nil
+        return running
+    }
+
+    /// How to end a generation nobody is waiting on. Ignored when that generation is already over.
+    func registerBackground(_ id: Int, _ end: @escaping () -> Void) {
+        lock.lock(); defer { lock.unlock() }
+        if running == id { endBackground = end }
+    }
+
+    /// Ends the running background generation, if that is what is running. False for a person's own call.
+    func preemptBackground() -> Bool {
+        lock.lock()
+        let end = endBackground
+        endBackground = nil
+        lock.unlock()
+        guard let end = end else { return false }
+        end()
         return true
     }
 
-    func leave() {
+    func leave(_ id: Int) {
         lock.lock(); defer { lock.unlock() }
-        running = false
+        if running == id {
+            running = 0
+            endBackground = nil
+        }
     }
 }
 
@@ -154,6 +184,9 @@ extension OnDeviceAIPlugin {
     static let replyCeiling = 1024
     static let defaultTimeoutMs = 30000
     static let maxTimeoutMs = 120000
+    /// How long a person's call waits for the background write it ended to let go of the model.
+    static let preemptWaitMs = 2500
+    static let preemptStepMs = 50
 
     static func describe(_ model: SystemLanguageModel) -> [String: Any] {
         let localeOK = model.supportsLocale(Locale.current)
@@ -211,7 +244,10 @@ extension OnDeviceAIPlugin {
             call.reject(OnDeviceOnce.word("unavailable"), "unavailable")
             return
         }
-        guard OnDeviceRunGate.shared.enter() else {
+        let gate = OnDeviceRunGate.shared
+        let background = call.getBool("background") ?? false
+        let entered = gate.enter()
+        if entered == nil && (background || !gate.preemptBackground()) {
             call.reject(OnDeviceOnce.word("busy"), "busy")
             return
         }
@@ -223,7 +259,19 @@ extension OnDeviceAIPlugin {
         let once = OnDeviceOnce(call)
 
         let work = Task {
-            defer { OnDeviceRunGate.shared.leave() }
+            // The write this call ended still has to unwind. The wait is inside this call's own deadline.
+            var held = entered
+            var waited = 0
+            while held == nil && waited < preemptWaitMs && !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(preemptStepMs) * 1_000_000)
+                waited += preemptStepMs
+                held = gate.enter()
+            }
+            guard let runId = held else {
+                once.reject("busy")
+                return
+            }
+            defer { gate.leave(runId) }
             var inputTokens: Int? = nil
             if #available(iOS 26.4, *) {
                 // The exact fit check, where the OS offers one. Below 26.4 the JS's chars/3 estimate
@@ -264,6 +312,15 @@ extension OnDeviceAIPlugin {
                 // Includes the cancellation a timeout causes — by then the deadline has already
                 // answered the call, so this is a no-op.
                 once.reject("error")
+            }
+        }
+
+        if background, let runId = entered {
+            // Answer the write first, then cancel it: cancelled first, its own error could win the race and the
+            // JS would read a failure where the person simply went ahead.
+            gate.registerBackground(runId) {
+                once.reject("preempted")
+                work.cancel()
             }
         }
 

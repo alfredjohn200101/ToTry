@@ -630,7 +630,39 @@ function checkLettersDue(){
 // PASS 4: CONTEXTUAL SCRIPTURE MOMENTS
 // ═══════════════════════════════════════════════════
 
-async function showAIMorningSentence(){
+// The message a model is asked for the morning sentence with: one wording, provider or phone.
+function _morningPrompt(context){
+  return 'Write ONE personal sentence (15-25 words) for this person\'s morning. Direct. Warm. Like a close friend who knows them. Reference their state. No fluff. NO opening like "Today" or "Remember". Start with a verb or noun. Their state: '+context;
+}
+// IS THE PHONE'S SENTENCE FIT TO GREET SOMEBODY WITH? Pure. One sentence, a sensible length, no verse
+// reference, and no number the app did not give it: a small model's invented day count is worse than silence.
+function _morningSentenceOk(text, context){
+  const t = String(text || '').trim();
+  const words = t.split(/\s+/).filter(Boolean).length;
+  if(words < 6 || words > 35 || /[\n\r]/.test(t)) return false;
+  if(/[.!?]["'\u201d\u2019)\]]*\s+["'\u201c\u2018(]*[A-Z]/.test(t)) return false;
+  return _phoneWordsOk(t, context, 0);
+}
+// Words the phone wrote unasked: no verse reference, and every number from `least` up is one the app gave it. Pure.
+function _phoneWordsOk(text, context, least){
+  if(/\d\s*:\s*\d/.test(String(text || ''))) return false;
+  const nums = function(s){ return (String(s || '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(function(x){ return Number(x.replace(/,/g, '')); }); };
+  const known = nums(context);
+  return nums(text).every(function(n){ return n < least || known.indexOf(n) > -1; });
+}
+// `ph` is 'np' or 'p' when the phone wrote it (with or without a provider possible), as a coach turn stores it.
+function _paintMorningSentence(card, textEl, sentence, ph){
+  card.style.display='block';
+  textEl.classList.remove('pulsing');
+  textEl.textContent=sentence;
+  card.querySelectorAll('.od-note').forEach(function(n){ n.remove(); });
+  const note=onDeviceNoteInto(card, { byPhone: !!ph, noProvider: ph==='np' });
+  if(note){ note.classList.add('od-note'); card.insertBefore(note, textEl.nextSibling); }
+}
+
+// `tapped` is the person asking for another one. Unprompted, it writes at most once a day and says nothing
+// when it cannot.
+async function showAIMorningSentence(tapped){
   const card=document.getElementById('ai-morning-card');
   const textEl=document.getElementById('ai-morning-text');
   if(!card||!textEl)return;
@@ -639,62 +671,71 @@ async function showAIMorningSentence(){
   const today=dayKeyOf();
   const cached=ls('totry_ai_morning_'+today);
   
-  if(cached){
-    card.style.display='block';
-    textEl.textContent=cached;
+  if(cached && tapped!==true){
+    _paintMorningSentence(card, textEl, cached, ls('totry_ai_morning_ph_'+today));
     return;
   }
-  
-  // REFUSED HERE AND NOT ONLY INSIDE api(). The marker written four lines below is a once-per-DAY
-  // latch: a refusal that happened after it would keep this card hidden for the rest of the day even
-  // if the switch were turned back on ten seconds later. This is one of the two POSTs that fire with
-  // no tap at all, so it says nothing — nobody asked, so nobody is told.
-  if(typeof aiOff==='function' && aiOff()){ card.style.display='none'; return; }
-
-  // Don't retry on every tab switch — only attempt ONCE per day even on failure.
-  // A failed attempt today sets a marker so navigation doesn't spam the AI.
-  if(window.__aiMorningAttempted || ls('totry_ai_morning_tried_'+today)){
-    // Already tried this session/day and it didn't succeed — keep card hidden, no re-fire
-    if(!cached) card.style.display='none';
-    return;
-  }
-  window.__aiMorningAttempted = true;
-  ls('totry_ai_morning_tried_'+today, '1');
-  
-  card.style.display='block';
-  textEl.innerHTML='<span class="pulsing">Reading your data, writing your sentence...</span>';
-  
-  // Gather context. The identity and the why go through their prompt accessors (v675), never the raw
-  // stores: this is an UNPROMPTED send on launch, and both are judged whole and per line there.
-  const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';
-  const season=ls('totry_season')||'Building';
-  // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
-  // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the
-  // person's "most recent state".
-  const checkins=(ls('totry_checkins')||[]).filter(c => c && c.physical!=null);
-  const recent=checkins[0];
-  const dayCount=getDayCount();
-  loadV();
-  const wins=vices.reduce((s,v)=>s+(v.w||0),0);
-  const total=vices.reduce((s,v)=>s+(v.total||0),0);
-  const journal=safeJournal()[0];                       // never a flagged entry — see safeJournal()
-  
-  const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
-  let context='Day '+dayCount+'. Season: '+season+'.';
-  if(identity)context+=' Becoming: '+identity+'.';
-  if(why)context+=' Their why: "'+why+'".';
-  // Per-vice clean streaks
-  if(vices.length){
-    const streaks=vices.map(v=>v.kind==='letgo'?(v.n+' — day '+viceCleanDays(v)+' of letting go'):(v.n+' '+viceCleanDays(v)+'d clean')).join(', ');
-    context+=' Streaks: '+streaks+'.';
-  }
-  if(wins>0||total>0)context+=' Vice wins: '+wins+', losses: '+(total-wins)+'.';
-  if(recent)context+=' Yesterday felt: P'+recent.physical+'/E'+recent.emotional+'/S'+recent.spiritual+'.';
-  if(journal&&journal.text)context+=' Last journal: "'+String(journal.text).slice(0,150)+'..."';
-  
+  // Two quick visits to Home must not both ask, so this is set before the first wait.
+  if(window.__aiMorningBusy) return;
+  window.__aiMorningBusy=true;
+  const t0=Date.now();
+  // What stays when no new sentence comes: the one they already had, or nothing.
+  const keep=function(){ textEl.classList.remove('pulsing'); if(!cached) card.style.display='none'; };
   try{
-    const prompt='Write ONE personal sentence (15-25 words) for this person\'s morning. Direct. Warm. Like a close friend who knows them. Reference their state. No fluff. NO opening like "Today" or "Remember". Start with a verb or noun. Their state: '+context;
-    const response=await api((typeof brotherSys==='function'?brotherSys():'')+'You are this person\'s closest friend who happens to be wise — warm, real, and willing to say something with substance.',[],prompt,700);
+    if(tapped!==true) await onDeviceKnown();
+    // ABOVE THE LATCH, NOT ONLY INSIDE api(): a refusal written down as "tried" would keep the card hidden for
+    // the rest of the day after the coach was switched back on. Unprompted it says nothing; a tap gets a reason.
+    if(!aiTextReady('morning')){ keep(); if(tapped===true) aiOffNotice('Another sentence'); return; }
+    // Once a day, even when it fails, so going back to Home does not ask again.
+    if(tapped!==true && (window.__aiMorningAttempted===today || ls('totry_ai_morning_tried_'+today))){ keep(); return; }
+  
+    // Gather context. The identity and the why go through their prompt accessors (v675), never the raw
+    // stores: this is an UNPROMPTED send on launch, and both are judged whole and per line there.
+    const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';
+    const season=ls('totry_season')||'Building';
+    // Only the mood rows carry physical/emotional/spiritual — the morning sleep tap writes
+    // {kind:'sleep', scores:{…}} into the same store, and taking [0] blindly made that the
+    // person's "most recent state".
+    const checkins=(ls('totry_checkins')||[]).filter(c => c && c.physical!=null);
+    const recent=checkins[0];
+    const dayCount=getDayCount();
+    loadV();
+    const wins=vices.reduce((s,v)=>s+(v.w||0),0);
+    const total=vices.reduce((s,v)=>s+(v.total||0),0);
+    const journal=safeJournal()[0];                       // never a flagged entry — see safeJournal()
+    
+    const why=(typeof whyForPrompt==='function') ? whyForPrompt() : '';
+    let context='Day '+dayCount+'. Season: '+season+'.';
+    if(identity)context+=' Becoming: '+identity+'.';
+    if(why)context+=' Their why: "'+why+'".';
+    // Per-vice clean streaks
+    if(vices.length){
+      const streaks=vices.map(v=>v.kind==='letgo'?(v.n+' — day '+viceCleanDays(v)+' of letting go'):(v.n+' '+viceCleanDays(v)+'d clean')).join(', ');
+      context+=' Streaks: '+streaks+'.';
+    }
+    if(wins>0||total>0)context+=' Vice wins: '+wins+', losses: '+(total-wins)+'.';
+    if(recent)context+=' Yesterday felt: P'+recent.physical+'/E'+recent.emotional+'/S'+recent.spiritual+'.';
+    if(journal&&journal.text)context+=' Last journal: "'+String(journal.text).slice(0,150)+'..."';
+
+    // Nothing known, nothing said: a sentence about nobody is worse than none, and tomorrow may be different.
+    if(!identity && !why && !vices.length && !(journal&&journal.text) && !recent){ keep(); return; }
+
+    // A card that says it is writing belongs to somebody waiting for it, or to the provider path as it was.
+    if(cached) textEl.classList.add('pulsing');
+    else if(tapped===true || !onDeviceAllowed()){
+      card.style.display='block';
+      textEl.innerHTML='<span class="pulsing">Reading your data, writing your sentence...</span>';
+    }
+    const prompt=_morningPrompt(context);
+    const sys=(typeof brotherSys==='function'?brotherSys():'')+surfaceSysTail('morning');
+    const meta={};
+    const ask=function(){ return api(sys,[],prompt,700,{ quiet: tapped!==true, onDevice: _onDeviceOpt('morning', null, null, tapped===true), meta: meta }); };
+    let response=await (tapped===true ? ask() : onDeviceBackground(ask));
+    if(meta.waiting){ keep(); return; }
+    // Never dropped for its shape when the journal names a reason and a plan: the net below puts a number under it.
+    const stacked=!!_netted(String((journal&&journal.text)||''),'');
+    if(response && meta.byPhone && !stacked && !_morningSentenceOk(response, context))
+      response = aiConsent()==='on' ? await api(sys,[],prompt,700,{ quiet: tapped!==true, meta: meta }) : '';
     if(response&&response.trim()){
       // THE NET, 9 Oct 2026. This prompt carries the person's why, their identity sentence AND
       // their latest journal entry, and the reply is cached for the day on the Today card — with
@@ -704,36 +745,32 @@ async function showAIMorningSentence(){
       // health and fitness), and a profile field is not a message somebody just typed.
       let _nr = response.trim();
       try{ if(typeof _netted === 'function' && journal && journal.text)
-        _nr = _netted(String(journal.text), _nr); }catch(_){ }
+        _nr = _netted(String(journal.text), _nr, false, meta); }catch(_){ }
       const sentence=_nr.replace(/^["\'\u201c\u201d]+|["\'\u201c\u201d]+$/g,'');
-      textEl.textContent=sentence;
+      const ph=meta.byPhone ? (meta.noProvider ? 'np' : 'p') : '';
+      _paintMorningSentence(card, textEl, sentence, ph);
       ls('totry_ai_morning_'+today,sentence);
-      // Clear the "tried" marker since we succeeded — allows refresh to work
+      if(ph) ls('totry_ai_morning_ph_'+today,ph); else localStorage.removeItem('totry_ai_morning_ph_'+today);
+      window.__aiMorningAttempted=today;
       localStorage.removeItem('totry_ai_morning_tried_'+today);
-    }else{
-      card.style.display='none';
+      return;
     }
+    keep();
+    // Stopped because the app was away, or switched off meanwhile: not a try that failed.
+    if(onDeviceWasAway(t0) || !aiTextReady('morning')) return;
+    window.__aiMorningAttempted=today;
+    ls('totry_ai_morning_tried_'+today,'1');
+    if(tapped===true && cached) showToast('Kept this one', 'I couldn\u2019t write another just now.');
   }catch(e){
-    card.style.display='none';
+    keep();
+    window.__aiMorningAttempted=today;
+  }finally{
+    window.__aiMorningBusy=false;
   }
 }
 
-function refreshAIMorning(){
-  // Force regenerate
-  const today=dayKeyOf();
-  localStorage.removeItem('totry_ai_morning_'+today);
-  // AND CLEAR THE ONCE-A-DAY GUARD, or this button deletes the card instead of refreshing it.
-  // showAIMorningSentence() refuses to re-fire when __aiMorningAttempted is set — right, because
-  // that guard exists so tab switches do not spam the AI. But it is set the moment a sentence is
-  // generated and never cleared on success, so this ran: drop the cache, re-enter, meet the guard
-  // with no cache left, and fall into `if(!cached) card.style.display='none'`. On a person's first
-  // day the sentence is always generated in-session, so the only control on the card destroyed it
-  // every single time. A deliberate tap is not navigation — it is the person asking for another
-  // sentence, and it gets one.
-  window.__aiMorningAttempted = false;
-  try{ localStorage.removeItem('totry_ai_morning_tried_'+today); }catch(_){ }
-  showAIMorningSentence();
-}
+// A tap asks for another sentence. Today's stays where it is until a new one exists.
+function refreshAIMorning(){ return showAIMorningSentence(true); }
 
 // ═══════════════════════════════════════════════════
 // PASS 4: SHAREABLE DAY-X ARTIFACTS (social media)

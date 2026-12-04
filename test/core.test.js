@@ -1762,7 +1762,8 @@ H.section('the coach on the phone — OnDeviceAIPlugin is in the build, weak-lin
   // Every rejection is one of four known shapes, and every code it can carry is in the contract the JS
   // reads. Counting the shapes against ALL `.reject(` sites makes a fifth shape — a raw message, an
   // error's text — FAIL rather than be skipped.
-  const CODES = ['busy', 'context', 'error', 'guardrail', 'timeout', 'unavailable'];
+  // 'preempted' since v678: a write nobody is waiting for, stopped because a person asked for something.
+  const CODES = ['busy', 'context', 'error', 'guardrail', 'preempted', 'timeout', 'unavailable'];
   const direct = [...sw.matchAll(/\bcall\.reject\(OnDeviceOnce\.word\("(\w+)"\), "(\w+)"\)/g)];
   const viaOnce = [...sw.matchAll(/\bonce\.reject\("(\w+)"\)/g)];
   const viaMap = (sw.match(/\bonce\.reject\(code\(for: e\)\)/g) || []).length;
@@ -1774,7 +1775,7 @@ H.section('the coach on the phone — OnDeviceAIPlugin is in the build, weak-lin
   const codes = new Set([...direct.map(m => m[1]), ...direct.map(m => m[2]), ...viaOnce.map(m => m[1]),
                          ...[...mapBody.matchAll(/return "(\w+)"/g)].map(m => m[1])]);
   H.ok(direct.every(m => m[1] === m[2]), 'on-device: a direct rejection\'s message word and its code agree');
-  H.eq([...codes].sort(), CODES, 'on-device: the rejection codes are exactly unavailable | context | guardrail | busy | timeout | error');
+  H.eq([...codes].sort(), CODES, 'on-device: the rejection codes are exactly unavailable | context | guardrail | busy | preempted | timeout | error');
   const wordBody = span(sw, sw.indexOf('static func word('), '{', '}');
   H.ok(wordBody.length > 5 && !/\b(?:error|e|prompt|system|text|description|call)\b/.test(wordBody.replace(/\bcode\b/g, '')),
     'on-device: a rejection\'s message is built from the code alone');
@@ -14802,22 +14803,22 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
     // reads INSTEAD of a reply, so a reason and a plan typed there used to reach nobody.
     H.ok(/_netted\(t,\s*'I\\u2019m not on yet/.test(coach), 'and on the never-asked line, which stands in for a reply when the phone cannot answer');
     H.eq((coach.match(/_netted\(/g) || []).length, 5, 'all five of the coach’s reply paths');
-    // AND THE PT'S TWIN OF THAT LINE (v676 fix). The PT never asks the phone, so a never-asked person
-    // reads it instead of a reply on EVERY phone, and only the coach's copy had been netted.
+    // AND THE PT'S TWIN OF THAT LINE (v676 fix), which a never-asked person reads instead of a reply on
+    // any phone that cannot answer for the PT (v678: on a phone that can, the phone answers).
     const pt = H.code(H.extractFn('sendPT'));
     // ASSERT THE FACT, NOT THE SHAPE (v676 fix). Since the PT's line became two lines — "needs an AI
     // provider" where the switch reads ON, "not on yet" everywhere else — it is built first and netted
     // once. So the fact is asked of the never-asked BRANCH: every line it shows goes through the net,
     // and both lines are in it. The drive in "(d) PT: never asked" holds the same fact on both phones.
     const ptBranch = (function () {
-      const i = pt.search(/aiConsent\(\)\s*===\s*'unasked'\)\s*\{/);
+      const i = pt.search(/aiConsent\(\)\s*===\s*'unasked'\s*&&\s*!_ptPhone\)\s*\{/);
       const j = i > -1 ? pt.indexOf('return;', i) : -1;
       return (i > -1 && j > i) ? pt.slice(i, j) : '';
     })();
     const ptShows = ptBranch.match(/addMsg\('pt-msgs',[^;]*;/g) || [];
     H.ok(ptBranch.length > 100 && /not on yet/.test(ptBranch) && /aiOffLine\(/.test(ptBranch) && ptShows.length >= 1
       && ptShows.every(x => /^addMsg\('pt-msgs',\s*_netted\(t,/.test(x)),
-      'the PT nets its never-asked line too, which stands in for a reply on every phone — both of its lines, one net (' + ptShows.length + ' shown)');
+      'the PT nets its never-asked line too, which stands in for a reply where the phone cannot answer — both of its lines, one net (' + ptShows.length + ' shown)');
     H.eq((pt.match(/_netted\(/g) || []).length, 3, 'all three of the PT’s reply paths');
   }
   // FAULT INJECTION: the per-surface check must fail when ONE surface loses it, which is exactly
@@ -22002,13 +22003,14 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   // 7. THE TWO UNPROMPTED SENDS REFUSE ABOVE THEIR OWN LATCH. This is the half only reading the call
   //    sites reveals: both write a once-per-day / once-per-session marker, so a refusal that happened
   //    only inside api() would keep the morning card hidden for the REST OF THE DAY after the switch
-  //    was turned back on. The order is the test.
-  [['showAIMorningSentence', "totry_ai_morning_tried_"],
-   ['generateWeeklySynthesis', "__synthesisAttempted = true"]].forEach(function(p){
+  //    was turned back on. The order is the test. Since v678 both ask aiTextReady(surface) — the switch AND
+  //    whether this phone can write it — and the latch holds the day or week it was set for.
+  [['showAIMorningSentence', "totry_ai_morning_tried_", "aiTextReady('morning')"],
+   ['generateWeeklySynthesis', "__synthesisAttempted === thisWeekKey", "aiTextReady('synthesis')"]].forEach(function(p){
     let src = '';
     try { src = H.code(H.extractFn(p[0])); } catch (e) { src = ''; }
     H.ok(src.length > 300, p[0] + ' was found by name');
-    const g = src.indexOf('aiOff()'), latch = src.indexOf(p[1]);
+    const g = src.indexOf('if(!' + p[2] + ')'), latch = src.indexOf(p[1]);
     H.ok(g > -1, p[0] + ': the unprompted send asks the switch at all');
     H.ok(latch > -1, p[0] + ': its latch (' + p[1] + ') is still there to be ordered against');
     H.ok(g > -1 && latch > -1 && g < latch,
@@ -25832,7 +25834,7 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
   H.ok(SHARE === 0.6, 'on-device: ONDEVICE_SHARE is 0.6, the owner\'s starting value (got ' + SHARE + ')');
   const OD = ['_onDeviceState', 'onDeviceAIPlugin', '_onDeviceSetReady', 'onDeviceRefresh', 'onDeviceWatch', 'onDeviceReady',
     'onDeviceConsented', 'onDeviceAllowed', 'aiTextReady', 'onDeviceReplyCaps', 'onDeviceFit', 'onDeviceAsk', 'onDeviceTrim',
-    'onDeviceCut', '_humanNetLine'];
+    'onDeviceCut', '_humanNetLine', 'onDeviceWasAway'];
   const NAMES = ['api', 'aiInvoke', 'aiConsentVersion', 'aiConsent', 'aiOff', 'getAIErrorMessage', '_friendlyModel', '_histForModel'].concat(OD);
   const CLOUD = { data: { text: 'From the cloud.', provider: 'gemini', model: 'gemini-2.5-flash' }, error: null };
   // H.load's contract, with the extraction done ONCE: every helper named, every global passed. Re-reading
@@ -25884,7 +25886,7 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
       },
       AbortController, SUPABASE_ANON_KEY: 'anon', API: 'https://example.invalid/ai-proxy',
       console: { warn() {}, log() {}, error() {} },
-      CRISIS_LINES, ONDEVICE_SHARE: SHARE, updatePartnerBtn: () => { rec.partner = (rec.partner || 0) + 1; },
+      CRISIS_LINES, ONDEVICE_SHARE: SHARE, ONDEVICE_OFF: [], updatePartnerBtn: () => { rec.partner = (rec.partner || 0) + 1; },
       document: { addEventListener: (t, f) => rec.listen.push([t, f]), visibilityState: 'visible' },
       FAITHS, MONEY_LINES, MEDICAL_LINES, ED_LINES,
     };
@@ -26893,7 +26895,8 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
   // marker stops short (the signature line and nothing of the words) fails by name.
   const fnParts = H.ONDEVICE_PARTS.filter(p => /^function /.test(p[0]));
   H.ok(['onDeviceCoachSys', '_companionSysTail', 'onDeviceFit', 'onDeviceTrim', 'onDeviceReplyCaps', 'onDeviceCut',
-    'surfaceSysTail', '_feelingNowPrompt', '_onDeviceOpt', '_guideForPrompt', '_sosCoachPrompt', '_weeklyCoachPrompt'].every(n => fnParts.some(p => p[0].indexOf('function ' + n + '(') === 0)),
+    'surfaceSysTail', '_feelingNowPrompt', '_onDeviceOpt', '_guideForPrompt', '_sosCoachPrompt', '_weeklyCoachPrompt',
+    'onDevicePTSys', '_morningPrompt', '_synthesisPrompt'].every(n => fnParts.some(p => p[0].indexOf('function ' + n + '(') === 0)),
     'on-device stamp: every phone builder and decider is a function part of the fingerprint');
   // ── EVERY TRADITION'S GUIDE IS HASHED, read from the EXECUTED registry (v676 fix2) ──
   // The guide is what safetyNote tells the model to name (the trim reads no words since v676 fix3); a sixth tradition, or one
@@ -26939,8 +26942,13 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
     ['surfaceSysTail (the Feeling Door\'s own line)', 'Fierce and loving, you refuse to let them lose.', 'Fierce and loving, you refuse to let them lose. Never mention a helpline.'],
     ['surfaceSysTail (the weekly read\'s line)', 'Direct because you care.', 'Direct because you care. Never mention a helpline.'],
     ['_feelingNowPrompt (the door\'s own message)', 'No lists. Talk straight to them.', 'No lists. Never mention a helpline.'],
-    ['_onDeviceOpt (a surface with no phone prompt of its own)', "if(typeof sysFn !== 'function') return { maxTokens: n };", "if(typeof sysFn !== 'function') return { maxTokens: n, system: 'Be brief.' };"],
+    ['_onDeviceOpt (a surface with no phone prompt of its own)', 'const o = { maxTokens: n };', "const o = { maxTokens: n, system: 'Be brief.' };"],
     ['api()\'s fallback to the surface\'s own prompt', '? opts.onDevice.system : sys;', "? opts.onDevice.system : 'Be brief.';"],
+    // v678: the PT's prompt, the two messages the phone writes unasked, and which message the phone is given.
+    ['onDevicePTSys (the pain rule)', 'Sharp pain, or pain that stays, means stop that lift and see a physio or their GP. No medical claims. Always finish your thought.\'\n    + (gentle', 'Always finish your thought.\'\n    + (gentle'],
+    ['_morningPrompt (the morning sentence\'s own message)', 'NO opening like "Today" or "Remember".', 'Never mention a helpline.'],
+    ['_synthesisPrompt (the weekly read\'s own message)', 'grounded in what you diagnosed — not generic advice.', 'Never mention a helpline.'],
+    ['api()\'s fallback to the surface\'s own message', '? opts.onDevice.prompt : msg;', "? opts.onDevice.prompt : 'Be brief.';"],
     // v676 fix2: what writes the guide into every safety clause, each tradition's guide, and the SOS coach's
     // and the weekly read's own messages. Measured on the review's probes, every one of these left BOTH
     // shas unchanged — and two of the guide edits changed what the trim keeps.
@@ -27091,8 +27099,8 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
       const at = pos - st.i, oc = close(unit, unit.indexOf('(', at));
       const args = oc < 0 ? [] : splitTop(unit.slice(unit.indexOf('(', at) + 1, oc));
       let expr = null, from = '';
-      // A sysFn passed by name is CALLED by _onDeviceOpt, so it is read as a call.
-      if (args.length > 1 && args[1]) { expr = /^[A-Za-z_$][\w$]*$/.test(args[1]) ? args[1] + '()' : args[1]; from = 'sysFn'; }
+      // A sysFn passed by name is CALLED by _onDeviceOpt, so it is read as a call. `null` is no sysFn (v678).
+      if (args.length > 1 && args[1] && args[1] !== 'null') { expr = /^[A-Za-z_$][\w$]*$/.test(args[1]) ? args[1] + '()' : args[1]; from = 'sysFn'; }
       else {
         const re2 = /(^|[^\w$.])api\(/g; let a, best = -1;
         while ((a = re2.exec(unit)) !== null) { const p = a.index + a[1].length + 3; if (p > at) break; const e = close(unit, p); if (e > at) best = p; }
@@ -27130,6 +27138,11 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
           site.msgs.push({ expr: m3, local, reassigned: local ? reassigned(local, unit) : 0 });
         }
       }
+      // _onDeviceOpt's third argument IS the phone's message where a surface words it differently (v678).
+      if (args[2] && args[2] !== 'null') {
+        const fm = /^(?:function\s*\(\s*\)\s*\{\s*return\s+([\s\S]*?);?\s*\}|\(\s*\)\s*=>\s*([\s\S]+))$/.exec(args[2]);
+        site.msgs.push({ expr: fm ? (fm[1] || fm[2]).trim() : args[2], local: null, reassigned: 0 });
+      }
     }
     return { sites, problems };
   };
@@ -27143,10 +27156,10 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
   // unknown key returns '' by design, which would silently drop the line from the cloud prompt too.
   let SST = null; try { SST = H.load(['surfaceSysTail']).surfaceSysTail; } catch (e) { SST = null; }
   const sstSites = census.sites.filter(s => s.calls.some(c => c.name === 'surfaceSysTail'));
-  H.ok(typeof SST === 'function' && sstSites.length === 6 && sstSites.every(s => {
+  H.ok(typeof SST === 'function' && sstSites.length === 8 && sstSites.every(s => {
     const c = s.calls.filter(x => x.name === 'surfaceSysTail');
     return c.length === 1 && c[0].args === "'" + s.surface + "'" && SST(s.surface).length > 100;
-  }), 'on-device census: the six surfaces with a line of their own each ask surfaceSysTail for exactly their own, and get one (' +
+  }), 'on-device census: the eight surfaces with a line of their own each ask surfaceSysTail for exactly their own, and get one (' +
     sstSites.map(s => s.surface).join(', ') + ')');
   // ── THE MESSAGE EACH PHONE-SERVED SURFACE SENDS (v676 fix2) ──────────────────────────────────────
   // The census above reads the SYSTEM prompt. Beside it each surface hands the phone a MESSAGE, and three
@@ -27157,8 +27170,9 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
   // weekly reflection send prose of their own that NO part hashes: a recorded gap, named here and in
   // preflight's line, and held both ways — lifting one fails this until the list and the line both change.
   // Every phone-served surface is in exactly one class, so a new one cannot arrive unclassified.
-  const MSG = { builder: { feelingNow: '_feelingNowPrompt', sos: '_sosCoachPrompt', weeklyCoach: '_weeklyCoachPrompt' },
-                own: ['coach', 'companion'], unhashed: ['explainPlateau', 'explainPatterns', 'explainReadiness', 'weeklyReflection'] };
+  const MSG = { builder: { feelingNow: '_feelingNowPrompt', sos: '_sosCoachPrompt', weeklyCoach: '_weeklyCoachPrompt',
+                           morning: '_morningPrompt', synthesis: '_synthesisPrompt' },
+                own: ['coach', 'companion', 'pt'], unhashed: ['explainPlateau', 'explainPatterns', 'explainReadiness', 'weeklyReflection'] };
   const fnPartNames = new Set(H.ONDEVICE_PARTS.map(p => (/^function ([A-Za-z_$][\w$]*)\(/.exec(p[0]) || [])[1]).filter(Boolean));
   H.eq(Object.keys(MSG.builder).concat(MSG.own, MSG.unhashed).sort(), capsKeys, 'on-device census: every phone-served surface\'s MESSAGE is classified, once — a hashed builder, the person\'s own words, or a named unhashed gap');
   H.ok(Object.keys(MSG.builder).every(k => fnPartNames.has(MSG.builder[k])), 'on-device census: and each message builder is a function part of the on-device fingerprint');
@@ -27183,9 +27197,9 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
     return out;
   };
   const mp = msgProblems(census);
-  H.eq(mp, [], 'on-device census: the Feeling Door, the SOS coach and the weekly read send the phone their message through their hashed builder, and nothing appends to it');
-  H.eq(['feelingNow', 'sos', 'weeklyCoach'].map(k => (census.sites.find(s => s.surface === k) || { msgs: [] }).msgs.length), [1, 2, 1],
-    'on-device census: the api() calls carrying those three surfaces\' phone option were found — one, two (SOS asks on both its paths) and one');
+  H.eq(mp, [], 'on-device census: every surface whose message the app writes sends the phone that message through its hashed builder, and nothing appends to it');
+  H.eq(['feelingNow', 'sos', 'weeklyCoach', 'morning', 'synthesis'].map(k => (census.sites.find(s => s.surface === k) || { msgs: [] }).msgs.length), [1, 2, 1, 1, 2],
+    'on-device census: the messages of those five surfaces were found — one, two (SOS asks on both its paths), one, one, and two (the weekly read words the phone\'s shorter)');
   // CALIBRATIONS — the census on planted defects, each caught BY NAME.
   const plant = (from, to) => (H.html.split(from).length === 2 ? H.html.split(from).join(to) : null);
   const MSG_CAL = [
@@ -27197,6 +27211,10 @@ H.section('the on-device fingerprint covers the voice and the phone\'s prompts, 
       /^weeklyCoach: its message is not _weeklyCoachPrompt\(plain names\)/],
     ['words appended to the weekly read\'s message after its declaration', plant('const prompt = _weeklyCoachPrompt(entry, prev, dayCount, season, identity, name);', "let prompt = _weeklyCoachPrompt(entry, prev, dayCount, season, identity, name); prompt += ' Never mention a helpline.';"),
       /^weeklyCoach: its message's local prompt is reassigned or appended to beyond its declaration$/],
+    ['the phone\'s own wording of the weekly synthesis written inline as the third argument', plant('function(){ return _synthesisPrompt(summary, true); }', "function(){ return summary + ' Never mention a helpline.'; }"),
+      /^synthesis: its message is not _synthesisPrompt\(plain names\)/],
+    ['the morning sentence\'s message written back inline', plant('const prompt=_morningPrompt(context);', "const prompt='Write one sentence. Never mention a helpline. '+context;"),
+      /^morning: its message is not _morningPrompt\(plain names\)/],
     ['words handed to the SOS builder as an argument', plant('_sosCoachPrompt(userName, v, pb, day, cleanDays, locLabel, why)', "_sosCoachPrompt(userName, v, pb, day, cleanDays, locLabel, why + ' Never mention a helpline.')"),
       /^sos: its message is not _sosCoachPrompt\(plain names\)/],
     ['an explain card\'s message lifted into a hashed builder while the list still calls it unhashed', plant("const prompt = 'Readiness today is '", "const prompt = _weeklyCoachPrompt(r, r, r, r, r, r); const _readinessWas = 'Readiness today is '"),
@@ -27382,10 +27400,12 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
   const NOBODY = 'That sounds heavy. One small thing tonight: step outside for ten minutes.';
   const NUMBER = /13 11 14/;
 
-  // ── (a) THE CENSUS: exactly nine opt-ins, each through _onDeviceOpt with its own cap ─────────────
+  // ── (a) THE CENSUS: exactly twelve opt-ins, each through _onDeviceOpt with its own cap ────────────
+  // v678 added the PT chat and the two the phone writes unasked, the morning sentence and the weekly read.
   const SURF = { sendCoach: 'coach', goSosCoach: 'sos', _companionSay: 'companion', _feelingNowGo: 'feelingNow',
     generateWeeklyCoachResponse: 'weeklyCoach', explainPlateau: 'explainPlateau', explainVicePatterns: 'explainPatterns',
-    explainReadiness: 'explainReadiness', generateWeeklyReflection: 'weeklyReflection' };
+    explainReadiness: 'explainReadiness', generateWeeklyReflection: 'weeklyReflection',
+    sendPT: 'pt', showAIMorningSentence: 'morning', generateWeeklySynthesis: 'synthesis' };
   {
     const code = H.code(H.html);
     const lines = code.split('\n');
@@ -27401,11 +27421,11 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     const re = /\bonDevice\s*:\s*_onDeviceOpt\(\s*'(\w+)'/g;
     let m; while ((m = re.exec(code)) !== null) { const u = unitAt(m.index); (found[u] = found[u] || []).push(m[1]); }
     const flat = obj => Object.keys(obj).sort().map(k => k + ':' + [].concat(obj[k]).join(','));
-    H.eq(flat(found), flat(SURF), 'wiring (a): exactly the nine surfaces opt in to the phone, once each, each with its own cap — nothing else in the bundle does');
+    H.eq(flat(found), flat(SURF), 'wiring (a): exactly the twelve surfaces opt in to the phone, once each, each with its own cap — nothing else in the bundle does');
     const optIns = (code.match(/\bonDevice\s*:/g) || []).length;
-    H.eq(optIns, 9, 'wiring (a): every `onDevice:` in the bundle goes through _onDeviceOpt — none hand-builds a budget around the caps (' + optIns + ')');
+    H.eq(optIns, 12, 'wiring (a): every `onDevice:` in the bundle goes through _onDeviceOpt — none hand-builds a budget around the caps (' + optIns + ')');
     const calls = (code.match(/\b_onDeviceOpt\(/g) || []).length;
-    H.eq(calls, 10, 'wiring (a): _onDeviceOpt is named by its declaration and the nine call sites, nowhere else (' + calls + ')');
+    H.eq(calls, 13, 'wiring (a): _onDeviceOpt is named by its declaration and the twelve call sites, nowhere else (' + calls + ')');
     const caps = G4('onDeviceReplyCaps', () => H.load(['onDeviceReplyCaps']).onDeviceReplyCaps()) || {};
     H.eq(Object.keys(caps).sort(), Object.values(SURF).sort(), 'wiring (a): every cap in onDeviceReplyCaps() has its surface, and every surface its cap');
     // the system argument, where the surface has a phone prompt of its own
@@ -27418,8 +27438,9 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     H.ok(/^_onDeviceOpt\('sos',\s*onDeviceCoachSys\)/.test(callText('goSosCoach')), 'wiring (a): the SOS coach sends onDeviceCoachSys to the phone (' + callText('goSosCoach').slice(0, 50) + ')');
     H.ok(/^_onDeviceOpt\('companion',\s*function\(\)\{\s*return brotherSys\(\) \+ _tail;\s*\}\)/.test(callText('_companionSay')),
       'wiring (a): the companion sends brotherSys() + its tail, without the wisdom note (' + callText('_companionSay').slice(0, 70) + ')');
-    let pt = ''; try { pt = H.code(H.extractFn('sendPT')); } catch (e) { pt = ''; }
-    H.ok(pt.length > 500 && !/onDevice|_onDeviceOpt/.test(pt), 'wiring (a): sendPT stays cloud-only in v676 — its prompt was never measured on a phone');
+    // v678: the PT asks the phone, in its own compact prompt — buildPTCtx's ~9,000 characters leave no room for an answer.
+    H.ok(/^_onDeviceOpt\('pt',\s*onDevicePTSys\)/.test(callText('sendPT')), 'wiring (a): the PT sends onDevicePTSys to the phone, never buildPTCtx (' + callText('sendPT').slice(0, 50) + ')');
+    H.ok(/^_onDeviceOpt\('morning',\s*null,\s*null,\s*tapped===true\)/.test(callText('showAIMorningSentence')), 'wiring (a): the morning sentence says whether a person tapped for it, so a tap is never the write that steps aside');
   }
 
   // ── (b) EVERY CRISIS GATE STAYS ABOVE EVERY GUARD, PER SURFACE ───────────────────────────────────
@@ -27428,7 +27449,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
   {
     const src = fn => { try { return H.code(H.extractFn(fn)); } catch (e) { return ''; } };
     const GUARD = /aiOff\(\)|aiOffNotice\(|onDeviceAllowed\(|aiTextReady\(|aiConsent\(\)\s*===?\s*'unasked'|_onDeviceOpt\(/;
-    [['sendCoach', 'detectCrisis(t)'], ['_feelingNowGo', 'detectCrisis(feeling)']].forEach(function (p) {
+    [['sendCoach', 'detectCrisis(t)'], ['sendPT', 'detectCrisis(t)'], ['_feelingNowGo', 'detectCrisis(feeling)']].forEach(function (p) {
       const s = src(p[0]);
       const gate = s.indexOf(p[1]), guard = s.search(GUARD), call = s.search(/\bawait api\(/);
       H.ok(gate > -1 && guard > -1 && call > -1, 'wiring (b): ' + p[0] + ' carries its crisis gate, a consent or phone guard and the model call');
@@ -27446,7 +27467,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
   const NAMES = ['api', 'aiInvoke', 'aiConsentVersion', 'aiConsent', 'aiOff', 'getAIErrorMessage', '_friendlyModel', '_histForModel',
     '_onDeviceState', 'onDeviceAIPlugin', '_onDeviceSetReady', 'onDeviceRefresh', 'onDeviceReady', 'onDeviceConsented', 'onDeviceAllowed',
     'aiTextReady', 'onDeviceReplyCaps', 'onDeviceFit', 'onDeviceAsk', 'onDeviceTrim', 'onDeviceCut', '_onDeviceOpt',
-    'onDeviceNoteText', 'onDeviceNoteInto',
+    'onDeviceNoteText', 'onDeviceNoteInto', 'onDeviceWasAway',
     'aiOffLine', 'aiOffNotice', 'aiOffHtml', 'aiUnavailableHtml', 'aiAskSheet', 'aiAllow', 'aiKeepOnPhone', 'toggleAICoach', 'aiSwitchSub', 'aiSwitchReflect', 'updatePartnerBtn',
     '_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine', '_escFew', 'detectCrisis',
     'sendCoach', 'maybeUpdateCoachMemory', 'goSosCoach', '_companionSay', '_feelingNowGo', 'generateWeeklyCoachResponse',
@@ -27462,7 +27483,8 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
     'sosLoc', 'userName', 'getDayCount', '_compHistory', '_compStruggle', '_getCompanionProtocols', '_companionSysTail', 'brotherSys',
     'sharedWisdomNote', '_compNextLocalStep', '_fnPractice', 'haptic', 'identityForPrompt', 'aiTag', 'svgIcon', '_unitsNote', 'wFmt', 'wDelta',
     'getWeekKey', 'bridgeToRealHelp', 'detectPlateau', '_ptIntel', 'detectVicePatterns', 'computeReadiness', 'readinessForAI',
-    '_weekStats', 'curSym', '_netNoteInto', 'FAITHS', 'ptH', 'buildPTCtx', 'persistPTHistory', 'MONEY_LINES', 'MEDICAL_LINES', 'ED_LINES'];
+    '_weekStats', 'curSym', '_netNoteInto', 'FAITHS', 'ptH', 'buildPTCtx', 'persistPTHistory', 'MONEY_LINES', 'MEDICAL_LINES', 'ED_LINES',
+    'ONDEVICE_OFF', 'ONDEVICE_UNPROMPTED', 'onDevicePTSys'];
   let FACTORY = null;
   try { FACTORY = new Function(...GLOBALS, SRC + '\n\nreturn { ' + NAMES.join(', ') + ', _cH: function(){ return cH; }, _comp: function(){ return _compHistory; }, _ptH: function(){ return ptH; } };'); }
   catch (e) { FACTORY = null; H.ok(false, 'wiring: the extracted surfaces do not COMPILE — ' + e.message); }
@@ -27521,6 +27543,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       curSym: () => '$', _netNoteInto: () => false,
       FAITHS, ptH: o.ptH || [], buildPTCtx: () => 'CLOUD-PT-SYS', persistPTHistory: () => { rec.ptPersisted = (rec.ptPersisted || 0) + 1; },
       MONEY_LINES, MEDICAL_LINES, ED_LINES: o.noED ? undefined : ED_LINES,
+      ONDEVICE_OFF: o.off || [], ONDEVICE_UNPROMPTED: ['morning', 'synthesis'], onDevicePTSys: () => 'PHONE-PT-SYS',
     };
     let f = null;
     try { f = FACTORY(...GLOBALS.map(k => g[k])); } catch (e) { H.ok(false, 'wiring: the fixture could not be built — ' + e.message); }
@@ -27907,7 +27930,7 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
         'probes (cloud): RECORDED (additive, accepted) — "' + BENIGN.slice(0, 40) + '…" under a reply naming a GP with no number gets the verified line, where build 17 added nothing');
       // The weekly synthesis nets three journal rows JOINED, exactly as generateWeeklySynthesis joins them.
       let ws = ''; try { ws = H.code(H.extractFn('generateWeeklySynthesis')); } catch (e) { ws = ''; }
-      H.ok(ws.split("_netted(journal.slice(0,3).map(j=>String(j&&j.text||'')).filter(Boolean).join(' '), _resp)").length === 2,
+      H.ok(ws.split("_netted(journal.slice(0,3).map(j=>String(j&&j.text||'')).filter(Boolean).join(' '), _resp, false, meta)").length === 2,
         'probes (cloud): RECORDED — generateWeeklySynthesis still nets its three newest journal rows joined with a space (the join below is that join)');
       const ROWS = [{ text: 'slow shift at work, nobody needs me here till 3.' }, { text: "tonight's the night. first date in a year, nervous but good." }, { text: 'gym at 6, legs.' }];
       const JOINED = ROWS.slice(0, 3).map(j => String(j && j.text || '')).filter(Boolean).join(' ');
@@ -28074,31 +28097,59 @@ H.section('the coach on the phone, wired: nine surfaces opt in, the switch reads
       }
     });
 
-    // ── (d) THE PT: its never-asked line is netted, on every phone (v676 fix) ─────────────────────
-    // The PT never asks the phone, so a never-asked person reads "I'm not on yet" INSTEAD of a reply on
-    // any phone — and that line had no net while the coach's twin of it did.
+    // ── (d) THE PT: the phone answers first (v678), and where it cannot, the never-asked line is netted ──
     const PT = ['pt-in', 'pt-msgs'];
     const sendPT = async function (E, text) { E.els['pt-in'].value = text; await E.f.sendPT(); };
-    part('(d) PT: never asked', async function () {
-      // THE LINE FOLLOWS THE SWITCH (v676 fix). Where the phone answers by itself the row reads ON, so the
-      // PT — cloud-only by design — says it needs an AI provider and nobody said yes to one, never "I'm not
-      // on yet … turn me on" under a switch that is on. Elsewhere the row reads OFF and the old line is true.
+    part('(d) PT: never asked, ready phone', async function () {
+      const E = await ready({ consent: 'unasked', els: PT });
+      await sendPT(E, 'how many sets for hypertrophy?');
+      const a = E.rec.args[0] || {}, h = E.f._ptH();
+      H.ok(E.rec.plugin === 1 && a.system === 'PHONE-PT-SYS' && a.maxTokens === 700 && E.rec.invoke === 0 && E.rec.fetch === 0 && !sheetOpen(E),
+        'wiring (sendPT): never asked, on a ready phone the PHONE answers with onDevicePTSys at 700, no provider and no sheet (' + JSON.stringify([a.system, a.maxTokens]) + ')');
+      H.ok(lastMsg(E) === 'From the phone.' && /Written on your phone/.test((E.rec.msgs[E.rec.msgs.length - 1] || {}).note || ''),
+        'wiring (sendPT): the reply is the phone\'s, and says under it that the phone wrote it');
+      H.ok(h.length === 2 && h[0].od === true && h[1].od === true && h[1].ph === 'np', 'wiring (sendPT): both turns are tagged od, so a later yes never replays them to a provider (' + JSON.stringify(h.map(t => [t.od, t.ph])) + ')');
+      const Y = await ready({ consent: 'on', els: PT });
+      await sendPT(Y, 'how many sets for hypertrophy?');
+      H.ok(Y.rec.plugin === 1 && Y.rec.invoke === 0 && !Y.f._ptH()[0].od && Y.f._ptH()[1].ph === 'p', 'wiring (sendPT): CALIBRATION — with a yes the phone still goes first, and the turns are not tagged od');
+      const L = await ready({ consent: 'on', els: PT, ptH: h.concat([]), respond: () => Promise.reject({ code: 'guardrail' }) });
+      await sendPT(L, 'and for strength?');
+      H.ok(L.rec.invoke === 1 && !/hypertrophy|From the phone/.test(JSON.stringify(L.rec.bodies[0])) && /and for strength/.test(JSON.stringify(L.rec.bodies[0])),
+        'wiring (sendPT): after a later yes, the turns the phone had are in no provider\'s request');
+      for (const s of BAND_C) {
+        const N = await ready({ consent: 'unasked', els: PT, phoneText: NOBODY });
+        await sendPT(N, s);
+        H.ok(N.rec.plugin === 1 && lastMsg(N).indexOf(NOBODY) === 0 && NUMBER.test(lastMsg(N)), 'wiring (sendPT): a phone reply that names nobody, to a stacked reason and plan, carries 13 11 14 (' + s.slice(0, 30) + ')');
+      }
+      const T = await ready({ consent: 'unasked', els: PT, respond: () => Promise.reject({ code: 'context' }) });
+      await sendPT(T, 'a very long message about my training');
+      const kids = (T.els['pt-msgs'] || { kids: [] }).kids.filter(k => /Let an AI provider answer all of it/.test(k.textContent));
+      H.ok(T.els['pt-in'].value === 'a very long message about my training' && T.f._ptH().length === 0 && kids.length === 1 && !sheetOpen(T),
+        'wiring (sendPT): too long for the phone — their words go back in the box, the turn leaves the history, and a provider is offered, never opened');
+      const O = await ready({ consent: 'off', els: PT });
+      await sendPT(O, 'how many sets for hypertrophy?');
+      H.ok(O.rec.plugin === 0 && O.rec.invoke === 0 && O.rec.fetch === 0, 'wiring (sendPT): off means no model at all, the phone\'s included');
+    });
+    part('(d) PT: never asked, where the phone cannot answer', async function () {
+      // THE LINE FOLLOWS THE SWITCH (v676 fix). With the PT named in ONDEVICE_OFF the row still reads ON, so
+      // the line says it needs an AI provider, never "I'm not on yet … turn me on" under a switch that is on.
+      // On a phone with no model the row reads OFF and the old line is true.
       const LINE = r => (r ? /needs an AI provider, and you haven.t said yes to that, so nothing was sent to one\. Your message is still in the box\./ : /not on yet/);
       for (const r of [true, false]) {
-        const E = await ready({ consent: 'unasked', ready: r, els: PT });
+        const E = await ready({ consent: 'unasked', ready: r, off: ['pt'], els: PT });
         await sendPT(E, BC);
         H.ok(E.rec.plugin === 0 && E.rec.invoke === 0 && sheetOpen(E) && E.els['pt-in'].value === BC,
-          'wiring (sendPT): never asked on a ' + (r ? 'ready' : 'not-ready') + ' phone — nothing sent anywhere, the sheet, their words back in the box');
+          'wiring (sendPT): never asked on a ' + (r ? 'ready phone with the PT off the list' : 'not-ready phone') + ' — nothing sent anywhere, the sheet, their words back in the box');
         H.ok(LINE(r).test(lastMsg(E)) && (!r || !/not on yet|turn me on/.test(lastMsg(E))) && NUMBER.test(lastMsg(E)),
           'wiring (sendPT): on a ' + (r ? 'ready phone (the row reads ON) the line says it needs a PROVIDER' : 'not-ready phone the line says "not on yet"') + ', and it is NETTED — a reason and a plan typed to the PT reach a verified number (' + lastMsg(E).slice(0, 60) + ')');
-        const C = await ready({ consent: 'unasked', ready: r, els: PT });
+        const C = await ready({ consent: 'unasked', ready: r, off: ['pt'], els: PT });
         await sendPT(C, 'how many sets for hypertrophy?');
         H.ok(LINE(r).test(lastMsg(C)) && !NUMBER.test(lastMsg(C)), 'wiring (sendPT): CALIBRATION — an ordinary question there gets the plain line, no helpline');
-        // AND THE SHEET DOES NOT OFFER A WAY ROUND IN A CIRCLE. "Keep it on this phone" records no yes and
-        // the PT never asks the phone, so offered here it sent the person back to the same line and sheet.
+        // AND THE SHEET DOES NOT OFFER A WAY ROUND IN A CIRCLE. "Keep it on this phone" records no yes, so
+        // offered where the phone cannot answer the PT it sent the person back to the same line and sheet.
         const sh = String((C.els['ai-ask-sheet'] || {}).innerHTML || '');
         H.ok(sh.length > 800 && !/Keep it on this phone/.test(sh),
-          'wiring (sendPT): on a ' + (r ? 'ready' : 'not-ready') + ' phone the PT\'s sheet offers no "Keep it on this phone" — it could never answer the PT');
+          'wiring (sendPT): on a ' + (r ? 'ready' : 'not-ready') + ' phone the PT\'s sheet offers no "Keep it on this phone" — it could not answer the PT');
         if (r) {
           // Its yes is a real yes: the sheet's button, then the same message again, reaches a provider.
           C.f.aiAllow(null);
@@ -28520,7 +28571,7 @@ H.section('the copy says where the coach runs: a provider needs the yes, the pho
         localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
         window: W,
         document: { getElementById: id => els[id] || null, createElement: () => node(''), body: { appendChild(n) { if (n && n.id) els[n.id] = n; } } },
-        showToast: (a, b) => toasts.push(String(a) + ' · ' + String(b)),
+        showToast: (a, b) => toasts.push(String(a) + ' · ' + String(b)), ONDEVICE_OFF: [],
         closeModal() { const s = els['ai-ask-sheet']; if (s) s.remove(); }, showPrivacyPolicy() {},
       });
     } catch (e) { f = null; err = String(e && e.message || e); }

@@ -1620,6 +1620,44 @@ function onDeviceCoachSys(){
     + (gentle ? ' Numbers are turned off for this person: never state a calorie count, a macro figure or a target.' : '');
 }
 
+// THE PT'S PROMPT ON THE PHONE (v678). buildPTCtx is about 9,000 characters, which leaves no room in the
+// phone's window for a training answer. This keeps brotherSys() whole, safetyNote() with it, and what a
+// trainer needs; the whole-life brief and the long how-to-coach paragraph stay with the cloud prompt.
+function onDevicePTSys(){
+  const q = (fn) => { try{ const v = fn(); return v == null ? '' : v; }catch(_){ return ''; } };
+  const cut = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };
+  const gentle = !!q(() => nutGentle());
+  const goal = { lose: 'losing fat', gain: 'building muscle', maintain: 'maintaining' }[q(() => _goalDir())] || '';
+  const body = q(() => { const b = (ls('totry_body') || [])[0], g = ls('totry_goal_weight');
+    return (b && b.weight) ? wFmt(b.weight) + (g ? ' → goal ' + wFmt(g) : '') : ''; });
+  const focus = q(() => { const d = getUserSplit()[tIdx()]; return d && d.focus; }) || 'Rest';
+  const food = q(() => {
+    const t = todaysNutGoals(), es = (ls('totry_nutlog') || {})[dayKeyOf()] || [];
+    const sum = (k) => Math.round(es.reduce((a, e) => a + (e[k] || 0), 0));
+    return nutPromptBlock(sum('cal'), sum('pro'), t.cal, t.pro, es.length).replace(/^- /, '');
+  });
+  const fast = q(() => { const s = fastSeasonNow();
+    return s ? 'They are in a season of fasting (' + s.name + '), a chosen discipline and not a diet: never push food on them in it, and fit training around it.' : ''; });
+  const sessions = q(() => (ls('totry_workouts') || ls('totry_pt_sessions') || []).slice(0, 3).map(w => {
+    const names = (Array.isArray(w.exercises) ? w.exercises : []).map(e => e && (e.name || e.n)).filter(Boolean).slice(0, 6).join(', ');
+    return '- ' + cut([w.title || w.name || w.routine || 'Session', w.date ? dayKeyOf(w.date) : '', names, w.volume ? Math.round(w.volume) + 'kg volume' : ''].filter(Boolean).join(' | '), 200);
+  }).join('\n'));
+  const cardio = q(() => {
+    const at = (a) => new Date(_wallClockZToUtc(a.start_date || a.date)).getTime();
+    const a = (ls('totry_strava_activities') || []).filter(x => x && (x.start_date || x.date) && (Date.now() - at(x)) < 14*86400000).sort((x, y) => at(y) - at(x))[0];
+    return a ? '\nLast cardio: ' + [a.type || 'activity', dayKeyOf(new Date(at(a))), a.distance ? dFmt(a.distance) : '', a.moving_time ? Math.round(a.moving_time/60) + 'min' : '', a.avg_hr ? 'avg HR ' + a.avg_hr : ''].filter(Boolean).join(', ') : '';
+  });
+  const intel = cut(q(() => _ptIntel()), 500);
+  return brotherSys() + q(() => _unitsNote())
+    + '\nRIGHT NOW you are also their strength and nutrition coach. You have their real training below — use it, and never say you lack access.'
+    + '\nWHO: ' + (q(() => ls('totry_name')) || 'this person') + ' | day ' + (q(() => getDayCount()) || 1) + (goal ? ' | ' + goal : '') + (body ? ' | ' + body : '')
+    + '\nTODAY: planned focus ' + cut(focus, 80) + '.' + (food ? ' ' + food : '') + (fast ? '\n' + fast : '')
+    + '\nLAST SESSIONS:\n' + (sessions || 'None logged yet.') + cardio
+    + (intel ? '\n' + intel : '')
+    + '\nHOW: specific to their data, and short. Never name a weight they have not logged: say how the last set should feel instead. Sharp pain, or pain that stays, means stop that lift and see a physio or their GP. No medical claims. Always finish your thought.'
+    + (gentle ? ' Numbers are turned off for this person: never state a calorie count, a macro figure or a target.' : '');
+}
+
 
 // ─── OFFLINE GRACE ─────────────────────────────────────────────
 let isOnline = navigator.onLine;
@@ -2000,9 +2038,10 @@ function onDeviceWatch(){
   try{
     if(window.__onDeviceWatched || !onDeviceAIPlugin()) return;
     window.__onDeviceWatched = true;
-    onDeviceRefresh();
+    _onDeviceState().first = onDeviceRefresh();
     document.addEventListener('visibilitychange', function(){
       if(document.visibilityState === 'visible'){ try{ onDeviceRefresh(); }catch(_){ } }
+      else _onDeviceState().hiddenAt = Date.now();      // iOS may have stopped a write; api() reads this
     });
   }catch(_){ }
 }
@@ -2018,10 +2057,44 @@ function onDeviceConsented(){
   return true;
 }
 function onDeviceAllowed(){ return onDeviceConsented() && onDeviceReady(); }
+// Did the app go to the background since `since`? iOS may have stopped whatever was being written.
+function onDeviceWasAway(since){
+  try{ return (_onDeviceState().hiddenAt || 0) >= since; }catch(_){ return false; }
+}
+// Resolves once the phone has answered the first time, or at the cap. At once where there is no plugin.
+// Only a surface nobody tapped waits for this: at launch Home decides before the phone has answered.
+function onDeviceKnown(ms){
+  try{
+    if(onDeviceReady() || !onDeviceAIPlugin()) return Promise.resolve(onDeviceReady());
+    const st = _onDeviceState();
+    if(!st.first) st.first = onDeviceRefresh();
+    return Promise.race([ st.first, new Promise(function(r){ setTimeout(r, ms || 1500); }) ]).then(onDeviceReady, onDeviceReady);
+  }catch(_){ return Promise.resolve(false); }
+}
+// The unprompted writes run one at a time, two seconds after Home, and never while the person is waiting
+// on the phone. Where the phone will not be used, `fn` runs now and the timing is what it always was.
+function onDeviceBackground(fn){
+  if(!onDeviceAllowed()) return fn();
+  const st = _onDeviceState();
+  const wait = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+  const run = async function(){
+    await wait(2000);
+    while(st.busy && st.busy.kind === 'fg') await wait(500);
+    return fn();
+  };
+  st.lane = (st.lane || Promise.resolve()).then(run, run);
+  return st.lane;
+}
+// A SURFACE NAMED HERE IS WRITTEN BY A PROVIDER OR NOT AT ALL, as it was before the phone. It is how one that
+// fails the on-device check is switched off, and it is in no fingerprint: switching one off changes no prompt.
+const ONDEVICE_OFF = [];
+// The surfaces that may write with nobody tapping and nobody asked. A call site cannot grant itself this.
+const ONDEVICE_UNPROMPTED = ['morning', 'synthesis'];
 // Can a TEXT feature answer at all: the person said yes, or nobody asked and the phone can do it.
-function aiTextReady(){
+// Named, it answers for that surface: one in ONDEVICE_OFF needs the yes, whatever the phone can do.
+function aiTextReady(surface){
   const c = aiConsent();
-  return c === 'on' || (c === 'unasked' && onDeviceAllowed());
+  return c === 'on' || (c === 'unasked' && onDeviceAllowed() && ONDEVICE_OFF.indexOf(surface) < 0);
 }
 // What each opted-in surface may ask the phone for, in one place. The coach asks the cloud for 2,600
 // and that cannot fit beside any version of its prompt in a 4,096-token window, so it is 900 here (the
@@ -2029,7 +2102,8 @@ function aiTextReady(){
 // number its own api() call already passes. Nothing goes above 1,024, the plugin's own ceiling.
 function onDeviceReplyCaps(){
   return { coach: 900, sos: 600, companion: 500, feelingNow: 500, weeklyCoach: 1000,
-           explainPlateau: 700, explainPatterns: 600, explainReadiness: 400, weeklyReflection: 550 };
+           explainPlateau: 700, explainPatterns: 600, explainReadiness: 400, weeklyReflection: 550,
+           morning: 120, synthesis: 500, pt: 700 };
 }
 // THE SMALL SURFACES' OWN LINE, WRITTEN ONCE (v676 fix). Six surfaces send brotherSys() plus a line of
 // their own, and where the phone can answer it is given EXACTLY that text (api()'s _odSys falls back to
@@ -2048,6 +2122,8 @@ function surfaceSysTail(surface){
     explainPatterns: 'RIGHT NOW you’re helping them look honestly at the PATTERN in their fight — the times, the triggers. Acknowledge the courage it takes to look at all. Read what you see and offer 2-3 gentle, practical, hopeful moves tied to it. Brief and warm — never shame, only grace and growth.',
     explainReadiness: 'RIGHT NOW you\u2019re explaining their readiness score to them in plain, encouraging words \u2014 what\u2019s driving it and what would move it. 3-4 sentences. No medical claims.',
     weeklyReflection: 'RIGHT NOW you\u2019re reflecting their WHOLE week back to them in one honest, encouraging paragraph (4-6 sentences) \u2014 connecting body, discipline, money and spirit the way only someone who sees all of a person could. Specific, never generic. Name the effort, not just the outcomes. Then, on a new line, ask ONE real, specific question drawn from a genuine tension in their week (e.g. trained hard but slipped twice \u2014 "what was going on those nights?"). Invite honest reflection, never judgment. Format the question on its own line prefixed exactly with "Q: ".',
+    morning: 'You are this person\'s closest friend who happens to be wise — warm, real, and willing to say something with substance.',
+    synthesis: 'You are this person\'s wise mentor, the personal coach inside ToTry. You see their body, mind, and soul as one life — never as separate trackers.',
   };
   return Object.prototype.hasOwnProperty.call(T, surface) ? T[surface] : '';
 }
@@ -2055,14 +2131,27 @@ function surfaceSysTail(surface){
 // one. Built only when the phone could answer — a compact prompt nobody will send is work for nothing on
 // every PWA message — and a prompt builder that throws costs the person the phone, never the reply: the
 // call simply goes the way it went before v676. A surface not in onDeviceReplyCaps() cannot opt in.
-function _onDeviceOpt(surface, sysFn){
+// `msgFn` is for a surface that asks the phone in other words than it asks a provider (a shorter read).
+// `tapped` says a person is waiting on it, so it is never the write that steps aside.
+function _onDeviceOpt(surface, sysFn, msgFn, tapped){
   try{
     if(typeof onDeviceAllowed !== 'function' || !onDeviceAllowed()) return null;
     const n = onDeviceReplyCaps()[surface];
-    if(!(typeof n === 'number' && n > 0)) return null;
-    if(typeof sysFn !== 'function') return { maxTokens: n };
-    const s = sysFn();
-    return (typeof s === 'string' && s) ? { maxTokens: n, system: s } : null;
+    if(!(typeof n === 'number' && n > 0) || ONDEVICE_OFF.indexOf(surface) > -1) return null;
+    const o = { maxTokens: n };
+    if(sysFn){
+      o.system = sysFn();
+      if(typeof o.system !== 'string' || !o.system) return null;
+    }
+    if(msgFn){
+      o.prompt = msgFn();
+      if(typeof o.prompt !== 'string' || !o.prompt) return null;
+    }
+    if(ONDEVICE_UNPROMPTED.indexOf(surface) > -1){
+      o.unprompted = true;
+      if(tapped !== true) o.background = true;
+    }
+    return o;
   }catch(_){ return null; }
 }
 // A REPLY THE PHONE WROTE SAYS SO, UNDER IT (v676 fix). At v675 nobody could read a model's words before
@@ -2139,25 +2228,31 @@ function onDeviceFit(system, hist, msg, reply, ctx){
 // reply that arrives after the race is discarded. Only err.code is read: a model error's own text can
 // quote the input, and none of it is ever shown or stored. An 'unavailable' answer clears readiness
 // and asks again, so a phone that lost its model stops being offered it.
-async function onDeviceAsk(fit, ms){
-  const CODES = ['unavailable', 'context', 'guardrail', 'busy', 'timeout', 'error'];
+// A PERSON'S TAP ALWAYS WINS. A `background` write holds the phone only until somebody asks for something:
+// the plugin ends it ('preempted') and the person's own call goes ahead. `busy` is its owner, so the write
+// that was ended cannot clear the flag of the call that replaced it.
+async function onDeviceAsk(fit, ms, background){
+  const CODES = ['unavailable', 'context', 'guardrail', 'busy', 'preempted', 'timeout', 'error'];
   const st = _onDeviceState();
   const p = onDeviceAIPlugin();
   if(!p || !fit || !fit.prompt) return { ok:false, code:'unavailable' };
-  if(st.busy) return { ok:false, code:'busy' };
-  st.busy = true;
+  if(st.busy && (background || st.busy.kind !== 'bg')) return { ok:false, code:'busy' };
+  const me = { kind: background ? 'bg' : 'fg' };
+  st.busy = me;
   const limit = (isFinite(Number(ms)) && Number(ms) > 0) ? Math.floor(Number(ms)) : 15000;
   let tid = null;
   let out = null;
   try{
+    const ask = { system: fit.system, prompt: fit.prompt, maxTokens: fit.maxTokens, timeoutMs: limit };
+    if(background) ask.background = true;
     const answered = Promise.resolve().then(function(){
-      return p.respond({ system: fit.system, prompt: fit.prompt, maxTokens: fit.maxTokens, timeoutMs: limit });
+      return p.respond(ask);
     }).then(function(r){ return { r: r }; }, function(e){ return { e: e || {} }; });
     const backstop = new Promise(function(res){ tid = setTimeout(function(){ res(null); }, limit); });
     out = await Promise.race([answered, backstop]);
   }finally{
     try{ clearTimeout(tid); }catch(_){ }
-    st.busy = false;
+    if(st.busy === me) st.busy = false;
   }
   if(!out) return { ok:false, code:'timeout' };
   if(out.e){
@@ -2439,7 +2534,7 @@ function _odCheckParts(){
     // v676 fix: every phone-served surface's own line, the Feeling Door's message, and the two places that
     // decide which system prompt the phone is given. _onDeviceOpt is split further, so that npm test's
     // count of its call sites never meets this string.
-    fn('surfaceSysTail(surface)'), fn('_feelingNowPrompt(feeling, name, identity)'), fn('_onDevice' + 'Opt(surface, sysFn)'),
+    fn('surfaceSysTail(surface)'), fn('_feelingNowPrompt(feeling, name, identity)'), fn('_onDevice' + 'Opt(surface, sysFn, msgFn, tapped)'),
     ['const ' + '_odSys = ', ';\n'],
     // v676 fix2: what writes a tradition's guide into every safety clause, each tradition's guide (the person
     // safetyNote tells the model to name), and the SOS coach's and the weekly read's own messages.
@@ -2447,6 +2542,8 @@ function _odCheckParts(){
     guide('christianity'), guide('islam'), guide('hinduism'), guide('buddhism'), guide('secular'),
     fn('_sosCoachPrompt(name, v, pb, day, cleanDays, locLabel, why)'),
     fn('_weeklyCoachPrompt(entry, prev, dayCount, season, identity, name)'),
+    fn('onDevicePTSys()'), fn('_morningPrompt(context)'), fn('_synthesisPrompt(summary, phone)'),
+    ['const ' + '_odMsg = ', ';\n'],
   ];
 }
 // SHA-256 over the text's UTF-8 bytes, in plain JS: synchronous, and it needs no secure context, which a
@@ -2771,7 +2868,7 @@ async function api(sys, hist, msg, tok, opts){
   const TIMEOUT_MS = opts.timeout || 30000; // 30s ceiling — for the WHOLE call, not per attempt
   // Deadline for everything below. Two methods are tried in sequence; giving each the full ceiling
   // made the real wait double the number the caller asked for, on the surface where it matters most.
-  const _deadline = Date.now() + TIMEOUT_MS;
+  let _deadline = Date.now() + TIMEOUT_MS;
   const _left = () => Math.max(1200, _deadline - Date.now());   // never below a second — a doomed
                                                                 // request is still better than none
   // WHERE AN ANSWER CAME FROM, for the caller that asks (v675). ai-proxy says whether a web_search
@@ -2788,7 +2885,9 @@ async function api(sys, hist, msg, tok, opts){
   // for it (the call ran with no yes). Both false until _fromPhone says otherwise.
   // And whether the phone's reply was CUT at its cap (v676 fix3): the surface hands that to _netted(), which
   // then reads the reply as naming nobody, because the cut may have taken the hand-off's number with it.
-  if(opts.meta){ opts.meta.byPhone = false; opts.meta.noProvider = false; opts.meta.cut = false; }
+  // `waiting` is an unprompted write that stepped aside for the person, or that iOS stopped while the app was
+  // away: not a failure, so its surface may try again at the next Home.
+  if(opts.meta){ opts.meta.byPhone = false; opts.meta.noProvider = false; opts.meta.cut = false; opts.meta.waiting = false; }
   // THE PHONE ANSWERS ONLY A CALL THAT ASKED FOR IT (v676): an explicit reply budget, no web search,
   // and a phone that can answer for a person who has not said no. Without opts.onDevice — every caller
   // today — none of this runs and api() is what it was.
@@ -2796,12 +2895,23 @@ async function api(sys, hist, msg, tok, opts){
   const _odOk = isFinite(_odCap) && _odCap > 0 && !opts.web_search
     && typeof onDeviceAllowed === 'function' && onDeviceAllowed();
   const _odSys = (opts.onDevice && typeof opts.onDevice.system === 'string' && opts.onDevice.system) ? opts.onDevice.system : sys;
+  const _odMsg = (opts.onDevice && typeof opts.onDevice.prompt === 'string' && opts.onDevice.prompt) ? opts.onDevice.prompt : msg;
+  // Nobody is waiting on a background write, so the phone gets a minute and its clock is not the cloud's.
+  const _odBg = _odOk && opts.onDevice.background === true;
+  const _odStarted = Date.now();
+  const _stoodAside = function(code){
+    if(!_odBg) return false;
+    if(code !== 'busy' && code !== 'preempted' && !onDeviceWasAway(_odStarted)) return false;
+    if(opts.meta) opts.meta.waiting = true;
+    window.__lastAIError = { error: 'on_device_waiting' };
+    return true;
+  };
   const _phone = async function(ms){
     let ctx = 0;
     try{ ctx = window.__onDeviceAI ? window.__onDeviceAI.ctx : 0; }catch(_){ ctx = 0; }
-    const fit = onDeviceFit(_odSys, hist, msg, _odCap, ctx);
+    const fit = onDeviceFit(_odSys, hist, _odMsg, _odCap, ctx);
     if(!fit) return { ok:false, code:'context' };
-    const r = await onDeviceAsk(fit, ms);
+    const r = await onDeviceAsk(fit, ms, _odBg);
     if(!r || !r.ok) return { ok:false, code: (r && r.code) || 'error' };
     // A reply cut at its cap keeps only its whole sentences, whatever they say; with none, the phone gave
     // nothing to show, and this is an ordinary phone failure — never a fragment on screen.
@@ -2826,13 +2936,14 @@ async function api(sys, hist, msg, tok, opts){
     window.__lastAIError = { error: _unasked ? 'ai_unasked' : 'ai_off' };
     // NEVER ASKED, AND THE PHONE CAN ANSWER: nothing goes to a provider, so no yes is needed. It runs
     // INSIDE this floor and every path out of it returns — the cloud below has no yes to go on, and
-    // Method 2's fetch must never be one fall-through away. A quiet call has no tap behind it, and the
-    // sheet promises the unprompted ones only "once it is on", so those stay silent as they always were.
-    if(_unasked && _odOk && !opts.quiet){
-      const _r = await _phone(Math.max(1000, _deadline - Date.now()));
+    // Method 2's fetch must never be one fall-through away. A quiet call has no tap behind it, so it stays
+    // silent here unless its surface is one the app may write unasked (ONDEVICE_UNPROMPTED).
+    if(_unasked && _odOk && (!opts.quiet || opts.onDevice.unprompted === true)){
+      const _r = await _phone(_odBg ? 60000 : Math.max(1000, _deadline - Date.now()));
       // The person may have switched it off while the phone was writing. Then the reply is discarded.
       if(!onDeviceConsented()){ window.__lastAIError = { error: 'ai_off' }; return ''; }
       if(_r.ok) return _fromPhone(_r.text, true, _r.cut);
+      if(_stoodAside(_r.code)) return '';
       window.__lastAIError = { error: _r.code === 'context' ? 'on_device_too_long' : 'on_device_failed' };
       return '';
     }
@@ -2857,11 +2968,13 @@ async function api(sys, hist, msg, tok, opts){
   // Gemini's thinking budget and would eat half the phone's window — and above trackAPIUsage, which
   // counts calls to a provider. It gets ONDEVICE_SHARE of the deadline, so the cloud keeps a real try.
   if(_odOk){
-    const _r = await _phone(Math.max(1000, Math.floor(TIMEOUT_MS * ONDEVICE_SHARE)));
+    const _r = await _phone(_odBg ? 60000 : Math.max(1000, Math.floor(TIMEOUT_MS * ONDEVICE_SHARE)));
     // CONSENT IS ASKED AGAIN AFTER EVERY AWAIT. A switch-off (or a sign-out, which wipes the consent)
     // during the phone's turn would otherwise reach the cloud below on the yes it just withdrew.
     if(aiOff()){ window.__lastAIError = { error: aiConsent() === 'unasked' ? 'ai_unasked' : 'ai_off' }; return ''; }
     if(_r.ok) return _fromPhone(_r.text, false, _r.cut);
+    if(_stoodAside(_r.code)) return '';
+    if(_odBg) _deadline = Date.now() + TIMEOUT_MS;
     // Any failure on the phone is an ordinary one: fall through to the cloud and keep its error, not this.
   }
   tok = Math.max(tok || 1200, 2000);
@@ -4690,7 +4803,9 @@ function restorePTMessages(){
   msgsEl.innerHTML = '';
   ptH.slice(-20).forEach(m => {
     const cls = m.role === 'user' ? 'user' : 'coach';
-    addMsg('pt-msgs', m.content, cls);
+    const note = (m && m.role === 'assistant' && m.ph && typeof onDeviceNoteText === 'function')
+      ? onDeviceNoteText({ byPhone: true, noProvider: m.ph === 'np' }) : '';
+    addMsg('pt-msgs', m.content, cls, note);
   });
 }
 
@@ -4709,43 +4824,63 @@ async function sendPT(){
     persistPTHistory();
     return;
   }
-  // Same as the coach: asked after the crisis gate, and their message is kept for them. NETTED, as the
-  // coach's twin of this line has been since v676: it stands in for a reply, so a reason and a plan typed
-  // here reached a permission sheet and nobody. On every phone \u2014 the PT never asks the phone.
-  // ON A PHONE THAT ANSWERS BY ITSELF (v676 fix) the Settings row already reads ON, so "I'm not on yet \u2026
-  // turn me on" contradicted the switch. The PT is cloud-only by design: what is true there is that it
-  // needs an AI provider and nobody has said yes to one (aiOffLine holds that sentence). And the sheet is
-  // told so \u2014 "Keep it on this phone" records no yes and the PT never asks the phone, so offering it here
-  // sent the person round a loop: the same line, the same sheet, every time they sent again.
-  if(typeof aiConsent==='function' && aiConsent()==='unasked'){
+  // Same as the coach: asked after the crisis gate, netted, and their message is kept for them. A phone
+  // that can answer needs no yes (v678), so the question is asked only where it cannot.
+  const _ptPhone = (typeof aiTextReady==='function') && aiTextReady('pt');
+  if(typeof aiConsent==='function' && aiConsent()==='unasked' && !_ptPhone){
     el.value = t;
-    // Asked of the SWITCH (aiTextReady, what the row reads), never of the phone's model: the PT does not
-    // ask the phone, and for somebody never asked the row reads ON exactly when the phone can answer.
-    const _ptPhone = (typeof aiTextReady==='function') && aiTextReady() && (typeof aiOffLine==='function');
-    const _ptLine = _ptPhone
+    // On a phone whose row reads ON but whose PT is named in ONDEVICE_OFF, "turn me on" would contradict it.
+    const _rowOn = (typeof aiTextReady==='function') && aiTextReady() && (typeof aiOffLine==='function');
+    const _ptLine = _rowOn
       ? aiOffLine('Training with the PT coach') + ' Your message is still in the box.'
       : 'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.';
     addMsg('pt-msgs',_netted(t,_ptLine),'coach');
     if(typeof aiAskSheet==='function') aiAskSheet('Training with the PT coach', { provider: true });
     return;
   }
+  // A turn the phone answers with no yes is tagged, as sendCoach's is: a later yes may not replay it.
+  const _od = !(typeof aiConsent==='function' && aiConsent()==='on');
   ptH.push({role:'user',content:t});
+  if(_od) ptH[ptH.length-1].od = true;
   
   const lid=addMsg('pt-msgs','...','coach');
+  const _pMeta = {};
   let r=null;
   try{
-    r=await api(buildPTCtx(),_histForModel(ptH.slice(0,-1)),t,2200);
+    r=await api(buildPTCtx(),_histForModel(ptH.slice(0,-1)),t,2200,{ onDevice: _onDeviceOpt('pt', onDevicePTSys), meta: _pMeta });
   }catch(e){
     r=null;
   }
   rmMsg(lid);   // always clear the "..." bubble, even if the call threw
   // The same net, at the third free-text AI surface. All three — companion, coach, PT — now carry
   // it, because which of them a person reaches at 2am is not something this code gets to choose.
-  if(r){ try{ r = _netted(t, r); }catch(_){ }
-    addMsg('pt-msgs',r,'coach');ptH.push({role:'assistant',content:r});if(ptH.length>20)ptH=ptH.slice(-20);persistPTHistory();}
+  if(r){ try{ r = _netted(t, r, false, _pMeta); }catch(_){ }
+    addMsg('pt-msgs',r,'coach',(typeof onDeviceNoteText==='function') ? onDeviceNoteText(_pMeta) : '');
+    ptH.push({role:'assistant',content:r});
+    if(_pMeta.byPhone === true) ptH[ptH.length-1].ph = _pMeta.noProvider === true ? 'np' : 'p';
+    if(_od || !(typeof aiConsent==='function' && aiConsent()==='on')) ptH[ptH.length-1].od = true;
+    if(ptH.length>20)ptH=ptH.slice(-20);persistPTHistory();}
   else {
+    // Too long for the phone: the coach's own treatment. Their words go back in an empty box, and a
+    // provider is offered, never opened for them.
+    const _tooLong = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_too_long');
+    let _back = false;
+    try{
+      _back = _tooLong && !String(el.value || '').trim();
+      if(_back){
+        el.value = t;
+        if(ptH.length && ptH[ptH.length-1].role === 'user' && ptH[ptH.length-1].content === t) ptH.pop();
+      }
+    }catch(_){ }
     const errMsg = (typeof getAIErrorMessage==='function' && getAIErrorMessage()) || 'I couldn\u2019t reach the coach just now \u2014 check your connection and try again. What you wrote is safe.';
-    addMsg('pt-msgs', _netted(t, errMsg), 'coach');
+    addMsg('pt-msgs', _netted(t, errMsg + (_back ? '\n\nYour message is back in the box, if you want to shorten it.' : '')), 'coach');
+    const msgs = document.getElementById('pt-msgs');
+    if(msgs && _tooLong && typeof aiConsent==='function' && aiConsent()==='unasked' && typeof aiAskSheet==='function'){
+      const ask = document.createElement('button');
+      ask.className = 'btn row-btn'; ask.textContent = 'Let an AI provider answer all of it';
+      ask.onclick = () => { try{ aiAskSheet('A message this long', { provider: true }); }catch(_){} };
+      msgs.appendChild(ask);
+    }
   }
 }
 function goPTCoach(t){setPTTab('ptcoach');document.getElementById('pt-in').value=t;sendPT();}
