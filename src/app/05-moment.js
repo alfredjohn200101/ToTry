@@ -556,14 +556,41 @@ function _griefWrite(){
   setTimeout(()=>document.getElementById('grief-text')?.focus(),60);
 }
 // Written to somebody who has died, "I want to be with you" is not a figure of speech the crisis list can read by itself.
-// It costs nothing to be wrong here: the words are kept, and the next screen is people instead of the Release.
+// It costs little to be wrong here: the words are kept, and the next screen is people instead of the Release.
 function _griefReaching(text){
-  const t=String(text||'').toLowerCase().replace(/[’']/g,'').replace(/\s+/g,' ');
-  return /\b(?:want|wanna|going|ready|need|wait|longing) (?:to )?(?:just )?(?:come )?(?:and )?(?:join|follow|be with|come to) you\b/.test(t)
-    || /\b(?:ill|i will|i could|i can) (?:just )?(?:join|follow|be with|come to) you\b/.test(t)
-    || /\bcoming to (?:you|see you|find you|join you|be with you)\b|\bsee you (?:soon|tonight)\b/.test(t)
-    || /\b(?:cant|cannot|can not|dont want to|dont know how to|dont know how i can) (?:go on|live|carry on|keep going|keep living|do this|cope|survive)(?: \w+){0,2} without you\b/.test(t)
-    || /\bshould(?:ve| have) been me\b|\bme instead of you\b/.test(t);
+  const t=String(text||'').toLowerCase().replace(/[’‘'`]/g,'').replace(/\bu\b/g,'you')
+    .replace(/\b(with|without|join|follow) (?:him|her|them)(?=\s*(?:[.,!?;:\n]|$)|\s+(?:again|soon|now|too|tonight|anymore)\b)/g,(m,w)=>w+' you')
+    .replace(/\b(?:if|when|now that|now) you(?:re| are) (?:not|gone)\b/g,'without you')
+    // a memory, a thank-you or disbelief, never a wish to go
+    .replace(/\b(?:youd|you would|used to|always|often|sometimes|never|promised to)(?: \w+)? (?:take|took|bring|let) me\b|\bwould(?:nt| not| never)\b|\bcant (?:still )?believe\b/g,' ')
+    .replace(/[,;:\s]+/g,' ').trim();
+  // Not wanting, or not able, to live the life that is left. Christmas, the roast and the crossword are not in the second list.
+  const no='\\b(?:cant|cannot|can not|dont|do not|wont|will not|refuse|no|not|isnt|aint|doesnt|never|nothing|nothings|whats|what is|how (?:am|do|can|could|will) i)\\b',
+    life='\\b(?:live|living|life|alive|exist|existing|survive|cope|go on|going on|carry on|keep going|(?:be|being|stay|staying) (?:here|around)|in (?:this|the|a) world|do (?:this|it|another day)|face \\w+|last (?:long|much)|grow old|want (?:it|this)|worth (?:it|anything)|matters|meaning|purpose|future|belong|left|here for me|(?:point|reason)(?! (?:in |of |to )?(?!liv|be|go|carry|try|stay|exist|any|every)\\w+ing\\b))\\b';
+  return [
+    new RegExp(no+'[^.!?]{0,30}'+life+'[^.!?]{0,30}\\bwithout you\\b'), new RegExp('\\bwithout you\\b[^.!?]{0,20}'+no+'[^.!?]{0,30}'+life),
+    /\b(?:pointless|meaningless|nothing)(?: here)? without you\b|\bnothing (?:left |here )?for me (?:here|anymore|now)\b|\b(?:im|i am) done here\b|\bmy life (?:is over|ended)\b/,
+    // going to them
+    /\b(?:want|wanna|going|gonna|ready|need|wait|longing|about|decided)(?: to)?(?: (?:just|come|and|go|really))* (?:join|follow|find|be (?:buried |together )?(?:with|beside|next to)|lie (?:down )?(?:with|beside|next to)|come to|go to) you\b(?! into\b)/,
+    /\b(?:ill|i will|i could|i can) (?:just )?(?:join|be joining|follow|be (?:home )?with|come to) you\b|\bready to see you\b(?! go\b)/,
+    /\bcoming to (?:you|see you|find you|join you|be with you)\b|\b(?:im|i am|ill be) (?:coming home|on my way) to you\b/,
+    /\b(?:go|be|come|get)(?: to)? where(?:ver)? you are\b(?! (?:buried|resting|laid)\b)/,
+    /\b(?:im|i am|i feel)(?: (?!not\b)\w+)? ready to go\b(?! (?:to|back|through|on|out|into|in|for|over|away|there|shopping|and)\b)/,
+    /\b(?:want to|wanna) (?:go|leave|die) (?:too|as well|with you)\b(?! (?:to|on|for|in)\b)/,
+    // asking to be taken
+    /\b(?:take|took|taken) me (?:with you|too|as well|instead)\b(?! (?:on|in|into|for|when|every\w*|to (?!heaven|where))\b)/,
+    /\b(?:let me|can i|could i|cant i)(?: please| just)? (?:come|go) (?:with you|too|to you)\b(?! (?:on|in|for|when|every\w*|to)\b)/,
+    /\bcome (?:and |back and |back )?(?:get|fetch|for|take) me\b(?! (?:from|some|to|a|the|that|every|up|and)\b)|(?:^|[.!?] ?|\b(?:please|just|mum|mom|dad|nan|love|so) )wait for me\b/,
+    // wishing it had been them, or that they had gone too
+    /\bshould(?:ve| have) been me\b|\bme instead of you\b|\bit should be me\b(?! \w+ing\b)|\bwish it (?:was|were|had been|couldve been|could have been) me\b|\bwhy (?:wasnt|couldnt) it (?:be |have been )?me\b/,
+    /\bwish (?:i|id)(?: had| couldve| could have| just| been)* died\b|\bi should(?:ve| have)(?: just)? (?:died|been the one (?:to die|who died))\b|\bwish we(?: had|d)(?: both)? (?:died|gone) together\b(?! (?:to|on|for|in|into|at)\b)|\bi should be dead\b|\bi(?:d| would) rather (?:die|be dead|have died|be with you)\b/,
+    /\b(?:wish (?:i|id)(?: had)?|i should(?:ve| have)) gone (?:with you|too|first|instead)\b(?! (?:to|on|for|in|into|at|when)\b)|\bwish i (?:was|were|could be) (?:up there |there )?with you\b(?! (?:at|when|that|in|on|for|then|through)\b)/,
+    // soon
+    /\bsee(?:ing)? you (?:again |very |real )?(?:soon|tonight|tomorrow)\b|\bill be there (?:very |real )?soon\b|\b(?:till|til|until|before) i(?:m| am) (?:back )?with you\b/,
+    /\bwe(?:ll| will| can| shall)(?: finally| both)? be (?:back )?together(?: again)?(?: very| real| so)? (?:soon|tonight|tomorrow)\b(?! (?:for|at)\b)|\bsoon we(?:ll| will| can| shall)(?: finally| both)? be (?:back )?together\b/,
+    /\bi wont be (?:here |around )?(?:too |very |much )?(?:long|longer|far)\b(?! (?:at|in|away|from|until|till|getting|doing)\b)|\b(?:im|i am|ill be|i will be) (?:right|close|just|not far|not long) behind you\b/,
+    /\b(?:hope|pray) (?:that )?i (?:dont|never|wont)(?: ever)? wake up\b(?! (?:the|my|her|him|anyone|everyone)\b)|\b(?:dont|never|wont)(?: ever)? wake up\b[^.!?]{0,60}\b(?:see|with|find|join|hold) you\b/
+  ].some(r=>r.test(t));
 }
 function _griefSave(){
   const text=(document.getElementById('grief-text')?.value||'').trim();
@@ -579,12 +606,22 @@ function _griefSave(){
   if(!ok && !crisis && !reaching) return;   // the phone is full and says so: leave their words on the screen
   closeOpenSheets();
   if(journalMeetCrisis(crisis, null, {saved:ok})) return;
-  if(reaching){
-    if(ok && typeof showToast==='function') showToast('Kept','It’s in your journal.');
-    bridgeToRealHelp('heavy'); return;
-  }
+  if(reaching){ bridgeToRealHelp('heavy'); return; }   // no pop-up: it covers the first line of the help
+  _griefKept();
+}
+// Writing to them can bring it all up, and no list of phrases hears everything, so nobody is sent off from here without a person in reach.
+function _griefKept(){
+  const m=document.createElement('div'); m.className='modal-bg open';
+  m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
+    '<h3>I’ve kept it for you.</h3>'+
+    '<div class="moment-body">It’s in your journal whenever you want it. If writing it has made today heavier, you don’t have to sit with that alone.</div>'+
+    '<button class="btn primary" onclick="closeModal(this);theRelease({did:\'You said it to them.\'})">I’m done for now</button>'+
+    '<div class="moment-list">'+iosList([
+      iosRow({ icon:'users', tone:'green', title:'Reach a real person', onclick:'closeModal(this);bridgeToRealHelp(\'heavy\')' })
+    ])+'</div>'+
+  '</div>';
+  document.body.appendChild(m);
   if(typeof haptic==='function') haptic('success');
-  theRelease({did:'You said it to them. It’s in your journal whenever you want it.'});
 }
 
 // ════ THE RELEASE — the off-ramp the whole app was missing ════ A phone has no natural stopping cue

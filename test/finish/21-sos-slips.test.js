@@ -113,6 +113,16 @@ module.exports = H => {
   H.ok(w.calls.filter(c => c[0] === 'release').length === 1 && /passed/.test(w.calls.find(c => c[0] === 'release')[1].did), '"I beat it" goes to the Release');
   H.ok(!w.drawn.length && !w.calls.some(c => c[0] === 'verse' || c[0] === 'form' || c[0] === 'toast'), 'with their third win and patterns on: no form, no verse, nothing on top');
   H.eq([w.v.w, w.v.total, w.store.totry_fight_log.length, w.store.totry_wins.length], [1, 1, 3, 1], 'and the win itself is recorded as before');
+  // Holding to a limit, from the SOS and from the fight card. The page is open or shut when it is asked, not when it is told.
+  const within = (open, edit) => { let s; const els = { 'sos-overlay': { classList: { contains: c => c === 'open' && s.page.sosOpen } } };
+    s = stage({ n: 'Scrolling', mode: 'moderate', modLimit: 2 }, { els }, edit, ['logModerateWithin'].concat(DRAW)); s.page.sosOpen = open; s.fns.logModerateWithin(); return s; };
+  const judgeWithin = (s, say) => { const c = s.calls.filter(x => x[0] === 'release' || x[0] === 'toast');
+    say(c.length === 1 && c[0][0] === 'release' && c[0][1].did === 'You stayed inside the line you set.', '"I stayed within my limit" on the SOS ends in the Release, with no pop-up'); };
+  H.ok(/logModerateWithin\(\)">I stayed within my limit/.test(H.extractFn('goSosP3')), 'that is the button a limit goal gets on step 3');
+  const held = within(true); judgeWithin(held, H.ok);
+  H.ok(!held.page.sosOpen && held.v.modWithin === 1 && held.v.modLog.length === 1 && held.v.modLog[0].within === true, 'the SOS is closed and the day is counted once, as before');
+  const card = within(false).calls.filter(x => x[0] === 'release' || x[0] === 'toast');
+  H.ok(card.length === 1 && card[0][0] === 'toast', 'and the fight card’s own button, which only notes a day, keeps its line');
   const G = ['_gambleWin', '_confirmRedirect', '_riskGreetSteady'].concat(DRAW);
   const gs = f => { const s = stage(quit({ n: 'Pokies' }), { store: { totry_finance_goals: [] }, globals: { loadF() {}, debts: [], _sortDebtsByStrategy: d => d, _priorityGoal: () => null } }, null, G); f(s.fns); return s.calls.filter(c => c[0] === 'release' || c[0] === 'toast'); };
   [['the gambling win', f => f._gambleWin(0, 80), /\$80 still yours/], ['the cash moved to a debt', f => f._confirmRedirect(0, 80, 'debt'), /\$80 moved.*freedom date/], ['"I’m steady tonight"', f => f._riskGreetSteady(0), /hard hour/]].forEach(x => {
@@ -123,13 +133,14 @@ module.exports = H => {
   H.section('money is asked about only where money is part of the fight (v678)');
   const ask = (v, store) => { const s = stage(v, { store }); s.fns.openLogUse(0); return s.drawn[0]; };
   ['Late-night scrolling', 'Porn', 'Anger', 'Loneliness', 'Overeating'].forEach(n => { const d = ask({ n }); H.ok(d && !/buy|cost|credit/i.test(d.text) && /id="lu-date"/.test(d.html), n + ': when, and how many times. Nothing about buying'); });
-  ['Weed', 'Vaping', 'Gambling', 'Oxycodone', 'Online shopping', 'Alcohol'].forEach(n => H.ok(/Did you buy\?/.test(ask({ n }).text), n + ': still asked'));
+  const PAID = ['Weed', 'Vaping', 'Gambling', 'Oxycodone', 'Online shopping', 'Alcohol', 'Marijuana', 'Pot', 'THC', 'Edibles', 'Meth', 'Ice', 'Ketamine', 'MDMA', 'Coke', 'Crack', 'Zyn', 'Scratchies', 'Uber Eats', 'Steroids', 'Adderall', 'OnlyFans'];
+  PAID.forEach(n => H.ok(/Did you buy\?/.test(ask({ n }).text), n + ': still asked'));
   H.ok(/Did you buy\?/.test(ask({ n: 'Anger', costAmount: 20 }).text), 'and so is any fight they gave a price to themselves');
   H.ok(!/color-scheme/.test(['openLogUse', 'promptLossDate', 'addMassLossRow', 'editViceCost'].map(H.extractFn).join('')), 'the date boxes follow light and dark');
 
   H.section('Manage is the standard list (v678)');
-  const MAN = ['openViceManage', 'viceModeLabel', 'viceCostsMoney', '_viceStakeKind', 'classifyVice'].concat(DRAW);
-  const man = (v, store) => { const s = stage(v, { store, globals: { viceMoneySaved: () => 120 } }, null, MAN); s.fns.openViceManage(0); return s.drawn[0]; };
+  const MAN = ['openViceManage', 'viceModeLabel', 'viceCostsMoney', 'viceMayCostMoney', '_viceStakeKind', 'classifyVice'].concat(DRAW);
+  const man = (v, store, edit) => { const s = stage(v, { store, globals: { viceMoneySaved: () => 120 } }, edit, MAN); s.fns.openViceManage(0); return s.drawn[0]; };
   const m1 = man(quit({ n: 'Weed', costAmount: 30, trackPatterns: true }), { totry_fight_log: [{ vice: 'Weed', won: true }] });
   const acts = m1.buttons.map(b => b.act);
   ['openVicePlan(0)', 'changeViceMode(0)', 'toggleVicePatterns(0)', 'postUrgeReflection(vices[0].n)', 'editViceCost(0)', 'editViceStart(0)', 'restartVice(0)', 'promptLossDate()', 'promptMassAddLosses()', 'resetViceCompletely(0)', 'removeVice(0)']
@@ -137,8 +148,12 @@ module.exports = H => {
   H.ok(m1.buttons.slice(0, -1).every(b => b.row) && m1.buttons[m1.buttons.length - 1].quiet, 'every one is a standard row, and Done is the quiet line at the end');
   H.ok((m1.html.match(/ios-row destructive/g) || []).length === 2 && /destructive/.test(m1.html.split('resetViceCompletely')[0].slice(-200)), 'only the last two are red: clear, and remove');
   H.ok(!/money it costs/i.test(man(quit({ n: 'Lust' })).text) && !/What helped/.test(man(quit({ n: 'Lust' })).text), 'lust is not asked what it costs, and nobody without a win is asked what helped');
+  // A name no list has heard of still has somewhere to put what it costs; once it has a price, the log asks too.
+  const cost = (n, edit) => man(quit({ n }), {}, edit).buttons.some(b => /editViceCost/.test(b.act));
+  PAID.concat('Crystal', 'Vodka', 'Video games', 'Sneakers').forEach(n => H.ok(cost(n), n + ': Manage has a place to say what it costs'));
+  ['Lust / PMO', 'Late-night scrolling', 'TikTok', 'Anger', 'Loneliness', 'Overthinking', 'Laziness', 'Social media', 'Nail biting'].forEach(n => H.ok(!cost(n), n + ': nobody pays for it, so it is not asked'));
   const lg = man({ n: 'Them', kind: 'letgo' }).buttons.map(b => b.act).join(' ');
-  H.ok(/removeVice/.test(lg) && !/restartVice|promptLossDate|promptMassAddLosses|resetVice/.test(lg), 'letting go has no slips to confess');
+  H.ok(/removeVice/.test(lg) && !/editViceCost|restartVice|promptLossDate|promptMassAddLosses|resetVice/.test(lg), 'letting go has no slips to confess');
 
   H.section('the "Add another" row keeps its icon and its shape (v678)');
   const label = { textContent: 'Add another to the fight' }, tog = { style: {}, lastElementChild: label, set textContent(x) { this.wiped = x; } }, body = { style: { display: 'none' } };
@@ -156,6 +171,11 @@ module.exports = H => {
   cor('the SOS button', s => s.replace("row('users','green','Reach a real person'", "row('users','green','Later'"), 'a sheet with no real person is caught', s => { let n = 0; judge(graceOf(s)[0], ok => { if (!ok) n++; }); return n === 1; });
   const lost = won(s => s.replace(/theRelease\(\{did:'You stayed[^\n]*/, "showVerseToast('win','Word for your win');"));
   H.ok(!lost.calls.some(c => c[0] === 'release') && lost.calls.some(c => c[0] === 'verse'), 'CALIBRATION: a win that ends in the verse card is caught');
+  let red = 0; judgeWithin(within(true, s => s.replace(/( {2}const fromSos=[^\n]*\n)( {2}closeSos\(\);\n)/, '$2$1')), ok => { if (!ok) red++; });
+  H.ok(red === 1, 'CALIBRATION: asking whether the SOS is open after closing it is caught, the win is a pop-up again');
+  const meth = stage({ n: 'Marijuana' }, {}, s => s.replace('|marijuana|', '|')); meth.fns.openLogUse(0);
+  H.ok(!/Did you buy\?/.test(meth.drawn[0].text), 'CALIBRATION: Marijuana missing from the list is caught');
+  H.ok(!cost('Video games', s => s.replace('if(viceMayCostMoney(v)) about', 'if(viceCostsMoney(v)) about')), 'CALIBRATION: a name we do not know left with nowhere to enter a cost is caught');
   const noGuard = (() => { const s = stage({ n: 'Scrolling', mode: 'watch', startDate: ago(12) }, {}, x => x.replace(/ {2}if\(curVice>=0 && vices\[curVice\] && !viceIsAbstinence[^\n]*/, '')); s.fns.logLoss(); return s; })();
   H.ok(noGuard.v.relapseCount === 1, 'CALIBRATION: a watch goal being reset is caught');
 };

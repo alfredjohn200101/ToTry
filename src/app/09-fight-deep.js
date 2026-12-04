@@ -97,8 +97,11 @@ function logModerateWithin(){
   v.modWithin=(v.modWithin||0)+1;
   v.lastModCheck=new Date().toISOString();
   saveV();
+  const fromSos=!!document.getElementById('sos-overlay')?.classList.contains('open');
   closeSos();
   renderVices();renderScoreboard();if(typeof renderUrgeInsights==='function')renderUrgeInsights();
+  // An urge met ends the way every win does. The card's own button only notes a day, so it keeps the line.
+  if(fromSos){ theRelease({did:'You stayed inside the line you set.'}); return; }
   showToast('Well held ✓', 'Staying within your limit is real strength. That\'s mastery, not deprivation.');
 }
 function logModerateOver(){
@@ -2418,8 +2421,7 @@ function openViceManage(i){
     row('target','green','What you want with this','changeViceMode('+i+')',{value:viceModeLabel(v)}),
     row('chart','purple',v.trackPatterns?'Hide my patterns':'Show my patterns','toggleVicePatterns('+i+')',{sub:'When it hits, and what sets it off'})];
   if(won) about.push(row('bulb','orange','What helped last time','postUrgeReflection(vices['+i+'].n)'));
-  // Money is asked about only where money is part of the fight.
-  if(viceCostsMoney(v)) about.push(row('wallet','green',v.costAmount?'The money it costs':'Track the money it costs','editViceCost('+i+')',
+  if(viceMayCostMoney(v)) about.push(row('wallet','green',v.costAmount?'The money it costs':'Track the money it costs','editViceCost('+i+')',
     v.costAmount?{sub:curSym()+viceMoneySaved(v).toLocaleString()+' reclaimed'}:{}));
   const m=document.createElement('div'); m.className='modal-bg open';
   m.innerHTML='<div class="modal moment-sheet"><div class="modal-handle"></div>'+
@@ -2516,8 +2518,14 @@ function viceCostsMoney(v){
   if(v.costAmount || parseFloat(v.owed)>0) return true;
   if(_viceStakeKind(v)!=='behaviour') return true;
   if(['nicotine','alcohol','gambling','opioid','sedative'].indexOf(classifyVice(v.n))>=0) return true;
-  if(/spend|shop|buying|takeaway|takeout|fast food|junk|drug|cocaine|pills/i.test(v.n||'')) return true;
+  if(/spend|shop|buying|takeaway|takeout|fast food|junk|drug|cocaine|pills|marijuana|ganja|edible|ketamine|mdma|ecstasy|amphetamine|shroom|steroid|adderall|ritalin|dexie|painkiller|hookah|shisha|caffeine|coffee|snus|scratch(?:ie| ?card| ?ticket)|loot ?box|only ?fans|uber ?eats|door ?dash|menulog|\b(?:pot|thc|hash|bongs?|meth|ice|speed|ket|coke|crack|lsd|nangs?|darts|zyns?|keno)\b/i.test(v.n||'')) return true;
   return (ls('totry_vice_uses')||[]).some(u=>u && u.v===v.n && u.cost>0);
+}
+// No list knows every name, so Manage keeps a place to enter a cost unless the fight is plainly one nobody pays for.
+function viceMayCostMoney(v){
+  if(viceCostsMoney(v)) return true;
+  if(!v || viceMode(v)==='letgo' || ['porn','scrolling'].indexOf(classifyVice(v.n))>=0) return false;
+  return !/\banger|angry|temper|\brage|lonel|overthink|worry|anxi|\blaz[iy]|procrastinat|gossip|\blying\b|\blies\b|swear|jealous|\benvy|\bpride\b|negativ|self.?(?:hat|doubt|talk|pity)|comparing|complain|nail|sleep/i.test(v.n||'');
 }
 function saveViceUse(i){
   loadV(); const v=vices[i]; if(!v) return;

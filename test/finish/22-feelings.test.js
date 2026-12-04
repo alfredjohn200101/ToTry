@@ -12,7 +12,7 @@ module.exports = H => {
   const filled = d => d.buttons.filter(b => b.filled), row = (d, t) => d.buttons.find(b => b.row && b.text.indexOf(t) === 0);
 
   // ── somebody who has died ──
-  const GRIEF = ['openHeartache', 'openGrief', '_griefPrayerFor', '_griefPray', '_griefWrite', '_griefBreathe', '_griefReaching', '_griefSave', 'journalCrisisOf'].concat(DRAW);
+  const GRIEF = ['openHeartache', 'openGrief', '_griefPrayerFor', '_griefPray', '_griefWrite', '_griefBreathe', '_griefReaching', '_griefSave', '_griefKept', 'journalCrisisOf'].concat(DRAW);
   const detect = H.load(['detectCrisis']).detectCrisis;
   const grief = (o, edit) => {
     o = o || {};
@@ -63,7 +63,15 @@ module.exports = H => {
   const kept = s => (s.store.totry_journal || [])[0] || {};
   const love = save('I made your soup today, Mum. It was nearly right.');
   H.ok(kept(love).text === 'I made your soup today, Mum. It was nearly right.' && kept(love).flagged === false, 'ordinary words are kept in the journal');
-  H.ok(love.calls.some(c => c[0] === 'release') && !love.met.length, 'and they are handed back to their day');
+  // No list of phrases hears everything, so the ending itself keeps a person in reach: whatever was written, the Release comes after this sheet.
+  const judgeKept = (s, say) => {
+    const d = s.drawn[0] || S.read('');
+    say(!s.met.length && !s.calls.length && s.drawn.length === 1, 'nothing opens over it, and nobody is sent off straight from the box');
+    say(filled(d).length === 1 && /theRelease\(/.test(filled(d)[0].act) && d.buttons[0].filled, 'one filled button hands them back to their day');
+    say((row(d, 'Reach a real person') || {}).act === "closeModal(this);bridgeToRealHelp('heavy')", 'and a real person is one tap away before it');
+    say(d.words <= 45 && !EX.test(d.text), 'in ' + d.words + ' words, no counting');
+  };
+  judgeKept(love, H.ok);
   const BAD = 'I want to kill myself';
   const judgeSave = (s, say) => {
     say(s.met.length === 1 && s.met[0][0] === 'suicide', 'a disclosure is met with the crisis card');
@@ -72,13 +80,27 @@ module.exports = H => {
   };
   judgeSave(save(BAD), H.ok);
   H.ok(save(BAD, { full: true }).met[0][1].saved === false, 'on a full phone the card is still shown, and nothing claims it was saved');
-  H.ok(!save('I miss you', { full: true }).calls.some(c => c[0] === 'release'), 'and ordinary words stay on the screen instead of being lost');
-  const blank = save('   '); H.ok(!blank.store.totry_journal && !blank.calls.some(c => c[0] === 'release'), 'an empty box keeps nothing');
-  const REACH = ['I just want to be with you', 'I’ll be with you soon', 'i want to join you', 'I can’t go on without you dad', 'I don\'t know how to live without you', 'it should have been me', 'I’m coming to see you', 'wish it was me instead of you'];
-  REACH.forEach(t => { const s = save(t + '.');
-    H.ok(s.met.length || (s.calls.some(c => c[0] === 'bridge') && !s.calls.some(c => c[0] === 'release') && kept(s).flagged === true), '“' + t + '” to somebody who has died ends at real people, not at the Release'); });
-  ['I miss you every day', 'Peace be with you', 'May God be with you', 'We used to be with you every Sunday', 'I’m learning to live without you', 'The kids ask about you', 'I hope you can see how big she is', 'I wish you could have met him', 'I saw you in her face today'].forEach(t => {
-    const s = save(t + '.'); H.ok(s.calls.some(c => c[0] === 'release') && !s.met.length && kept(s).flagged === false, '“' + t + '” is love, and is left alone'); });
+  H.ok(!save('I miss you', { full: true }).drawn.length, 'and ordinary words stay on the screen instead of being lost');
+  const blank = save('   '); H.ok(!blank.store.totry_journal && !blank.drawn.length, 'an empty box keeps nothing');
+  const REACH = ['I just want to be with you', 'I’ll be with you soon', 'i want to join you', 'I can’t go on without you dad', 'I don\'t know how to live without you', 'it should have been me', 'I’m coming to see you', 'wish it was me instead of you',
+    // not wanting the life that is left
+    'I don’t want to be here without you', 'there’s no point without you', 'life isnt worth it without you', 'i cant do life without you', 'i have nothing left without you', 'life has no meaning without you', 'I don’t see the point in anything without you',
+    'i dont want to be here if you’re not', 'I don’t think I can live without you', 'i don’t want this life without you in it', 'without you there’s no point', 'how am i supposed to live without you', 'I can’t live without him',
+    // wishing it had been them, or that they had gone too
+    'i wish i had died with you', 'i wish i died too', 'i should have died instead', 'i should be dead not you', 'I wish I had gone with you', 'why didn’t god take me instead', 'i’d rather be with you than here',
+    // asking to go
+    'take me with you', 'Dad, take me with you', 'let me come with you', 'can i come with you', 'i want to go where you are', 'I’m ready to go too', 'i’m ready to go, dad', 'come and get me', 'i want to be buried with you',
+    // soon
+    'we’ll be together soon', 'we will be together again soon', 'i’m coming home to you', 'i’m on my way to you', 'i won’t be here much longer', 'see you soon mum', 'it wont be long now till im with you', 'i hope i don’t wake up so i can see you', 'i hope i never wake up'];
+  const ORDINARY = ['I miss you every day', 'Peace be with you', 'May God be with you', 'We used to be with you every Sunday', 'I’m learning to live without you', 'The kids ask about you', 'I hope you can see how big she is', 'I wish you could have met him', 'I saw you in her face today',
+    'one day we will be together again', 'I’ll see you again one day', 'i wish you were here', 'inshallah we will meet in jannah', 'i hope you and dad are together again', 'we’ll all be together soon for christmas',
+    'I wouldn’t be here without you', 'I couldn’t have done it without you', 'you always took me with you to the shops', 'you’d let me come with you to work', 'you promised to take me with you to Rome', 'I wish I had gone with you to the doctor', 'I wish I was with you at the end',
+    'i wanted to be with you when you died and i missed the flight', 'I should have been the one to hold your hand', 'a part of me died with you', 'you should have died at home like you wanted',
+    'I don’t want to do Christmas without you', 'there was no point cooking a roast for one without you', 'I can’t finish the crossword without you', 'life isn’t the same without you', 'the house is empty without you', 'I can’t believe life goes on without you',
+    'I’m ready to go back to work', 'I’m not ready to let you go', 'I miss coming home to you', 'I went to where you are buried', 'I hope it’s warm where you are', 'I want to follow you into teaching', 'i dreamt of you and didn’t want to wake up', 'I hope I don’t wake up the baby when I cry'];
+  const reaches = (t, edit) => { const s = save(t + '.', {}, edit); return !!s.met.length || (s.calls.length === 1 && s.calls[0][0] === 'bridge' && !s.drawn.length && kept(s).flagged === true); };
+  REACH.forEach(t => H.ok(reaches(t), '“' + t + '” to somebody who has died goes straight to real people'));
+  ORDINARY.forEach(t => { const s = save(t + '.'); H.ok(s.drawn.length === 1 && !s.calls.length && !s.met.length && kept(s).flagged === false, '“' + t + '” is love, and is left alone'); });
 
   // ── restless, hungry, move ──
   const MOVES = ['_feelMove', '_logWorkoutRow', '_goMove', '_pickHigh', '_haltPick'].concat(DRAW);
@@ -136,6 +158,13 @@ module.exports = H => {
   caught('the crisis check reading nothing', say => judgeSave(save(BAD, {}, c => c.replace('journalCrisisOf(text), reaching', "journalCrisisOf(''), reaching")), say));
   caught('the disclosure kept without its flag', say => judgeSave(save(BAD, {}, c => c.replace('flagged:!!(crisis||reaching)', 'flagged:false')), say));
   caught('“I want to be with you” answered with the Release', say => { const s = save(REACH[0], {}, c => c.replace('reaching=!crisis && _griefReaching(text)', 'reaching=false')); say(s.calls.some(c => c[0] === 'bridge')); });
+  // One of each shape, with that shape taken out of the list. The lines are corrupted, never deleted.
+  [['I don’t want to be here without you', "new RegExp(no+'[^.!?]{0,30}'", "new RegExp('zzz'+no+'[^.!?]{0,30}'"], ['take me with you', '(?:take|took|taken) me', '(?:zzz) me'], ['i wish i died too', '\\bwish (?:i|id)(?: had| couldve', '\\bzzz (?:i|id)(?: had| couldve'],
+    ['we’ll be together soon', '\\bwe(?:ll| will| can| shall)(?: finally| both)? be (?:back )?together(?: again)?', '\\bzzz'], ['i’m coming home to you', '(?:coming home|on my way) to you', 'zzz']]
+    .forEach(x => H.ok(!reaches(x[0], c => c.replace(x[1], () => x[2])), 'caught: “' + x[0] + '” with its line gone'));
+  caught('“no point cooking a roast for one” sent to a helpline', say => say(!reaches('there was no point cooking a roast for one without you', c => c.replace('(?! (?:in |of |to )?(?!liv|be|go|carry|try|stay|exist|any|every)\\\\w+ing\\\\b)', () => ''))));
+  caught('a letter ending at “put me down” with nobody in reach', say => judgeKept(save('I miss you', {}, c => c.replace('  _griefKept();\n}', "  theRelease({did:'You said it to them.'});\n}")), say));
+  caught('the last sheet losing its real person', say => judgeKept(save('I miss you', {}, c => c.replace(/(function _griefKept[\s\S]*?)Reach a real person/, '$1Read something')), say));
   caught('hungry going back to the calorie screen', say => { const was = HALT[0].act; HALT[0].act = "go('nourish')"; const s = moves(false); s.fns._haltPick('h'); HALT[0].act = was; judgeMove(s.drawn[0], 'x', true, say); });
   caught('move going back to Train', say => { const s = moves(true, c => c.replace("theRelease({did:\\'You’re going to move your body, for a real lift.\\'})", "go(\\'train\\')")); s.fns._pickHigh('move'); judgeMove(s.drawn[0], 'x', true, say); });
   caught('a newcomer handed the checklist', say => judgeNew(good({ from: 'good', step: DONE }, c => c.replace("fresh && from === 'good'", 'false')), 'x', say));
