@@ -1115,7 +1115,8 @@ function checkReturnNudge(){
   const hoursSince = (now - lastOpen) / (1000*60*60);
   // If they've been away over 20 hours, gentle nudge already happened via notification
   // This just updates streak-at-risk awareness
-  if(hoursSince > 20){
+  // Only when Home has nothing more important on it, and never over a day already closed.
+  if(hoursSince > 20 && !homeSlot() && !dayClosedToday()){
     loadH();
     const ti = tIdx();
     const undone = habits.filter(h => h.d[ti] !== 1).length;

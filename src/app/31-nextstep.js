@@ -482,7 +482,8 @@ function renderLifeWoven(boxId, slot){
                   .filter(Boolean).length;
   const _sess = t.sessions7||0;
   const _wk = wovenWeek();
-  const _noSlip = !_wk.some(function(d){ return d.slipped; });
+  // After days away nobody here knows how those days went, so the week is not called clean.
+  const _noSlip = !_wk.some(function(d){ return d.slipped; }) && !(typeof welcomeBackDays==='function' && welcomeBackDays());
   const _trainedToday = (typeof getUnifiedTraining==='function' ? getUnifiedTraining() : (ls('totry_workouts')||[]))
     .some(function(x){ return x && x.ts && dayKeyOf(x.ts)===today; });
   let _footer = '';
@@ -492,12 +493,13 @@ function renderLifeWoven(boxId, slot){
   // A cross-front fact, and only a true one: a whole week clean in the fight on the row above, and no slip
   // in any other.
   else if(_sess>0 && _clean>=7 && _noSlip)
-    _footer = plural(_sess,'session')+' this week, and you were clean through every one.';
+    _footer = plural(_sess,'session')+' in seven days, and you were clean through every one.';
   else if(n.todayCal>0 && _trainedToday)
     _footer = 'You trained today, and you fuelled it.';
   else if(_clean>0 && _noSlip && (mornDone||evenDone))
     _footer = plural(_clean,'day')+' clean, and you kept today\u2019s rhythm.';
-  else if(_sess>0) _footer = plural(_sess,'session')+' this week.';
+  // "In seven days", like the picture under it: the habits below count from Monday and say "this week".
+  else if(_sess>0) _footer = plural(_sess,'session')+' in seven days.';
   // ── THE PICTURE ────────────────────────────────────────────────────────────────────────────────
   // The owner's verdict on this card was four things: "a list not a picture", "the fronts don't
   // connect", "it doesn't lead", and buried (fixed earlier — it sits second on Home now). Four
@@ -575,7 +577,7 @@ function renderLifeWoven(boxId, slot){
     '<div class="ios-section"><div class="card home-card" style="padding:16px">'+
       '<div class="eyebrow">Your life, woven</div>'+
       _count + _sayHtml + _loomBlock +
-      '<div style="margin:0 -16px">'+iosList(rows)+'</div>'+
+      '<div style="margin:0 -16px -28px">'+iosList(rows)+'</div>'+
       _lead+
     '</div></div>';
 }

@@ -11,7 +11,7 @@ module.exports = H => {
   }, more || {});
 
   // The woven card for one person at one moment, with the real week and the real lead fight.
-  const woven = (t, store, life) => {
+  const woven = (t, store, life, away) => {
     const box = mkEl();
     const names = ['renderLifeWoven', 'wovenWeek', 'wovenDays', 'leadFightIdx', 'viceNeedsCheckIn', '_viceLastWord', 'viceCleanDays', 'viceIsAbstinence', 'viceMode',
       'viceStreakAnchor', '_calDaysSince', '_urgeTs', 'ritualLog', 'dayClosedToday', 'plural'];
@@ -21,7 +21,7 @@ module.exports = H => {
       getLifeState: () => Object.assign({ fight: { vices: (store.totry_v || []).map(v => ({ name: v.n, mode: V.viceMode(v), kind: v.kind, cleanDays: V.viceIsAbstinence(v) ? V.viceCleanDays(v) : null, letGoDays: v.kind === 'letgo' ? 12 : null })) },
         training: { sessions7: (store.totry_workouts || []).length }, nutrition: {}, money: {} }, life || {}),
       getUnifiedTraining: () => store.totry_workouts || [], iosRow: o => '<row>' + o.title + '|' + (o.sub || '') + '|' + o.value + '</row>', iosList: a => a.join(''),
-      _esc: s => s, curSym: () => '$', svgIcon: () => '', releaseCount: () => 0,
+      _esc: s => s, curSym: () => '$', svgIcon: () => '', releaseCount: () => 0, welcomeBackDays: () => away || 0,
     }));
     L.renderLifeWoven('home-woven', '');
     return { html: box.innerHTML, fight: (box.innerHTML.match(/<row>(The fight.*?)<\/row>/) || [])[1], lead: L.leadFightIdx() };
@@ -36,7 +36,7 @@ module.exports = H => {
     const r = woven(t, Object.assign({ totry_v: two }, trained([t - DAY, t - 3 * DAY])));
     H.eq(r.fight, 'The fight|Gambling|2 days clean', 'thirty days clean of one and two of the other: the row names the one just slipped in, and its own days');
     H.ok(!/clean through every one/.test(r.html) && !/30 days/.test(r.html), 'and the sentence does not claim a clean week');
-    H.ok(/2 sessions this week\./.test(r.html), 'it says what is true instead');
+    H.ok(/2 sessions in seven days\./.test(r.html), 'it says what is true instead, and not "this week", which the habits count from Monday');
     const due = [fight('Weed', 3, t), fight('Porn', 20, t, { lastConfirm: iso(t - 9 * DAY) })];
     H.eq(woven(t, { totry_v: due }).fight, 'The fight|Porn|20 days clean', 'a check-in due leads, as it does in the tab');
     H.ok(/\? window\.__fightOpen : leadFightIdx\(\);/.test(H.code(H.extractFn('renderVices'))), 'and the tab asks the same function');
@@ -47,10 +47,11 @@ module.exports = H => {
 
   H.section('Home: "clean through every one" only after a whole week with no slip in any fight');
   {
-    const t = at(9), s = /2 sessions this week, and you were clean through every one\./;
+    const t = at(9), s = /2 sessions in seven days, and you were clean through every one\./;
     const wk = trained([t - DAY, t - 3 * DAY]);
     H.ok(s.test(woven(t, Object.assign({ totry_v: [fight('Weed', 30, t)] }, wk)).html), 'calibration: thirty days clean and trained, it says so');
     H.ok(!s.test(woven(t, Object.assign({ totry_v: [fight('Weed', 4, t)] }, wk)).html), 'four days in, the week was not all clean');
+    H.ok(/2 sessions in seven days\./.test(woven(t, Object.assign({ totry_v: [fight('Weed', 30, t)] }, wk), null, 5).html), 'nor for somebody just back from five days away: nobody here knows how those went');
     const other = { totry_v: [fight('Weed', 30, t), fight('Beer', 20, t, { mode: 'moderate' })], totry_vice_uses: [{ v: 'Beer', ts: iso(t - 2 * DAY) }] };
     H.ok(!s.test(woven(t, Object.assign(other, wk)).html), 'nor with a slip logged in another fight');
     const hist = { totry_v: [fight('Weed', 30, t), fight('Porn', 12, t, { relapseHistory: [{ date: iso(t - 4 * DAY) }] })] };
@@ -121,6 +122,14 @@ module.exports = H => {
     };
     H.ok(toast(30, '').length === 1 && /It’s been a while/.test(toast(30, '')[0]), 'a month away is not "a few days" (' + toast(30, '')[0] + ')');
     H.eq(toast(30, 'back'), [], 'the toast leaves it to the card when the card is there');
+    const opened = (slot, closed) => {
+      const out = [];
+      H.load(['checkReturnNudge'], G(t, { totry_last_open_ts: t - 5 * DAY }, { homeSlot: () => slot, dayClosedToday: () => closed, loadH: () => {}, tIdx: () => 0,
+        habits: [{ n: 'Walk', d: [0] }], setTimeout: f => f(), showToast: (a, b) => out.push(a + ' ' + b) })).checkReturnNudge();
+      return out;
+    };
+    H.ok(opened('', false).length === 1, 'calibration: an ordinary day away still hears about open habits');
+    H.eq([opened('back', false), opened('grace', false), opened('', true)], [[], [], []], 'no second welcome over the welcome card, none over a slip, and nothing counted open on a closed day');
   }
 
   H.section('the Monday look at the week: the good first, and only the life they use');
