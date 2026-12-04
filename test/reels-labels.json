@@ -1120,6 +1120,12 @@
   },
   {
    "script": 12,
+   "label": "Close the day",
+   "needle": "close the day",
+   "kind": "whole"
+  },
+  {
+   "script": 12,
    "label": "Did you live it? No score — just honesty. Carry what’s true into tomorrow",
    "needle": "did you live it? no score - just honesty. carry what's true into tomorrow",
    "kind": "whole"
@@ -1164,12 +1170,6 @@
    "script": 12,
    "label": "One win from today",
    "needle": "one win from today",
-   "kind": "whole"
-  },
-  {
-   "script": 12,
-   "label": "Reflect on today →",
-   "needle": "reflect on today →",
    "kind": "whole"
   },
   {

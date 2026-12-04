@@ -974,14 +974,9 @@ H.section('no code strings in the DOM — the next-step action is a key, not a s
 
   // Scope to getNextStep's own body — `action:` is also a property name in unrelated API payloads
   // ('vision', 'exchange', 'hevy'...), and matching those made this test fail on working code.
-  const gnsAt = H.html.indexOf('function getNextStep');
-  H.ok(gnsAt > 0, 'getNextStep exists');
-  let depth = 0, i = H.html.indexOf('{', gnsAt), end = i;
-  for (; end < H.html.length; end++) {
-    if (H.html[end] === '{') depth++;
-    else if (H.html[end] === '}') { depth--; if (depth === 0) break; }
-  }
-  const body = H.html.slice(i, end + 1);
+  // v678 split three of its steps into helpers of their own, so all four bodies are read together.
+  H.ok(H.html.indexOf('function getNextStep') > 0, 'getNextStep exists');
+  const body = ['getNextStep', '_hardHourStep', '_nextEventStep', '_doneStep'].map(n => H.extractFn(n)).join('\n');
 
   const used = [...body.matchAll(/action:\s*'([a-z]+)'/g)].map(m => m[1]);
   H.ok(used.length >= 8, 'getNextStep still offers actions (' + used.length + ' sites)');
@@ -2973,8 +2968,10 @@ H.section('the nudges the multi-faith pass never reached speak each tradition');
   H.ok(hi.length > 200 && !/prayer, scripture, showing up/.test(hi) && /faithNudgeWords\(\)\.doing/.test(hi),
     'the Home insight names the person’s own practice, not "prayer, scripture"');
   const tf = body('renderTodayForYou');
-  H.ok(tf.length > 200 && !/your intention, a prayer/.test(tf) && /faithNudgeWords\(\)\.act/.test(tf),
-    'the morning nudge on Today offers the person’s own practice, not "a prayer"');
+  // v678 took the morning nudge off Home (the blue button already asks), so the practice this card can
+  // still name is the gentle day's: it must come from the person's own tradition.
+  H.ok(tf.length > 200 && !/your intention, a prayer/.test(tf) && /faithWordPhrase\(\)/.test(tf) && /openMyBook\(\)/.test(tf),
+    'the gentle day on Today offers the person’s own book, not "a prayer"');
   const vp = body('openVicePlan');
   const movesDecl = (vp.match(/const MOVES\s*=\s*\[[^\]]*\]/) || [''])[0];
   H.ok(vp.length > 200 && movesDecl.length > 20 && !/'Pray'/.test(movesDecl) && /faithNudgeWords\(\)\.move/.test(vp),
@@ -4483,8 +4480,12 @@ H.section('dead code that was one caller away from confusing someone');
   H.eq((code3.match(/v\.w=\(v\.w\|\|0\)\+1; v\.total=\(v\.total\|\|0\)\+1;/g) || []).length, 3,
        'all three urge doors count the encounter, not just the win');
 
-  // A grief is not an abstinence streak. Home rendered "day 6 free of Letting go of her".
-  H.ok(/v\.kind === 'letgo'\) return;/.test(code3), 'a letting-go struggle is not shown as a clean streak');
+  // A grief is not an abstinence streak. Home rendered "day 6 free of Letting go of her" — a line v678
+  // removed with the rest of that card, so this runs the count every surface reads instead.
+  const _lg = H.load(['viceMode', 'viceIsAbstinence', 'viceStreakAnchor', '_calDaysSince', 'viceCleanDays'], {});
+  const _since = new Date(Date.now() - 6 * 86400000).toISOString();
+  H.eq(_lg.viceCleanDays({ n: 'Letting go of her', kind: 'letgo', startDate: _since }), 0, 'a letting-go struggle is not shown as a clean streak');
+  H.ok(_lg.viceCleanDays({ n: 'x', startDate: _since }) > 4, '  calibration: the same dates on a fight to quit are one');
 
   // Proverbs was quoted to everyone, including the default-secular person.
   H.ok(/_fall\[_tr\] \|\| _fall\.secular/.test(code3), 'the post-relapse line follows the tradition');
@@ -8182,13 +8183,15 @@ H.section('"Recent" means recent');
   H.ok(!/const recentList = thisMonth\.slice\(0, 8\);/.test(H.html), 'not taken in array order');
 }
 
-H.section('the tour prompt is a button, not a broken tag');
+H.section('the tour is a row in Settings, not a broken tag');
 {
   const html = H.html;
   // Shipped as class="bclass="btn" with no closing </button>, so it drew as an unstyled white box
   // with a stray "<" beside a correctly styled sibling.
   H.ok(!/class="bclass=/.test(html), 'no mangled class attribute survives');
-  H.ok(/onclick="acceptTourPrompt\(\)">Show me<\/button>/.test(html), 'and the button closes itself');
+  // v678 took the tour card off Home: one thing at a time there. Its door is under Help & FAQ.
+  H.ok(/<button type="button" class="ios-row has-icon" onclick="startFeatureTour\(\)">/.test(html),
+    'and the tour still has a door anybody can reach');
 }
 
 H.section('"numbers off" is a promise the whole app keeps, not just the Nourish tab');
@@ -9274,12 +9277,10 @@ H.section('nothing waits for ever, and no screen says a number its neighbour con
     'and the muscle map really does draw on its own dark ground');
   H.ok(/<text[^>]*fill="var\(--tx3\)"/.test(code), 'chart text uses a theme token (calibration: they exist)');
 
-  // ONE FACT, ONE NUMBER. Home's tile said "Day 12 · Days in the fight" to someone who has named no
-  // vice, while the row directly above said "no fight named yet" and the Fight hero said 0.
-  const ds = H.code(H.extractFn('renderDualStreaks'));
-  H.ok(/if\(!\(vices\|\|\[\]\)\.length\) return 0;/.test(ds),
-    'the fight tile answers 0 when there is no fight, exactly as the Fight hero does');
-  H.ok(/getSoberStreak\(\)/.test(ds), 'and the real fallback survives for vices that predate fightingSince');
+  // ONE FACT, ONE NUMBER. Home's two streak tiles gave a second answer to what the fight row and the
+  // Fight hero already say. v678 took them off Home, so there is no second number to disagree.
+  H.ok(!/function renderDualStreaks\b/.test(code) && !/id="sober-streak-num"|class="streak-card/.test(H.html),
+    'Home carries no streak tiles beside the fight row');
 
   // A PERMISSION iOS ASKS ONCE NEEDS A ROUTE BACK. "You can enable reminders anytime in Settings"
   // named the screen the person was already standing on, and requestPermission() can never return
@@ -11990,14 +11991,6 @@ H.section('Today and the week: the title is not in a box, and the small text has
   H.ok(/home-habit-summary/.test(hh) && /ios-stat-value/.test(hh), 'the two scores are stat tiles, not a panel nested in the card');
   H.ok(/home-habit-note/.test(hh), 'and the instructions are the section footnote, outside the card');
 
-  // ── 5. THE TWO STREAK TILES SPEAK THE SAME LANGUAGE AS EVERY OTHER TILE ───────────────────────
-  H.ok(/streak-card sober ios-stat/.test(html) && /streak-card resilience ios-stat/.test(html),
-    'the streak tiles are the app’s stat tiles');
-  H.ok(/streak-lbl ios-stat-label/.test(html) && /streak-num ios-stat-value/.test(html) && /streak-sub ios-stat-note/.test(html),
-    'label, number and note each take the named role');
-  H.ok(/\.streak-card\.sober \.streak-num|\.streak-card \.streak-num\{[^}]*color:var\(--tx\)/.test(code),
-    'and the number is the label ink, not a tinted colour of its own');
-
   // ── 6. THE VERSE'S TWO CONTROLS ARE ONE ICON LANGUAGE AT ONE SIZE ─────────────────────────────
   // A WHITE HEART SUIT at 20px beside a SHARE ARROW at 16px: two neighbouring controls, two sizes,
   // neither of them the app's own icons. Both are svgIcon() paths now, both at 20.
@@ -12043,18 +12036,10 @@ H.section('Today and the week: the title is not in a box, and the small text has
   H.ok(!/class="passage-ref">(&#8212;|—|\\u2014) /.test(code), 'no .passage-ref call site prepends an em dash');
   H.ok(/hdr-ref'\)\.textContent=v\.r;/.test(H.code(H.extractFn('showV'))), 'and Home’s daily verse prints its reference alone');
 
-  // (c) The NEXT row does not repeat the hero's ask. The map is EVALUATED, not grepped: a name-match
-  //     passes on a wrong argument, and the argument is the whole of this fix.
-  const heroMapSrc = (code.match(/const _HERO_ACT = \{[^}]*\}/) || [''])[0];
-  H.ok(!!heroMapSrc, 'the step→hero act map was found');
-  const heroMap = new Function('return ' + heroMapSrc.replace(/^const _HERO_ACT = /, ''))();
-  H.ok(heroMap.morning === 'morning' && heroMap.reflect === 'evening',
-    'it knows that the step’s go(\'reflect\') is the hero’s "evening"');
-  H.ok(heroMap.train === undefined && heroMap.calendar === undefined,
-    'and that a step the hero never offers cannot collide with it (calibration)');
-  const rns = H.code(H.extractFn('renderNextStep'));
-  H.ok(/_heroAlreadyAsks\(_HERO_ACT\[step\.action\]\)/.test(rns) && /_hide\(\); return;/.test(rns),
-    'renderNextStep hides the section when the hero already asks for the same act');
+  // (c) The NEXT row does not repeat the hero's ask. Since v678 the row only shows when the one slot
+  //     under the button is the hard hour or the next event, which the hero never offers;
+  //     test/finish/20-home-order.test.js runs renderNextStep for every slot.
+  H.ok(!/_HERO_ACT\b|_heroAlreadyAsks\b/.test(code), 'the old step→hero map is gone with the row it was for');
 
   // (d) One size for the sentence under a large title. The week was the only screen on .page-sub.
   H.ok(!/\.page-sub\{/.test(code) && !/class="page-sub"/.test(html), '.page-sub is gone — there is one role for a screen subtitle');
@@ -23654,7 +23639,8 @@ H.section('no prompt builder reads the identity or the why raw, and every line b
       H.ok(R.builders.has(n), '(b) ' + n + ' is mapped as a unit that calls a model');
     });
     H.ok([...R.builders].some(n => /typeof buildCtx/.test(n)), '(b) the window.buildCtx wrapper is mapped as a context builder');
-    H.ok(R.readers.has('renderIdentity') && !R.builders.has('renderIdentity') && R.readers.has('initWhyTab') && !R.builders.has('initWhyTab'),
+    // renderIdentity left Home with the score strip (v678); the greeting is what shows the sentence there now.
+    H.ok(R.readers.has('renderHomeGreeting') && !R.builders.has('renderHomeGreeting') && R.readers.has('initWhyTab') && !R.builders.has('initWhyTab'),
       '(b) the display sites still read the raw store and are NOT model-facing — the scan classifies, it does not flag everything');
     H.eq(R.offenders, [], '(b) no unit that calls a model or builds its context reads totry_identity or totry_why raw — use identityForPrompt() / whyForPrompt()');
     H.eq(R.exempt.map(r => r.unit), ['generateWeeklyReflection'],
@@ -23869,7 +23855,9 @@ H.section('the week\'s goal reaches the brain, the coach and the done card — s
     try {
       let trained = [];
       SEED.totry_prayers = JSON.stringify([{ ts: new FD().toISOString() }]);
-      NS = H.load(['getNextStep', 'ritualLog', 'goalsForBrain', 'getCurrentPeriodKey'], {
+      NS = H.load(['getNextStep', '_hardHourStep', 'dayClosedToday', '_firstNight', '_nextEventStep', '_doneStep',   // v678 split these out
+        'ritualLog', 'goalsForBrain', 'getCurrentPeriodKey'], {
+        daysInstalled: () => 64, vices: [], loadV() {}, _calEvents: () => [],
         ls, crisisInAny: CI.crisisInAny, Date: FD, Map, habits: [], loadH() {}, tIdx: () => 2,
         getUnifiedTraining: () => trained,
       });
@@ -24161,9 +24149,9 @@ H.section('about you: no sex is guessed, and the question is asked once, on Trac
 H.section('day one: one greeting, no score of nothing, Restless ends off the phone, no ritual at 11pm, no claimed story');
 {
   // WHAT WAS WRONG, each measured on the real functions before the fix:
-  //  (a) go('home') runs renderTourPrompt BEFORE checkPreviewBanner renders the first-run card, so the
-  //      tour read the card's static display:none and BOTH greetings rendered on the first Home view.
-  //  (b) the tour told a newcomer on days 2-10 "There's a lot new in here" (it asked getDayCount()<=1).
+  //  (a)(b)(g) the first-run card and the tour card both greeted a new person, and the tour told them
+  //      "There's a lot new in here". v678 took the tour card off Home, so there is one greeting; (a)
+  //      now holds that, and (b) and (g), which judged the tour card's words, went with the card.
   //  (c) the checklist's foot read "0 of 4 done" — a score of nothing — on minute one.
   //  (d) Restless's button was "Log a quick workout" → Train, which for somebody who never trained is a
   //      set-up form. (e) at 23:00 on day one Home offered an eight-step ritual right after the Release
@@ -24171,49 +24159,33 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
   // Everything below EXECUTES the real functions with stubs only for what they do not own.
   const mkEl = () => ({ style: { display: 'none' }, innerHTML: '', textContent: '', dataset: {}, setAttribute() {} });
 
-  // ── (a)-(c) the welcome cards, driven in BOTH orders ──
+  // ── (a) and (c) the welcome card ──
   const runCards = function (opts) {
     const store = Object.assign({}, opts.store || {});
     const ls = (k, v) => (v === undefined ? (k in store ? store[k] : null) : (store[k] = v));
     const els = {};
-    ['home-tour-prompt', 'firstrun-card', 'firstrun-steps', 'firstrun-progress'].forEach(id => { els[id] = mkEl(); });
+    ['firstrun-card', 'firstrun-steps', 'firstrun-progress'].forEach(id => { els[id] = mkEl(); });
     const document = { getElementById: (id) => els[id] || null, querySelectorAll: () => [] };
     let C = null, err = '';
     try {
-      C = H.load(['renderTourPrompt', 'renderFirstRun', 'getFirstRunSteps', 'checkPreviewBanner'], {
+      C = H.load(['renderFirstRun', 'getFirstRunSteps', 'firstRunOpen', 'checkPreviewBanner', 'homeSlot'], {
         ls, document, loadV: opts.loadV || (() => {}), vices: opts.vices || [], svgIcon: () => '',
-        checkPostRelapse: () => {},
+        checkPostRelapse: () => {}, recentSlip: () => null, welcomeBackDays: () => 0, isLowEnergyToday: () => false,
+        _hardHourStep: () => null, _nextEventStep: () => null, dayClosedToday: () => false,
         getDayCount: () => (opts.day == null ? 1 : opts.day),
         daysInstalled: () => (opts.inst == null ? 1 : opts.inst),
       });
-      // go('home')'s order is renderTourPrompt, then checkPreviewBanner; the reverse is asserted too so
-      // a later reorder of go() cannot bring the stack back.
-      if (opts.reverse) { C.checkPreviewBanner(); C.renderTourPrompt(); }
-      else { C.renderTourPrompt(); C.checkPreviewBanner(); }
+      C.checkPreviewBanner(C.homeSlot());
     } catch (e) { err = e.message; }
-    const shown = ['home-tour-prompt', 'firstrun-card'].filter(id => els[id].style.display === 'block');
+    const shown = ['firstrun-card'].filter(id => els[id].style.display === 'block');
     return { C, els, store, shown, err };
   };
   const a1 = runCards({});
-  H.ok(!!a1.C && !a1.err, '(a) the four welcome-card functions loaded by name and ran — a rename must update this check (' + a1.err + ')');
-  H.ok(a1.shown.length === 1 && a1.shown[0] === 'firstrun-card',
-    '(a) the FIRST Home view, in go(\'home\')\'s order, shows exactly one greeting — the first-run card (shown: ' + JSON.stringify(a1.shown) + ')');
-  const a2 = runCards({ reverse: true });
-  H.ok(a2.shown.length === 1, '(a) and the reverse order shows one too (shown: ' + JSON.stringify(a2.shown) + ')');
+  H.ok(!!a1.C && !a1.err, '(a) the welcome-card functions loaded by name and ran — a rename must update this check (' + a1.err + ')');
+  H.ok(a1.shown.length === 1 && !/id="home-tour-prompt"|function renderTourPrompt\b/.test(H.html),
+    '(a) the FIRST Home view shows one greeting, the first-run card, and there is no tour card to stack on it');
   const a3 = runCards({ store: { totry_firstrun_dismissed: true }, inst: 1, day: 1 });
-  H.ok(a3.shown.length === 1 && a3.shown[0] === 'home-tour-prompt',
-    '(a) calibration: with the checklist dismissed the tour prompt IS shown, alone — so a pass above is not a tour that never renders (shown: ' + JSON.stringify(a3.shown) + ')');
-
-  // (b) days 2-10 installed, and a journey start set back on install day, are newcomers.
-  const b5 = runCards({ store: { totry_firstrun_dismissed: true }, inst: 5, day: 5 });
-  H.ok(b5.els['home-tour-prompt'].style.display === 'block' && !/lot new/.test(b5.els['home-tour-prompt'].innerHTML),
-    '(b) a newcomer on day 5 installed is not told "There’s a lot new in here"');
-  const bJ = runCards({ store: { totry_firstrun_dismissed: true }, inst: 1, day: 401 });
-  H.ok(!/lot new/.test(bJ.els['home-tour-prompt'].innerHTML),
-    '(b) nor is somebody on install day whose journey start reads "Day 401" — how long they have HAD the app decides');
-  const bR = runCards({ store: { totry_firstrun_dismissed: true }, inst: 40, day: 40 });
-  H.ok(/lot new/.test(bR.els['home-tour-prompt'].innerHTML),
-    '(b) calibration: somebody installed 40 days still gets the returning-user offer, so the branch exists and the pass above is real');
+  H.ok(!a3.err && a3.shown.length === 0, '(a) calibration: dismissed, it stays away (shown: ' + JSON.stringify(a3.shown) + ')');
 
   // (c) no "0 of 4" on minute one; the count appears once there is something in it.
   const c0 = a1.els['firstrun-progress'];
@@ -24233,42 +24205,13 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
   H.ok(!/comes alive/i.test(_frCard),
     '(c) the first-run card does not tell a newcomer the app is empty until they feed it ("comes alive as you use it")');
 
-  // ── (g) no second welcome once the checklist has greeted them ──
-  // Measured before the fix on the real functions: tap × on "Welcome. Let's set the foundation" (or
-  // finish all four steps, which dismisses it) and the next Home view said "Welcome in." over the
-  // checklist's own first line, "Start wherever you feel something." The repeat is judged against the
-  // SHELL's copy of that card, so rewording either card cannot quietly reintroduce it.
-  const _frBody = ((_frCard.match(/<p class="card-body">([\s\S]*?)<\/p>/) || [])[1] || '').replace(/<[^>]+>/g, ' ');
-  const _frLines = _frBody.split(/(?<=[.!?])\s+/).map(s => s.trim().replace(/[.!?]+$/, '').toLowerCase()).filter(s => s.length > 10);
-  H.ok(_frLines.length >= 1, '(g) the first-run card\'s body sentences were read from the shell (' + JSON.stringify(_frLines) + ')');
-  const _tourText = (r) => r.els['home-tour-prompt'].innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  const _repeats = (t) => {
-    const low = t.toLowerCase(), hits = _frLines.filter(s => low.indexOf(s) >= 0);
-    if (/\bwelcome\b/i.test(t)) hits.push('a second "welcome"');
-    return hits;
-  };
-  const gX = runCards({ store: { totry_firstrun_dismissed: true }, inst: 1, day: 1 });
-  const gXt = _tourText(gX);
-  H.ok(gX.els['home-tour-prompt'].style.display === 'block' && /acceptTourPrompt\(\)/.test(gX.els['home-tour-prompt'].innerHTML) && gXt.length > 20,
-    '(g) after the checklist is dismissed the tour card still renders and still offers the tour (' + JSON.stringify(gXt) + ')');
-  H.ok(_repeats(gXt).length === 0,
-    '(g) and it does not greet them again or repeat the checklist\'s own first line (' + JSON.stringify(_repeats(gXt)) + ' in ' + JSON.stringify(gXt) + ')');
+  // Finishing all four steps puts the checklist away for good.
   const gD = runCards({ store: { totry_identity: 'I am becoming steady', totry_habits_touched: true, totry_coach_history: [{ role: 'user' }] },
     vices: [{ n: 'x' }], inst: 3, day: 3 });
-  const gDt = _tourText(gD);
-  H.ok(gD.store.totry_firstrun_dismissed === true && gD.shown.length === 1 && gD.shown[0] === 'home-tour-prompt',
-    '(g) finishing all four steps dismisses the checklist and leaves the tour card alone (shown: ' + JSON.stringify(gD.shown) + ')');
-  H.ok(_repeats(gDt).length === 0,
-    '(g) and that path does not repeat the welcome either (' + JSON.stringify(_repeats(gDt)) + ')');
-  // Calibration: the one path where nothing greeted them — renderFirstRun failed, so its card never
-  // rendered — still says "Welcome in." with the first line. That proves both branches exist and that
-  // _repeats() can see a repeat when one is there, so the two passes above are not a blind checker.
-  const gF = runCards({ inst: 1, day: 1, loadV: () => { throw new Error('storage'); } });
-  const gFt = _tourText(gF);
-  H.ok(gF.els['firstrun-card'].style.display !== 'block' && _repeats(gFt).length >= 2,
-    '(g) calibration: when the checklist never rendered, the tour card is the welcome, and _repeats() finds it (' + JSON.stringify(_repeats(gFt)) + ')');
+  H.ok(!gD.err && gD.store.totry_firstrun_dismissed === true && gD.shown.length === 0,
+    '(c) finishing all four steps dismisses the checklist (' + gD.err + ' shown: ' + JSON.stringify(gD.shown) + ')');
 
-  // ── (h) ONE WINDOW: the checklist, the tour card and the NEXT row all count days since INSTALL ──
+  // ── (h) ONE WINDOW: the checklist counts days since INSTALL ──
   // renderFirstRun asked getDayCount(), which honours the journey-start override, while the tour card
   // asked daysInstalled(). Measured before the fix: installed today with day one set back 400 days, the
   // checklist never showed and the tour said "Welcome in." in its place; installed 40 days ago with the
@@ -24279,28 +24222,8 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
   const hR = runCards({ inst: 40, day: 3 });
   H.ok(hR.els['firstrun-card'].style.display !== 'block',
     '(h) installed 40 days ago with a journey reset to day 3, the checklist does not come back (shown: ' + JSON.stringify(hR.shown) + ')');
-  // renderNextStep hides its row on days 1-3 so it does not compete with the checklist. It must count
-  // the same days, or a reset journey hides NEXT for three days with no checklist above it.
-  const runNext = function (inst, day, dismissed) {
-    const els = {};
-    ['next-step-anchor', 'next-step-section', 'next-step-text', 'next-step-sub'].forEach(id => { els[id] = mkEl(); });
-    const document = { getElementById: (id) => els[id] || null, querySelectorAll: () => [] };
-    let err = '';
-    try {
-      const N = H.load(['renderNextStep'], {
-        document, ls: (k) => (k === 'totry_firstrun_dismissed' ? !!dismissed : null),
-        getDayCount: () => day, daysInstalled: () => inst, _HERO_ACT: {}, _heroAlreadyAsks: () => false,
-        _countOpenLoops: () => 0, getNextStep: () => ({ text: 'One thing', sub: 's', action: 'soul', done: false }),
-      });
-      N.renderNextStep();
-    } catch (e) { err = e.message; }
-    return { err, shown: els['next-step-anchor'].style.display === 'flex' };
-  };
-  const nR = runNext(40, 3, false);
-  H.ok(!nR.err && nR.shown, '(h) 40 days installed with a reset journey, the NEXT row is not hidden behind a checklist that is not there (' + nR.err + ')');
-  H.ok(!runNext(1, 401, false).shown, '(h) installed today with a journey reading "Day 401", NEXT waits while the checklist leads');
-  H.ok(runNext(1, 401, true).shown && runNext(5, 5, false).shown,
-    '(h) calibration: once the checklist is dismissed, or past day 3, NEXT shows — so the hide above is the first-run guard');
+  // The NEXT row no longer counts days: it waits for the checklist because they share one slot (v678).
+  // test/finish/20-home-order.test.js drives that slot.
 
   // ── (d) Restless, for somebody who has never trained ──
   const runFeel = function (life) {
@@ -24358,21 +24281,22 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
     const document = { getElementById: (id) => els[id] || null, querySelector: () => null, querySelectorAll: () => [], body: { setAttribute() {} } };
     let err = '';
     try {
-      const G = H.load(['renderHomeGreeting', '_firstNightLate'], {
+      const G = H.load(['renderHomeGreeting', '_firstNight', 'dayClosedToday'], {
         Date: FakeDate, document, ls: () => null, ritualLog: () => [], faithLevel: () => 'full',
-        daysInstalled: () => inst,
+        daysInstalled: () => inst, homeSlot: () => '',
       });
       G.renderHomeGreeting();
     } catch (e) { err = e.message; }
     const act = els['home-greeting-action'];
     return { err, shown: act.style.display !== 'none', act: act.dataset.act || '' };
   };
+  // v678 (H1): from 17:00 on install day the button asks how they are, not for a ritual.
   const e1 = runGreet(23, 1);
-  H.ok(!e1.err && !e1.shown, '(e) at 23:00 on day one the Home hero offers no ritual button (' + e1.err + ' act=' + e1.act + ')');
+  H.ok(!e1.err && e1.shown && e1.act === 'feeling', '(e) at 23:00 on day one the Home hero asks how they are, not for a ritual (' + e1.err + ' act=' + e1.act + ')');
   const e5 = runGreet(23, 5);
   H.ok(e5.shown && e5.act === 'evening', '(e) calibration: on day five at 23:00 the hero still offers to close the day (act=' + e5.act + ')');
   const e18 = runGreet(18, 1);
-  H.ok(e18.shown && e18.act === 'evening', '(e) and on day one at 18:00, before the late window, it still does (act=' + e18.act + ')');
+  H.ok(e18.shown && e18.act === 'feeling', '(e) and on day one at 18:00 it asks the same (act=' + e18.act + ')');
 
   // (e2) THE NEXT ROW READS THE SAME RULE. v674 removed the greeting's button at 21:00 on day one, and
   // the NEXT row — hidden only while that button was asking — then offered "Close your day" instead.
@@ -24386,7 +24310,7 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
       // vices/loadV, _calEvents and computeReadiness are passed EMPTY on purpose: without them the
       // function reads whatever an earlier section left in scope, and from 22:00 "The hard hour's
       // near" answers first, which made this fixture fail on correct code.
-      const N = H.load(['getNextStep', '_firstNightLate'], {
+      const N = H.load(['getNextStep', '_firstNight', '_hardHourStep', 'dayClosedToday', '_nextEventStep', '_doneStep'], {
         Date: FakeDate, ls: () => null, ritualLog: () => [], habits: [], loadH() {}, tIdx: () => 2,
         vices: [], loadV() {}, _calEvents: () => [], computeReadiness: () => null,
         getUnifiedTraining: () => [{ ts: new FakeDate().toISOString() }],
@@ -24399,18 +24323,17 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
   const n23 = runStep(23, 1);
   H.ok(!n23.err && n23.step.text && n23.step.text !== 'Close your day',
     '(e2) at 23:00 on day one the NEXT row does not offer "Close your day" (' + n23.err + ' text=' + JSON.stringify(n23.step.text) + ')');
-  H.ok(n23.step.done === true,
-    '(e2) it falls through to the done card, which says rest as the greeting does (done=' + n23.step.done + ')');
+  H.eq(n23.step.action, 'feeling', '(e2) it opens the same door the greeting does');
   H.eq(runStep(23, 5).step.text, 'Close your day', '(e2) calibration: on day five at 23:00 the NEXT row still offers to close the day');
-  H.eq(runStep(18, 1).step.text, 'Close your day', '(e2) and on day one at 18:00, before the late window, it still does');
-  // ONE RULE: across the whole evening and the first three days, the greeting offers the ritual
-  // exactly when the NEXT row does. A second copy of the rule drifting is how this was half-applied.
+  H.eq(runStep(18, 1).step.action, 'feeling', '(e2) and on day one at 18:00 it opens that door too');
+  // ONE RULE: across the whole evening and the first three days, the greeting and the step ask for the
+  // same thing. A second copy of the rule drifting is how this was half-applied.
   const _disagree = [];
   for (let hr = 17; hr <= 23; hr++) {
     for (let d = 1; d <= 3; d++) {
       const g = runGreet(hr, d), s = runStep(hr, d);
-      const greets = g.shown && g.act === 'evening', steps = s.step.text === 'Close your day';
-      if (g.err || s.err || greets !== steps) _disagree.push(hr + ':00 day ' + d + ' greet=' + greets + ' next=' + steps + (g.err || s.err ? ' ERR ' + (g.err || s.err) : ''));
+      const greets = g.shown ? g.act : '', steps = { reflect: 'evening', feeling: 'feeling' }[s.step.action] || '';
+      if (g.err || s.err || !greets || greets !== steps) _disagree.push(hr + ':00 day ' + d + ' greet=' + greets + ' next=' + steps + (g.err || s.err ? ' ERR ' + (g.err || s.err) : ''));
     }
   }
   H.ok(_disagree.length === 0,

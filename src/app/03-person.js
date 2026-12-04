@@ -321,8 +321,7 @@ function _sexDoorHTML(){
   try{
     if(ls('totry_sex_door_seen')) return '';
     // Days since INSTALL, not getDayCount(): a journey start set in Settings (the day they quit) makes
-    // getDayCount() read "Day 401" on install day, which asked about their body on day one — the
-    // trap renderTourPrompt was fixed for in this same release.
+    // getDayCount() read "Day 401" on install day, which asked about their body on day one.
     const day = (typeof daysInstalled==='function') ? daysInstalled() : 1;
     if(day < 3) return '';
     return '<div class="card">'+
@@ -7776,7 +7775,7 @@ function go(name){
     if(typeof renderTransactions==='function') renderTransactions();
   }
   if(name==='coach'){if(typeof renderCoachQuickReplies==='function')renderCoachQuickReplies();if(typeof restoreCoachMessages==='function' && !window.__coachRestored){restoreCoachMessages();window.__coachRestored=true;}if(typeof syncCoachClear==='function')syncCoachClear();}
-  if(name==='home'){if(typeof renderHomeGreeting==='function')renderHomeGreeting();if(typeof renderLifeWoven==='function')renderLifeWoven();renderHomeHabits();if(typeof renderNextStep==='function')renderNextStep();if(typeof renderReadinessCard==='function')renderReadinessCard();if(typeof renderWeeklyReflectionCard==='function')renderWeeklyReflectionCard();if(typeof renderTourPrompt==='function')renderTourPrompt();if(typeof renderHomeCalendar==='function')renderHomeCalendar();if(typeof renderTesterCard==='function')renderTesterCard();if(typeof renderHomeQuickWins==='function')renderHomeQuickWins();if(typeof checkPreviewBanner==='function')checkPreviewBanner();if(typeof renderTodayForYou==='function')renderTodayForYou();if(typeof renderHomeInsight==='function')renderHomeInsight();renderDayCounter();showAIMorningSentence();updateShareDayNum();generateWeeklySynthesis();checkLettersDue();checkYearInReviewPrompt();if(typeof refreshAIPushMessages==='function')refreshAIPushMessages();if(typeof applyHomeProgressiveDisclosure==='function')applyHomeProgressiveDisclosure();if(typeof renderHomeDepthFold==='function')renderHomeDepthFold();}
+  if(name==='home'){renderHomeHabits();refreshHomeTop();if(typeof renderReadinessCard==='function')renderReadinessCard();if(typeof renderWeeklyReflectionCard==='function')renderWeeklyReflectionCard();if(typeof renderHomeCalendar==='function')renderHomeCalendar();if(typeof renderHomeQuickWins==='function')renderHomeQuickWins();renderDayCounter();generateWeeklySynthesis();checkLettersDue();checkYearInReviewPrompt();if(typeof refreshAIPushMessages==='function')refreshAIPushMessages();if(typeof applyHomeProgressiveDisclosure==='function')applyHomeProgressiveDisclosure();if(typeof renderHomeDepthFold==='function')renderHomeDepthFold();}
   if(name==='settings'){
     // Each render is guarded independently: a single failing widget must never blank the whole
     // Settings page (which is what was happening). Failures are logged, the rest still render.

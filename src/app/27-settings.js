@@ -514,16 +514,15 @@ async function loadDemoData(){
                            {feeling:'lonely',moved:'reach out',ts:iso(dayAgo(3))}]);
   ls('totry_relationships',[{id:1,name:'Mum',lastContact:iso(dayAgo(3))},{id:2,name:'Dan',lastContact:iso(dayAgo(5))}]);
 
-  // FIRST-RUN GATES A 92-DAY PERSON WOULD HAVE PASSED LONG AGO — a tour offer, a first-win banner, a
-  // one-time Nourish note — so the persona does not look established everywhere except the surfaces
-  // that gate on them.
+  // FIRST-RUN GATES A 92-DAY PERSON WOULD HAVE PASSED LONG AGO — a first-win banner, a one-time
+  // Nourish note — so the persona does not look established everywhere except the surfaces that gate
+  // on them.
   // totry_first_moment is the record of the first feeling they ever named, seeded so the persona has
   // a history rather than a blank. It does NOT gate the Feeling Door. This comment used to claim that
   // leaving it unset rendered a "two-option beginner stub" instead of the real door; that was measured
   // and is false — the door renders all ten feelings either way, to a brand-new person and a 92-day
   // one alike, which is right: meeting someone in their exact feeling matters most on day one.
   ls('totry_first_moment',{feeling:'restless', ts:iso(dayAgo(90))});
-  ls('totry_tour_offered', true);
   ls('totry_first_win_done', true);
   ls('totry_nourish_care_shown', true);
   try{ localStorage.setItem('totry_home_depth_open','1'); }catch(_){}   // depth open, so Home films full
@@ -583,63 +582,7 @@ let _tourIdx = 0;
 // Counts consecutive steps skipped for having no visible target, so a run of them cannot recurse
 // to the end of the tour. Reset whenever a step actually renders.
 let _tourSkips = 0;
-// Onboarding trigger: brand-new users get the tour automatically on first Home view; people who
-// were already signed in before the tour existed get a one-time gentle prompt. Either way, once
-// they've been offered (and chosen), it never shows again.
-function renderTourPrompt(){
-  const card = document.getElementById('home-tour-prompt');
-  if(!card) return;
-  if(ls('totry_tour_offered')){ card.style.display='none'; return; }
-  // Don't compete with the multi-day first-run onboarding card.
-  // TWO GREETINGS STACKED ON THE VERY FIRST HOME VIEW. go('home') runs this BEFORE checkPreviewBanner,
-  // which is what renders the first-run card — so on a new person's first Home the card still held its
-  // static display:none, this read "not active", and "Welcome in." rendered under "Welcome. Let's set
-  // the foundation". Two cards introducing the app, one above the other. Ask the card for its real
-  // state first; renderFirstRun is idempotent, so running it twice per Home view costs nothing.
-  if(typeof renderFirstRun==='function'){ try{ renderFirstRun(); }catch(_){ } }
-  const firstRunActive = document.getElementById('firstrun-card')?.style.display === 'block';
-  if(firstRunActive){ card.style.display='none'; return; }
-  // Brand-new user (onboarded this session, barely any history): start the tour automatically once.
-  // "There's a lot new in here" is written for somebody who was here BEFORE the tour existed. It was
-  // gated on getDayCount() <= 1, so a newcomer on days 2 to 10 — or on day 1 with a journey start set
-  // back to the day they quit (getDayCount honours that override and reads "Day 401") — was told the
-  // app had changed around them. How long they have HAD the app is daysInstalled(), and it is the
-  // first-run card's own ten-day window.
-  const dayCount = (typeof daysInstalled==='function') ? daysInstalled()
-    : (typeof getDayCount==='function') ? getDayCount() : 99;
-  const brandNew = dayCount <= 10;
-  if(brandNew){
-    // Don't ambush someone with an 8-step tour the second they finish onboarding — that's the whole
-    // cathedral before they've touched anything. Land them on the home (hero + the one next step),
-    // and OFFER the tour gently. One clear thing first; the guided walk is one tap away if they want it.
-    // The headline named its own family and set font-weight:700 on it. This face ships ONE roman
-    // weight and font-synthesis is off globally, so the 700 declared an intention the font cannot
-    // honour; .card-say is the role, and it already speaks in our face.
-    // A SECOND WELCOME, OPENING WITH THE SAME SENTENCE. Inside this window the tour card only shows
-    // once the first-run card has gone, and that card has already said "Welcome. Let's set the
-    // foundation" and "Start wherever you feel something." So tapping its x (or finishing all four
-    // steps, which dismisses it) brought up "Welcome in." over that same first line, on the next Home
-    // view. Once the checklist has greeted them this card only offers the tour. "Welcome in." is kept
-    // for the one path where nothing greeted them: renderFirstRun failed and its card never rendered.
-    card.style.display='block';
-    card.innerHTML = ls('totry_firstrun_dismissed')
-      ? '<div class="card-say">A 60-second look around?</div>'+
-        '<div class="card-body">How it all fits together, whenever you want it.</div>'
-      : '<div class="card-say">Welcome in.</div>'+
-        '<div class="card-body">Start wherever you feel something. Or, if you\u2019d rather, take a 60-second look at how it all fits together.</div>';
-    card.innerHTML += '<div class="btn-row"><button class="btn" onclick="acceptTourPrompt()">Show me around</button>'+
-      '<button class="btn" onclick="dismissTourPrompt()">I\u2019ll explore</button></div>';
-    return;
-  }
-  // Returning user: gentle one-time offer.
-  card.style.display='block';
-  card.innerHTML='<div class="card-say">A quick look around?</div>'+
-    '<div class="card-body">There\u2019s a lot new in here. Want a 60-second tour of how it all fits together?</div>'+
-    '<div class="btn-row"><button class="btn" onclick="acceptTourPrompt()">Show me</button>'+
-    '<button class="btn" onclick="dismissTourPrompt()">No thanks</button></div>';
-}
-function acceptTourPrompt(){ ls('totry_tour_offered', true); const c=document.getElementById('home-tour-prompt'); if(c)c.style.display='none'; if(typeof startFeatureTour==='function') startFeatureTour(); }
-function dismissTourPrompt(){ ls('totry_tour_offered', true); const c=document.getElementById('home-tour-prompt'); if(c)c.style.display='none'; }
+// Its door is in Settings, under Help & FAQ: Home offers one thing at a time, and it is not this.
 function startFeatureTour(){
   _tourIdx = 0; _tourSkips = 0;
   // Build the overlay layers once: a dimming backdrop with a "spotlight" hole, plus a tooltip card.
@@ -683,8 +626,7 @@ function renderTourStep(){
     // A STEP THAT POINTS AT NOTHING IS WORSE THAN NO STEP. `prep` above was written for exactly
     // this and cannot always win: step 3's target sits inside the depth fold, and
     // renderHomeDepthFold re-CLOSES that fold when day-1 progressive disclosure has hidden all of
-    // its children — which is the state of the only person the tour is ever auto-offered to
-    // (renderTourPrompt offers it in a newcomer's first days). So the person read "Your vices live here
+    // its children — which is the state of a newcomer. So the person read "Your vices live here
     // … Tap one the moment you're tempted" over a dimmed screen with no hole in it. A step that
     // declares a target and cannot find one is skipped now, rather than narrated at nothing.
     if(step.find && !rect){

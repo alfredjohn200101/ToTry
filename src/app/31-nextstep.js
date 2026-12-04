@@ -20,85 +20,130 @@ function ritualLog(key){
   return [];
 }
 
-// THE FIRST NIGHT, LATE — one rule, read by both places Home can offer the evening ritual. Somebody
-// who installed tonight has usually come in through the Feeling Door, and the Release they were just
-// handed said "put me down, go live the next hour". v674 stopped the greeting offering an eight-step
-// ritual at 21:00 on day one, and the NEXT row then offered it instead: its dedupe hid it only while
-// the greeting's button was asking, and the button was gone. Two copies of a rule drift, so there is
-// one. daysInstalled(), never getDayCount(): a journey start set back to the day somebody quit reads
-// "Day 401" on the night they install.
-function _firstNightLate(hour){
-  return hour >= 21 && typeof daysInstalled==='function' && daysInstalled() <= 1;
+// THE FIRST NIGHT. One rule, read by the greeting, its button and getNextStep(): somebody who installed
+// tonight came in through a feeling, so they are asked how they are and offered no ritual.
+// daysInstalled(), never getDayCount(): a journey start set back to the day somebody quit reads "Day 401".
+function _firstNight(hour){
+  return (hour >= 17 || hour < 5) && typeof daysInstalled==='function' && daysInstalled() <= 1;
+}
+// The day is closed once the evening is saved; the examen is optional and not part of the question. An
+// evening saved before 5am closes the day that came before it, or Home would be silent all the next day.
+function dayClosedToday(){
+  const night = t => dayKeyOf(new Date(new Date(t).getTime() - 5*3600000));
+  const now = night(Date.now());
+  return ritualLog('totry_evenings').some(e => {
+    if(!e || !e.ts) return false;
+    return /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(e.ts) ? dayKeyNorm(e.ts) === now : night(e.ts) === now;
+  });
+}
+
+// The learned hard hour first (it may be evening, not midnight), else late at night. Only for somebody
+// fighting something, and it opens the breath that knows which fight it is.
+function _hardHourStep(hour){
+  try{
+    if(typeof loadV==='function') loadV();
+    const _vs = (typeof vices!=='undefined' && Array.isArray(vices)) ? vices.filter(v=>v&&v.n) : [];
+    if(!_vs.length) return null;
+    const _block = (typeof _viceBlockLabel==='function') ? _viceBlockLabel(hour) : null;
+    let _hardVice = null;
+    _vs.forEach(v=>{ try{ const p=(typeof analyzeUrgePatterns==='function')?analyzeUrgePatterns(v.n):null; if(p && p.riskWindow===_block) _hardVice=v; }catch(_){} });
+    if(_hardVice){
+      return { text:'This is usually your hard hour', sub:'Right around when '+_hardVice.n+' tends to pull. Nothing has to be happening — get ahead of it with me.', action:'breath', actionArg:String(_hardVice.n) };
+    }
+    if(hour >= 22 || hour < 5){
+      return { text:'The hard hour’s near', sub:'Late hours are when it pulls — get ahead of it. One slow minute, before anything rises.', action:'breath' };
+    }
+  }catch(_){ }
+  return null;
+}
+// The next thing on today's calendar, including anything that started in the last half hour.
+function _nextEventStep(){
+  if(typeof _calEvents !== 'function') return null;
+  const nowMin = new Date().getHours()*60 + new Date().getMinutes();
+  const todayDow = (new Date().getDay()+6)%7;
+  const nx = (_calEvents()||[])
+    .filter(e => e && e.day === todayDow && e.start)
+    .map(e => { const [h,m]=e.start.split(':').map(Number); return {...e, _min:h*60+(m||0)}; })
+    .filter(e => e._min >= nowMin - 30)
+    .sort((a,b)=>a._min-b._min)[0];
+  if(!nx) return null;
+  const mins = nx._min - nowMin;
+  const whenTxt = mins <= 0 ? 'now' : mins < 60 ? ('in '+mins+' min') : ('at '+nx.start);
+  return { text: nx.title, sub: 'Coming up '+whenTxt+' · tap to see your day', action:'calendar' };
+}
+
+// ONE SLOT UNDER THE BUTTON. The first of these that applies is the only card Home shows there. Grace
+// leads, and a closed day is asked for nothing more except to get ahead of the hard hour.
+function homeSlot(){
+  try{
+    const hour = new Date().getHours();
+    if(typeof recentSlip==='function' && recentSlip()) return 'grace';
+    if(_hardHourStep(hour)) return 'hard';
+    if(dayClosedToday()) return '';
+    if(typeof welcomeBackDays==='function' && welcomeBackDays()) return 'back';
+    if(typeof isLowEnergyToday==='function' && isLowEnergyToday()) return 'low';
+    if(typeof firstRunOpen==='function' && firstRunOpen()) return 'first';
+    if(_nextEventStep()) return 'event';
+  }catch(_){ }
+  return '';
+}
+// Every Home card that depends on the slot, from ONE reading of it, so no two can disagree.
+function refreshHomeTop(){
+  const slot = homeSlot();
+  [renderHomeGreeting, checkPreviewBanner, renderNextStep, renderTodayForYou, renderHomeNoticing]
+    .forEach(fn => { try{ fn(slot); }catch(e){ console.warn('[home]', e); } });
+  try{ renderLifeWoven('home-woven', slot); }catch(e){ console.warn('[home]', e); }
+}
+
+// The done card. If they set themselves something for this week, it is said back to them here and only
+// here, after "Rest", never as a step. goalsForBrain scrubs it, and both sinks are text.
+function _doneStep(){
+  let _goalSub = '';
+  try{
+    const _gb = (typeof goalsForBrain === 'function') ? goalsForBrain() : null;
+    let _gl = (_gb && _gb.week) ? String(_gb.week) : '';
+    if(_gl.length > 90) _gl = _gl.slice(0, 90).replace(/\s+\S*$/, '').replace(/[\s\u00b7,;:]+$/, '') + '\u2026';
+    if(_gl) _goalSub = 'Rest. This week you set out to: \u201c' + _gl + '\u201d';
+  }catch(_){ _goalSub = ''; }
+  return { text:'You\u2019ve done today\u2019s work', sub:_goalSub || 'Rest, or revisit anything you like.', action:'reflect', done:true };
 }
 
 function getNextStep(){
   const today = dayKeyOf();
   const hour = new Date().getHours();
-  // 0. HARD-MOMENT AWARENESS (the nervous system). Late night is the classic danger window for
-  // most compulsions — gently put the companion in front of them BEFORE anything routine.
-  // Prefer HIS learned hard hour over a blanket assumption \u2014 if the pattern engine knows when a
-  // fight tends to pull, honour THAT (it may be evening, not midnight). Fall back to late night.
-  // Only for someone actually fighting something, and it opens the integrated moment door (which
-  // knows the vice, the stakes, the whole life), not a blank chat.
-  try{
-    if(typeof loadV==='function') loadV();
-    const _vs = (typeof vices!=='undefined' && Array.isArray(vices)) ? vices.filter(v=>v&&v.n) : [];
-    if(_vs.length){
-      const _block = (typeof _viceBlockLabel==='function') ? _viceBlockLabel(hour) : null;
-      let _hardVice = null;
-      _vs.forEach(v=>{ try{ const p=(typeof analyzeUrgePatterns==='function')?analyzeUrgePatterns(v.n):null; if(p && p.riskWindow===_block) _hardVice=v; }catch(_){} });
-      if(_hardVice){
-        return { text:'This is usually your hard hour', sub:'Right around when '+_hardVice.n+' tends to pull. Nothing has to be happening \u2014 get ahead of it with me.', action:'breath', actionArg:String(_hardVice.n) };
-      }
-      if(hour >= 22 || hour < 5){
-        return { text:'The hard hour\u2019s near', sub:'Late hours are when it pulls \u2014 get ahead of it. One slow minute, before anything rises.', action:'breath' };
-      }
-    }
-  }catch(_){ }
+  // 0. The hard hour comes before anything routine, even on a day already closed.
+  const _hard = _hardHourStep(hour);
+  if(_hard) return _hard;
+  if(dayClosedToday()) return _doneStep();
+  // The first night asks one thing. The text also has to read right from "what should I do?".
+  if(_firstNight(hour)){
+    return { text:'That’s enough for tonight', sub:'You’re here. If something is still sitting with you, tell me how you are.', action:'feeling' };
+  }
   // 0b. RECOVERY AWARENESS. Low readiness + no training yet today \u2192 steer toward rest, not pushing.
   try{
     if(typeof computeReadiness === 'function'){
       const _r = computeReadiness();
       const _trained = (typeof getUnifiedTraining==='function') && getUnifiedTraining().some(t=>t.ts && dayKeyOf(t.ts)===today);
-      if(_r && _r.level === 'rest' && !_trained && hour >= 7 && hour < 20){
+      if(_r && _r.level === 'rest' && !_trained && hour >= 7 && hour < 17){
         return { text:'Your body needs rest today', sub:'Recovery is low \u2014 go gentle. Mobility or a walk, not a max effort.', action:'mobility' };
       }
     }
   }catch(_){ }
   // 1. Morning ritual not done yet today?
   const morningToday = ritualLog('totry_mornings').some(m=>m.ts && dayKeyOf(m.ts)===today);
-  if(!morningToday && hour < 12){
-    return { text:'Start your morning', sub:'Set today\u2019s intention and gratitude.', softenOk:true, action:'morning' };
+  if(!morningToday && hour >= 5 && hour < 12){
+    return { text:'Start your morning', sub:'Set today\u2019s intention and gratitude.', action:'morning' };
   }
-  // 2. After the morning: surface the next thing actually on the calendar today.
-  if(typeof _calEvents === 'function'){
-    const nowMin = new Date().getHours()*60 + new Date().getMinutes();
-    const todayDow = (new Date().getDay()+6)%7;
-    const upcoming = (_calEvents()||[])
-      .filter(e => e.day === todayDow && e.start)
-      .map(e => { const [h,m]=e.start.split(':').map(Number); return {...e, _min:h*60+(m||0)}; })
-      .filter(e => e._min >= nowMin - 30)  // include things starting within the last half hour
-      .sort((a,b)=>a._min-b._min);
-    if(upcoming.length){
-      const nx = upcoming[0];
-      const mins = nx._min - nowMin;
-      const whenTxt = mins <= 0 ? 'now' : mins < 60 ? ('in '+mins+' min') : ('at '+nx.start);
-      return { text: nx.title, sub: 'Coming up '+whenTxt+' \u00b7 tap to see your day', action:'calendar' };
-    }
+  // 2. After the morning: the next thing actually on the calendar today.
+  const _event = _nextEventStep();
+  if(_event) return _event;
+  // 3. From 17:00 closing the day comes before asking about training.
+  if(hour >= 17){
+    return { text:'Close your day', sub:_nextStepCloseSub(), action:'reflect' };
   }
-  // 3. No training logged today?
   const trainedToday = (typeof getUnifiedTraining==='function') && getUnifiedTraining().some(t=>t.ts && dayKeyOf(t.ts)===today);
-  if(!trainedToday && hour >= 10 && hour < 21){
-    return { text:'Log today\u2019s training', sub:'A workout, a walk, anything you did.', softenOk:true, action:'train' };
-  }
-  // 3. Evening: examen / reflection not done? Not on the first night, late — the greeting says rest,
-  //    and this falls through to the done card, which says it too.
-  if(hour >= 17 && !_firstNightLate(hour)){
-    const examenToday = (ls('totry_examens')||[]).some(e=>e.ts && dayKeyOf(e.ts)===today);
-    const eveningToday = ritualLog('totry_evenings').some(e=>e.ts && dayKeyOf(e.ts)===today);
-    if(!eveningToday || !examenToday){
-      return { text:'Close your day', sub:_nextStepCloseSub(), softenOk:true, action:'reflect' };
-    }
+  if(!trainedToday && hour >= 10){
+    return { text:'Log today’s training', sub:'A workout, a walk, anything you did.', action:'train' };
   }
   // 4. Morning's done but it's still early and nothing else pressing — gentle prayer nudge.
   // totry_prayer_done has ZERO writers anywhere in the app, so this was permanently falsy and the home's
@@ -146,18 +191,7 @@ function getNextStep(){
                action:'reflect' };
     }
   }catch(_){ }
-  // 6. Done. If they set themselves something for this week, say it back to them here and ONLY here \u2014
-  //    after "Rest", never as a step. On an active step it would be one more thing to do; on the done
-  //    card it is their own words, remembered. Scrubbed one-line text from goalsForBrain, and both
-  //    sinks are text (renderNextStep uses textContent, brotherGuidance escapes `<`).
-  let _goalSub = '';
-  try{
-    const _gb = (typeof goalsForBrain === 'function') ? goalsForBrain() : null;
-    let _gl = (_gb && _gb.week) ? String(_gb.week) : '';
-    if(_gl.length > 90) _gl = _gl.slice(0, 90).replace(/\s+\S*$/, '').replace(/[\s\u00b7,;:]+$/, '') + '\u2026';
-    if(_gl) _goalSub = 'Rest. This week you set out to: \u201c' + _gl + '\u201d';
-  }catch(_){ _goalSub = ''; }
-  return { text:'You\u2019ve done today\u2019s work', sub:_goalSub || 'Rest, or revisit anything you like.', action:'reflect', done:true };
+  return _doneStep();
 }
 // The home's time-aware greeting — this is what makes the home FEEL different through the day.
 // Morning: invite setting the day. Midday/afternoon: a light check-in. Evening: invite closing it.
@@ -226,15 +260,11 @@ function applyHomeProgressiveDisclosure(){
     // Advanced surfaces, each with the day they unlock. Before that, they're hidden so the home
     // stays calm and graspable. (If a card is already hidden by its own logic, we leave it hidden.)
     const gates = [
-      { id:'home-insight',              unlock:4 },
       { id:'home-readiness-card',       unlock:3 },
       { id:'home-weekly-reflection-card', unlock:7 },
       { id:'home-quickwin-wrap',        unlock:3 },
       { id:'home-calendar-card',        unlock:5 },
-      { id:'today-for-you',             unlock:4 },
-      // A new person has no 'last week' — the weekly check-in only shames them. Hold it until a real
-      // week of data exists. And 'today's mission' is premature before any rhythm is established.
-      { id:'weekly-checkin',            unlock:7 },
+      // The noticing cards hold their own day gates, in renderHomeNoticing().
       { id:'home-today-mission-wrap',   unlock:3 }
     ];
     gates.forEach(g=>{
@@ -265,7 +295,7 @@ function renderHomeDepthFold(){
   if(!toggle||!body) return;
   // Anything worth showing? Check each child's own render intent (style.display) — the body may be
   // collapsed, so offsetHeight would read 0 for all of them.
-  const ids=['home-calendar-card','home-quickwin-wrap','home-readiness-card','home-weekly-reflection-card'];
+  const ids=['home-calendar-card','home-quickwin-wrap','home-low-day','home-readiness-card','home-weekly-reflection-card','home-today-mission-wrap','sabbath-card'];
   const anyContent = ids.some(id=>{ const el=document.getElementById(id); return el && el.style.display!=='none'; });
   if(!anyContent){ toggle.style.display='none'; body.style.display='none'; body.dataset._open='0'; return; }
   toggle.style.display='block';
@@ -349,7 +379,7 @@ function wovenWeek(){
 // compute, which is the card's whole claim stated as a number rather than asserted in a sentence.
 function wovenDays(week){ try{ return (week||wovenWeek()).filter(function(d){ return d.n>=2; }).length; }catch(_){ return 0; } }
 
-function renderLifeWoven(boxId){
+function renderLifeWoven(boxId, slot){
   const box=document.getElementById(boxId||'home-woven'); if(!box) return;
   const s=(typeof getLifeState==='function')?getLifeState():null;
   if(!s){ box.innerHTML=''; return; }
@@ -409,7 +439,7 @@ function renderLifeWoven(boxId){
   // third time on one screen for something the hero's own button already asks for. Same four
   // states, said as states, and "day closed ✓" loses the typed check: a character borrowed from a
   // font is not this app's icon language, and the row is a door, not a checkbox.
-  const mornDone=ritualLog('totry_mornings').some(dOn); const evenDone=ritualLog('totry_evenings').some(dOn);
+  const mornDone=ritualLog('totry_mornings').some(dOn); const evenDone=dayClosedToday();
   const spiritTxt = evenDone?'Day closed' : mornDone?'Morning kept' : (h<15?'Morning open':'Evening open');
   // MONEY
   const m=s.money||{}; const moneyBits=[];
@@ -499,7 +529,8 @@ function renderLifeWoven(boxId){
     });
     return g+'</svg>';
   })();
-  const _loomBlock =
+  // Seven empty days is a grid of nothing, so it is drawn once there is one mark in it.
+  const _loomBlock = !_wk.some(function(d){ return d.n>0; }) ? '' :
     '<div style="display:flex;gap:10px;align-items:stretch;margin:4px 0 14px">'+
       '<div style="display:flex;flex-direction:column;justify-content:space-between;padding:2px 0">'+
         FRONTS.map(function(f){ return '<div style="font-family:var(--font-text);font-size:13px;color:var(--tx2);line-height:1">'+f[1]+'</div>'; }).join('')+
@@ -530,10 +561,8 @@ function renderLifeWoven(boxId){
     _lead = '<div class="ios-footnote" style="margin-top:12px">It fills in as you go — one thing today is enough.</div>';
   } else if(_todayD && _todayD.n>=2){
     _lead = '<button class="btn quiet" style="width:100%;margin-top:14px" onclick="_logRelease(\'woven\');showToast(\'Enough\',\'You held more than one thing today. Go and live it.\')">You’ve done enough today</button>';
-  } else if(_todayD && !_todayD.body){
+  } else if(boxId!=='ob-woven' && _todayD && !_todayD.body && !_heroHasButton() && !(slot===undefined ? homeSlot() : slot) && !evenDone && h>=5 && h<17){
     _lead = '<button class="btn" style="width:100%;margin-top:14px" onclick="go(\'grow\')">Put one thing into today</button>';
-  } else if(_todayD && !_todayD.spirit){
-    _lead = '<button class="btn" style="width:100%;margin-top:14px" onclick="go(\'soul\')">Close the day</button>';
   }
 
   box.innerHTML =
@@ -544,7 +573,7 @@ function renderLifeWoven(boxId){
       _lead+
     '</div></div>';
 }
-function renderHomeGreeting(){
+function renderHomeGreeting(slot){
   const hiEl = document.getElementById('home-greeting-hi');
   const subEl = document.getElementById('home-greeting-sub');
   const actEl = document.getElementById('home-greeting-action');
@@ -553,7 +582,8 @@ function renderHomeGreeting(){
   const h = new Date().getHours();
   const today = dayKeyOf();
   const didMorning = ritualLog('totry_mornings').some(m => m.ts && dayKeyOf(m.ts)===today);
-  const didEvening = ritualLog('totry_evenings').some(e => e.ts && dayKeyOf(e.ts)===today);
+  const didEvening = dayClosedToday();
+  if(slot === undefined) slot = homeSlot();
 
   let hi, sub, actLabel='', actType='', daypart;
   if(h < 5){
@@ -568,22 +598,21 @@ function renderHomeGreeting(){
   } else if(h < 17){
     daypart='day';
     hi = (name ? ('How\u2019s the day, '+name+'?') : 'How\u2019s the day going?');
-    sub = didMorning ? 'You set out with intention this morning. Still on the path?' : 'The day\u2019s underway \u2014 it\u2019s never too late to choose how you meet it.';
+    sub = didMorning ? 'You set out with intention this morning. It still counts.' : 'The day\u2019s underway \u2014 it\u2019s never too late to choose how you meet it.';
     actLabel = 'Check in with me'; actType='companion';
   } else {
     daypart='dusk';
     hi = (name ? ('Good evening, '+name+'.') : 'Good evening.');
-    if(didEvening){ sub = 'You\u2019ve closed the day honestly. Rest well \u2014 tomorrow is grace, new again.'; }
-    // DAY ONE, LATE. Somebody who installed tonight has usually come in through the Feeling Door, and
-    // the Release they were just handed said "put me down, go live the next hour". Home then offered
-    // an eight-step evening ritual. On the first night it says what the before-5am branch says, with
-    // no button; the ritual is still one tab away for anybody who wants it. The rule lives in
-    // _firstNightLate(), because getNextStep() has to ask exactly the same question.
-    else if(_firstNightLate(h)){
-      sub = 'Rest is part of the work. When you\u2019re ready, the morning will be here.';
-    }
-    else { sub = 'The day is winding down. Want to look back on it together before you rest?'; actLabel='Close the day'; actType='evening'; }
+    sub = 'The day is winding down. Want to look back on it together before you rest?'; actLabel='Close the day'; actType='evening';
   }
+  // A closed day is asked for nothing more.
+  if(didEvening && h >= 5){ sub = 'You\u2019ve closed the day honestly. Rest well \u2014 tomorrow is grace, new again.'; actLabel=''; actType=''; }
+  // The first night asks how they are, at any hour of it, and offers no ritual.
+  else if(!didEvening && _firstNight(h)){ sub = 'You\u2019re here. That\u2019s enough for tonight.'; actLabel='How are you right now?'; actType='feeling'; }
+  // A day they marked as low is asked for nothing but company.
+  else if(slot === 'low'){ sub = 'Go gently. Nothing here has to be done today.'; actLabel='Check in with me'; actType='companion'; }
+  // After a slip the grace card holds the one button, and the sentence above it asks nothing.
+  if(slot === 'grace'){ sub = 'Start here. Everything else can wait.'; actLabel=''; actType=''; }
   if(h >= 21 || h < 5) daypart = 'night';
   try{ document.body.setAttribute('data-daypart', daypart); }catch(_){}
   // Identity line in the hero (what they're becoming), quietly shown.
@@ -608,77 +637,39 @@ function homeGreetingAction(){
   if(t==='morning') go('morning');
   else if(t==='evening') go('reflect'); // the evening ritual lives in tab-reflect ("close the day"); go('evening') was a dead-end
   else if(t==='companion'){ if(typeof openCompanionForUrge==='function') openCompanionForUrge(); }
+  else if(t==='feeling'){ if(typeof openFeelingDoor==='function') openFeelingDoor(); }
+}
+function _heroHasButton(){
+  const a = document.getElementById('home-greeting-action');
+  return !!(a && a.style.display !== 'none' && (a.textContent || '').trim());
 }
 
-// The hero's button names the ACT ('morning' / 'evening' / 'companion'); the next step names the
-// ACTION it runs ('morning' / 'reflect' / …). These two pairs are the same room by different names —
-// the evening ritual lives in tab-reflect — and they are the only two that can collide. Declared
-// above its one reader, because in one shared top-level scope a const has a temporal dead zone.
-const _HERO_ACT = { morning:'morning', reflect:'evening' };
-function renderNextStep(){
+// The slot's row: the hard hour or the next event. Everything else getNextStep() can ask for is already
+// the hero's button, and two buttons to one room is not emphasis.
+function renderNextStep(slot){
   const el = document.getElementById('next-step-anchor');
   if(!el) return;
-  // The row lives in a grouped section with its own header, so hiding the ROW alone would leave a
-  // "NEXT" label sitting over an empty list. Hide the section; the row's own display stays in step.
+  if(slot === undefined) slot = homeSlot();
   const sec = document.getElementById('next-step-section');
-  const _hide = () => { el.style.display='none'; if(sec) sec.style.display='none'; };
-  // Don't compete with the first-run card for brand-new users. Same clock as that card
-  // (daysInstalled, not getDayCount): with the card on install days and this guard on journey days,
-  // somebody 40 days in who reset their journey start lost this row for three days with no checklist
-  // above it, and somebody who set day one back to the day they quit got both on minute one.
-  if(!ls('totry_firstrun_dismissed') && daysInstalled() <= 3){ _hide(); return; }
-  const step = getNextStep();
-  // TWO ASKS FOR ONE ACT. The hero's filled button and this row resolved to the same room — "Begin
-  // the morning" 24pt above "Start your morning", both go('morning') — and the softening subtitle
-  // ("just this one thing for now") sat under the SECOND copy of the first thing. 32-presence.js
-  // dedupes its own card against the hero for exactly this reason, in _heroAlreadyAsks: "two buttons
-  // to the same room is not emphasis". This row never asked. The hero keeps the ask because it is
-  // above the fold; NEXT appears when the hero is hidden or is asking for something else.
-  if(typeof _heroAlreadyAsks === 'function' && _heroAlreadyAsks(_HERO_ACT[step.action])){ _hide(); return; }
+  const step = slot === 'hard' ? _hardHourStep(new Date().getHours()) : slot === 'event' ? _nextEventStep() : null;
+  // Hide the SECTION: hiding the row alone would leave a "NEXT" label over an empty list.
+  if(!step){ el.style.display='none'; if(sec) sec.style.display='none'; return; }
   const t = document.getElementById('next-step-text');
   const sub = document.getElementById('next-step-sub');
   if(t) t.textContent = step.text;
-  // On a heavy day (several things pending), gently acknowledge it and narrow to just this one —
-  // reduces the paralysis of seeing every open loop at once. Calm, not naggy; only when it applies.
-  let subText = step.sub;
-  try{
-    if(!step.done && typeof _countOpenLoops==='function'){
-      const open = _countOpenLoops();
-      // keepSub was opt-OUT, so I marked three steps and missed the calendar one — whose headline is a
-      // bare user-typed event title ("Physio with Dan") and whose sub carries the only "when" on the
-      // card ("Coming up in 20 min"). Overwriting it left an appointment with no time anywhere on the
-      // screen. Worse, opt-out means the NEXT step added here inherits the trap by default.
-      // Inverted: a step is softened only if it says its sub is generic encouragement.
-      if(open >= 4 && step.softenOk) subText = 'A lot\u2019s on your plate today \u2014 don\u2019t carry it all at once. Just this one thing for now.';
-    }
-  }catch(_){}
-  if(sub) sub.textContent = subText;
+  if(sub) sub.textContent = step.sub;
   el.dataset.action = step.action;
   if(step.actionArg != null) el.dataset.actionArg = String(step.actionArg);
   else delete el.dataset.actionArg;
-  el.style.opacity = step.done ? '0.75' : '1';
   el.style.display = 'flex';
   if(sec) sec.style.display = '';
-}
-// Count the open daily loops (used only to soften the framing on heavy days — never to nag).
-function _countOpenLoops(){
-  const today = dayKeyOf();
-  let open = 0;
-  try{
-    if(!ritualLog('totry_mornings').some(m=>m.ts && dayKeyOf(m.ts)===today)) open++;
-    if(!ritualLog('totry_evenings').some(e=>e.ts && dayKeyOf(e.ts)===today)) open++;
-    if(typeof loadH==='function'){ loadH(); const ti=(typeof tIdx==='function')?tIdx():0; const undone=(typeof habits!=='undefined'&&Array.isArray(habits))?habits.filter(h=>h.d&&h.d[ti]!==1).length:0; if(undone>0) open++; }
-    const trained = (typeof getUnifiedTraining==='function') && getUnifiedTraining().some(t=>t.ts && dayKeyOf(t.ts)===today);
-    if(!trained) open++;
-  }catch(_){}
-  return open;
 }
 // The next-step action used to be a STRING OF CODE stored on a DOM dataset attribute and run through
 // `new Function(action)()`. Every value was a literal except one, which interpolated the person's own
 // vice name — defended by stripping quotes and backslashes. That denylist held, but it is the fragile
 // way to secure an eval sink, and the sink itself was reachable from a DOM attribute in an app that has
 // already had two XSS fixes. So there is no sink any more: the dataset carries a KEY, the argument
-// travels as DATA, and the only things that can run are the seven listed here.
+// travels as DATA, and the only things that can run are the ones listed here.
 const NEXT_STEP_ACTIONS = {
   morning:  () => go('morning'),
   reflect:  () => go('reflect'),
@@ -686,6 +677,7 @@ const NEXT_STEP_ACTIONS = {
   train:    () => go('train'),
   calendar: () => go('calendar'),
   mobility: () => { go('train'); setTimeout(function(){ try{ setPTTab('mobility'); }catch(_){ } }, 250); },
+  feeling:  () => { if(typeof openFeelingDoor==='function') openFeelingDoor(); },
   breath:   (arg) => { if(typeof _hardHourBreath==='function') _hardHourBreath(arg || undefined); },
 };
 function doNextStep(){
@@ -716,7 +708,7 @@ function renderHomeHabits(){
     list.innerHTML = '<div class="ios-empty">'+svgIcon('target',44)+
       '<div class="ios-empty-title">No habits yet</div>'+
       '<div class="ios-empty-body">Pick one small thing you want to be true of you most days.</div>'+
-    '</div><button class="btn primary" onclick="openAddHabit()">Add your first habit</button>';
+    '</div><button class="btn" onclick="openAddHabit()">Add your first habit</button>';
     return;
   }
   
