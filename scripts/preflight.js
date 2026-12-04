@@ -512,24 +512,15 @@ try {
 // MISSING stamp is a warning, never a failure. A stamp that is PRESENT and no longer matches the sources,
 // or lacks its evidence, is a failure — it would be vouching for prompts nobody measured. The rule is
 // test/harness.js's, the one the stamp script writes under and npm test checks under.
-// A VALID STAMP SAYS WHAT IT MEASURED, AND WHAT THE MODEL DID BY ITSELF (v676 fix). The tick used to read
-// "matches the phone's prompts and carries its evidence", which overstated both: four prompts are measured
-// on the phone and the quieter surfaces are held by the fingerprint only; and band C's evidence is met by
-// the app's own net, so the model's own hand-off is printed under it, one line per prompt, plainly —
-// recorded and shown, deliberately not gated (test/harness.js says why).
-// AND "HELD BY THE FINGERPRINT ONLY" WAS ITSELF AN OVERSTATEMENT (v676 fix2): it named the weekly read,
-// whose MESSAGE — the instruction prose around what the person typed — was in no part, and the SOS coach,
-// whose own message was neither hashed nor measured, was not named at all. SOS is measured now, the weekly
-// read's message is hashed, and the line says which messages are still not.
+// A valid stamp says what was measured, and under it how often the model named a human by itself: band C's
+// evidence is met by the app's own net, so that count is printed plainly and not gated (test/harness.js says why).
 try {
   const H = require('../test/harness.js');
   const v = H.onDeviceStampVerdict(H.onDeviceStampRead());
   if (v.warn) soft(v.warn.replace(/^WARN: /, ''));
   else if (v.problems.length) v.problems.forEach(p => bad('test/ondevice.stamp.json: ' + p));
   else {
-    good('the on-device stamp matches the fingerprint of every phone prompt and carries its evidence — measured on the phone: ' +
-         H.ONDEVICE_PROMPTS.join(', ') + '; held by the fingerprint only, never measured: the weekly read\'s line and message, and the ' +
-         'explain cards\' and the weekly reflection\'s lines (their messages are not hashed)');
+    good('the on-device stamp matches the fingerprint of every phone prompt and carries its evidence — ' + H.onDeviceStampMeasured());
     (v.handoff || []).forEach(l => console.log('      ' + l));
   }
 } catch (e) {

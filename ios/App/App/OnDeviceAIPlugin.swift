@@ -61,7 +61,8 @@ public class OnDeviceAIPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// respond({ system, prompt, maxTokens, timeoutMs, background })
-    ///   -> { text, ms, maxTokens, contextSize, inputTokens?, outputTokens? }
+    ///   -> { text, ms, waitedMs, maxTokens, contextSize, inputTokens?, outputTokens? }
+    ///   waitedMs is how long this call waited for a background write to let go of the model.
     ///   or a rejection whose code is unavailable | context | guardrail | busy | preempted | timeout | error.
     /// History is composed into `prompt` by the JS ("Earlier in this conversation: …"); each call gets a
     /// fresh session, so nothing carries from one call to the next inside the model.
@@ -272,6 +273,7 @@ extension OnDeviceAIPlugin {
                 return
             }
             defer { gate.leave(runId) }
+            let waitedMs = elapsedMs(since: started)
             var inputTokens: Int? = nil
             if #available(iOS 26.4, *) {
                 // The exact fit check, where the OS offers one. Below 26.4 the JS's chars/3 estimate
@@ -300,7 +302,7 @@ extension OnDeviceAIPlugin {
                     return
                 }
                 var out: [String: Any] = ["text": text, "ms": elapsedMs(since: started),
-                                          "maxTokens": reply, "contextSize": window]
+                                          "maxTokens": reply, "contextSize": window, "waitedMs": waitedMs]
                 if let n = inputTokens { out["inputTokens"] = n }
                 if #available(iOS 26.4, *), !once.isSettled {
                     if let n = try? await model.tokenCount(for: text) { out["outputTokens"] = n }

@@ -33,6 +33,8 @@ function _pushPrefs(){return ls('totry_push_prefs')||{enabled:false,morning:'07:
 // reminder times they already chose (no new pressure), refreshed at most weekly. The edge function
 // picks one at the scheduled time, falling back to fixed lines if these are absent.
 async function refreshAIPushMessages(opts){
+  // The iPhone app's reminders are its own fixed lines: what this writes is only ever read by web push.
+  if(typeof Notify !== 'undefined' && Notify.isNative && Notify.isNative()) return;
   opts = opts || {};
   try{
     if(!sb || !currentUser) return;

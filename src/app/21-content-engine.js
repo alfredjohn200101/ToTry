@@ -64,6 +64,9 @@ async function generateWeeklyContent(){
   finally{ if(btn){ btn.innerHTML=svgIcon("film",14)+' Make this week\u2019s content'; btn.disabled=false; } }
 }
 
+function _weeklyReflectionPrompt(s, identity, rd, ctx){
+  return 'This week: ' + s.workouts + ' workouts, ' + s.nutDays + ' days food logged, ' + s.journalEntries + ' journal entries, ' + s.wins + ' urges resisted, ' + s.slips7 + ' slips, longest clean streak ' + s.longestStreak + ' days' + (s.reclaimed>0 ? (', '+curSym()+Math.round(s.reclaimed).toLocaleString()+' reclaimed from vices toward their freedom') : '') + '.' + (identity?' They are becoming: "'+identity+'".':'') + (rd?' Current readiness: '+rd.level+'.':'') + ' Training context:' + ctx + '\n\nWrite their weekly reflection as an older sibling who sees their whole life, then the one honest question.';
+}
 async function generateWeeklyReflection(){
   const box = document.getElementById('weekly-reflection-out');
   const btn = document.getElementById('weekly-reflection-btn');
@@ -88,7 +91,7 @@ async function generateWeeklyReflection(){
     // judges everything the person wrote, including what the scrub kept out of the prompt.
     const identity = (typeof identityForPrompt==='function') ? identityForPrompt() : '';
     const sys = brotherSys() + surfaceSysTail('weeklyReflection');
-    const prompt = 'This week: ' + s.workouts + ' workouts, ' + s.nutDays + ' days food logged, ' + s.journalEntries + ' journal entries, ' + s.wins + ' urges resisted, ' + s.slips7 + ' slips, longest clean streak ' + s.longestStreak + ' days' + (s.reclaimed>0 ? (', '+curSym()+Math.round(s.reclaimed).toLocaleString()+' reclaimed from vices toward their freedom') : '') + '.' + (identity?' They are becoming: "'+identity+'".':'') + (rd?' Current readiness: '+rd.level+'.':'') + ' Training context:' + ctx + '\n\nWrite their weekly reflection as an older sibling who sees their whole life, then the one honest question.';
+    const prompt = _weeklyReflectionPrompt(s, identity, rd, ctx);
     const _m = {};   // whether THIS reply came from the phone (v676 fix)
     const resp = await api(sys, [], prompt, 550, { onDevice: _onDeviceOpt('weeklyReflection'), meta: _m });   // the phone first where it can (v676)
     // Split the reflection from the "Q:" question so the question can become a tappable prompt

@@ -1,7 +1,10 @@
 # v677: Apple's on-device model is the main one, other providers are the fallback
 
 > **Built in v678 (build 19), not v677:** A (readiness), B (the person goes first), C (the morning sentence),
-> D (the weekly read) and F (the PT chat). Line numbers below are v676's and have moved.
+> D (the weekly read), F (the PT chat), J (the one check, 125 calls), K (the words) and H (no reminder wording asked
+> of a provider in the iPhone app). **Not built:** E (the coach's memory), G (prayers) and I. So the totals and the
+> sentences below that count or name a prayer or a memory are not what shipped; the app and `test/finish/70` to `73`
+> are. Line numbers below are v676's and have moved.
 
 Read against v676 (`index.html` sha starts `0b605a821c67dc79`). No repo file was changed to write this.
 Line numbers are v676's. Nothing here needs the live AI, the server, or the Mac's Apple Intelligence.

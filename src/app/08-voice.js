@@ -604,8 +604,8 @@ async function _companionSay(userText, opening){
       const _hist = userText ? _compHistory.slice(0, -1) : _compHistory;
       // ON THE PHONE FIRST WHERE IT CAN ANSWER (v676). Its prompt is brotherSys() + the same tail: the
       // wisdom note goes with its own "drop it in acute distress", every rule of the companion's stays.
-      // A threshold opening is quiet, and api() never asks the phone for a quiet call from somebody who
-      // has not said yes — the sheet promises the unprompted ones only "once it is on".
+      // A threshold opening is quiet, and for somebody who has not said yes api() asks the phone for a quiet
+      // call only where the surface is in ONDEVICE_UNPROMPTED. This one is not.
       reply = await api(sys, _hist, opening === true ? 'Open the moment with me.' : opening === 'deepen' ? 'Continue the moment with me.' : (userText||'...'), 500,
         { timeout:20000, quiet: opening === true, onDevice: _onDeviceOpt('companion', function(){ return brotherSys() + _tail; }), meta: _cmMeta });
     }catch(_){ reply = ''; }
