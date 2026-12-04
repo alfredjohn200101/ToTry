@@ -4517,10 +4517,14 @@ H.section('dead code that was one caller away from confusing someone');
 // number the app was never going to record. The search list was already repaired for exactly this.
 {
   H.section('the row shows what the button logs');
-  const rrf = fnBodyOf(H.html, 'renderRecentFoods');
-  H.ok(/_quickServing\(f\)/.test(rrf), 'the recents row reads the serving the (+) will log');
-  H.ok(!/fr-cal">' \+ f\.cal/.test(rrf), 'and never prints the bare stored figure');
-  H.ok(/_qs\.label/.test(rrf), 'and names the serving, so the number is not unitless');
+  // v678: the recents shelf became the one "Yours" list, so the row it draws is asked directly.
+  const bar = { name:'Protein bar', per100:true, cal:488, pro:40, servings:[{ name:'1 bar (50g)', cal:244, pro:20 }] };
+  const Y = H.load(['_yoursItems','_yoursRow','_quickServing','nutPick','iosRow','_jsCode','_escFew','svgIcon'], {
+    NUTRIENTS:['cal','pro','carb','fat'], nutGentle:() => false, ls:(k) => k === 'totry_recent_foods' ? [bar] : null });
+  const barRow = Y._yoursRow(Y._yoursItems('lunch')[0]);
+  H.ok(/244 cal/.test(barRow), 'the row in Yours reads the serving the (+) will log');
+  H.ok(!/488/.test(barRow), 'and never prints the bare stored figure');
+  H.ok(/1 bar \(50g\)/.test(barRow), 'and names the serving, so the number is not unitless');
 
   // startDate is the streak ANCHOR, rewritten on every relapse — taking the earliest of two devices
   // silently restored the streak a person had just honestly ended, and pushed that back to the cloud.
@@ -7190,10 +7194,16 @@ H.section('third-party product text is escaped');
   H.section('numbers off means numbers off, on the fastest paths too');
   H.ok(!/showToast\('Logged \\u2713', food\.name \+ ' \\u2014 ' \+ _qs\.cal/.test(H.html),
     'the quick-log toasts no longer announce the calorie count');
-  H.ok((H.html.match(/nutGentle\(\)\) \? (m|food|f)\.name/g) || []).length >= 3,
-    'all three quick-log toasts are gated');
-  H.ok(/nutGentle\(\) \) \? '<div class="fr-macros"><\/div>'|nutGentle\(\) \)\s*\n?\s*\? \('<div class="fr-macros">/.test(H.html),
-    'and the recents list under the search box drops its calorie figure');
+  // v678: every way of logging confirms through nutAdded() and every "Yours" row is drawn by _yoursRow(),
+  // so the two are RUN with numbers off instead of counting the old call shapes.
+  const said = (off) => { let t = ''; H.load(['nutAdded','nutMealWord'], { window:{}, nutGentle:() => off,
+    showToast:(a, b) => { t = a + ' | ' + b; } }).nutAdded('dinner', 'Mums lamb curry', '520 cal'); return t; };
+  H.ok(said(false) === 'Added to Dinner | Mums lamb curry — 520 cal' && said(true) === 'Added to Dinner | Mums lamb curry',
+    'every quick-log toast goes through one gated line: ' + said(true));
+  const yRow = (off) => H.load(['_yoursRow','iosRow','_jsCode','_escFew','svgIcon'], { nutGentle:() => off })
+    ._yoursRow({ kind:'food', name:'Oats', label:'1 bowl', cal:320, pro:12, plus:'a()', open:'b()' });
+  H.ok(/320 cal/.test(yRow(false)) && !/320|P 12/.test(yRow(true)) && /1 bowl/.test(yRow(true)),
+    'and the Yours list drops its calorie figure and keeps the serving');
 
   H.section('the crash draft holds the work, not the shell');
   // _saveSessionDraft ran only from renderWorkoutSession, which fires when the exercise LIST changes.
@@ -10313,7 +10323,7 @@ H.section('the food search can feed a recipe, and cannot leak into tomorrow\'s d
     // _microNum travels WITH addFoodToLog: H.load extracts functions BY NAME, so a helper the
     // function under test now calls is absent unless it is named here — and an absent helper
     // throws from inside the real code path, which is this repo's recorded H.load trap.
-    const fns = H.load(['addFoodToLog', '_microNum'], {
+    const fns = H.load(['addFoodToLog', '_microNum', '_recipeTake'], {
       window: win, currentFood, NUTRIENTS,
       document: { getElementById: el, querySelector: () => null },
       ls: (k, v) => (v === undefined ? (k === 'totry_nutlog' ? log : null) : (k === 'totry_nutlog' ? Object.assign(log, v) : v)),
@@ -10445,8 +10455,8 @@ H.section('a plan is an intention; only what actually happened reaches the diary
 
   const build = (plan, opts) => {
     const state = { log:{}, plan: plan };
-    const fns = H.load(['_fuelLogPlan','_fuelAteMeal','_fuelPlanRows','nutPick','_fuelMealSlot'], {
-      NUTRIENTS,
+    const fns = H.load(['_fuelLogPlan','_fuelAteMeal','_fuelPlanRows','nutPick','_fuelMealSlot','_planMealName'], {
+      NUTRIENTS, nutGentle: () => false,
       ls: (k, v) => {
         if(k === 'totry_meal_plan') return v === undefined ? state.plan : (state.plan = v);
         if(k === 'totry_recipes') return RECIPES;
@@ -11591,7 +11601,7 @@ H.section('a logged plan lands in the meals it was built for, not all in Snacks'
     // ASYNC AND CONFIRMED NOW: the whole-day path asks before it claims anything, because a plan is
     // an intention and the diary has to be what actually happened. The slot mapping this section
     // exists for is unchanged, so the stub says yes and the assertions stand.
-    const { _fuelLogPlan } = H.load(['_fuelMealSlot', '_fuelLogPlan', '_fuelPlanRows', 'nutPick'], {
+    const { _fuelLogPlan } = H.load(['_fuelMealSlot', '_fuelLogPlan', '_fuelPlanRows', 'nutPick', '_planMealName'], {
       ls: (k, v) => { if(v === undefined) return store[k]; store[k] = v; return v; },
       showToast: () => {}, haptic: () => {}, syncToCloud: () => {},
       renderNutritionLog: () => {}, renderNutrition: () => {}, updateTrackerDisplay: () => {},
@@ -14223,15 +14233,13 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
 // parser does it, and each is handed to `new Function`. Calibrated by restoring the old chain,
 // which produces 9 of 18 non-compiling with the byte-identical production messages.
 {
-  H.section('every handler renderRecentFoods emits compiles');
-  let html = '';
-  const slot = { set innerHTML(v) { html = v; }, get innerHTML() { return html; } };
+  // v678: recents, saved meals and recipes are one list, drawn by _yoursAll(); same names, same checks.
+  H.section('every handler the Yours list emits compiles');
   const names = ['Oats', "Mum's granola", 'Line\nBreak Bar', 'Trailing\\', 'a&apos;b', 'Oak 2% "Lite"'];
-  const L = H.load(['renderRecentFoods','_jsAttr','_escFew','_quickServing','nutGentle','svgIcon','currentMealSlot'], {
-    document: { getElementById: (id) => id === 'nut-recent-foods' ? slot : null },
-    ls: () => names.map((n, i) => ({ name: n, cal: 100 + i, pro: 10, count: 1, fav: i % 2 === 0 })),
+  const L = H.load(['_yoursAll','_yoursItems','_yoursRow','iosRow','iosList','_jsCode','_escFew','_quickServing','nutGentle','svgIcon','currentMealSlot'], {
+    ls: (k) => k === 'totry_recent_foods' ? names.map((n, i) => ({ name: n, cal: 100 + i, pro: 10, count: 1, fav: i % 2 === 0 })) : null,
   });
-  L.renderRecentFoods();
+  const html = L._yoursAll();
   H.ok(html.length > 500, 'it rendered (' + html.length + ' chars) \u2014 CALIBRATION: an empty render ' +
     'would make every check below pass vacuously');
 
@@ -14240,7 +14248,7 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
   let total = 0; const broken = [];
   for (const m of html.matchAll(/on(?:click|change)="([^"]*)"/g)) {
     total++;
-    try { new Function('logRecentFood', 'toggleFavFood', 'quickLogRecent', decode(m[1])); }
+    try { new Function('logRecentFood', 'toggleFavFood', 'quickLogRecent', 'closeModal', decode(m[1])); }
     catch (e) { broken.push(decode(m[1]).slice(0, 40).replace(/\n/g, '\\n') + ' → ' + e.message.slice(0, 30)); }
   }
   H.ok(total >= 12, 'it emits ' + total + ' inline handlers');
@@ -20478,23 +20486,9 @@ H.section('no live App Store link carries an id Apple does not resolve');
     H.eq(bad.length, 0,
       'no live App Store link points at the dead id ' + id + (bad.length ? ' -> ' + bad[0] : ''));
   });
-  // And the repair map still knows them, so somebody who ALREADY picked the dead one is fixed on use
-  // rather than left opening an "app unavailable" page forever.
-  let m = '';
-  try { m = H.code(H.extractFn('_repairStoreUrl')); } catch (e) { m = ''; }
-  H.ok(m.length > 40, '_repairStoreUrl was found by name (' + m.length + ' chars)');
-  DEAD.forEach(id => {
-    H.ok(m.indexOf(id) > 0 || H.html.indexOf("'" + id + "': '") > 0,
-      'the repair map still knows ' + id + ' so a stored copy of it is corrected');
-  });
-  let sc = '';
-  try { sc = H.code(H.extractFn('setCalApp')); } catch (e) { sc = ''; }
-  H.ok(/_repairStoreUrl\(st\)/.test(sc),
-    'setCalApp repairs the URL before persisting it — a wrong link here becomes a permanent one');
-  let ol = '';
-  try { ol = H.code(H.extractFn('openLinkedCalApp')); } catch (e) { ol = ''; }
-  H.ok(/_repairStoredCalApp\(\)/.test(ol),
-    'and what is already stored is repaired on use');
+  // v678: the calorie-app row is gone from Train, so no stored copy of an address is ever opened.
+  H.ok(!/ls\('totry_ca'/.test(H.code(H.html)),
+    'nothing opens a saved calorie-app address any more, so a stored dead one can do no harm');
 }
 
 // ── MONEY WAS THE ONLY PILLAR WITH NO THRESHOLD VOICE ───────────────────────────────────────────
@@ -20629,7 +20623,8 @@ H.section('gentle mode hides the macros at EVERY sink that prints them, not just
     const span = spanBack(i);
     sinks.push({ i: i + 1, walked: span !== null, gated: span !== null && /nutGentle\(\)|_frG|_pmG/.test(span) });
   });
-  H.ok(sinks.length >= 4, 'found the .fr-macros sinks that print a figure (' + sinks.length + ')');
+  // v678: recents and saved meals stopped being .fr-macros cards (they are rows, gated in _yoursRow), so 3 are left.
+  H.ok(sinks.length >= 3, 'found the .fr-macros sinks that print a figure (' + sinks.length + ')');
   H.eq(sinks.filter(s => !s.walked).length, 0, 'every sink’s enclosing statement was bounded, so none was judged on a runaway walk');
   const open = sinks.filter(s => s.walked && !s.gated);
   H.eq(open.length, 0,

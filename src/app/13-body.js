@@ -884,7 +884,7 @@ function bodyGoalProjection(){
     if(!goal) return null;                                   // no goal is a fine way to live
     const t = weightTrendDir();
     if(!t) return null;                                      // not enough behind them to be honest
-    // THE SAME "NOW" THE TILE SHOWS. getTrendWeight is a per-SAMPLE EMA, so its lag is three WEIGH-INS:
+    // THE SAME "NOW" THE TILE SHOWS. getTrendWeight was a per-SAMPLE EMA until v678, so its lag was three WEIGH-INS:
     // three days for a daily weigher and three WEEKS for a weekly one. v570 rewrote the RATE to a
     // least-squares slope for precisely this reason and left the GAP on the EMA — so a weekly weigher
     // standing on their goal read "Now 81kg" in the tile and, 236px below it, "GOAL 81KG - About 15
@@ -932,7 +932,7 @@ function weightTrendDir(){
   const spanDays=(body[body.length-1].t-body[0].t)/86400000;
   if(spanDays<21) return null;                         // ~3 weeks before a trend is trustworthy
   // A RATE THAT DEPENDED ON HOW OFTEN YOU STOOD ON THE SCALE. This differenced a SMOOTHED current
-  // value against a RAW first reading — getTrendWeight is a per-SAMPLE EMA (alpha 0.25) seeded at the
+  // value against a RAW first reading — getTrendWeight was a per-SAMPLE EMA (alpha 0.25) seeded at the
   // oldest point, so its lag is three WEIGH-INS: three days for a daily weigher, three weeks for a
   // weekly one. Two people losing exactly 4kg over the same 21 days were told "0.5kg a week — 18 weeks
   // from here" and "1.1kg a week — 6 weeks", ETAs 88 days apart, on identical bodies. The true rate in

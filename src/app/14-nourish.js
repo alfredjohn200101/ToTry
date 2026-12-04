@@ -530,36 +530,6 @@ function openMoreWaysToLog(){
   document.body.appendChild(m);
 }
 
-// His foods, not a stock list. Seven chips read "Chicken breast / Oats / Rice / Eggs / Banana ..." to
-// everyone alike, including someone who has logged a hundred meals and never eaten one of them — the
-// clearest sign on the screen that nothing was paying attention. These are counted from what he has
-// actually logged; the stock list only stands in for someone with no history yet.
-function renderQuickFoods(){
-  const box = document.getElementById('nut-quick-foods'); if(!box) return;
-  const log = (typeof nutLogSafe === 'function') ? nutLogSafe() : (ls('totry_nutlog') || {});
-  const counts = {};
-  Object.keys(log).forEach(k => (log[k]||[]).forEach(it => {
-    const n = String(it && it.name || '').trim();
-    if(!n || /^quick add$/i.test(n)) return;
-    counts[n] = (counts[n] || 0) + 1;
-  }));
-  let names = Object.keys(counts).filter(n => counts[n] >= 2)
-                    .sort((a,b) => counts[b] - counts[a]).slice(0,6);
-  let mine = names.length >= 3;
-  if(!mine) names = ['Chicken breast','Oats','Rice','Eggs','Banana','Greek yogurt'];
-  box.innerHTML =
-    // I wrote this label with an inline style this morning, so it landed in Outfit at 10.5px with
-    // .07em tracking, 32px below "LOG FOOD" in DM Mono at 9px with .14em — two typefaces doing the
-    // same job in the same column. There is already a component for this.
-    '<div class="lbl" style="width:100%">' + (mine ? 'What you eat most' : 'Common foods') + '</div>' +
-    // JSON.stringify already produces valid JS; _jsAttr then backslash-escapes its backslashes and
-    // turns its quotes into &quot;, so a food called Mum's "famous" pie emitted \\&quot; — an escaped
-    // backslash followed by a live quote — and the string literal closed early. SyntaxError, dead chip.
-    // The call is CODE, so it needs attribute escaping and nothing else.
-    names.map(n => '<button class="qb" onclick="' + _jsCode('searchFood(' + JSON.stringify(n) + ')') + '">' +
-      _escFew(n.length > 24 ? n.slice(0,23) + '…' : n) + '</button>').join('');
-}
-
 function openQuickAdd(){
   const meal = (typeof currentMealSlot==='function') ? currentMealSlot() : 'snack';
   const meals=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner'],['snack','Snack']];
@@ -605,7 +575,7 @@ function quickAddLog(){
   if(typeof autoTickHabits==='function') autoTickHabits();
   if(typeof haptic==='function') haptic('success');
   // Numbers off → confirm the log without stating the calories.
-  if(typeof showToast==='function') showToast('Added', (typeof nutGentle==='function'&&nutGentle()) ? ('Logged to '+meal+'.') : (Math.round(cal)+' cal to '+meal+'.'));
+  nutAdded(meal, 'Quick add', Math.round(cal)+' cal');
   if(typeof logEvent==='function') logEvent('quick_add');
 }
 
@@ -802,13 +772,20 @@ function nutSearchTypeahead(q){
   q=(q||'').trim();
   const res=document.getElementById('nut-search-results');
   if(_nutSearchTimer){ clearTimeout(_nutSearchTimer); _nutSearchTimer=null; }
+  window.__nutSeq = (window.__nutSeq || 0) + 1;   // whatever the last keystroke was still fetching is stale
+  currentMealSlot();   // an old choice lapses before typing can renew it
+  if(window.__addMeal) window.__addMealAt = Date.now();
+  nutAddingRender();
   if(q.length<2){ if(res) res.innerHTML=''; _nutLastQuery=''; return; }
   // Instant local matches right now (0ms) so the staple you want is tappable before you finish typing.
   if(res && typeof searchCommonFoods==='function' && typeof _makeFoodResultRow==='function'){
     try{
-      const local=searchCommonFoods(q);
-      if(local.length){
+      const frag=document.createElement('div');
+      const mine=_paintYoursMatches(frag, q);
+      const local=searchCommonFoods(q).filter(f=>!mine.has(f.name.toLowerCase().trim()));
+      if(local.length || mine.size){
         res.innerHTML='';
+        while(frag.firstChild) res.appendChild(frag.firstChild);
         local.forEach(f=>res.appendChild(_makeFoodResultRow(f)));
         const m=document.createElement('div'); m.className='pulsing';
         m.style.cssText='font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);text-align:center;padding:8px';
@@ -841,9 +818,13 @@ async function searchFood(query){
   foodWorking(res, 'Looking for \u201c' + String(query||'').slice(0,32) + '\u201d\u2026');
   // INSTANT: curated common foods match with zero network, so the staple you want appears immediately
   // — tap it now, or wait a beat for the online long-tail to fill in below.
-  const localMatches = searchCommonFoods(query);
-  if(localMatches.length){
+  const _seq = (window.__nutSeq = (window.__nutSeq || 0) + 1);
+  const mineFrag = document.createElement('div');
+  const mineNames = _paintYoursMatches(mineFrag, query);
+  const localMatches = searchCommonFoods(query).filter(f => !mineNames.has(f.name.toLowerCase().trim()));
+  if(localMatches.length || mineNames.size){
     res.innerHTML='';
+    while(mineFrag.firstChild) res.appendChild(mineFrag.firstChild);
     localMatches.forEach(f=>res.appendChild(_makeFoodResultRow(f)));
     const more=document.createElement('div');
     more.className='pulsing';
@@ -866,6 +847,7 @@ async function searchFood(query){
   // blocking; the instant local matches are already on screen, so worst case is snappy, not broken.
   const _srcTimeout = (p, ms) => Promise.race([ Promise.resolve(p).catch(()=>[]), new Promise(r=>setTimeout(()=>r([]), ms)) ]);
   const _settled = await Promise.allSettled([searchUSDA(coreQuery), searchFatSecret(coreQuery), searchOFF(coreQuery), searchNutritionix(coreQuery)].map(p=>_srcTimeout(p, 3500)));
+  if(window.__nutSeq !== _seq) return;   // they typed on, or tapped Done, while this was fetching
   const [usdaR, fsR, offR, nxR] = _settled.map(s => (s.status==='fulfilled' && Array.isArray(s.value)) ? s.value : []);
   // Personal custom foods match first — the user made these, they're most relevant
   // Give a person's own foods the same servings[] the community branch builds, or the row label,
@@ -989,8 +971,10 @@ async function searchFood(query){
   const localNorms = new Set(localMatchesF.map(f=>_norm(f.name)));
   const poolFiltered = pool.filter(f=>!localNorms.has(_norm(f.name)));
   const sharedFiltered = sharedMatches.filter(f => { const n=_norm(f.name); return !dbNorms.has(n) && !localNorms.has(n); });
-  const all = [...customMatches, ...localMatchesF, ...sharedFiltered, ...poolFiltered].slice(0, 22);
+  const all = [...customMatches, ...localMatchesF, ...sharedFiltered, ...poolFiltered]
+    .filter(f => !mineNames.has(String(f.name||'').toLowerCase().trim())).slice(0, 22);
   res.innerHTML='';
+  _paintYoursMatches(res, query);
 
   // If NO database results came back, the web lookup is the best path — it finds real branded
   // products (incl. multi-word names like "Woolworths Pain Au Chocolate") that our DBs miss. Show
@@ -1018,7 +1002,7 @@ async function searchFood(query){
     ownCard.innerHTML='<div class="fr-name">'+svgIcon("edit")+' Create it yourself</div><div class="fr-brand">' +
       (_off ? 'You are offline \u2014 the web and AI options need a connection. This one does not.' : 'Type the numbers off the packet. Saved for next time.') + '</div>';
     ownCard.onclick=()=>{ if(typeof openCustomFoodCreator==='function') openCustomFoodCreator(query); };
-    if(_off) res.insertBefore(ownCard, res.firstChild); else res.appendChild(ownCard);
+    if(_off) res.insertBefore(ownCard, webCard); else res.appendChild(ownCard);
     return;
   }
 
@@ -1725,12 +1709,12 @@ async function _pmSave(){
   const name=await askText('Save this meal', 'Give it a name and you can re-log it identically any time.', {value:_photoMeal.name||'My meal', confirmLabel:'Save meal'});
   if(!name || !name.trim()) return;
   const saved=ls('totry_saved_meals')||[];
-  saved.unshift({ id:Date.now(), name:name.trim(),
+  saved.unshift({ id:Date.now(), name:name.trim(), meal:_photoMeal.meal||currentMealSlot(),
     items: items.map(it=>{ const m=it.mult||1; return { name:it.food||'Item', brand:'', serving:(it.portion||'1 serving')+(m!==1?' ×'+m:''), qty:1, cal:R(it.cal*m), pro:R(it.pro*m), carb:R(it.carb*m), fat:R(it.fat*m), source:'AI photo' }; }) });
   ls('totry_saved_meals', saved.slice(0,30));
   if(typeof haptic==='function') haptic('success');
   if(typeof showToast==='function') showToast('Meal saved ✓', name.trim()+' — one tap to re-log it, same numbers, forever.');
-  if(typeof renderSavedMeals==='function') renderSavedMeals();
+  if(typeof renderYours==='function') renderYours();
 }
 function _pmLog(){
   if(!_photoMeal||!_photoMeal.items.length) return;
@@ -1755,7 +1739,7 @@ function _pmLog(){
                      per100:false, cal:it.cal*m, pro:it.pro*m, carb:it.carb*m, fat:it.fat*m,
                      servings: g>0 ? [Object.assign({ name:(it.portion||Math.round(g)+'g'), gramsEquiv:Math.round(g) },
                                      nutPick(it, m))] : null };
-      if(typeof rememberRecentFood==='function') rememberRecentFood(food);
+      if(typeof rememberRecentFood==='function') rememberRecentFood(food, meal);
       // Their correction becomes the truth for this food, everywhere — but only with grams to hang it
       // on, or a per-100 figure would be invented from a portion nobody measured.
       if(it.__edited && g > 0 && typeof saveFoodOverride==='function'){
@@ -1766,7 +1750,7 @@ function _pmLog(){
   });
   const n=items.length; _photoMeal=null;
   if(typeof haptic==='function') haptic('success');
-  if(typeof showToast==='function') showToast('Logged ✓', n+' item'+(n===1?'':'s')+' added to '+meal);
+  if(typeof nutAdded==='function') nutAdded(meal, n+' item'+(n===1?'':'s'));
   const res=document.getElementById('nut-search-results'); if(res) res.innerHTML='';
   const si=document.getElementById('nut-search-in'); if(si) si.value='';
   if(typeof renderNutritionLog==='function') renderNutritionLog();
@@ -1920,8 +1904,8 @@ async function estimateMealMacros(description){
       card.style.cssText='border:1px solid var(--go-bd);cursor:default';
       const itemsHtml=(meal.items||[]).map(it=>
         '<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:var(--t-sm);border-bottom:1px solid var(--bd)">'+
-          '<span style="color:var(--tx2)">'+(it.food||'item')+' <span style="color:var(--tx3)">'+(it.amount||'')+'</span>'+(it.estimated?' <span style="color:var(--go);font-size:var(--t-micro)">~est</span>':'')+'</span>'+
-          '<span style="color:var(--tx3);font-family:var(--font-text);font-size:var(--t-mini);white-space:nowrap">'+Math.round(it.cal||0)+' cal</span>'+
+          '<span style="color:var(--tx2)">'+_escFew(it.food||'item')+' <span style="color:var(--tx3)">'+_escFew(it.amount||'')+'</span>'+(it.estimated?' <span style="color:var(--go);font-size:var(--t-micro)">~est</span>':'')+'</span>'+
+          ((typeof nutGentle==='function' && nutGentle()) ? '' : '<span style="color:var(--tx3);font-family:var(--font-text);font-size:var(--t-mini);white-space:nowrap">'+Math.round(it.cal||0)+' cal</span>')+
         '</div>').join('');
       // _escFew on BOTH: meal.name is a MODEL'S REPLY, and `description` is what the person typed —
       // which is also what was put in the prompt. CLAUDE.md names this exact pair as one class.
@@ -1930,7 +1914,7 @@ async function estimateMealMacros(description){
         // Same promise, same shape — see the note on the saved-meals shelf.
         (( typeof nutGentle==='function' && nutGentle() ) ? '' :
           '<div class="fr-macros" style="margin-top:8px"><span class="fr-cal">'+Math.round(t.cal||0)+' cal</span><span>P: '+Math.round(t.pro||0)+'g</span><span>C: '+Math.round(t.carb||0)+'g</span><span>F: '+Math.round(t.fat||0)+'g</span></div>') +
-        (meal.note?'<div class="fr-brand" style="margin-top:8px">'+meal.note+'</div>':'');
+        (meal.note?'<div class="fr-brand" style="margin-top:8px">'+_escFew(meal.note)+'</div>':'');
       res.appendChild(card);
       // If the AI judged the description too vague to be confident, be honest about it: we've given
       // the best estimate we can, but accuracy is capped by what they told us. Offer to refine OR log as-is.
@@ -1951,7 +1935,7 @@ async function estimateMealMacros(description){
       const logBtn=document.createElement('button');
       logBtn.className='btn primary';
       logBtn.style.cssText='margin-top:10px';
-      logBtn.textContent='Log this meal · '+Math.round(t.cal||0)+' cal';
+      logBtn.textContent='Log this meal'+((typeof nutGentle==='function' && nutGentle()) ? '' : ' · '+Math.round(t.cal||0)+' cal');
       logBtn.onclick=()=>logEstimatedMeal();
       res.appendChild(logBtn);
       const note=document.createElement('p');
@@ -2050,6 +2034,7 @@ function logEstimatedMeal(){
   const meal=window.__pendingMeal;
   if(!meal){ showToast('Nothing to log','Describe a meal first.'); return; }
   const t=meal.total||{};
+  if(window.__recipeSearch && _recipeTake(meal.name || 'Meal', '', nutPick(t))){ window.__pendingMeal = null; return; }
   const today=nutDayKey();
   const log=ls('totry_nutlog')||{};
   if(!log[today]) log[today]=[];
@@ -2058,6 +2043,7 @@ function logEstimatedMeal(){
     ts: (typeof nutStampFor==='function' ? nutStampFor() : new Date().toISOString()),
     date: today,
     name: meal.name || 'Meal',
+    meal: currentMealSlot(),
     serving: (meal.items||[]).map(i=>i.amount?(i.amount+' '+i.food):i.food).join(', ').slice(0,120) || '1 serving',
     qty: 1,
     cal: Math.round(t.cal||0),
@@ -2078,7 +2064,7 @@ function logEstimatedMeal(){
   const res=document.getElementById('nut-search-results'); if(res) res.innerHTML='';
   if(typeof renderNutritionLog==='function') renderNutritionLog();
   if(typeof autoTickHabits==='function') autoTickHabits();
-  haptic('success'); showToast('Logged', (meal.name||'Meal') + ' · ' + Math.round(t.cal||0) + ' cal');
+  haptic('success'); nutAdded(currentMealSlot(), meal.name||'Meal', Math.round(t.cal||0) + ' cal');
 }
 
 // ── BARCODE SCANNER ──────────────────────────────────────────
@@ -3096,7 +3082,9 @@ async function lookupBarcode(barcode){
 
 // ── RECIPE BUILDER ───────────────────────────────────────────
 // Build a custom recipe from ingredients. Save it. Log it as a single meal forever.
-function openRecipeBuilder(){
+// `from` is where a recipe is being added from ('setup' or 'plan'), so saving it lands back there.
+function openRecipeBuilder(from){
+  window.__recipeFrom = from || null;
   const recipes = ls('totry_recipes') || [];
   const m = document.createElement('div');
   m.className = 'modal-bg open';
@@ -3110,7 +3098,7 @@ function openRecipeBuilder(){
       const perServing = r.servings && r.servings > 1 ? ' · ' + Math.round(totalCal/r.servings) + ' cal/serving' : '';
       listHtml += '<div style="background:var(--bg3);border-radius:var(--rm);padding:12px;margin-bottom:8px;cursor:pointer" onclick="logRecipeAsMeal(' + i + ')">' +
         '<div style="font-size:var(--t-base);color:var(--tx);margin-bottom:3px">' + _escFew(r.name) + '</div>' +
-        '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3)">' + Math.round(totalCal) + ' cal total · ' + Math.round(totalPro) + 'g protein · ' + r.ingredients.length + ' ingredients' + perServing + '</div>' +
+        '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3)">' + (nutGentle() ? '' : Math.round(totalCal) + ' cal total · ' + Math.round(totalPro) + 'g protein · ') + plural(r.ingredients.length, 'ingredient') + (nutGentle() ? '' : perServing) + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:8px">' +
           '<button class="btn" style="flex:1;padding:6px 8px;font-size:var(--t-cap)" onclick="event.stopPropagation();logRecipeAsMeal(' + i + ')">Log this</button>' +
           '<button class="btn" style="flex:1;padding:6px 8px;font-size:var(--t-cap)" onclick="event.stopPropagation();editRecipe(' + i + ')">Edit</button>' +
@@ -3127,7 +3115,7 @@ function openRecipeBuilder(){
     '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:6px">Build meals once, log them in one tap.</p>' +
     listHtml +
     '<div style="display:flex;gap:8px;margin-top:10px;margin-bottom:8px">' +
-      '<button class="btn primary" onclick="openPasteRecipe()" style="flex:1">'+svgIcon("file")+' Paste a recipe</button>' +
+      '<button class="btn primary" onclick="openPasteRecipe(' + (from === 'plan' ? "'plan'" : '') + ')" style="flex:1">'+svgIcon("file")+' Paste a recipe</button>' +
       '<button class="btn" onclick="newRecipe()" style="flex:1;background:var(--bg3)">+ Build manually</button>' +
     '</div>' +
     '<button class="btn" onclick="closeModal(this)">Done</button>' +
@@ -3144,7 +3132,8 @@ function newRecipe(){
 // into a full recipe with macros — the tedious part done in one step. We parse pasted TEXT, not a
 // URL: text parsing is what the model is reliably good at, and it can't fail on a paywalled or
 // unreachable page. The result is always an EDITABLE draft, so a wrong number is a tweak, not a trap.
-function openPasteRecipe(){
+function openPasteRecipe(from){
+  window.__recipeFrom = from || null;
   closeOpenSheets();
   const m=document.createElement('div'); m.className='modal-bg open';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
@@ -3154,10 +3143,20 @@ function openPasteRecipe(){
     '<textarea id="paste-recipe-text" placeholder="https://… a link to the recipe\n\nor the lines themselves:\n500g chicken breast\n2 cups basmati rice\n1 tbsp olive oil\n1 onion\n\nMakes 4 servings" style="min-height:150px;font-size:var(--t-base);line-height:1.5;margin-bottom:12px"></textarea>'+
     '<button class="btn primary" onclick="parsePastedRecipe()" style="margin-bottom:8px">Build the recipe</button>'+
     '<button class="btn" style="margin-bottom:8px;background:var(--bg3);font-size:var(--t-sm)" onclick="document.getElementById(\'recipe-shot-input\').click()">'+svgIcon("camera")+' Use a screenshot instead</button>'+
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>'+
+    '<button class="btn" onclick="closeModal(this);_recipeBack()">Cancel</button>'+
   '</div>';
   document.body.appendChild(m);
   setTimeout(function(){ var t=document.getElementById('paste-recipe-text'); if(t) t.focus(); }, 200);
+}
+// Back to where a recipe was being added from, once. True when it went somewhere.
+function _recipeBack(saved){
+  const from = window.__recipeFrom, plan = ls('totry_meal_plan'); window.__recipeFrom = null;
+  if(from === 'setup'){ if(saved) showToast('Recipe saved', saved); _fuelElicit(); return true; }
+  if(from !== 'plan' || !saved) return false;
+  const has = !!(plan && plan.meals);
+  showToast(saved + ' saved', has ? 'Rebuild your plan to cook from it.' : 'Your plan can cook from it when you build one.');
+  if(has) _fuelViewPlan(); else if(typeof renderFuelPlanCard === 'function') renderFuelPlanCard();
+  return true;
 }
 // ONE DRAFT PATH FOR EVERY INTAKE. Typed lines, a link and a screenshot all end in the same place:
 // an EDITABLE draft, never a saved fact, which is what makes a wrong guess survivable. Written once
@@ -3345,12 +3344,36 @@ function _recipeFromSearch(){
       if(typeof showToast === 'function') showToast('Open a recipe first', 'Build or edit one, then search.');
       return;
     }
+    const r = window.__editingRecipe, nm = document.getElementById('recipe-name'), sv = document.getElementById('recipe-servings');
+    if(nm) r.name = nm.value.trim();   // the sheet is about to close, and they come back to it
+    if(sv) r.servings = parseInt(sv.value) || 1;
     window.__recipeSearch = true;
     closeOpenSheets();
-    const el = document.getElementById('nut-search-in');
+    const res = document.getElementById('nut-search-results'); if(res) res.innerHTML = '';
+    const el = document.getElementById('nut-search-in'); if(el) el.value = '';
+    nutAddingRender(); renderYours();
     if(el){ try{ el.focus(); el.scrollIntoView({ block:'center' }); }catch(_){ } }
     if(typeof showToast === 'function') showToast('Pick an ingredient', 'The next food you add goes into your recipe, not today\u2019s log.');
   }catch(_){ }
+}
+
+// Picking an ingredient? Then this food goes into the open recipe, not the diary, whichever button chose
+// it, and they are back in the recipe. The flag is spent either way, so it cannot reach the next meal.
+function _recipeTake(name, amount, src){
+  if(typeof window === 'undefined' || !window.__recipeSearch) return false;
+  window.__recipeSearch = false;
+  if(!window.__editingRecipe) return false;
+  const ing = { name: name + (amount ? ' (' + amount + ')' : '') };
+  NUTRIENTS.forEach(function(k){ if(typeof src[k] === 'number' && isFinite(src[k])) ing[k] = src[k]; });
+  window.__editingRecipe.ingredients.push(ing);
+  document.getElementById('serving-modal')?.classList.remove('open');
+  const inp = document.getElementById('nut-search-in'); if(inp) inp.value = '';
+  const res = document.getElementById('nut-search-results'); if(res) res.innerHTML = '';
+  showToast('Ingredient added', ing.name);
+  haptic('tick');
+  // editRecipe clones what it is given, so handing it the unsaved edit is safe.
+  try{ editRecipe(window.__editingRecipeIdx, window.__editingRecipe); }catch(_){ }
+  return true;
 }
 
 function _recipeAddFromFood(food, grams){
@@ -3370,8 +3393,11 @@ function _recipeAddFromFood(food, grams){
 
 function editRecipe(idx, prefill){
   const recipes = ls('totry_recipes') || [];
-  const recipe = idx >= 0 ? recipes[idx] : (prefill || {name: '', ingredients: [], servings: 1});
+  // The edit handed back comes first: read from the store, an ingredient just added to it was lost.
+  const recipe = prefill || (idx >= 0 ? recipes[idx] : {name: '', ingredients: [], servings: 1});
   if(!recipe) return;
+  window.__recipeSearch = false;
+  nutAddingRender(); renderYours();
   
   window.__editingRecipe = JSON.parse(JSON.stringify(recipe));
   window.__editingRecipeIdx = idx;
@@ -3401,7 +3427,7 @@ function editRecipe(idx, prefill){
     '</div>' +
     '<div id="recipe-totals" style="background:var(--bg3);border-radius:var(--rs);padding:10px;margin-bottom:14px;font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx2);text-align:center"></div>' +
     '<button class="btn primary" onclick="saveCurrentRecipe()" style="margin-bottom:8px">Save recipe</button>' +
-    '<button class="btn" onclick="closeModal(this)">Cancel</button>' +
+    '<button class="btn" onclick="closeModal(this);_recipeBack()">Cancel</button>' +
   '</div>';
   document.body.appendChild(m);
   renderRecipeIngredients();
@@ -3493,7 +3519,7 @@ function renderRecipeIngredients(){
       // once they are both just a number, and only one of them is worth trusting to the gram.
       row.innerHTML = '<div style="flex:1;color:var(--tx)">' + _escFew(ing.name) +
           (ing.__usda ? '<span style="display:block;font-size:var(--t-mini);color:var(--go)">' + _escFew(ing.__usda) + '</span>' : '') + '</div>' +
-        '<div style="font-family:var(--font-text);color:var(--tx3);font-size:var(--t-mini)">' + Math.round(ing.cal||0) + 'kcal · P' + Math.round(ing.pro||0) + ' C' + Math.round(ing.carb||0) + ' F' + Math.round(ing.fat||0) + '</div>' +
+        '<div style="font-family:var(--font-text);color:var(--tx3);font-size:var(--t-mini)">' + (nutGentle() ? '' : Math.round(ing.cal||0) + 'kcal · P' + Math.round(ing.pro||0) + ' C' + Math.round(ing.carb||0) + ' F' + Math.round(ing.fat||0)) + '</div>' +
         '<button onclick="removeRecipeIngredient(' + i + ')" style="background:none;border:none;color:var(--tx3);font-size:var(--t-base);cursor:pointer;padding:0 4px">×</button>';
       box.appendChild(row);
     });
@@ -3503,7 +3529,8 @@ function renderRecipeIngredients(){
   const tp = r.ingredients.reduce((a, ing) => a + (ing.pro||0), 0);
   const tcb = r.ingredients.reduce((a, ing) => a + (ing.carb||0), 0);
   const tf = r.ingredients.reduce((a, ing) => a + (ing.fat||0), 0);
-  if(totalsBox){
+  if(totalsBox) totalsBox.style.display = nutGentle() ? 'none' : '';
+  if(totalsBox && !nutGentle()){
     const servings = parseInt(document.getElementById('recipe-servings')?.value || 1);
     const perCal = Math.round(tc / Math.max(1, servings));
     totalsBox.innerHTML = 'Total: ' + Math.round(tc) + ' cal · P ' + Math.round(tp) + 'g · C ' + Math.round(tcb) + 'g · F ' + Math.round(tf) + 'g' +
@@ -3543,9 +3570,10 @@ function saveCurrentRecipe(){
   ls('totry_recipes', recipes);
   
   closeOpenSheets();
-  showToast('Recipe saved', r.name);
   haptic('success');
-  openRecipeBuilder();
+  if(idx < 0 && _recipeBack(r.name)) return;
+  showToast('Recipe saved', r.name);
+  openRecipeBuilder(window.__recipeFrom);
 }
 
 async function deleteRecipe(i){
@@ -3554,17 +3582,17 @@ async function deleteRecipe(i){
   recipes.splice(i, 1);
   ls('totry_recipes', recipes);
   closeOpenSheets();
-  openRecipeBuilder();
+  openRecipeBuilder(window.__recipeFrom);
 }
 
-async function logRecipeAsMeal(i){
+async function logRecipeAsMeal(i, oneTap){
   const recipes = ls('totry_recipes') || [];
   const r = recipes[i];
   if(!r) return;
   
   const servings = r.servings || 1;
   // Ask: how many servings?
-  const qty = parseFloat(await askText('How many servings?', r.name, {value:'1', type:'number', confirmLabel:'Log it'}));
+  const qty = oneTap || parseFloat(await askText('How many servings?', r.name, {value:'1', type:'number', confirmLabel:'Log it'}));
   if(!qty || qty <= 0) return;
   
   const portion = qty / servings;
@@ -3603,9 +3631,9 @@ async function logRecipeAsMeal(i){
   });
   ls('totry_nutlog', log);
   
-  closeOpenSheets();
+  if(!oneTap) closeOpenSheets();   // a + in See all leaves the list up, like every other + in it
   if(typeof renderNutritionLog === 'function') renderNutritionLog();
-  showToast('Logged', r.name + ' · ' + Math.round(_rRow.cal||0) + ' cal');
+  if(typeof nutAdded === 'function') nutAdded(currentMealSlot(), r.name, Math.round(_rRow.cal||0) + ' cal');
   haptic('success');
 }
 
@@ -3952,12 +3980,12 @@ function openServingModal(food){
   const sel=document.getElementById('sm-serving-select');sel.innerHTML='';
   (food.servings||[]).forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;sel.appendChild(o);});
   document.getElementById('sm-qty').value = '1';
-  // Auto-pick meal type based on time of day
-  const h = new Date().getHours();
-  const defaultMeal = h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
-  selectMealChip(defaultMeal);
+  selectMealChip(currentMealSlot());
   updateServingPreview();
-  document.getElementById('serving-modal').classList.add('open');
+  const sheet = document.getElementById('serving-modal');
+  sheet.classList.toggle('no-nums', nutGentle());
+  sheet.classList.toggle('for-recipe', !!window.__recipeSearch);
+  sheet.classList.add('open');
 }
 function selectMealChip(meal){
   window.__currentMeal = meal;
@@ -4057,33 +4085,11 @@ function addFoodToLog(){
   // gramsEquiv rule that fixed the 100x-sodium bug. Re-deriving it would be a second implementation
   // of the one thing in this function that has already been got wrong twice.
   //
-  // The flag is consumed unconditionally, the way lookupBarcode learned to: left set by a path that
-  // did not complete, the person's NEXT ordinary food log would silently land in a recipe they were
-  // no longer building.
-  if(typeof window !== 'undefined' && window.__recipeSearch){
-    window.__recipeSearch = false;
-    if(window.__editingRecipe){
-      // "150g", not "150 \u00d7 g". entry.serving is the UNIT for a weighed food (__exact) and the
-      // serving's own name otherwise, so the two read completely differently and only one of them
-      // wants a multiplication sign.
-      const _u = String(entry.serving || '');
-      const _amt = (_u === 'g' || _u === 'ml')
-        ? ((entry.qty || 1) + _u)
-        : ((entry.qty || 1) + ' \u00d7 ' + (_u || 'serving'));
-      const ing = { name: entry.name + ' (' + _amt + ')' };
-      NUTRIENTS.forEach(function(k){ if(typeof entry[k] === 'number' && isFinite(entry[k])) ing[k] = entry[k]; });
-      window.__editingRecipe.ingredients.push(ing);
-      document.getElementById('serving-modal')?.classList.remove('open');
-      const _in = document.getElementById('nut-search-in'); if(_in) _in.value = '';
-      const _rr = document.getElementById('nut-search-results'); if(_rr) _rr.innerHTML = '';
-      if(typeof showToast === 'function') showToast('Ingredient added', ing.name);
-      if(typeof haptic === 'function') haptic('tick');
-      // Back to the recipe they were building, with the edit they had not saved yet — editRecipe
-      // clones its prefill, so handing it the live object is safe.
-      try{ editRecipe(window.__editingRecipeIdx, window.__editingRecipe); }catch(_){ }
-      return;
-    }
-  }
+  // "150g", not "150 \u00d7 g": entry.serving is the UNIT for a weighed food (__exact) and the serving's
+  // own name otherwise. One of them is just its name.
+  const _u = String(entry.serving || ''), _n = entry.qty || 1;
+  const _amt = (_u === 'g' || _u === 'ml') ? _n + _u : (_n === 1 && _u) ? _u : _n + ' \u00d7 ' + (_u || 'serving');
+  if(!window.__editingEntry && _recipeTake(entry.name, _amt, entry)) return;
 
   const today=nutDayKey();
   // Edit mode: replace the original entry in place (keep its id + historical timestamp)
@@ -4101,7 +4107,7 @@ function addFoodToLog(){
       log2[ed.date] = arr;
       ls('totry_nutlog', log2);
       document.getElementById('serving-modal')?.classList.remove('open');
-      showToast('Updated \u2713', entry.name + ' \u00b7 ' + entry.cal + ' cal');
+      showToast('Updated \u2713', entry.name + ((typeof nutGentle==='function'&&nutGentle()) ? '' : ' \u00b7 ' + entry.cal + ' cal'));
       haptic('tick');
       renderNutritionLog();
       return;
@@ -4115,7 +4121,7 @@ function addFoodToLog(){
   try{ _pruneNutLog(log); }catch(_){}   // one implementation, shared by every write path
   ls('totry_nutlog',log);
   // Remember this food for one-tap re-logging (recent foods list, most-recent first, deduped)
-  rememberRecentFood(currentFood);
+  rememberRecentFood(currentFood, meal);
   document.getElementById('serving-modal').classList.remove('open');
   document.getElementById('nut-search-in').value='';
   document.getElementById('nut-search-results').innerHTML='';
@@ -4123,7 +4129,7 @@ function addFoodToLog(){
   // haptic('success') — quickAddLog, _pmLog, logEstimatedMeal, logRecipeAsMeal, confirmRepeatYesterday,
   // logSavedMeal, quickLogSearchFood, quickLogRecent — and this, the one a person actually uses most,
   // was silent. The only haptic in the function sat in the edit branch, which returns before here.
-  renderNutritionLog();haptic('success');showToast('Added', (typeof nutGentle==='function'&&nutGentle()) ? entry.name : (entry.name+' \u2014 '+entry.cal+' cal'));
+  renderNutritionLog();haptic('success');if(typeof nutAdded==='function') nutAdded(meal, entry.name, entry.cal+' cal');
   // The brother notices if this entry pushed you over today's calorie line — and speaks once, gently,
   // knowing your week (he'll cut you slack if you've trained hard). Only when crossing, never nagging.
   try{
@@ -4184,15 +4190,62 @@ function addFoodToLog(){
 // (with servings/macros) keyed by name, tracking how often + how recently it's eaten.
 // Single source of truth for "what meal is it right now" — used by time-aware logging,
 // quick-log slotting, and the serving modal default. Was duplicated in 4 places.
+// "Add food" under a meal sets window.__addMeal, and that beats the clock for every way of logging,
+// until ten minutes after the last thing added. The lapse is here so that no way of logging can miss it.
 function currentMealSlot(){
+  const w = (typeof window !== 'undefined') ? window : {};
+  if(w.__addMeal && w.__addMealAt && Date.now() - w.__addMealAt > 600000) w.__addMeal = null;
+  if(w.__addMeal) return w.__addMeal;
   const h = new Date().getHours();
   return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
 }
-function rememberRecentFood(food){
+function nutMealWord(slot){ return ({breakfast:'Breakfast', lunch:'Lunch', dinner:'Dinner'})[slot] || 'Snacks'; }
+// Where the next food goes, in words: a recipe while an ingredient is being picked, else the meal.
+function nutAddingTo(){ return window.__recipeSearch ? 'your recipe' : nutMealWord(currentMealSlot()); }
+function nutAddFood(meal){
+  window.__addMeal = meal; window.__addMealAt = Date.now();
+  window.__recipeSearch = false;
+  nutAddingRender();
+  renderYours();
+  const inp = document.getElementById('nut-search-in');
+  if(!inp) return;
+  inp.focus({ preventScroll:true });   // inside the tap, or iOS keeps the keyboard down
+  (inp.closest('.logbar') || inp).scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function nutAddDone(){
+  const recipe = window.__recipeSearch && window.__editingRecipe;
+  window.__addMeal = null;
+  window.__recipeSearch = false;
+  window.__nutSeq = (window.__nutSeq || 0) + 1;   // a search still in flight must not repaint
+  if(_nutSearchTimer){ clearTimeout(_nutSearchTimer); _nutSearchTimer = null; }
+  const inp = document.getElementById('nut-search-in'); if(inp){ inp.value = ''; inp.blur(); }
+  const res = document.getElementById('nut-search-results'); if(res) res.innerHTML = '';
+  nutAddingRender();
+  renderYours();
+  if(recipe) editRecipe(window.__editingRecipeIdx, recipe);   // back to the recipe, unsaved edit and all
+}
+// Says where the next food will go, while a meal or a recipe is chosen or something is being typed.
+function nutAddingRender(){
+  const el = document.getElementById('nut-adding');
+  if(!el) return;
+  const to = nutAddingTo(), recipe = window.__recipeSearch;
+  const typed = ((document.getElementById('nut-search-in') || {}).value || '').trim().length >= 2;
+  if(!window.__addMeal && !recipe && !typed){ el.innerHTML = ''; return; }
+  el.innerHTML = '<span>Adding to <b>' + to + '</b>' +
+      ((recipe || nutIsToday()) ? '' : ', ' + _escFew(nutDayLabel())) + '</span>' +
+    '<button type="button" onclick="nutAddDone()">Done</button>';
+}
+// One confirmation for every way of logging: it always says which meal the food went to.
+function nutAdded(meal, name, detail){
+  if(window.__addMeal) currentMealSlot();   // lapses it first: a sheet confirmed hours later must not renew it
+  if(window.__addMeal) window.__addMealAt = Date.now();
+  showToast('Added to ' + nutMealWord(meal), name + ((detail && !nutGentle()) ? ' \u2014 ' + detail : ''));
+}
+function rememberRecentFood(food, meal){
   if(!food || !food.name) return;
   // Track which meal-slot this food is usually eaten at, so the list can be time-aware:
   // at 8am we surface foods you normally have at breakfast. mealHits accumulates per slot.
-  const slot = (typeof currentMealSlot==='function') ? currentMealSlot() : null;
+  const slot = meal || ((typeof currentMealSlot==='function') ? currentMealSlot() : null);
   const recents = ls('totry_recent_foods') || [];
   const key = food.name.toLowerCase().trim();
   const existingIdx = recents.findIndex(f => f.name.toLowerCase().trim() === key);
@@ -4226,7 +4279,7 @@ function rememberRecentFood(food){
 function toggleFavFood(name){
   const recents = ls('totry_recent_foods') || [];
   const f = recents.find(x => x.name.toLowerCase().trim() === name.toLowerCase().trim());
-  if(f){ f.fav = !f.fav; ls('totry_recent_foods', recents); renderRecentFoods(); haptic('tap'); }
+  if(f){ f.fav = !f.fav; ls('totry_recent_foods', recents); renderYours(true); haptic('tap'); }
 }
 function logRecentFood(name){
   const recents = ls('totry_recent_foods') || [];
@@ -4251,30 +4304,32 @@ async function saveMealGroup(meal){
   if(!name) return;
   const saved = ls('totry_saved_meals')||[];
   saved.unshift({
-    id: Date.now(), name: name.trim(),
+    id: Date.now(), name: name.trim(), meal: meal,
     items: entries.map(e=>({name:e.name, brand:e.brand||'', serving:e.serving||'1 serving', qty:e.qty||1, cal:e.cal, pro:e.pro, carb:e.carb, fat:e.fat, source:e.source||''}))
   });
   ls('totry_saved_meals', saved.slice(0,30));
   haptic('success');
-  showToast('Meal saved ✓', name + ' — log it anytime from My meals.');
-  renderSavedMeals();
+  showToast('Meal saved ✓', name + ' — log it any time from Yours.');
+  renderYours();
 }
-function logSavedMeal(id){
+function logSavedMeal(id, slot){
   const saved = ls('totry_saved_meals')||[];
   const m = saved.find(x=>x.id===id);
   if(!m){ return; }
   const today = nutDayKey();
   const log = ls('totry_nutlog')||{};
   if(!log[today]) log[today]=[];
-  const hr = new Date().getHours();
-  const meal = hr < 11 ? 'breakfast' : hr < 15 ? 'lunch' : hr < 21 ? 'dinner' : 'snack';
+  const meal = slot || currentMealSlot();   // the one the button named, if a button named one
   m.items.forEach(it => {
     log[today].push({ id: Date.now()+Math.floor(Math.random()*100000), name:it.name, brand:it.brand||'', serving:it.serving||'1 serving', qty:it.qty||1, ...nutPick(it), meal:meal, source:it.source||'', ts:(typeof nutStampFor==='function'?nutStampFor():new Date().toISOString()) });
   });
   ls('totry_nutlog', log);
+  m.count = (m.count || 0) + 1; m.lastAt = Date.now();
+  m.mealHits = m.mealHits || {}; m.mealHits[meal] = (m.mealHits[meal] || 0) + 1;
+  ls('totry_saved_meals', saved);
   haptic('success');
   const totCal = m.items.reduce((a,i)=>a+(i.cal||0),0);
-  showToast('Logged \u2713', (typeof nutGentle==='function'&&nutGentle()) ? m.name : (m.name + ' \u2014 ' + Math.round(totCal) + ' cal'));
+  nutAdded(meal, m.name, Math.round(totCal) + ' cal');
   renderNutritionLog();
 }
 async function deleteSavedMeal(id){
@@ -4284,31 +4339,24 @@ async function deleteSavedMeal(id){
   const saved = _before.filter(x=>x.id!==id);
   tombstoneRemoved('totry_saved_meals', _before, saved);
   ls('totry_saved_meals', saved);
-  renderSavedMeals();
+  renderYours(true);
 }
-function renderSavedMeals(){
-  const box = document.getElementById('nut-saved-meals');
-  if(!box) return;
-  const saved = ls('totry_saved_meals')||[];
-  if(!saved.length){ box.innerHTML=''; return; }
-  box.innerHTML = '<div class="eyebrow" style="margin:4px 0 8px">My meals</div>' +
-    saved.map(m => {
-      const totCal = Math.round(m.items.reduce((a,i)=>a+(i.cal||0),0));
-      return '<div class="food-result" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
-        '<div style="flex:1;min-width:0"><div class="fr-name">' + m.name.replace(/</g,'&lt;') + '</div>' +
-        // "Numbers off" is the setting someone with a history of counting turns on so the app stops
-        // putting calories in front of them, and this shelf kept printing them. Gated at the builder
-        // rather than in applyNutGentle's HIDE pass, because this box is rebuilt after that pass runs
-        // — which is exactly why renderMealSplit already carries its own guard.
-        (( typeof nutGentle==='function' && nutGentle() )
-          ? ('<div class="fr-macros"><span style="color:var(--tx3)">' + m.items.length + ' item' + (m.items.length>1?'s':'') + '</span></div></div>')
-          : ('<div class="fr-macros"><span class="fr-cal">' + totCal + ' cal</span><span style="color:var(--tx3)">' + m.items.length + ' item' + (m.items.length>1?'s':'') + '</span></div></div>')) +
-        '<button class="fli-del" onclick="deleteSavedMeal('+m.id+')" title="Delete this saved meal">&times;</button>' +
-        // The same hand-painted gold square with a 700-weight text "+" that _makeFoodResultRow had.
-        // Three call sites, one class, and now a name a screen reader can read.
-        '<button class="fr-add" style="margin-right:0" onclick="logSavedMeal('+m.id+')" aria-label="Log '+_escFew(m.name)+'">'+svgIcon('plus',18)+'</button>' +
-      '</div>';
-    }).join('');
+// What is in a saved meal, before it is logged; and the one place to delete it.
+function openSavedMeal(id){
+  const sm = (ls('totry_saved_meals')||[]).find(x => x.id === id);
+  if(!sm) return;
+  const g = (typeof nutGentle==='function' && nutGentle()), slot = currentMealSlot();
+  const m = document.createElement('div'); m.className = 'modal-bg open';
+  m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
+    '<h3 style="margin-bottom:14px">' + _escFew(sm.name) + '</h3>' +
+    iosList((sm.items||[]).map(i => iosRow({ title:i.name,
+      sub:(i.serving || '1 serving') + ((i.qty && Number(i.qty) !== 1) ? ' \u00d7 ' + i.qty : ''),
+      value: g ? '' : Math.round(i.cal||0) + ' cal' })), {}) +
+    '<button class="btn primary" onclick="closeModal(this);logSavedMeal(' + _jsCode(JSON.stringify(id) + ',' + JSON.stringify(slot)) + ')" style="margin-bottom:8px">Add to ' + nutMealWord(slot) + '</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" style="color:var(--re)" onclick="closeModal(this);deleteSavedMeal(' + _jsCode(JSON.stringify(id)) + ')">Delete this meal</button>' +
+  '</div>';
+  document.body.appendChild(m);
 }
 
 // MFP-style one-tap log from a search result: logs at default serving into the time-based
@@ -4370,11 +4418,11 @@ function _quickServing(food){
 }
 function quickLogSearchFood(food){
   const _qs = _quickServing(food);
+  if(window.__recipeSearch && _recipeTake(food.name, _qs.label, nutPick(_qs))) return;
   const today = nutDayKey();
   const log = ls('totry_nutlog') || {};
   if(!log[today]) log[today] = [];
-  const hr = new Date().getHours();
-  const meal = hr < 11 ? 'breakfast' : hr < 15 ? 'lunch' : hr < 21 ? 'dinner' : 'snack';
+  const meal = currentMealSlot();
   log[today].push({
     id: Date.now() + Math.floor(Math.random()*100000),
     name: food.name, brand: food.brand || '',
@@ -4385,7 +4433,7 @@ function quickLogSearchFood(food){
   ls('totry_nutlog', log);
   if(typeof rememberRecentFood === 'function') rememberRecentFood(food);
   haptic('success');
-  showToast('Logged \u2713', (typeof nutGentle==='function'&&nutGentle()) ? food.name : (food.name + ' \u2014 ' + _qs.cal + ' cal \u00b7 ' + _qs.label));
+  nutAdded(meal, food.name, _qs.cal + ' cal \u00b7 ' + _qs.label);
   renderNutritionLog();
 }
 function quickLogRecent(name){
@@ -4393,12 +4441,14 @@ function quickLogRecent(name){
   const f = recents.find(x => x.name.toLowerCase().trim() === name.toLowerCase().trim());
   if(!f){ showToast('Not found', 'Search for it instead.'); return; }
   const _qs = _quickServing(f);
+  if(window.__recipeSearch && _recipeTake(f.name, _qs.label, nutPick(_qs))){
+    const all = document.getElementById('yours-body'); if(all) closeModal(all);
+    return;
+  }
   const today = nutDayKey();
   const log = ls('totry_nutlog') || {};
   if(!log[today]) log[today] = [];
-  // Best-guess meal slot by time of day
-  const hr = new Date().getHours();
-  const meal = hr < 11 ? 'breakfast' : hr < 15 ? 'lunch' : hr < 21 ? 'dinner' : 'snack';
+  const meal = currentMealSlot();
   log[today].push({
     id: Date.now() + Math.floor(Math.random()*100000),
     name: f.name, brand: f.brand || '',
@@ -4409,79 +4459,139 @@ function quickLogRecent(name){
   ls('totry_nutlog', log);
   rememberRecentFood(f); // bump its recency/count
   haptic('success');
-  showToast('Logged \u2713', (typeof nutGentle==='function'&&nutGentle()) ? f.name : (f.name + ' \u2014 ' + _qs.cal + ' cal \u00b7 ' + _qs.label));
+  nutAdded(meal, f.name, _qs.cal + ' cal \u00b7 ' + _qs.label);
   renderNutritionLog();
 }
-function renderRecentFoods(){
-  const box = document.getElementById('nut-recent-foods');
-  if(!box) return;
-  const recents = ls('totry_recent_foods') || [];
-  if(!recents.length){ box.innerHTML = ''; return; }
-  const slot = currentMealSlot();
-  const slotLabel = {breakfast:'breakfast', lunch:'lunch', dinner:'dinner', snack:'now'}[slot];
+// ── YOURS ─────────────────────────────────────────────────────────────────────────────────────────
+// One ranked list of what this person already eats: foods they log, meals they saved, their recipes.
+// How often they have it at THIS meal counts most, so breakfast offers breakfasts.
+function _yoursItems(slot){
   const now = Date.now();
-  // Score each food: frequency (how often you log it) + recency + a strong boost if you
-  // usually eat it at THIS meal. So at 8am your usual breakfasts rise to the top. Favourites
-  // always pin first. This makes the list feel like it read your mind, with zero input.
-  const scored = recents.map(f => {
-    const count = f.count || 1;
-    const daysSince = f.lastAt ? (now - f.lastAt)/86400000 : 30;
-    const recencyBoost = Math.max(0, 14 - daysSince);        // logged in last fortnight = boost
-    const mealHits = (f.mealHits && f.mealHits[slot]) || 0;  // times eaten at this slot
-    const totalHits = f.mealHits ? Object.values(f.mealHits).reduce((a,b)=>a+b,0) : 0;
-    const mealAffinity = totalHits ? (mealHits/totalHits) : 0;
-    const score = (count * 2) + recencyBoost + (mealAffinity * 12) + (mealHits * 3);
-    return { f, score };
+  const rank = (o) => {
+    const hits = o.mealHits || {}, here = hits[slot] || 0;
+    const all = Object.keys(hits).reduce((a,k) => a + (hits[k] || 0), 0);
+    const days = o.lastAt ? (now - o.lastAt) / 86400000 : 30;
+    return Math.min(o.count || 1, 20) * 0.5 + Math.max(0, 14 - days) +
+           (all ? here / all * 20 : 0) + Math.min(here, 20) * 3 + (o.fav ? 12 : 0);
+  };
+  const call = (fn, arg) => fn + '(' + JSON.stringify(arg) + ')';
+  const forRecipe = typeof window !== 'undefined' && window.__recipeSearch;   // an ingredient is a food, not a dish
+  const recipes = (!forRecipe && ls('totry_recipes')) || [];
+  const eaten = {}, key = (n) => String(n || '').toLowerCase().trim();
+  if(recipes.length){
+    const mine = new Set(recipes.map(r => key(r.name)));
+    const log = (typeof nutLogSafe === 'function') ? nutLogSafe() : (ls('totry_nutlog') || {});
+    Object.keys(log).forEach(d => (log[d] || []).forEach(en => {
+      const k = key(en && en.name); if(!mine.has(k)) return;
+      const h = eaten[k] = eaten[k] || { count:0, lastAt:0, mealHits:{} };
+      h.count++; h.lastAt = Math.max(h.lastAt, Date.parse(en.ts) || 0);
+      if(en.meal) h.mealHits[en.meal] = (h.mealHits[en.meal] || 0) + 1;
+    }));
+  }
+  const out = recipes.map((r, i) => {
+    const n = Math.max(1, Number(r.servings) || 1);
+    const sum = (k) => (r.ingredients || []).reduce((a, g) => a + (Number(g && g[k]) || 0), 0) / n;
+    return { kind:'recipe', name:r.name, label:'Recipe, 1 serving', cal:Math.round(sum('cal')), pro:Math.round(sum('pro')),
+             score:rank(eaten[key(r.name)] || {}), plus:'logRecipeAsMeal(' + i + ',1)', open:'logRecipeAsMeal(' + i + ')' };
   });
-  const favs = scored.filter(s => s.f.fav).map(s => s.f);
-  const rest = scored.filter(s => !s.f.fav).sort((a,b) => b.score - a.score).slice(0, 8).map(s => s.f);
-  const show = [...favs, ...rest];
-  if(!show.length){ box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="eyebrow" style="margin:4px 0 8px">Your usual for ' + slotLabel + '</div>' +
-    show.map(f => {
-      const star = f.fav ? '★' : '☆';
-      const starColor = f.fav ? 'var(--go)' : 'var(--tx3)';
-      // TWO POSITIONS, TWO ESCAPES — and the hand-rolled chain that used to serve both was the
-      // live remnant of the inline-handler SyntaxErrors real users hit at `#nourish:1`.
-      // It escaped `'`, `<` and `"` and NOT backslash and NOT newline, so measured over 9 real
-      // name shapes it BROKE ON 3, each matching a reported production error:
-      //   "Line\nBreak Bar"  a raw newline inside a JS string literal  -> Invalid or unexpected token
-      //   "Trailing\"        a trailing backslash escapes its own quote -> unterminated string
-      //   "a&apos;b"         the parser decodes the entity to `'` BEFORE the JS compiles, so the
-      //                      string terminates early                    -> missing ) after argument list
-      // `_jsAttr` is the repo's helper for exactly this position — a JS string inside an attribute
-      // — and it escapes `&` FIRST, which is why a person who types `&apos;` reads it back instead
-      // of having it decode into a quote. Measured: 0 of 9 broken.
-      // It is WRONG for the aria-labels below, which are a TEXT position: _jsAttr emits `Mum\'s`
-      // and a screen reader reads the backslash aloud. Those take `_escFew`.
-      const safe  = (typeof _jsAttr === 'function')
-        ? _jsAttr(f.name)
-        : String(f.name).replace(/[\\'"]/g,'');
-      const label = (typeof _escFew === 'function') ? _escFew(f.name) : String(f.name).replace(/</g,'&lt;');
-      // The serving the (+) button will log — the same source of truth quickLogRecent uses.
-      const _qs = (typeof _quickServing === 'function') ? _quickServing(f) : { cal: f.cal, pro: f.pro, label: '' };
-      return '<div class="food-result" style="display:flex;align-items:center;justify-content:space-between;gap:6px">' +
-        '<div style="flex:1;cursor:pointer;min-width:0" onclick="logRecentFood(&apos;' + safe + '&apos;)">' +
-          '<div class="fr-name">' + label + '</div>' +
-          // SHOW WHAT THE (+) WILL ACTUALLY LOG. This printed f.cal — which for a scanned product is
-          // the per-100g figure — while the (+) beside it logs _quickServing(f), the real serving. A
-          // 50g bar read "488 cal" and logged 244. Someone at 1,900 of a 2,100 target decides they
-          // cannot afford a number the app was never going to record. The search list one screen up
-          // was already repaired for exactly this (_makeFoodResultRow); this list was missed, and it
-          // showed no unit either, so there was nothing on screen to reveal the mismatch.
-          (( typeof nutGentle==='function' && nutGentle() )
-            ? ('<div class="fr-macros"><span style="color:var(--tx3)">' + _escFew(String(_qs.label || '')) + '</span>' +
-               (f.count>1?'<span style="color:var(--tx3)">×'+f.count+'</span>':'') + '</div>')
-            : ('<div class="fr-macros"><span class="fr-cal">' + _qs.cal + ' cal</span><span>P' + _qs.pro + '</span>' +
-               '<span style="color:var(--tx3)">' + _escFew(String(_qs.label || '')) + '</span>' +
-               (f.count>1?'<span style="color:var(--tx3)">×'+f.count+'</span>':'') + '</div>')) +
-        '</div>' +
-        // A bare ★/☆ with no accessible name: a screen reader read "white medium star" and nothing
-        // about which food it belonged to or what tapping it would do.
-        '<button class="fr-fav" onclick="toggleFavFood(&apos;' + safe + '&apos;)" aria-label="' + (f.fav ? 'Remove ' : 'Add ') + label + (f.fav ? ' from favourites' : ' to favourites') + '" style="color:' + starColor + '">' + star + '</button>' +
-        '<button class="fr-add" style="margin-right:0" onclick="quickLogRecent(&apos;' + safe + '&apos;)" aria-label="Log ' + label + '">' + svgIcon('plus',18) + '</button>' +
-      '</div>';
-    }).join('');
+  ((!forRecipe && ls('totry_saved_meals')) || []).forEach(m => {
+    const items = m.items || [];
+    const guess = (m.meal === slot || new RegExp('\\b' + slot, 'i').test(m.name || '')) ? { [slot]:2 } : {};
+    out.push({ kind:'meal', name:m.name, label:'Saved meal, ' + items.length + ' item' + (items.length === 1 ? '' : 's'),
+      has:items.map(i => i.name).join(' '),
+      cal:Math.round(items.reduce((a,i) => a + (i.cal || 0), 0)), pro:Math.round(items.reduce((a,i) => a + (i.pro || 0), 0)),
+      score:rank({ count:m.count, lastAt:m.lastAt || m.id, mealHits:m.mealHits || guess }),
+      plus:call('logSavedMeal', m.id), open:call('openSavedMeal', m.id) });
+  });
+  const taken = new Set(out.map(o => key(o.name)));
+  (ls('totry_recent_foods') || []).forEach(f => {
+    if(!f || !f.name || taken.has(key(f.name))) return;
+    const q = _quickServing(f);   // the serving the + will log, so the number shown is the number logged
+    out.push({ kind:'food', name:f.name, label:String(q.label || ''), cal:q.cal, pro:q.pro, fav:!!f.fav,
+      score:rank(f), plus:call('quickLogRecent', f.name), open:call('logRecentFood', f.name) });
+  });
+  return out.sort((a,b) => b.score - a.score);
+}
+// `sheet`: the row sits in the See all sheet, so a tap has to close that before another sheet opens.
+function _yoursRow(it, sheet){
+  const g = (typeof nutGentle === 'function' && nutGentle());
+  const figures = (g || !isFinite(it.cal)) ? '' : it.cal + ' cal' + (it.pro ? ' · P ' + it.pro : '');
+  const star = (sheet && it.kind === 'food')
+    ? '<button type="button" class="fr-fav" style="color:' + (it.fav ? 'var(--go)' : 'var(--tx3)') + '" onclick="event.stopPropagation();' +
+        _jsCode('toggleFavFood(' + JSON.stringify(it.name) + ')') + '" aria-label="' + (it.fav ? 'Remove ' : 'Add ') + _escFew(it.name) +
+        (it.fav ? ' from favourites' : ' to favourites') + '">' + (it.fav ? '★' : '☆') + '</button>'
+    : '';
+  return iosRow({ tag:'div', cls:'yr', title:it.name, sub:[figures, it.label].filter(Boolean).join(' · '), chevron:false,
+    onclick:(sheet ? 'closeModal(this);' : '') + _jsCode(it.open),
+    trailing: star + '<button type="button" class="fr-add" onclick="event.stopPropagation();' + _jsCode(it.plus) +
+      '" aria-label="Log ' + _escFew(it.name) + '">' + svgIcon('plus',18) + '</button>' });
+}
+// The three likeliest for this meal, above the diary. `refresh` redraws an open See all sheet too.
+let _yoursPainted = null;   // which meal the shelf was drawn for, and whether it was chosen
+function _yoursKey(){ return currentMealSlot() + (window.__addMeal ? ' chosen' : ''); }
+// Left open, the meal moves on by itself: a choice lapses, lunch becomes dinner. Redraw only then, and
+// the plan's next meal whenever they come back to it.
+function _nutCheckMeal(back){
+  try{
+    const pane = document.getElementById('tab-nourish');
+    if(document.hidden || !_yoursPainted || !pane || getComputedStyle(pane).display === 'none') return;
+    const moved = _yoursKey() !== _yoursPainted;
+    if(moved){ nutAddingRender(); renderYours(true); }
+    if(moved || back === true) renderFuelPlanCard();
+  }catch(_){ }
+}
+function renderYours(refresh){
+  const box = document.getElementById('nut-yours'), hd = document.getElementById('nut-yours-hd');
+  if(!box) return;
+  const slot = currentMealSlot(), all = _yoursItems(slot);
+  _yoursPainted = _yoursKey();
+  box.innerHTML = all.slice(0,3).map(it => _yoursRow(it)).join('') +
+    (all.length > 3 ? iosRow({ title:'See all', tint:true, chevron:false, onclick:'openYours()' }) : '');
+  if(hd){
+    hd.textContent = window.__recipeSearch ? 'Yours' : 'Yours for ' + ({ breakfast:'breakfast', lunch:'lunch', dinner:'dinner' }[slot] || 'a snack');
+    hd.style.display = all.length ? '' : 'none';
+  }
+  const sheet = refresh && document.getElementById('yours-body');
+  if(sheet){ sheet.innerHTML = _yoursAll(); document.getElementById('yours-to').textContent = _yoursTo(); }
+}
+function _yoursTo(){ return 'Adding to ' + nutAddingTo().toLowerCase() + '. Tap + to add it, or the name to change how much.'; }
+function _yoursAll(){
+  const all = _yoursItems(currentMealSlot());
+  const part = (kind, header) => {
+    const rows = all.filter(x => x.kind === kind).sort((a,b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+    return rows.length ? iosList(rows.map(x => _yoursRow(x, true)), { header:header }) : '';
+  };
+  return part('meal', 'Saved meals') + part('recipe', 'Recipes') + part('food', 'Foods');
+}
+function openYours(){
+  const m = document.createElement('div'); m.className = 'modal-bg open';
+  m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
+    '<h3 style="margin-bottom:4px">Yours</h3>' +
+    '<p id="yours-to" style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:18px;line-height:1.4">' + _yoursTo() + '</p>' +
+    '<div id="yours-body">' + _yoursAll() + '</div>' +
+    '<button class="btn" onclick="closeModal(this)">Done</button>' +
+  '</div>';
+  document.body.appendChild(m);
+}
+// Every word typed has to be in the name, or in what a saved meal holds.
+function _yoursMatches(q){
+  const plain = (t) => String(t || '').toLowerCase().replace(/['’]/g, '');
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  if(!words.length) return [];
+  const inIt = (t) => { const p = plain(t); return words.every(w => p.includes(w)); };
+  return _yoursItems(currentMealSlot()).filter(it => inIt(it.name) || (it.has && inIt(it.has)))
+    .sort((a,b) => (inIt(b.name) ? 1 : 0) - (inIt(a.name) ? 1 : 0)).slice(0,5);
+}
+// First in the results, always: what they have eaten before. Returns the names shown, so the lists
+// underneath do not repeat them.
+function _paintYoursMatches(res, q){
+  const hits = _yoursMatches(q);
+  if(hits.length){
+    const el = document.createElement('div');
+    el.innerHTML = iosList(hits.map(it => _yoursRow(it)), { header:'Yours' });
+    res.appendChild(el.firstChild);
+  }
+  return new Set(hits.map(it => String(it.name || '').toLowerCase().trim()));
 }
 // ── NUTRITION STREAK (LoseIt/MFP retention rip) ──
 function computeNutStreak(){
@@ -4941,8 +5051,8 @@ function _nutCheckRollover(){
   }catch(_){ }
 }
 try{
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) _nutCheckRollover(); });
-  setInterval(_nutCheckRollover, 60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden){ _nutCheckRollover(); _nutCheckMeal(true); } });
+  setInterval(function(){ _nutCheckRollover(); _nutCheckMeal(); }, 60000);
 }catch(_){ }
 const NUT_DAY_MIN = -120;
 function nutViewDate(){ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+_nutDayOff); return d; }
@@ -4977,12 +5087,14 @@ function nutShiftDay(delta){
     return;
   }
   _nutDayOff = next;
+  window.__addMeal = null;
   if(typeof haptic==='function') haptic('tap');
   renderNutritionLog();
 }
 function nutGoToday(){
   if(nutIsToday()) return;
   _nutDayOff = 0;
+  window.__addMeal = null;
   if(typeof haptic==='function') haptic('light');
   renderNutritionLog();
   showToast('Back to today','Diary’s caught up. Log the rest as it happens.');
@@ -5002,6 +5114,7 @@ function nutPickDay(){
       if(off > 0) return 'That day hasn’t happened yet.';
       if(off < NUT_DAY_MIN) return 'The diary keeps about '+Math.abs(NUT_DAY_MIN)+' days.';
       _nutDayOff = off;
+      window.__addMeal = null;
       if(typeof haptic==='function') haptic('tap');
       renderNutritionLog();
       return true;
@@ -5078,7 +5191,6 @@ function renderNutritionLog(){
     }
   }
   if(typeof renderFoodGroups === 'function') renderFoodGroups();
-  if(typeof renderQuickFoods === 'function') renderQuickFoods();
   // A person who has logged nothing was still offered "Show vitamins & minerals" (a list of zeros)
   // and "Export my food log" (an empty file). Neither is wrong once there is a day behind it; both
   // are the app offering to show you your own data before you have any.
@@ -5352,7 +5464,9 @@ function renderNutritionLog(){
   
   const list=e('nut-log-list');
   const _gentleOn = (typeof nutGentle==='function' && nutGentle());
-  if(typeof renderRecentFoods === 'function') renderRecentFoods();
+  nutAddingRender();
+  renderYours();
+  if(typeof renderFuelPlanCard==='function') renderFuelPlanCard();
   if(list){
     if(!entries.length){
       const log=ls('totry_nutlog')||{};
@@ -5417,7 +5531,6 @@ function renderNutritionLog(){
       (grouped[meal] || grouped.snack).push(en);
     });
 
-    const focusSearch = "selectMealChip('MEAL');var s=document.getElementById('nut-search-in');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){s.focus();},300);}";
     let html = '';
     mealOrder.forEach(meal => {
       const mealEntries = grouped[meal];
@@ -5452,7 +5565,7 @@ function renderNutritionLog(){
       });
       // "Add food" under every meal — MFP's core interaction, one tap from each meal to the search.
       rows.push(iosRow({ title: 'Add food', tint: true, chevron: false,
-                         onclick: focusSearch.split('MEAL').join(meal) }));
+                         onclick: "nutAddFood('" + meal + "')" }));
       // "save meal" was 11px lowercase tint text wedged into a 12px caps header. It is an action on
       // the meal, so it is the last row of the meal — where iOS puts an action on a section.
       if(has) rows.push(iosRow({ title: 'Save these as a meal', tint: true, chevron: false,
@@ -5485,7 +5598,6 @@ function _nutTailRenders(totals, goalCal){
   if(typeof renderAdaptiveTDEE==='function') renderAdaptiveTDEE();
   if(typeof renderMealSplit==='function') renderMealSplit();
   if(typeof renderNutWeeklyDigest==='function') renderNutWeeklyDigest();
-  if(typeof renderSavedMeals==='function') renderSavedMeals();
   if(typeof renderMigrateCard==='function') renderMigrateCard();
   // FINAL gentle pass — several cards above (trend, digest, adaptive TDEE, meal split) render AFTER
   // the first call, so re-apply last. Order can then never re-leak a number.
@@ -5637,12 +5749,17 @@ function renderMealSplit(){
 // over a trailing window, TDEE ≈ avg daily intake − (weight change in kg × 7700 / days).
 // Uses trend weight (smoothed) to ignore daily water-weight noise. Needs ~10 days of data.
 function getTrendWeight(entries){
-  // entries: [{ts, weight}] newest-first. Returns exponentially-smoothed trend (newest).
-  const pts = (entries||[]).filter(e=>e.weight>0).map(e=>({t:new Date(e.ts).getTime(), w:e.weight})).sort((a,b)=>a.t-b.t);
+  // entries: [{ts, weight}] in any order. Smoothed by the DAYS between weigh-ins, not by how many there
+  // are: a day-old reading keeps three quarters of its weight, a fortnight-old one almost none. Counting
+  // readings instead left a weekly weigher's "trend" two weeks behind the body standing on the scale.
+  const pts = (entries||[]).filter(e=>e&&e.weight>0).map(e=>({t:new Date(e.ts||e.date).getTime(), w:Number(e.weight)}))
+    .filter(p=>!isNaN(p.t)).sort((a,b)=>a.t-b.t);
   if(!pts.length) return null;
   let trend = pts[0].w;
-  const alpha = 0.25; // smoothing factor
-  pts.forEach(p => { trend = alpha*p.w + (1-alpha)*trend; });
+  for(let i=1;i<pts.length;i++){
+    const keep = Math.pow(0.75, (pts[i].t - pts[i-1].t) / 86400000);
+    trend = keep*trend + (1-keep)*pts[i].w;
+  }
   return Math.round(trend*10)/10;
 }
 function computeAdaptiveTDEE(){
@@ -6336,7 +6453,11 @@ function renderBodySystemReport(){
   // then printed "0KG WK" and "the scale says +0kg — your data disagrees", and sent that same zero to
   // the AI through __weekReadCtx. A week with nothing on the scale has no change to report.
   const _weighedThisWeek = wAgo.length < body.length;
-  const weekChange=(trend!=null&&trendPrev!=null&&_weighedThisWeek)?Math.round((trend-trendPrev)*10)/10:null;
+  // PER WEEK. The older reading can be a month back, and a month's change is not a week's: everything
+  // below compares this with a weekly goal and a weekly energy balance.
+  const _at=e=>new Date(e.ts||e.date).getTime();
+  const _spanD=(wAgo.length&&body.length)?(_at(body[body.length-1])-_at(wAgo[wAgo.length-1]))/86400000:0;
+  const weekChange=(trend!=null&&trendPrev!=null&&_weighedThisWeek)?Math.round((trend-trendPrev)*(7/Math.max(7,_spanD))*10)/10:null;
   const weighIns=body.filter(e=>inWin(e.ts,W,0)).length;
 
   const domains=(wCount>0?1:0)+(daysLogged>=2?1:0)+(body.length>=2?1:0);
@@ -6452,7 +6573,9 @@ function renderBodySystemReport(){
     // the window the header already states, and at 13px/.045em it was the difference between
     // "\u22120.9KG" fitting an 84px column at 320pt and "\u22120.9KG WK" breaking across two lines there.
     // 320pt is iOS Display Zoom on a 393pt phone, not a hypothetical width.
-    stat(trend!=null?wFmt(trend):'\u2014',weekChange!=null?wDelta(weekChange):'trend',weekChange!=null?(weekChange<0?'var(--gr)':'var(--go)'):'var(--tx)')+
+    // The number they read off the scale, with the smoothed one under it and named. The week's movement
+    // is in the line below, where it has room to say what it is.
+    stat(body.length?wFmt(body[body.length-1].weight):'\u2014',trend!=null?'trend '+wFmt(trend,{bare:true}):'weight')+
     '</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65">'+
     (wVol?wVol.toLocaleString()+'kg lifted'+arrow(wVol,pVol):'No volume logged')+
@@ -6462,7 +6585,8 @@ function renderBodySystemReport(){
           ? (gkg>=1.6?' \u00b7 protein on track <span style="color:var(--gr)">\u2713</span>':'')
           : ' \u00b7 protein '+gkg+'g/kg'+(gkg>=1.6?' <span style="color:var(--gr)">\u2713</span>':''))
       : '')+
-    (daysLogged?' \u00b7 '+daysLogged+'/7 days logged':'')+'</div>'+
+    (daysLogged?' \u00b7 '+daysLogged+'/7 days logged':'')+
+    (weekChange!=null?' \u00b7 trend '+(weekChange===0?'steady':wDelta(weekChange)+(_spanD>8?' a week':' this week')):'')+'</div>'+
     '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.65;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)">'+verdict+'</div>'+
     '<div style="font-size:var(--t-sm);line-height:1.6;margin-top:8px;padding:10px;background:var(--go-bg);border-radius:var(--rs);color:var(--tx)"><span style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--go);text-transform:uppercase;letter-spacing:.045em;display:block;margin-bottom:4px">This week\'s one adjustment</span>'+adjust+'</div>'+
     '<button class="btn subtle" onclick="askCoachWeekRead()" style="margin-top:10px">Deeper read from Coach</button>';
@@ -6676,6 +6800,7 @@ function editFoodEntry(date, id){
   Object.keys(en).forEach(k => { if(CORE.indexOf(k) === -1 && typeof en[k] === 'number'){ food[k] = en[k] / qty; } });
   openServingModal(food);
   window.__editingEntry = { date, id };
+  document.getElementById('serving-modal')?.classList.remove('for-recipe');   // a diary row stays a diary row
   const q = document.getElementById('sm-qty'); if(q) q.value = qty;
   if(en.meal && typeof selectMealChip === 'function') selectMealChip(en.meal);
   // openServingModal() reset the quantity to 1 and previewed ONE serving. Setting .value from JS

@@ -82,9 +82,12 @@ function exSearchInput(v){
   _exSearchGen++;                                   // whatever is in flight is now stale
   clearTimeout(window.__exSearchT);
   const q = String(v == null ? '' : v).trim();
+  const pick = document.getElementById('pt-pick');
+  if(pick) pick.classList.toggle('typing', !!q);
   if(q.length <= 1){
     const res = document.getElementById('pt-ex-results');
     if(res) res.innerHTML = '';                     // an empty box shows nothing, not the last answer
+    if(pick) pick.classList.remove('found');
     return;
   }
   window.__exSearchT = setTimeout(function(){ searchExercises(v, { typeahead: true }); }, 260);
@@ -96,6 +99,7 @@ async function searchExercises(query, opts){
   const _typeahead = !!(opts && opts.typeahead);
   const res=document.getElementById('pt-ex-results');
   if(!res)return;
+  document.getElementById('pt-pick')?.classList.add('found');
   res.className='tr-results'; res.innerHTML='<div class="tr-loading pulsing">Finding exercises\u2026</div>';
   
   const q=query.toLowerCase().trim();
@@ -149,8 +153,8 @@ async function searchExercises(query, opts){
   // Render — unless a later keystroke has already started its own search, in which case this result
   // is describing a query the person has moved on from.
   if(_superseded()) return;
-  if(!exercises.length){
-    if(_typeahead){ res.className='tr-results'; res.innerHTML=''; return; }   // mid-word: say nothing rather than "No exercises found"
+  // Mid-word with no match yet: no "Nothing found", just the row that adds their own.
+  if(!exercises.length && !_typeahead){
     const safeQ = _jsAttr(query);   // a JS string inside an attribute: & first, then \ ' " and newline
     res.className='tr-results';
     res.innerHTML='<div class="ios-empty">'+svgIcon('search',44)+'<div class="ios-empty-title">Nothing found</div>'+
@@ -189,7 +193,7 @@ async function searchExercises(query, opts){
   const createEl=document.createElement('div');
   createEl.className='ex-result tr-create';
   createEl.innerHTML='<div class="ex-name">'+svgIcon('plus',17)+' Create a new exercise</div><div class="ex-meta">Can\u2019t find it? Add your own movement.</div>';
-  createEl.onclick=()=>openCreateExercise('');
+  createEl.onclick=()=>openCreateExercise(exercises.length ? '' : query.trim());
   res.appendChild(createEl);
 }
 function getLastPerformance(exName){const history=ls('totry_workouts')||[];for(const session of history){const ex=session.exercises?.find(e=>e.name===exName);if(ex&&ex.sets?.length)return ex.sets;}return null;}
@@ -426,11 +430,90 @@ function openPlateMath(exIndex){
   try{ if(prefill){ _plateRender(); } else { const i=document.getElementById('plate-target'); if(i) setTimeout(function(){ i.focus(); }, 150); } }catch(_){}
 }
 
-function addExerciseToSession(ex){
-  if(currentSession.find(e=>e.name===ex.name)){showToast('Already added',ex.name+' is in your session');return;}
-  currentSession.push({name:ex.name,bodyPart:ex.bodyPart||'',equipment:ex.equipment||'',tracking:ex.tracking||'weight_reps',custom:!!ex.custom,sets:[{weight:'',reps:'',type:'normal',done:false}]});
-  document.getElementById('pt-ex-search').value='';document.getElementById('pt-ex-results').innerHTML='';
+function startStrengthWorkout(){
+  _sessionOpen=true;_exPicking=false;
+  haptic('tap');
   renderWorkoutSession();
+}
+// Nothing in it means nothing to keep: no draft, no history, no question.
+function _closeEmptyWorkout(){
+  if(currentSession.length) return;
+  _sessionOpen=false;_exPicking=false;
+  renderWorkoutSession();
+}
+// The exercises they have done lately, newest first, leaving out what is already in this workout.
+function _recentExercises(limit){
+  const seen=new Set(currentSession.map(e=>String(e.name||'').toLowerCase())), out=[];
+  for(const s of (ls('totry_workouts')||[])){
+    for(const ex of ((s&&Array.isArray(s.exercises))?s.exercises:[])){
+      const key=String((ex&&ex.name)||'').toLowerCase();
+      if(!key || seen.has(key) || !Array.isArray(ex.sets) || !ex.sets.length) continue;
+      seen.add(key); out.push(ex);
+      if(out.length>=limit) return out;
+    }
+  }
+  return out;
+}
+function _lastTimeLine(ex){
+  const trk=ex.tracking||'weight_reps';
+  if(trk==='time'||trk==='distance'||trk==='assisted') return '';
+  let top=null;
+  (ex.sets||[]).forEach(s=>{
+    if(!s || s.done===false || /warm/i.test(s.type||'') || !(parseInt(s.reps)>0)) return;
+    if(!top || (parseFloat(s.weight)||0)>(parseFloat(top.weight)||0)) top=s;
+  });
+  if(!top) return '';
+  const w=parseFloat(top.weight)||0, r=parseInt(top.reps);
+  return w<0 ? '' : 'Last time '+(w>0 ? w+'kg × '+r : r+' reps');
+}
+function _recentExHtml(limit){
+  const rows=_recentExercises(limit).map(ex=>iosRow({ title:ex.name, sub:_lastTimeLine(ex),
+    onclick:_jsCode('addRecentExercise('+JSON.stringify(String(ex.name))+')'), chevron:false, trailing:'<span class="ios-row-value">'+svgIcon('plus',18)+'</span>' }));
+  return rows.length ? iosList(rows,{ header:'Your recent exercises' }) : '';
+}
+function addRecentExercise(name){
+  const ex=_recentExercises(200).find(e=>String(e.name)===String(name));
+  addExerciseToSession(ex || { name:name });
+}
+function openExPicker(){
+  _exPicking=true;
+  _clearExSearch();
+  const rec=document.getElementById('pt-ex-recent'); if(rec) rec.innerHTML=_recentExHtml(8);
+  const tab=document.getElementById('tab-train');
+  window.__trScroll = tab ? tab.scrollTop : 0;
+  _trainView();
+  if(tab) tab.scrollTop=0;
+}
+function closeExPicker(){
+  _exPicking=false;
+  _clearExSearch();
+  _trainView();
+  const tab=document.getElementById('tab-train'); if(tab) tab.scrollTop=window.__trScroll||0;
+}
+function _clearExSearch(){
+  const box=document.getElementById('pt-ex-search'); if(box){ box.value=''; box.blur(); }
+  exSearchInput('');
+}
+function _trainView(){
+  const tab=document.getElementById('tab-train'); if(!tab) return;
+  const was=tab.classList.contains('tr-live');
+  tab.classList.toggle('tr-live', _sessionOpen);
+  tab.classList.toggle('tr-picking', _sessionOpen && _exPicking);
+  if(was!==_sessionOpen) tab.scrollTop=0;
+}
+function addExerciseToSession(ex){
+  let at=currentSession.findIndex(e=>e.name===ex.name);
+  if(at>=0) showToast('Already added',ex.name+' is in your session');
+  else{
+    // An hour open with nothing in it is a forgotten screen, not training. Start the clock here.
+    if(!currentSession.length && __sessionStart && Date.now()-__sessionStart>3600000) __sessionStart=Date.now();
+    at=currentSession.push({name:ex.name,bodyPart:ex.bodyPart||'',equipment:ex.equipment||'',tracking:ex.tracking||'weight_reps',custom:!!ex.custom,sets:[{weight:'',reps:'',type:'normal',done:false}]})-1;
+  }
+  _exPicking=false;
+  _clearExSearch();
+  renderWorkoutSession();
+  // Back to the workout, with the one just added on screen.
+  requestAnimationFrame(()=>document.getElementById('ex-card-'+at)?.scrollIntoView({block:'nearest'}));
 }
 // Persist the live session on every render. This function is called after every mutation — a set
 // added, edited, removed, an exercise appended — so it is the one place that sees them all. Without
@@ -471,7 +554,9 @@ function renderWorkoutSession(){
   const container=document.getElementById('pt-session-exercises');if(!container)return;
   const sessionWrap=document.getElementById('pt-session-wrap');
   const emptyState=document.getElementById('pt-session-empty');
-  if(!currentSession.length){
+  if(currentSession.length) _sessionOpen=true;
+  _trainView();
+  if(!_sessionOpen){
     // Hide the populated session section and show the empty state guidance
     if(sessionWrap) sessionWrap.style.display='none';
     if(emptyState) emptyState.style.display='block';
@@ -521,15 +606,26 @@ function renderWorkoutSession(){
       rBox.innerHTML = html;
     }
     container.innerHTML='';
+    renderTrainLinks();
     releaseWakeLock();
     stopSessionTimer();
     return;
   }
-  // We have exercises — show the session wrap, hide empty state
+  // A workout is open — show it, hide the ways in
   if(sessionWrap) sessionWrap.style.display='block';
   if(emptyState) emptyState.style.display='none';
   requestWakeLock();
   startSessionTimer();
+  const fin=document.getElementById('pt-finish'), dis=document.getElementById('pt-discard'), add=document.getElementById('pt-add-ex');
+  if(fin) fin.style.display=currentSession.length?'':'none';
+  if(dis) dis.textContent=currentSession.length?'Discard':'Cancel workout';
+  if(add) add.classList.toggle('primary',!currentSession.length);
+  if(!currentSession.length){
+    container.innerHTML=_recentExHtml(5) ||
+      '<div class="ios-empty">'+svgIcon('dumbbell',44)+'<div class="ios-empty-title">Your workout has started</div>'+
+      '<div class="ios-empty-body">Add the first exercise, then tick off each set as you do it.</div></div>';
+    return;
+  }
   container.innerHTML='';
   // Item 16 — readiness biases the session in the moment you train, not just on the home screen.
   // When recovery is low, gently suggest going lighter today; when you're primed, encourage the push.
@@ -1022,7 +1118,7 @@ async function saveWorkoutSession(){
   stopRestTimer();
   const savedExCount = session.exercises.length;
   stopSessionTimer();
-  currentSession=[];_sessionPRs=[];renderWorkoutSession();
+  currentSession=[];_sessionPRs=[];_sessionOpen=false;renderWorkoutSession();
   showWorkoutSummary({exercises:savedExCount, sets:cs, vol:vol, durationMin:durationMin, prs:prHit});
   loadH();const gi=habits.findIndex(h=>h.n.toLowerCase().includes('gym'));if(gi>=0){habits[gi].d[tIdx()]=1;saveH();renderHabits();}
   checkMilestones();
@@ -1093,11 +1189,12 @@ function showWorkoutSummary(s){
   haptic('celebrate');
 }
 async function clearWorkoutSession(){
-  if(!currentSession.length)return;
-  if(!(await askConfirm('Clear this session? Anything not saved will be lost.'))) return;
-  currentSession=[];_sessionPRs=[];
+  if(!currentSession.length){ _closeEmptyWorkout(); return; }
+  if(!(await askConfirm('Discard this workout? The sets in it are not kept.'))) return;
+  stopRestTimer();
+  currentSession=[];_sessionPRs=[];_sessionOpen=false;
   renderWorkoutSession();
-  showToast('Cleared','Session cleared. Ready for the next one.');
+  showToast('Workout discarded','Nothing was saved.');
 }
 
 // ── WORKOUT SCREENSHOT UPLOAD ────────────────────────────────
@@ -3248,106 +3345,11 @@ async function getProgressiveSuggestion(){
 // updateStravaBtn() removed: #strava-link-status is not in the shell, and it read 'strava_token'
 // while the app writes 'totry_strava_token' — dead twice over. Connection state is shown by
 // renderUnifiedTraining() in 21-content-engine.js, which reads the key the app actually writes.
-function tryApp(e,sc,st){
-  e.preventDefault();
-  // Try the app's scheme. If the app opens, the page hides — cancel the store fallback.
-  // If it doesn't open, open the store in a NEW tab (never navigate the PWA itself → white screen).
-  let opened=false;
-  const onHide=()=>{ opened=true; document.removeEventListener('visibilitychange',onHide); };
-  document.addEventListener('visibilitychange',onHide);
-  const f=document.createElement('iframe');f.style.display='none';f.src=sc;document.body.appendChild(f);
-  setTimeout(()=>{ try{document.body.removeChild(f);}catch(_){}; document.removeEventListener('visibilitychange',onHide); if(!opened && !document.hidden){ window.open(st,'_blank'); } },1200);
+// Bringing training in from elsewhere. Strava only when this account can really connect it.
+function renderTrainLinks(){
+  const box=document.getElementById('pt-train-links'); if(!box) return;
+  const hevyOn=!!ls('totry_hevy_api_key'), stravaOn=!!ls('totry_strava_token');
+  const rows=[iosRow({ title:hevyOn?'Hevy':'Import from Hevy', value:hevyOn?'Connected':'', onclick:"openLinkedApp('hevy')" })];
+  if(stravaOn || isStravaApproved()) rows.push(iosRow({ title:'Strava', value:stravaOn?'Connected':'Connect', onclick:"openLinkedApp('strava')" }));
+  box.innerHTML=iosList(rows);
 }
-function toggleCalPicker(){const p=document.getElementById('cal-picker');if(p)p.style.display=p.style.display==='none'?'block':'none';}
-// DEAD STORE IDS, VERIFIED AGAINST APPLE'S LOOKUP API rather than against a curl status code — both
-// a live and a dead apps.apple.com URL stop at a 301 to itms-apps://, so the status cannot tell them
-// apart. `itunes.apple.com/lookup?id=…&country=au` returns resultCount 0 for a dead id, and
-// MyFitnessPal's id is the control that proves the method.
-//   6447167650 -> 0 (the id this picker shipped)   6480417616 -> "Cal AI - Calorie Tracker"
-// The picker's row hardcoded its own copy of the id, which is why the registry's own "Removed: … Cal
-// AI …" note at 34-settings-apps.js:21 never reached it — a half-applied removal.
-const _DEAD_STORE_IDS = { '6447167650': '6480417616', '1388737828': '1458862350' };
-function _repairStoreUrl(u){
-  try{
-    let out = String(u || '');
-    Object.keys(_DEAD_STORE_IDS).forEach(function(bad){
-      if(out.indexOf('id' + bad) >= 0) out = out.replace('id' + bad, 'id' + _DEAD_STORE_IDS[bad]);
-    });
-    return out;
-  }catch(_){ return u; }
-}
-function setCalApp(n,ic,sc,st){
-  // A wrong link here becomes a PERMANENT one: totry_ca is persisted and openLinkedCalApp() reuses
-  // it every time, with no way to correct it short of picking a different app. So it is repaired on
-  // the way in as well as in the markup.
-  st = _repairStoreUrl(st);
-  ls('totry_ca',{name:n,icon:ic,scheme:sc,store:st});
-  const cn=document.getElementById('cal-name');
-  const ci=document.getElementById('cal-icon');
-  if(cn)cn.textContent=n;
-  if(ci)ci.innerHTML=ic;
-  const cp=document.getElementById('cal-picker');
-  if(cp)cp.style.display='none';
-  showToast('App linked',n+' is now your calorie tracker. Tap the row anytime to open it.');
-  // Open the app immediately (try scheme, fallback to store)
-  openLinkedCalApp();
-}
-
-function useToTryTracker(){
-  // Make ToTry's own tracker behave exactly like picking an external app: it becomes the linked
-  // tracker, the row shows it, and selecting it takes you straight into Nourish (where food + weight
-  // tracking live together) — so users stay in-app instead of bouncing out to MyFitnessPal.
-  ls('totry_ca',{name:'ToTry',icon:'&#x1F34E;',scheme:'totry-internal',store:''});
-  const cn=document.getElementById('cal-name'); if(cn)cn.textContent='ToTry';
-  const ci=document.getElementById('cal-icon'); if(ci)ci.innerHTML='&#x1F34E;';
-  const cs=document.getElementById('cal-sub'); if(cs)cs.textContent='Calorie tracker · in-app';
-  const cp=document.getElementById('cal-picker'); if(cp)cp.style.display='none';
-  // renderCalAppPref() has never existed. The five lines directly above already set cal-name,
-  // cal-icon, cal-sub and cal-picker by hand, which is the whole of what it would have done.
-  showToast('Using ToTry','Food & weight tracking, all in one place.');
-  // Go straight to Nourish, the same way picking an external app would open that app.
-  if(typeof go==='function') go('nourish');
-}
-
-// AND REPAIR WHAT IS ALREADY STORED. Somebody who picked CalAI before this fix has the dead URL in
-// totry_ca; without this they would keep opening an "app unavailable" page forever.
-function _repairStoredCalApp(){
-  try{
-    const c = ls('totry_ca');
-    if(c && c.store){ const fixed = _repairStoreUrl(c.store);
-      if(fixed !== c.store){ c.store = fixed; ls('totry_ca', c); } }
-  }catch(_){ }
-}
-function openLinkedCalApp(){
-  _repairStoredCalApp();
-  const ca=ls('totry_ca');
-  if(!ca){toggleCalPicker();return;}
-  // ToTry's own tracker → just go to Nourish in-app (no external app to launch).
-  if(ca.scheme==='totry-internal' || ca.name==='ToTry'){ if(typeof go==='function') go('nourish'); return; }
-  // Try the scheme; if the app opens (page hides) cancel the store fallback. Store opens in a
-  // NEW tab so the PWA never navigates away to a white screen.
-  let opened=false;
-  const onHide=()=>{ opened=true; clearTimeout(fallback); document.removeEventListener('visibilitychange',onHide); };
-  document.addEventListener('visibilitychange',onHide);
-  const fallback=setTimeout(()=>{ document.removeEventListener('visibilitychange',onHide); if(!opened && !document.hidden && ca.store){ window.open(ca.store,'_blank'); } },1200);
-  window.location.href=ca.scheme;
-  // If user comes back, the timer fires opening the store
-}
-
-// Override the name row click to open the linked app instead of toggling
-function smartCalAppClick(){
-  const ca=ls('totry_ca');
-  if(ca){
-    // Don't trap the user — open it, but offer a long-press-free way to change it.
-    openLinkedCalApp();
-  } else {
-    toggleCalPicker();
-  }
-}
-// Explicitly change or remove the linked calorie app (reachable from the row's "Change" control
-// and from Settings → Preferences). Fixes being locked into a wrong pick (e.g. CalAI).
-function changeCalApp(){
-  const cp=document.getElementById('cal-picker');
-  if(cp){ cp.style.display='block'; cp.scrollIntoView&&cp.scrollIntoView({block:'center',behavior:'smooth'}); }
-}
-

@@ -463,7 +463,25 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
    COMMON FOODS). The capsule and the row ARE one group — both are ways to log — so the 8 inside it
    stays and the gap above it becomes the section gap. Margins collapse between siblings, so this has
    to out-measure the hero's own 18 rather than add to it. */
-#tab-nourish .logbar{margin-top:28px}
+#tab-nourish .logbar{margin-top:28px;scroll-margin-top:calc(var(--st) + 60px)}
+/* Where the next food will go. Under the bar, so choosing a meal never moves the bar. */
+.nut-adding{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 4px 16px;
+  font-size:var(--t-sm);letter-spacing:-0.004em;color:var(--tx2)}
+.nut-adding:empty{display:none}
+.nut-adding b{font-weight:600;color:var(--tx)}
+.nut-adding button{flex:none;min-height:44px;padding:0 16px;background:none;border:0;color:var(--go);
+  font-family:var(--font-text);font-size:var(--t-base);cursor:pointer}
+/* Results already lead with Yours, so the shelf steps aside while they are up. */
+#nut-search-results:not(:empty){margin-bottom:12px}
+.nut-adding:not(:empty) ~ #fuel-plan-next,#nut-search-results:not(:empty) ~ #fuel-plan-next,
+#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours,
+#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours-hd,
+#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours+.ios-row::before{display:none}
+#nut-yours:not(:empty)+.ios-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--bd)}
+.yr .ios-row-title,.yr .ios-row-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-next .ios-row-title{white-space:normal}
+.plan-next .btn.row-btn{margin-right:40px}   /* clear of the orb, as .fr-add is */
+#fuel-plan-card>.ios-section{margin-top:28px}
 .logbar-in:focus{background:transparent}
 .logbar-ic{flex:0 0 auto;width:38px;align-self:stretch;background:transparent;border:0;
   color:var(--go);font-size:var(--t-base);line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -1072,6 +1090,9 @@ body.sheet-open .undo-snack{width:max-content;max-width:min(380px,calc(100vw - 3
    are smaller and neutral-coloured so the gold calorie figure stays the single focal point
    (Hevy's restraint: one accent, not five competing colours). */
 .macro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.no-nums .macro-grid,.no-nums #sm-micros-preview,.no-nums #sm-fix-open{display:none !important}
+/* Picking an ingredient: it goes into the recipe, so there is no meal to choose. */
+.for-recipe .sm-diary,#serving-modal:not(.for-recipe) .sm-recipe{display:none !important}
 .macro-met{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--rs);padding:10px 8px;text-align:center}
 .macro-met .mm-l{font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:4px}
 .macro-met .mm-v{font-family:var(--font-text);font-size:var(--t-xl);color:var(--tx2);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;letter-spacing:-0.01em}
@@ -2564,6 +2585,7 @@ button.footnote-link{background:transparent;border:0;padding:0;font-family:var(-
    stays — it is what keeps the button out of the floating orb's column (see _makeFoodResultRow). */
 .fr-add{flex:none;width:34px;height:34px;margin-right:40px;border:0;border-radius:var(--rp);
   background:var(--go);color:var(--on-tint);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.modal .fr-add{margin-right:0}
 .fr-add .ic{width:18px;height:18px;stroke-width:2.4}
 .fr-add:active{opacity:.7}
 .fr-fav{flex:none;width:36px;height:36px;background:none;border:0;padding:0;cursor:pointer;
@@ -2689,10 +2711,21 @@ a.ios-row{text-decoration:none}
 .tr-session-time{font-family:var(--font-rounded);font-size:15px;font-weight:600;color:var(--go);font-variant-numeric:tabular-nums;flex:1;min-width:0}
 .btn.tr-tool{width:auto !important;min-height:34px !important;padding:0 12px !important;font-size:15px !important;font-weight:400 !important;background:var(--fill2) !important;border-radius:100px !important;display:inline-flex;align-items:center;gap:5px;flex:none}
 #pt-session-wrap{margin-bottom:28px}
+/* A workout on the go, and its exercise picker, each take the screen. */
+#tab-train.tr-live .page-intro,#tab-train.tr-live #pt-panel-log>:not(#pt-session-wrap){display:none !important}
+#pt-pick{display:none}
+#tab-train.tr-picking #pt-pick{display:block}
+#tab-train.tr-picking #pt-live,#tab-train.tr-picking>.page-title,#tab-train.tr-picking>.pt-tabs{display:none !important}
+#pt-pick .tr-session-bar{margin-top:8px}
+.tr-pick-hd{flex:1 !important}
+#pt-pick.typing #pt-ex-chips,#pt-pick.found #pt-ex-recent{display:none}
+#pt-live .ios-empty{padding:20px 24px 24px}
+#pt-session-exercises>.ios-section{margin-top:18px}
+.session-exercise{scroll-margin-top:calc(var(--st) + 60px)}
+.btn.tr-add-ex{display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.tr-add-ex .ic{width:18px;height:18px}
 .tr-session-actions{display:flex;gap:10px;margin-top:16px}
 .tr-session-actions .btn{flex:1}
-.tr-connect{color:var(--go) !important}
-.btn.tr-change{width:auto !important;min-height:32px !important;padding:0 10px !important;font-size:15px !important;background:var(--fill2) !important;border-radius:100px !important;flex:none}
 
 /* ── The exercise card, as Fitness draws a workout: opaque, dense, no borders. ─────────────────── */
 .session-exercise{background:var(--bg2) !important;border:0 !important;border-radius:12px !important;padding:12px 14px 10px !important;margin-bottom:10px !important;box-shadow:none !important}
@@ -5498,18 +5531,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <!-- A bare text "+" at 17px is not a control anybody can read. Same handler, the app's own icon. -->
     <button class="logbar-ic" aria-label="Quick add calories" onclick="openQuickAdd()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/></svg></button>
   </div>
-  <!-- "More ways to log ›" was a hand-painted button with a ::after text glyph for its chevron — squat,
-       mitred and 3pt shorter than the SVG chevron on every other row in the app, one component away
-       from Train's. It is the component now: an inset list holding one row, which is also where its
-       28px section gap comes from. -->
-  <div class="ios-section">
-    <div class="ios-list">
-      <button type="button" class="ios-row" onclick="openMoreWaysToLog()">
-        <span class="ios-row-body"><span class="ios-row-title">More ways to log</span></span>
-        <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
-      </button>
-    </div>
-  </div>
+  <div id="nut-adding" class="nut-adding" aria-live="polite"></div>
   <!-- TWO INPUTS, ON PURPOSE. capture="environment" opens the rear camera straight away and removes
        Photo Library entirely; leaving it off gives the OS chooser (Take Photo / Photo Library / Files)
        and can never open a viewfinder. Neither one alone is right, and for a long time only the second
@@ -5524,13 +5546,19 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
        estimator. No `capture` attribute — a recipe is something already on the phone. -->
   <input type="file" id="recipe-shot-input" accept="image/*" style="display:none" onchange="handleRecipeScreenshot(event)">
   <input type="file" id="food-csv-input" accept=".csv" style="display:none" onchange="importFoodCSV(event)">
-  <div id="nut-search-results" style="margin-bottom:12px"></div>
-  <div id="nut-recent-foods" style="margin-bottom:12px"></div>
-  <div id="nut-saved-meals" style="margin-bottom:12px"></div>
-  <!-- His foods, not a stock list. renderQuickFoods() counts what he has actually logged. -->
-  <!-- row-gap was 23px against a 5px column-gap: two wrapped lines of chips with four times the air
-       between the rows as between the chips, which reads as a layout nobody looked at. -->
-  <div id="nut-quick-foods" style="display:flex;column-gap:8px;row-gap:8px;margin-bottom:20px;flex-wrap:wrap"></div>
+  <div id="nut-search-results"></div>
+  <div id="fuel-plan-next"></div>
+  <!-- One short list of what they already eat (renderYours), with the other ways in as its last row. -->
+  <div class="ios-section" id="nut-yours-sec">
+    <div class="ios-header" id="nut-yours-hd" style="display:none"></div>
+    <div class="ios-list">
+      <div id="nut-yours"></div>
+      <button type="button" class="ios-row" onclick="openMoreWaysToLog()">
+        <span class="ios-row-body"><span class="ios-row-title">More ways to log</span></span>
+        <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
+      </button>
+    </div>
+  </div>
   <!-- Today's diary. It is a LIST, so it is inset grouped lists — one section per meal — not one
        bordered card holding four hand-drawn header rows. renderNutritionLog builds it. -->
   <div id="nut-log-list" class="nut-diary"><div class="ios-empty"><div class="ios-empty-title">Nothing logged yet</div></div></div>
@@ -5650,15 +5678,8 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <div id="micro-panel" style="display:none;margin-top:12px"></div>
 
   <!-- ══ SECTION 3 · THIS WEEK — how to actually HIT your target: real meals + a priced shopping list ══ -->
-  <!-- The gradient wash under this card was the only tinted content surface on the tab, and content
-       surfaces are opaque (docs/DESIGN.md). The headline is the headline role; the icon sits on the
-       row with it rather than in a column of its own that pushed every line 31px inward. -->
-  <div class="card" id="fuel-plan-card">
-    <div class="card-hd" style="display:flex;align-items:center;gap:8px"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M3 2v7a3 3 0 0 0 6 0V2"/><path d="M6 9v13"/><path d="M18 2c-1.7 1-3 3-3 6v4h3"/><path d="M18 2v20"/></svg>Your fuel plan</div>
-    <div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.4;letter-spacing:-0.004em;margin-bottom:12px">Real meals and a priced shopping list to hit your target — built around your training times, your goal, and your budget. A PT in your pocket.</div>
-    <div id="fuel-plan-summary"></div>
-    <button class="btn" id="fuel-plan-btn" onclick="openFuelPlan()">Build my fuel plan</button>
-  </div>
+  <!-- Only until there is a plan (renderFuelPlanCard). After that it is #fuel-plan-next, under the log bar. -->
+  <div id="fuel-plan-card"></div>
 
   <!-- ══ SECTION 4 · MORE — depth on demand (the result, trends, water, fasting, extras) ══ -->
   <!-- "MORE · YOUR DAY IN DEPTH" is a sentence in caps with a middot in it. One word. -->
@@ -5842,7 +5863,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <div class="ios-section">
       <div class="ios-header">Start a session</div>
       <div class="ios-list">
-        <button type="button" class="ios-row has-icon" onclick="document.getElementById('pt-ex-search')?.focus();document.getElementById('pt-ex-search')?.scrollIntoView({behavior:'smooth',block:'center'})">
+        <button type="button" class="ios-row has-icon" onclick="startStrengthWorkout()">
           <!-- A TONE IS A MEANING. Like Settings.app, the tile colour names the category — and this
                dumbbell sat on the tint blue while the IDENTICAL glyph sat on orange on Grow and on
                green in the calendar. One drawing, three colours, on three screens a person walks in
@@ -5896,87 +5917,57 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
         <div id="pt-split-overview"></div>
       </div>
     </details>
-    <div class="lbl">Add exercise</div>
-    <div class="tr-searchbar">
-      <!-- Enter-only, so typing "bench" showed nothing until you found the Go key — the same defect the
-           food search had. The library is 324 exercises deep and the only way in was to type blind. -->
-      <input type="text" id="pt-ex-search" placeholder="Search exercises..." autocomplete="off"
-             oninput="exSearchInput(this.value)"
-             onkeydown="if(event.key==='Enter')searchExercises(this.value)">
-      <button class="btn tr-find" onclick="searchExercises(document.getElementById('pt-ex-search').value)">Find</button>
-    </div>
-    <div class="tr-chips">
-      <button class="qb" onclick="searchExercises('chest')">Chest</button>
-      <button class="qb" onclick="searchExercises('back')">Back</button>
-      <button class="qb" onclick="searchExercises('shoulders')">Shoulders</button>
-      <button class="qb" onclick="searchExercises('biceps')">Biceps</button>
-      <button class="qb" onclick="searchExercises('triceps')">Triceps</button>
-      <button class="qb" onclick="searchExercises('legs')">Legs</button>
-      <button class="qb" onclick="searchExercises('core')">Core</button>
-      <!-- EXERCISE_DB has ten body parts and these chips listed seven, so glutes and forearms
-           were reachable only by guessing the right word into the search box. -->
-      <button class="qb" onclick="searchExercises('glutes')">Glutes</button>
-      <button class="qb" onclick="searchExercises('forearms')">Forearms</button>
-    </div>
-    <div id="pt-ex-results" class="tr-results"></div>
-    <div class="ios-footnote">Pick an exercise to start a strength session — or start one from the list at the top.</div>
-
-    <!-- Current session — only shows when exercises added -->
+    <!-- The workout. Shown as soon as one is started, before it has an exercise in it. -->
     <div id="pt-session-wrap" style="display:none">
-      <!-- The duration used to live INSIDE the .lbl, at a second size and the tint colour, so
-           "THIS SESSION 0M 01S" wrapped onto two lines of caps on every phone the moment the timer
-           passed a minute. Header left, elapsed time right, both on one line. -->
-      <div class="tr-session-bar">
-        <div class="ios-header tr-session-hd">This session</div>
-        <span id="session-duration" class="tr-session-time"></span>
-        <button class="btn quiet tr-tool" onclick="openWarmupCalc()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Warmup</button>
-        <button class="btn quiet tr-tool" onclick="openPlateMath()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 3v18M7 21h10M5 8h14"/><path d="M5 8 2 14a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/></svg> Plates</button>
+      <div id="pt-pick">
+        <div class="tr-session-bar">
+          <div class="ios-header tr-session-hd tr-pick-hd">Add exercise</div>
+          <button class="btn quiet tr-tool" onclick="closeExPicker()">Cancel</button>
+        </div>
+        <div class="tr-searchbar">
+          <!-- Enter-only, so typing "bench" showed nothing until you found the Go key — the same defect the
+               food search had. The library is 324 exercises deep and the only way in was to type blind. -->
+          <input type="text" id="pt-ex-search" placeholder="Search exercises..." autocomplete="off"
+                 oninput="exSearchInput(this.value)"
+                 onkeydown="if(event.key==='Enter')searchExercises(this.value)">
+          <button class="btn tr-find" onclick="searchExercises(document.getElementById('pt-ex-search').value)">Find</button>
+        </div>
+        <div class="tr-chips" id="pt-ex-chips">
+          <button class="qb" onclick="searchExercises('chest')">Chest</button>
+          <button class="qb" onclick="searchExercises('back')">Back</button>
+          <button class="qb" onclick="searchExercises('shoulders')">Shoulders</button>
+          <button class="qb" onclick="searchExercises('biceps')">Biceps</button>
+          <button class="qb" onclick="searchExercises('triceps')">Triceps</button>
+          <button class="qb" onclick="searchExercises('legs')">Legs</button>
+          <button class="qb" onclick="searchExercises('core')">Core</button>
+          <!-- EXERCISE_DB has ten body parts and these chips listed seven, so glutes and forearms
+               were reachable only by guessing the right word into the search box. -->
+          <button class="qb" onclick="searchExercises('glutes')">Glutes</button>
+          <button class="qb" onclick="searchExercises('forearms')">Forearms</button>
+        </div>
+        <div id="pt-ex-recent"></div>
+        <div id="pt-ex-results" class="tr-results"></div>
       </div>
-      <div id="pt-session-exercises"></div>
-      <div class="tr-session-actions">
-        <button class="btn primary" onclick="saveWorkoutSession()">Save session</button>
-        <button class="btn" onclick="clearWorkoutSession()">Clear</button>
+      <div id="pt-live">
+        <!-- The duration used to live INSIDE the .lbl, at a second size and the tint colour, so
+             "THIS SESSION 0M 01S" wrapped onto two lines of caps on every phone the moment the timer
+             passed a minute. Header left, elapsed time right, both on one line. -->
+        <div class="tr-session-bar">
+          <div class="ios-header tr-session-hd">This session</div>
+          <span id="session-duration" class="tr-session-time"></span>
+          <button class="btn quiet tr-tool" onclick="openWarmupCalc()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Warmup</button>
+          <button class="btn quiet tr-tool" onclick="openPlateMath()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 3v18M7 21h10M5 8h14"/><path d="M5 8 2 14a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/></svg> Plates</button>
+        </div>
+        <div id="pt-session-exercises"></div>
+        <button class="btn tr-add-ex" id="pt-add-ex" onclick="openExPicker()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/></svg> Add exercise</button>
+        <div class="tr-session-actions">
+          <button class="btn primary" id="pt-finish" onclick="saveWorkoutSession()">Finish workout</button>
+          <button class="btn" id="pt-discard" onclick="clearWorkoutSession()">Discard</button>
+        </div>
       </div>
     </div>
 
-    <!-- Tracker app links — supplementary, so they are a list at the bottom rather than a 2x2 grid
-         of bordered tiles whose green 12px sub-labels wrapped ("sync / workouts") and whose fourth
-         tile put a Change chip beside a title that broke across three lines. The tiles keep their
-         emoji: they are other companies' marks, named in core.test.js as content, not chrome. -->
-    <div class="ios-section">
-      <div class="ios-header">Connect a tracker app</div>
-      <div class="ios-list">
-        <div class="ios-row has-icon" onclick="openLinkedApp('hevy')">
-          <span class="app-link-icon ios-row-icon" style="background:#1C1C3A">&#x1F4AA;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block">Hevy</span><span class="ios-row-sub" style="display:block">Sync workouts</span></span>
-          <span class="ios-row-value tr-connect">Connect</span>
-        </div>
-        <div class="ios-row has-icon" onclick="openLinkedApp('strava')">
-          <span class="app-link-icon ios-row-icon" style="background:#FC4C02">&#x1F6B4;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block">Strava</span><span class="ios-row-sub" style="display:block">Sync activities</span></span>
-          <span class="ios-row-value tr-connect">Connect</span>
-        </div>
-        <a class="ios-row has-icon" href="strong://" onclick="tryApp(event,'strong://','https://apps.apple.com/app/strong-workout-tracker-gym-log/id464254577')">
-          <span class="app-link-icon ios-row-icon" style="background:#1A2A1A">&#x1F3CB;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block">Strong</span><span class="ios-row-sub" style="display:block">Opens the app</span></span>
-          <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
-        </a>
-        <div class="ios-row has-icon" onclick="smartCalAppClick()">
-          <span class="app-link-icon ios-row-icon" style="background:#1A2A1A" id="cal-icon">&#x1F957;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block" id="cal-name">Tap to choose app</span><span class="ios-row-sub" style="display:block" id="cal-sub">Calorie tracker</span></span>
-          <button type="button" class="btn quiet tr-change" onclick="event.stopPropagation();changeCalApp()">Change</button>
-        </div>
-      </div>
-      <div id="cal-picker" class="ios-section" style="display:none">
-        <div class="ios-header">Choose your calorie app</div>
-        <div class="ios-list">
-          <button type="button" class="ios-row tint" onclick="setCalApp('MyFitnessPal','&#x1F957;','myfitnesspal://','https://apps.apple.com/app/myfitnesspal/id341232718')"><span class="ios-row-body"><span class="ios-row-title" style="display:block">MyFitnessPal</span></span></button>
-          <button type="button" class="ios-row tint" onclick="setCalApp('CalAI','&#x1F916;','calai://','https://apps.apple.com/app/cal-ai-calorie-tracker/id6480417616')"><span class="ios-row-body"><span class="ios-row-title" style="display:block">CalAI</span></span></button>
-          <button type="button" class="ios-row tint" onclick="setCalApp('Cronometer','&#x1F4CA;','cronometer://','https://apps.apple.com/app/cronometer/id1145935738')"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Cronometer</span></span></button>
-          <button type="button" class="ios-row tint" onclick="useToTryTracker()"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Use ToTry’s built-in tracker</span></span></button>
-        </div>
-      </div>
-    </div>
+    <div id="pt-train-links"></div>
   </div>
 
   <!-- ROUTINES PANEL
@@ -7955,14 +7946,14 @@ Amen.</div></div>
       <button class="btn primary" onclick="saveFoodFix()" style="margin-bottom:6px;font-size:var(--t-base)">Save my numbers</button>
       <button class="btn" onclick="document.getElementById('sm-fix-panel').style.display='none'" style="font-size:var(--t-sm);background:var(--bg2);color:var(--tx3)">Cancel</button>
     </div>
-    <div class="lbl">Meal</div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px" id="sm-meal-grid">
+    <div class="lbl sm-diary">Meal</div>
+    <div class="sm-diary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px" id="sm-meal-grid">
       <button type="button" class="meal-chip" data-meal="breakfast" onclick="selectMealChip('breakfast')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="2" x2="12" y2="9"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><polyline points="8,6 12,2 16,6"/><line x1="2" y1="22" x2="22" y2="22"/></svg> Breakfast</button>
       <button type="button" class="meal-chip" data-meal="lunch" onclick="selectMealChip('lunch')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg> Lunch</button>
       <button type="button" class="meal-chip" data-meal="dinner" onclick="selectMealChip('dinner')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Dinner</button>
       <button type="button" class="meal-chip" data-meal="snack" onclick="selectMealChip('snack')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 7c-1.5-2-4-2.5-5.5-1C4.5 7.5 4 11 5.5 15c1 2.6 2.3 4.5 4 4.5 1 0 1.5-.6 2.5-.6s1.5.6 2.5.6c1.7 0 3-1.9 4-4.5 1.5-4 1-7.5-1-9-1.5-1.5-4-1-5.5 1z"/><path d="M12 7c0-1.7 1-3.3 2.5-4"/></svg> Snack</button>
     </div>
-    <button class="btn primary" onclick="addFoodToLog()" style="margin-bottom:8px">Add to today’s log</button>
+    <button class="btn primary" onclick="addFoodToLog()" style="margin-bottom:8px"><span class="sm-diary">Add to today’s log</span><span class="sm-recipe">Add to your recipe</span></button>
     <button class="btn" onclick="closeServingModal()">Cancel</button>
   </div>
 </div>
