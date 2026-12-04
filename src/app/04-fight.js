@@ -2218,11 +2218,11 @@ async function _feelingNowGo(){
       box.innerHTML='<div style="font-size:var(--t-base);color:var(--tx);line-height:1.7">'+_netted(feeling,msg.trim().replace(/</g,'&lt;'),true,fnMeta)+'</div>'+((!_phoneWrote && typeof aiTag==='function')?aiTag():'');
       if(_phoneWrote) onDeviceNoteInto(box, fnMeta);
     } else if(box){
-      box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave is real, but it peaks and breaks within minutes if you don\u2019t feed it. Stand up. Walk to another room. Drink a full glass of water slowly. The feeling is not a command \u2014 you are still the one who chooses. Stay with the prayer.',true)+'</div>';
+      box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave is real, but it peaks and breaks within minutes if you don\u2019t feed it. Stand up. Walk to another room. Drink a full glass of water slowly. The feeling is not a command \u2014 you are still the one who chooses. Stay with the breath.',true)+'</div>';
     }
   }catch(e){
     const box=document.getElementById('feelingnow-redirect');
-    if(box) box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave peaks and breaks within minutes if you don\u2019t feed it. Stand up, change rooms, drink water slowly. The feeling isn\u2019t a command. Stay with the prayer.',true)+'</div>';
+    if(box) box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave peaks and breaks within minutes if you don\u2019t feed it. Stand up, change rooms, drink water slowly. The feeling isn\u2019t a command. Stay with the breath.',true)+'</div>';
   }
 }
 // Still hard → escalate gently: remember what they're fighting for (their real "why") + the coach.
@@ -2233,7 +2233,7 @@ function _feelingNowStillHard(){
   const why = ((ls('totry_why')||'').trim()) || ((ls('totry_feeling_cost')||'').trim());
   b.innerHTML=
     '<div style="font-family:var(--font-serif);font-size:var(--t-xl);font-style:italic;color:var(--tx);margin-bottom:12px">Okay. Stay with me.</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">Picture it honestly: if you give in right now, how do you feel in twenty minutes? You already know \u2014 the shame, the same hole, a bit deeper. This moment is the whole fight. Winning it once makes the next one easier.</div>'+
+    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">Picture it honestly: if you give in right now, how do you feel in twenty minutes? You already know, and it isn\u2019t what you want. You only have to get through this one moment, and getting through it once makes the next one easier.</div>'+
     (why
       ? ('<div style="padding:12px;background:var(--go-bg);border-radius:var(--rm);font-size:var(--t-base);color:var(--tx);line-height:1.65;margin-bottom:14px;white-space:pre-wrap">This is what you\u2019re fighting for:\n\n'+why.replace(/</g,'&lt;')+'</div>')
       : ('<button class="btn" onclick="_feelingNowSetWhy()" style="background:var(--bg3);color:var(--go);margin-bottom:14px;font-size:var(--t-base)">'+svgIcon("edit")+' Write what you\u2019re fighting for</button>'))+

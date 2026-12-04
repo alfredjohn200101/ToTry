@@ -62,7 +62,7 @@ It's 11pm, you feel something you can't name, and your thumb is already on Insta
 - 3–6s — Tap the orb. Sheet slides up: **"What are you feeling, Alfy?"** — it reads your saved name live, so check Settings → About you before the take; blank, and it renders with no name at all. ‹ With **"Alfy"** it is ONE line at both phone sizes. It only wraps to two with a longer name like "Alfred" — which is what the test seed writes, not what your phone says. ›
 - 6–12s — **No scroll needed — all ten chips fit, two to a row.** Hold on the full sheet and let the eye travel them: The pull · Restless / Flat · Anxious / Heavy · Heartache / Avoiding · Can’t start / Fired up · Actually good. Pause a half-beat on "Can’t start — frozen, staring at it".
 - 12–17s — Tap **Restless — can’t settle, antsy**. Card: **"Restless energy"** — *"That buzz wants OUT, not in. Don’t scroll it away — that just traps it."*  ‹ **Rehearse on a different feeling.** This card counts your taps: the third tap of Restless adds a line naming the pattern, so a rehearsed take and the real one won’t match. ›
-- 17–23s — **No pan needed either — the whole card fits**, exactly like the sheet before it (measured: it does not scroll at either phone size, and "Not now" sits 74px clear of the bottom). Let the eye travel it. **No emoji — each row is a coloured stroke-icon tile.** **Log a quick workout** (the blue button), then one grouped list: **Take a breath first** (teal, and it states its own mechanism underneath) · **Just talk** · **Write it down** (orange) · **Go outside and look up** (yellow) · **Make my plan for next time** (indigo padlock).
+- 17–23s — **No pan needed either — the whole card fits**, exactly like the sheet before it (measured: it does not scroll at either phone size, and "Not now" sits 74px clear of the bottom). Let the eye travel it. **No emoji — each row is a coloured stroke-icon tile.** **I’m going now** (the blue button), then one grouped list: **Take a breath first** (teal, and it states its own mechanism underneath) · **Log a workout** (only if you have trained before) · **Just talk** · **Write it down** (orange) · **Go outside and look up** (yellow) · **Make my plan for next time** (indigo padlock).
 - 23–29s — Tap **Make my plan for next time**. Sheet: eyebrow **"A PLAN FOR NEXT TIME"** over **"When I feel restless, I will…"**, and the box is already filled in: *"burn it off — 20 push-ups or a fast walk, not the scroll."* Tap **Lock in my plan**. Toast: **"Plan locked in"** · *"Next time this hits, I’ll hand you back your own words."*
 - 29–34s — **You don’t have to do anything — the card re-opens itself 180ms after the plan saves.** Under the body paragraph sits a panel (plain dark, not gold) labelled in small grey caps: **"THE PLAN YOU SET FOR THIS"** — with his own sentence in it. One continuous take, no backing out, no second tap.
 
@@ -437,27 +437,27 @@ Visual: you, kitchen, evening, actually eating something. Talk with your mouth h
 - 12–17s — **"Before anything else — what's actually going on?"** — *"An urge is often a different need wearing a disguise. Pick whichever is truest right now. More than one can be."* Four buttons: 🍽 Hungry · 🔥 Angry · 🫂 Lonely · 😴 Tired.
 - 17–23s — Tap **Lonely.** Response: *"This one matters most."*  ‹ There are FIVE buttons on that screen, not four — Hungry · Angry · Lonely · Tired, and underneath them **"None of these — just stay with me"**. ›
 - 23–28s — Tap it. **It does NOT leave the Fight tab** — a sheet opens on the spot: **"Message <name>."** (whoever you have gone longest without contacting), how long it has been, the sentence to actually send, and **"I reached out"**. ‹ "Tonight’s call" still exists, but in Reflect — it is a separate shot, not where this button goes. ›
-- 28–34s — Re-open the four (urge door → "Hungry, angry, lonely or tired?") and tap **Hungry** instead. Button: **Go log something to eat** — and it drops you into the Nourish tab: the calorie ring, and the food search box (*"Search or describe a meal"*) already on screen. One tap and the keyboard is up.
-- 34–40s — Re-open the four and tap any one of them. Bottom option on that screen, under "Back": **"Do something for someone else instead"** (two-people icon, not an emoji). It opens a different act each day, rotating through five.
+- 28–34s — Re-open the four (urge door → "Hungry, angry, lonely or tired?") and tap **Hungry** instead. Button: **I’m going to eat** — and it hands you back: the 🕊️ Release screen, **"You came here instead."** then *"You’re feeding the real need instead of the urge."* There is a small **Log it** row underneath for afterwards.
+- 34–40s — Re-open the four and tap any one of them. The last row on that screen, above "Back": **"Do something for someone else"** (two-people icon, not an emoji). It opens a different act each day, rotating through five.
 
 **VOICEOVER**
-"Four questions before any clever technique, because if you've had no food, no sleep and you've spoken to nobody all day, no exercise is going to hold. You're not weak in that state, you're empty — different problem, different fix. Here's the bit I couldn't have built any other way: 'lonely' doesn't give me a paragraph about loneliness, it takes me to tonight's call and tells me what to say. 'Hungry' drops me in the food diary. A single-purpose quitting app can only ever hand you advice here. This one can hand you dinner."
+"Four questions before any clever technique, because if you've had no food, no sleep and you've spoken to nobody all day, no exercise is going to hold. You're not weak in that state, you're empty — different problem, different fix. Here's the bit I couldn't have built any other way: 'lonely' doesn't give me a paragraph about loneliness, it takes me to tonight's call and tells me what to say. 'Hungry' tells me to go and eat, and gets out of the way. A single-purpose quitting app can only ever hand you another exercise here."
 
 **ON-SCREEN TEXT**
 - "hungry · angry · lonely · tired"
 - "an urge is often a different need in a costume"
 - "lonely → the actual person"
-- "hungry → the actual food diary"
+- "hungry → go and eat"
 - "not advice. the next tap."
 
 **THE TURN**
-28–34s. "Hungry" opens a food diary. That's the whole thesis of the app in one tap, and it's only possible because body, mind, money and spirit live in the same place. Every rival has to end that sentence with "…so, eat something."
+28–34s. "Hungry" sends you to the kitchen and puts itself down. The food log is there afterwards, one row underneath, because body, mind, money and spirit live in the same place, but the app never makes you log before you eat.
 
 **CTA**
 "Do the four next time, before you fight anything. Hungry, angry, lonely, tired. Fair warning — it's usually tired."
 
 **CAPTION**
-Four taps before any technique. If you've not eaten since one, not slept, and not spoken to a human all day, no clever exercise is going to hold — that's not weakness, it's depletion, and it has a different fix. What I couldn't do without the whole life in one app: "lonely" doesn't give you a paragraph, it takes you to tonight's call. "Hungry" opens the food diary. Not advice — the next tap.
+Four taps before any technique. If you've not eaten since one, not slept, and not spoken to a human all day, no clever exercise is going to hold — that's not weakness, it's depletion, and it has a different fix. What I couldn't do without the whole life in one app: "lonely" doesn't give you a paragraph, it takes you to tonight's call. "Hungry" sends you to go and eat, and the food log is one tap away if you want it after.
 `#halt #recovery #urges #mentalhealth #wholeperson #buildinpublic`
 
 ---

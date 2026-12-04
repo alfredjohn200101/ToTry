@@ -24318,7 +24318,7 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
     };
     let err = '';
     try {
-      const F = H.load(['_feelMove'], {
+      const F = H.load(['_feelMove', '_logWorkoutRow'], {
         document, ls: () => null, closeFeelingDoor: () => {}, getLifeState: () => life,
         iosRow: (o) => '<row>' + o.title + '</row>', iosList: (a) => a.join(''), _escFew: (x) => String(x),
       });
@@ -24326,9 +24326,9 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
     } catch (e) { err = e.message; }
     const html = appended.length ? appended[0].innerHTML : '';
     const m = html.match(/<button class="btn primary" onclick="([^"]*)">([^<]*)<\/button>/);
-    return { err, onclick: m ? m[1] : '', cta: m ? m[2] : '' };
+    return { err, onclick: m ? m[1] : '', cta: m ? m[2] : '', log: /<row>Log a workout<\/row>/.test(html) };
   };
-  const NONE = { training: { sessions7: 0, sessions14: 0, daysTrained7: 0, lastTitle: null, tonnage7: 0 } };
+  const NONE ={ training: { sessions7: 0, sessions14: 0, daysTrained7: 0, lastTitle: null, tonnage7: 0 } };
   const dN = runFeel(NONE);
   H.ok(!dN.err && dN.onclick.length > 0, '(d) _feelMove(\'restless\') rendered its primary button (' + dN.err + ')');
   H.ok(/theRelease\(/.test(dN.onclick) && !/go\('train'\)/.test(dN.onclick),
@@ -24351,8 +24351,9 @@ H.section('day one: one greeting, no score of nothing, Restless ends off the pho
   H.ok(typeof did === 'string' && did.length > 20 && !/^THREW/.test(did),
     '(d) and the onclick compiles and passes the Release what they did (' + JSON.stringify(did) + ')');
   const dT = runFeel({ training: { sessions7: 0, sessions14: 0, daysTrained7: 0, lastTitle: 'Push', tonnage7: 0 } });
-  H.ok(/go\('train'\)/.test(dT.onclick) && /workout/i.test(dT.cta),
-    '(d) calibration: somebody with ANY training history (a last session, nothing this fortnight) still gets the workout log (cta: ' + JSON.stringify(dT.cta) + ')');
+  // v678 M3: the button now sends EVERYBODY to go and do it; the log moved to a row, for those who have one.
+  H.ok(/theRelease\(/.test(dT.onclick) && dT.log && !dN.log,
+    '(d) somebody with ANY training history (a last session, nothing this fortnight) is sent to do it too, with the workout log as a row; somebody with none is not offered it (cta: ' + JSON.stringify(dT.cta) + ')');
 
   // ── (e) Home at 23:00 on day one offers no ritual ──
   const runGreet = function (hour, inst) {

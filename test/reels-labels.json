@@ -16,6 +16,12 @@
   },
   {
    "script": 1,
+   "label": "I’m going now",
+   "needle": "i'm going now",
+   "kind": "whole"
+  },
+  {
+   "script": 1,
    "label": "Just talk",
    "needle": "just talk",
    "kind": "whole"
@@ -28,8 +34,8 @@
   },
   {
    "script": 1,
-   "label": "Log a quick workout",
-   "needle": "log a quick workout",
+   "label": "Log a workout",
+   "needle": "log a workout",
    "kind": "whole"
   },
   {
@@ -874,14 +880,8 @@
   },
   {
    "script": 9,
-   "label": "Do something for someone else instead",
-   "needle": "do something for someone else instead",
-   "kind": "whole"
-  },
-  {
-   "script": 9,
-   "label": "Go log something to eat",
-   "needle": "go log something to eat",
+   "label": "Do something for someone else",
+   "needle": "do something for someone else",
    "kind": "whole"
   },
   {
@@ -910,14 +910,14 @@
   },
   {
    "script": 9,
-   "label": "None of these — just stay with me",
-   "needle": "none of these - just stay with me",
+   "label": "I’m going to eat",
+   "needle": "i'm going to eat",
    "kind": "whole"
   },
   {
    "script": 9,
-   "label": "Search or describe a meal",
-   "needle": "search or describe a meal",
+   "label": "None of these — just stay with me",
+   "needle": "none of these - just stay with me",
    "kind": "whole"
   },
   {
@@ -930,6 +930,18 @@
    "script": 9,
    "label": "You came here first",
    "needle": "you came here first",
+   "kind": "whole"
+  },
+  {
+   "script": 9,
+   "label": "You came here instead",
+   "needle": "you came here instead",
+   "kind": "whole"
+  },
+  {
+   "script": 9,
+   "label": "You’re feeding the real need instead of the urge",
+   "needle": "you're feeding the real need instead of the urge",
    "kind": "whole"
   },
   {
