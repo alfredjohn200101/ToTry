@@ -99,7 +99,7 @@ function _fuelSetupLine(p){
 // Their recipes, and how to bring one in. "A reel" is left out for somebody whose fight is the scroll.
 function _fuelRecipeRow(from){
   const n = (ls('totry_recipes') || []).length;
-  const scroll = loadV().some(function(v){ return v && classifyVice(v.n) === 'scrolling'; });
+  const scroll = vices.some(function(v){ return v && classifyVice(v.n) === 'scrolling'; });
   const sub = 'Add one from a link' + (scroll ? '' : ', a reel') + ' or a screenshot';
   const icon = from === 'next' ? {} : { icon:'book', tone:'brown' };
   return iosRow(Object.assign(icon, (n && from !== 'setup')

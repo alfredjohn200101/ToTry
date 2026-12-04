@@ -10,7 +10,7 @@ module.exports = H => {
     const els = { 'fuel-plan-next':{ innerHTML:'' }, 'fuel-plan-card':{ innerHTML:'' } };
     const at = class extends Date { getHours(){ return o.hr == null ? 13 : o.hr; } };
     const L = H.load(names, { Date:at, document:{ getElementById:id => els[id] }, nutIsToday:() => !o.past, nutGentle:() => !!o.gentle,
-      fastSeasonNow:() => o.fast || null, getMealPrefs:() => o.prefs || {}, curSym:() => '$', _moneyG:String, loadV:() => o.vices || [],
+      fastSeasonNow:() => o.fast || null, getMealPrefs:() => o.prefs || {}, curSym:() => '$', _moneyG:String, vices:o.vices || [],
       classifyVice:n => /scroll/i.test(n) ? 'scrolling' : 'general',
       ls:k => ({ totry_meal_plan:o.plan, totry_recipes:o.recipes, totry_nutlog:o.log })[k] || null });
     L.renderFuelPlanCard();
