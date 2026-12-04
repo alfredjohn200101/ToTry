@@ -248,7 +248,7 @@ function openRosary(){
   // Named before it renders: the dialog observer (26-share.js) would otherwise take the step's
   // section caption as the name, and every step changes it.
   ov.setAttribute('aria-label','The Rosary');
-  ov.style.cssText='position:fixed;inset:0;z-index:9000;background:radial-gradient(120% 90% at 50% 0%, #16121f 0%, var(--bg) 70%);display:flex;flex-direction:column;overflow:hidden';
+  ov.style.cssText='position:fixed;inset:0;z-index:9000;background:radial-gradient(120% 90% at 50% 0%, #16121f 0%, #09090c 70%);display:flex;flex-direction:column;overflow:hidden';
   _renderRosaryStep();
   if(typeof haptic==='function') haptic('light');
 }
@@ -295,15 +295,15 @@ function _renderRosaryStep(){
       '<div style="font-family:var(--font-serif);font-size:'+(s.text&&s.text.length>240?'calc(19px * var(--ts))':'calc(23px * var(--ts))')+';color:var(--tx);line-height:1.5;font-style:italic">'+esc(s.text)+'</div>';
   }
   ov.innerHTML=
-    '<div style="padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px">'+
-      '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);letter-spacing:0.01em;text-transform:uppercase;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(s.sec)+'</div>'+
+    '<div style="padding:calc(var(--st) + 16px) 20px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px">'+
+      '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx2);letter-spacing:0.01em;text-transform:uppercase;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(s.sec)+'</div>'+
       '<button onclick="closeRosary()" aria-label="Close" style="background:none;border:none;color:var(--tx3);font-size:var(--t-xl);cursor:pointer;line-height:1;flex:none;min-width:44px;min-height:44px;margin:-11px">×</button>'+
     '</div>'+
     '<div style="height:3px;background:rgba(255,255,255,0.06);margin:0 20px;border-radius:2px"><div style="height:100%;width:'+pct+'%;background:var(--go);border-radius:2px;transition:width .25s"></div></div>'+
     '<div class="rosary-body" tabindex="-1" onclick="_rosaryGo(1)" style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:24px 26px;overflow-y:auto;cursor:pointer">'+
       '<div style="max-width:34ch;margin:0 auto">'+bodyHtml+'</div>'+
     '</div>'+
-    '<div style="padding:14px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;align-items:center;gap:12px">'+
+    '<div style="padding:14px 20px calc(var(--sb) + 20px);display:flex;align-items:center;gap:12px">'+
       (_rosary.i>0?'<button onclick="_rosaryGo(-1)" style="flex:none;width:52px;height:52px;border-radius:50%;background:none;color:var(--tx2);font-size:var(--t-xl);cursor:pointer;background:var(--fill2)">‹</button>':'')+
       '<button onclick="_rosaryGo(1)" class="btn primary" style="flex:1;margin:0;padding:16px;font-size:var(--t-base)">'+(s.last?'Finish · Amen':(s.announce?'Begin the decade':'Next'))+'</button>'+
     '</div>';

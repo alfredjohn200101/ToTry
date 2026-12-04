@@ -5168,18 +5168,25 @@ async function _obFirstMoment(id){
 // The way past is a door, not a skip-button-shaped wall: it goes to the tour they used to get first.
 function obSkipMoment(){
   try{ if(typeof logEvent==='function') logEvent('first_moment_skip'); }catch(_){}
-  document.querySelectorAll('.ob-step').forEach(s => s.classList.remove('active'));
-  document.getElementById('ob-what').classList.add('active');
-  window.scrollTo(0,0);
+  obNext('ob-what');   // through obNext, because that is what draws the picture on this screen
 }
 
 
 // Fork: jump straight into the app. The firstrun-card on Home drips identity/vices/habits/coach.
 async function obQuickFinish(){
-  // Persist what they already told us before leaving. This button sits beside "Continue" on the vices
-  // step and used to drop every tick on the floor — see obPersistVices().
+  // Somebody can come BACK to the fork from the vices step, so what they ticked there is kept too.
   try{ if(typeof obPersistVices === 'function') obPersistVices(); }catch(_){ }
   if(typeof finishOnboard === 'function') await finishOnboard();
+}
+// "I'll do this later" puts off ONE step, not the rest of setup. What is already typed goes through that
+// step's own save and its own check, the same ones Continue uses.
+function obLater(){
+  const act = document.querySelector('.ob-step.active');
+  const at = act ? act.id : '';
+  if(at === 'ob3') obNextToWhy(true);
+  else if(at === 'ob-why') finishWhyStep(true);
+  else if(at === 'ob4') obNext('ob5');   // no season kept: the list opens with one ticked, and that is not an answer
+  else if(at === 'ob5') obNext(6);
 }
 // Fork: go set the deeper foundation now (identity → why → season → vices → ready).
 function obStartFoundation(){
@@ -5196,7 +5203,7 @@ function fillWhy(text){
   if(el){el.value=text;el.focus();el.style.borderColor='var(--go)';haptic('tap');}
 }
 
-function obNextToWhy(){
+function obNextToWhy(later){
   // Save identity first
   const _identityRaw=document.getElementById('ob-identity')?.value.trim();
   // STORE IT THE WAY THE REST OF THE APP STORES IT. saveIdentity() prefixes "I am becoming a person
@@ -5214,22 +5221,24 @@ function obNextToWhy(){
   // What they TYPED is judged first, as saveIdentity and editIdentity do: the rewrite turns "I want to be dead" into
   // "a person who is dead", which the check cannot hear.
   const _obC = (_identityRaw && typeof crisisInAny==='function') ? crisisInAny([_identityRaw, identity]) : null;
-  if(_obC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_obC, null, { saved: false })) return;
+  const _obMet = !!(_obC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_obC, null, { saved: false }));
+  if(_obMet && !later) return;   // "later" still moves on, under the card, or they are held on this screen
   // BEFORE the write, not after. The journal and the weekly check-in keep what a person wrote,
   // deliberately — grace over shame, nothing they said is thrown back at them. This is the opposite
   // case: storing it makes the app PRINT IT BACK as who they are becoming, on Home, every day, in
   // italic serif under the greeting. Meeting them and keeping it would be the harm.
-  if(identity) ls('totry_identity', identity);
+  if(identity && !_obMet) ls('totry_identity', identity);
   document.querySelectorAll('.ob-step').forEach(s=>s.classList.remove('active'));
   document.getElementById('ob-why').classList.add('active');
   window.scrollTo(0,0);
 }
 
-function finishWhyStep(){
+function finishWhyStep(later){
   const why=document.getElementById('ob-why-text')?.value.trim();
   const _whyC = (why && typeof journalCrisisOf==='function') ? journalCrisisOf(why) : null;   // see obNextToWhy
-  if(_whyC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_whyC, null, { saved: false })) return;
-  if(why) ls('totry_why', why);
+  const _whyMet = !!(_whyC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_whyC, null, { saved: false }));
+  if(_whyMet && !later) return;
+  if(why && !_whyMet) ls('totry_why', why);
   // Continue to the faith / path step (then season)
   document.querySelectorAll('.ob-step').forEach(s=>s.classList.remove('active'));
   const faithStep=document.getElementById('ob-faith');
@@ -5306,11 +5315,8 @@ function obNext(step){
   window.scrollTo(0,0);
 }
 
-// The one place the "what are you fighting?" step reaches storage. It used to live INSIDE obNext(6),
-// which is only reached by "Continue" — so "I'll do this later", sitting right beside it on the same
-// step, called finishOnboard() directly and silently threw away every vice the person had just ticked,
-// their custom entry, and the partner flag. Someone who named porn and scrolling and then chose the
-// quieter-looking button began with an empty Fight tab and no idea why.
+// The one place the "what are you fighting?" step reaches storage: Continue, "I'll do this later" and
+// "Take me in" all end here, so no way out of setup drops what a person ticked.
 function obPersistVices(){
   try{
     const customEl = document.getElementById('ob-custom');
@@ -5318,15 +5324,22 @@ function obPersistVices(){
     // Gated BEFORE it becomes a vice card: a disclosure typed here used to end up printed back as
     // something the person is "fighting", with a clean-day counter attached to it. See obNextToWhy.
     const _vC = (custom && typeof journalCrisisOf==='function') ? journalCrisisOf(custom) : null;
-    if(_vC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_vC, null, { saved: false })) return;
-    if(custom && obVices.indexOf(custom) < 0) obVices.push(custom);
+    // Only the sentence is dropped. The chips they ticked are choices, and they are kept.
+    const _met = !!(_vC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_vC, null, { saved: false }));
+    if(custom && !_met && obVices.indexOf(custom) < 0) obVices.push(custom);
+    // What each chip is FOR. Nobody quits anger or loneliness, so no clean-day clock starts on one; a phone
+    // is cut down, not given up. Anything not named here, their own words included, is a quit.
+    const KINDS = { 'Food binging':'watch', 'Anger':'watch', 'Overthinking':'watch', 'Laziness':'watch',
+                    'Overspending':'watch', 'Loneliness':'watch', 'Doomscrolling':'moderate' };
     if(obVices.length){
       const ex=ls('totry_v')||[];
       // Match the shape addVice() produces. Without startDate, viceCleanDays() returns 0 forever, so
       // someone who named their vices during onboarding saw "0 days clean" every day no matter how long
       // they held on — and the live clock and Recovery Timeline never appeared at all. Doing MORE setup
       // left you worse off than the quick route, which creates vices through addVice().
-      obVices.forEach(n=>{if(!ex.find(v=>v.n===n))ex.push({n,type:(typeof classifyVice==='function'?classifyVice(n):''),mode:'quit',t:'Various situations',w:0,total:0,lastWin:null,lastLoss:null,urgelog:[],startDate:new Date().toISOString(),cleanDaysTotal:0,relapseCount:0,relapseHistory:[]});});
+      // `t` stays empty: nobody has said when it hits, and the card says nothing rather than fill the gap.
+      const now=new Date().toISOString();
+      obVices.forEach(n=>{if(!ex.find(v=>v.n===n))ex.push({n,type:(typeof classifyVice==='function'?classifyVice(n):''),mode:KINDS[n]||'quit',limit:'',modThreshold:0,t:'',w:0,total:0,lastWin:null,lastLoss:null,urgelog:[],startDate:now,fightingSince:now,cleanDaysTotal:0,relapseCount:0,relapseHistory:[]});});
       ls('totry_v',ex);
     }
     if(partnerAnswered) ls('totry_partner',hasPartner);   // silence is not a no

@@ -673,6 +673,7 @@ function renderVices(){
               try{ _d = (typeof _calDaysSince==='function' && v.startDate) ? _calDaysSince(v.startDate)+1 : 0; }catch(_){ }
               return _d > 0 ? ('day ' + _d + ' of choosing yourself') : 'choosing yourself';
             }
+            if(!viceIsAbstinence(v)) return viceMode(v)==='moderate' ? 'Keeping in check' : 'Just watching';   // no streak, so no zero
             const _c = viceCleanDays(v);
             return _c + ' day' + (_c === 1 ? '' : 's') + ' clean';
           })();
@@ -684,7 +685,7 @@ function renderVices(){
         cls: 'vice-row',
         title: v.n || 'this fight',
         sub: sub,
-        value: 'Day ' + viceFightDays(v),
+        value: (viceMode(v)==='watch' || viceMode(v)==='moderate') ? '' : 'Day ' + viceFightDays(v),
         label: 'Open ' + (v.n || 'this fight'),
         onclick: '_openFight(' + i + ')'
       }));
@@ -701,6 +702,8 @@ function renderVices(){
     
     // Pattern insight from urge log
     let insight='';
+    // Setup used to store this filler for everybody; on a card it claimed a pattern nobody had given.
+    const hits = (v.t && v.t !== 'Various situations') ? v.t : '';
     if(v.urgelog&&v.urgelog.length>=3){
       // new Date({ts:...}) is Invalid Date and getHours() is NaN, so every object-shaped entry
       // landed in one NaN bucket instead of its own hour — in the detector whose whole job is
@@ -853,12 +856,12 @@ function renderVices(){
         // Same rule as the quit card: say nothing rather than 'various times', which is the app
         // admitting it has no pattern while formatted as though it found one. This is the moderate
         // card's own render — v546 fixed the quit one and left this untouched.
-        ((v.t || insight)
+        ((hits || insight)
           ? '<div class="vice-meta">' +
               // Same leading-middot bug as the quit card 95 lines below, which I fixed and this one
               // did not get: insight carries its own ' · ', so with no known time the line began
               // "· Peaks late night" — a separator joined to nothing.
-              [(v.t ? 'Usually: ' + _escFew(v.t) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
+              [(hits ? 'Usually: ' + _escFew(hits) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
                 .filter(function(x){ return x && x.trim(); }).join(' \u00b7 ') + '</div>'
           : '') +
         _stageStripHTML(i) + _pledgeRowHTML(i) + _stageCtaHTML(i) +
@@ -977,11 +980,11 @@ function renderVices(){
       })() +
       // "Usually hits: various times" is filler — it is what the app says when it does not know,
       // dressed as if it does. Say nothing until there is a real pattern to report.
-      ((v.t || insight)
+      ((hits || insight)
         ? '<div class="vice-meta">' +
             // insight carried its own leading ' · ', so with no v.t the line began with a middle dot
             // joined to nothing: "· Peaks late night". Join the halves here, where both are in hand.
-            [(v.t ? 'Usually hits: ' + _escFew(v.t) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
+            [(hits ? 'Usually hits: ' + _escFew(hits) : ''), String(insight || '').replace(/^\s*\u00b7\s*/, '')]
               .filter(function(x){ return x && x.trim(); }).join(' \u00b7 ') + '</div>'
         : '') +
       '<div class="vice-gap"></div>' +
@@ -1070,7 +1073,8 @@ function renderVices(){
                       '<span>Add another to the fight</span>';
   }
   const tapHint=document.getElementById('fight-tap-hint');
-  if(tapHint) tapHint.style.display = vices.length>0 ? '' : 'none';
+  // "Tap it" is the open card's own urge button, and a fight that is only being watched has none.
+  if(tapHint) tapHint.style.display = (vices.length>0 && viceMode(vices[_openIdx])!=='watch') ? '' : 'none';
 
   // Update main sobriety clock to show the LONGEST current streak.
   // Only abstinence ("quit") vices count here — moderation vices have no clean-day streak.
@@ -1318,6 +1322,7 @@ function setViceMode(mode){
   });
   const limitBox = document.getElementById('v-moderate-limit');
   if(limitBox) limitBox.style.display = mode === 'moderate' ? 'block' : 'none';
+  viceLimitHint();
   // A LABEL, NOT A SENTENCE. These three were the caps header above the date field, so the screen read
   // "ALREADY QUIT? SET YOUR REAL START DATE (OPTIONAL)" across two wrapped lines of small capitals —
   // the loudest generated-looking shape in the app. The header names the field; the sentence it used
@@ -1330,6 +1335,14 @@ function setViceMode(mode){
   if(startNote) startNote.textContent = mode === 'quit'
     ? 'Optional — if you already quit, set the real date and the count picks up from there.'
     : 'Optional — if you have been at this a while, set the real date.';
+}
+
+// The limit box shows a phone example when the phone is what they named.
+function viceLimitHint(){
+  const box = document.getElementById('v-limit'), name = document.getElementById('v-name');
+  if(!box) return;
+  const phone = !!(name && name.value.trim()) && classifyVice(name.value) === 'scrolling';
+  box.placeholder = phone ? 'e.g. 30 minutes a night, none in bed' : 'e.g. only socially, max 2 drinks, weekends only';
 }
 
 function addVice(){
@@ -2532,6 +2545,7 @@ function saveViceStart(i){
 // real use, today or backdated, with what it cost and whether it went on credit. It never scolds.
 function openLogUse(i){
   loadV(); const v=vices[i]; if(!v) return;
+  const money = _viceCanCost(v);
   const today=_todayLocalISO();
   const m=document.createElement('div'); m.className='modal-bg open'; m.style.alignItems='center';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
@@ -2541,9 +2555,9 @@ function openLogUse(i){
     '<input type="date" id="lu-date" value="'+today+'" max="'+today+'" style="margin-bottom:12px;font-size:var(--t-base);padding:12px;color-scheme:dark">'+
     '<div class="lbl">How many times</div>'+
     '<input type="number" inputmode="numeric" id="lu-qty" value="1" min="1" style="margin-bottom:12px;font-size:var(--t-base);padding:12px">'+
-    '<div class="lbl">Did you buy? (optional)</div>'+
+    (money ? '<div class="lbl">Did you buy? (optional)</div>'+
     '<input type="number" inputmode="decimal" id="lu-cost" placeholder="What it cost '+curSym()+'" style="margin-bottom:8px;font-size:var(--t-base);padding:12px">'+
-    '<label style="display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--tx2);margin-bottom:14px"><input type="checkbox" id="lu-credit" style="width:auto;flex:none"> Put it on credit — I still owe this</label>'+
+    '<label style="display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--tx2);margin-bottom:14px"><input type="checkbox" id="lu-credit" style="width:auto;flex:none"> Put it on credit — I still owe this</label>' : '')+
     '<button class="btn primary" onclick="saveViceUse('+i+')" style="margin-bottom:8px">Log it honestly</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Cancel</button>'+
     '</div>';
@@ -2682,6 +2696,15 @@ function _viceStakeKind(v){
   if(/gambl|bet|punt|pokie|casino|lotto|lottery/.test(n)) return 'gambling';
   if(/smok|cig|tobac|nicotine|vape|weed|cannabis|drink|alcohol|booze|beer|wine/.test(n)) return 'substance';
   return 'behaviour';
+}
+// Could a slip here have cost money? Nobody buys loneliness, and asking whether it went on credit says nobody
+// was listening. Anything the app cannot place is still asked: it is optional, and a real debt must not be lost.
+function _viceCanCost(v){
+  const n=String((v&&v.n)||'');
+  if(v.costAmount || v.owed || v.lastPurchase || /spend|shop|buy/i.test(n) || _viceStakeKind(v)!=='behaviour') return true;
+  const type = v.type || classifyVice(n);
+  return type!=='porn' && type!=='scrolling' &&
+    !/\b(lonel|anger|angry|temper|overthink|worry|anxi|lazi|lazy|procrastinat|overeat|bing[ei])/i.test(n);
 }
 // The priority debt (the one the current strategy says to hit first) and what a one-off payment
 // against it would move. Returns null when there's no debt to speak to.

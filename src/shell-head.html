@@ -397,7 +397,7 @@ button[onclick^="deleteTransaction("]:not(.ios-row-x),button[onclick^="deleteSub
 .met .mv{font-family:var(--font-text);font-size:22px;font-weight:500;color:var(--tx);line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;letter-spacing:-0.01em}
 .met .mv.g{color:var(--gr)}.met .mv.r{color:var(--re)}.met .mv.au{color:var(--go)}.met .mv.bl{color:var(--bl)}
 .divider{height:1px;background:var(--bd);margin:12px 0}
-button{color:inherit}  /* The same trap as the font-family rule directly below, and it only bit once the app had ONE icon language: a <button> does not inherit `color` either, so the UA stylesheet gives it buttontext (BLACK). Emoji never showed it because emoji carry their own colour; an SVG drawn with stroke:currentColor goes black the instant it sits in a button that names no colour. Measured 14 Sep 2026: 7 visible buttons computed to rgb(0,0,0), six of them holding an icon, including Train's Strength and Cardio cards where the icon vanished into a translucent gold fill. Element specificity (0,0,1), so every class and inline style that names a colour still wins; this only catches the ones that named nothing. */
+button{color:inherit;border:0}  /* border:0 — the browser draws its own 2px bevel on any button whose class names no border. The same trap as the font-family rule directly below, and it only bit once the app had ONE icon language: a <button> does not inherit `color` either, so the UA stylesheet gives it buttontext (BLACK). Emoji never showed it because emoji carry their own colour; an SVG drawn with stroke:currentColor goes black the instant it sits in a button that names no colour. Measured 14 Sep 2026: 7 visible buttons computed to rgb(0,0,0), six of them holding an icon, including Train's Strength and Cardio cards where the icon vanished into a translucent gold fill. Element specificity (0,0,1), so every class and inline style that names a colour still wins; this only catches the ones that named nothing. */
 button{font-family:var(--font-text)}  /* A <button> does NOT inherit font-family from body: the UA stylesheet sets its own, so every button whose class did not name a family rendered in Arial while the app around it was Outfit. Measured 6 Sep 2026 across the five tabs and all 101 sheet openers: 103 of 402 visible controls were Arial, including "Still clean" — the most-pressed button in the Fight — the mood buttons, the fuel chips and every control in the Companion. Element specificity (0,0,1), so every class that already names a family (.btn, .qb, .vchip, .nb, .vice-btn, .meal-chip, .sos-loc-btn) and every `font-family:inherit` rule still wins; this only catches the ones that named nothing. Do not delete it because "body already says Outfit" — body does, and buttons do not listen. */
 input,textarea,select{font-family:var(--font-text);background:var(--bg3);border:1px solid var(--bd);border-radius:var(--rs);color:var(--tx);font-size:var(--t-lg);padding:10px 12px;width:100%;outline:none;transition:border-color 0.2s}  /* 16px, NOT 13px: any text field under 16px makes iOS auto-zoom the page on focus. This sat at 13px and was harmless only because an identical-specificity rule 845 lines later (:1002) re-set it to 16px. Move, reorder or delete that rule and every input in the app silently starts zooming — the exact class of latent bug that hid .set-input at 12px until v426. One source of truth instead of a landmine. */
 input:focus,textarea:focus{border-color:var(--go-bd)}
@@ -1249,14 +1249,14 @@ details[open]>summary::after{transform:rotate(180deg)}
 .fst.active{color:var(--go);border-bottom-color:var(--go)}
 /* ── TDEE CALCULATOR ── */
 .tdee-form{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r);padding:14px;margin-bottom:12px}
-.tdee-row{display:flex;gap:8px;margin-bottom:8px;align-items:flex-end}
+.tdee-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:flex-end}
 .tdee-field{flex:1;min-width:0}   /* min-width:0 or a wide <select> forces the row to overflow */
 /* CLIPPED SELECTS. A <select> cannot ellipsis its selected option, and font-size is pinned at
    16px because anything smaller makes iOS zoom the page on focus (v418). So a box narrower than
    the longest option simply cuts it: "AUD — Australian Dollar" (173.7px) in a 133px well read
    "AUD — Australian [", and "Moderate 3-5x" (108.1px) in 80px read "Moderat" — losing exactly
    the multiplier the option exists to convey. Give these two the full row. */
-.tdee-field.tdee-wide{flex:1 0 100%}
+.tdee-field.tdee-wide{flex:1 0 100%;order:1}   /* order: the two short fields share the line above it */
 .pref-wide{grid-column:1 / -1}
 /* A field label is the section-header role: 13px, secondary, .045em. It was 12px tertiary at .01em
    — one pixel off the app's own label size, in the grey reserved for placeholders and disabled. */
@@ -1349,11 +1349,18 @@ details[open]>summary::after{transform:rotate(180deg)}
   .modal-bg.open{align-items:center !important;justify-content:center !important}
   .modal{border-radius:20px !important;max-height:85vh;margin:0 auto !important;animation:modalFadeIn 0.25s ease}
 }
+/* Dozens of sheets set align-items:center inline and floated mid-screen with square bottom corners, so
+   the phone rule has to outrank an inline style. The bottom padding clears the home indicator for the
+   few sheets that set their own padding. */
+@media(max-width:599px){
+  .modal-bg.open{align-items:flex-end !important}
+  .modal{max-width:none !important;padding-bottom:calc(var(--sb) + 40px) !important}
+}
 @keyframes modalFadeIn{from{opacity:0;transform:translateY(8px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 
 
 /* ── UNDO SNACKBAR ────────────────────────────────────────── */
-.undo-snack{position:fixed;bottom:calc(var(--sb) + 90px);left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--bd2);border-radius:24px;padding:10px 16px;display:flex;align-items:center;gap:12px;z-index:700;box-shadow:0 8px 32px rgba(0,0,0,0.5);max-width:380px;animation:undoSlide 0.3s ease}
+.undo-snack{position:fixed;bottom:calc(var(--sb) + 90px);left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--bd2);border-radius:24px;padding:10px 16px;display:flex;align-items:center;gap:12px;z-index:700;box-shadow:0 8px 32px rgba(0,0,0,0.5);width:max-content;max-width:calc(100vw - 32px);animation:undoSlide 0.3s ease}
 @keyframes undoSlide{from{opacity:0;transform:translate(-50%, 20px)}to{opacity:1;transform:translate(-50%, 0)}}
 .undo-msg{font-size:var(--t-base);color:var(--tx2);flex:1}
 .undo-btn{background:none;border:none;color:var(--go);font-size:var(--t-base);font-weight:600;cursor:pointer;padding:4px 8px;font-family:var(--font-text);text-transform:uppercase;letter-spacing:0.05em}
@@ -2140,6 +2147,8 @@ button.ios-row:active,a.ios-row:active,.ios-row[onclick]:active{background:var(-
    The extra ten was a band of nothing at the top of all twenty-one screens — measured before it went,
    the first 121px of every pane carried no content at all. */
 .tab{padding-top:calc(var(--st) + 48px) !important;font-size:var(--t-base)}
+/* The bar floats over the scroller, so anything the app scrolls TO has to stop below it. */
+#soul-record,#payday-result,.money-more,#wk-body{scroll-margin-top:calc(var(--st) + 56px)}
 /* …and every surface that is NOT inside .tab: a sheet, the Feeling Door, the companion, the SOS and
    onboarding are appended to <body>, so the scroller's size never reached them. The last pair panels
    found was in one of them — the letting-go sheet's message at 17 beside its card at the browser's
@@ -3978,7 +3987,7 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
 .auth-container{position:fixed;inset:0;z-index:200;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;
   flex-direction:column;align-items:center;justify-content:flex-start;
   padding:max(24px, calc(var(--st) + 8px)) 20px max(24px, calc(var(--sb) + 16px))}
-.auth-brand{margin-top:auto;padding:8px 0 28px;text-align:center}
+.auth-brand{margin-top:auto;text-align:center}
 /* Where a sheet's "Not now" sits: the leading edge, in the tint, the size of a tap. */
 #auth-not-now{align-self:flex-start;width:auto;padding-left:0;padding-right:16px}
 .auth-brand .logo-main{font-size:44px}
@@ -3995,6 +4004,21 @@ input.row-field[type="time"]:not([type="checkbox"]):not([type="radio"]):not([typ
 .auth-or{display:flex;align-items:center;gap:12px;margin:26px 0 16px;font-size:13px;letter-spacing:.045em;text-transform:uppercase;color:var(--tx2)}
 .auth-or::before,.auth-or::after{content:'';flex:1;height:.5px;background:var(--bd)}
 .auth-quiet{display:flex;flex-direction:column;margin-top:6px}
+/* Held tight so the first helpline sits no lower than it did when this screen was one email box. */
+.auth-brand{padding:0 0 16px}
+.auth-door .auth-title{font-size:min(34px,8.5vw);margin-bottom:6px}
+.auth-door .auth-sub{margin-bottom:14px}
+.auth-door .btn+.btn{margin-top:8px}
+.auth-door .auth-foot{margin-top:8px}
+.auth-rest .auth-help{margin-top:18px}
+@media(max-width:380px){ .auth-door .auth-sub{font-size:15px} }
+/* For somebody who has an account already: level with the status bar, so it costs the helplines no height. */
+#auth-mail-btn{position:absolute;top:calc(var(--st) + 4px);right:8px;width:auto;margin:0}
+/* Opened by a guest from inside the app: they are already in, so only the account is asked for, and it goes first. */
+.auth-container.auth-keep .auth-door{display:none}
+.auth-container.auth-keep .auth-rest{display:flex;flex-direction:column-reverse}
+.auth-container.auth-keep .auth-or{margin-top:0}
+.auth-container.auth-keep #auth-send-otp-btn{background:var(--go-fill) !important;color:var(--on-tint) !important}
 .auth-step .auth-quiet .btn+.btn{margin-top:0}
 /* No headline or centred footnote ends on one orphaned word: "app?", "for?", "later." each sat alone
    on a line of their own. Balance the short lines; let paragraphs avoid a lone last word. */
@@ -4108,23 +4132,20 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
 
   <!-- AUTH STEP 1: Email Entry -->
   <div class="auth-step active" id="auth-email">
-    <div class="auth-title">Welcome.</div>
-    <input type="email" id="auth-email-input" placeholder="your.email@example.com" autocomplete="email" inputmode="email" autofocus>
-    <button class="btn primary" id="auth-send-otp-btn" onclick="authSendOtp()">Send verification code</button>
-    <!-- Shown only by bootWithoutCloud() when the app opened with no connection. The button stays
-         enabled on purpose: signal can return between reading this and tapping it, and a dead control
-         is worse than a failed request that explains itself. -->
-    <div id="auth-offline-note" class="auth-note" style="display:none">No connection right now, so the code can&rsquo;t reach you. You can still come in below — everything saves on this phone, and you can make an account whenever you&rsquo;re back on.</div>
+    <!-- WHAT THIS IS, THEN THE TWO WAYS IN. No account is needed for either: the help is the product, and
+         a sign-up wall in front of it hides it from the person who needs it most. The first goes to setup,
+         the second straight to the Feeling Door. Hidden (.auth-keep) when a guest opens this screen from
+         inside the app to make an account: they are already in. -->
+    <div class="auth-door">
+      <button class="btn quiet" id="auth-mail-btn" onclick="document.getElementById('auth-email-input').focus()" aria-label="Sign in with email">Sign in</button>
+      <div class="auth-title">Meet yourself the moment you feel something.</div>
+      <div class="auth-sub">One home for your whole life &mdash; your body, your money, what you believe (if anything), and the habits you&rsquo;re done with &mdash; so it can counsel you, instead of just counting.</div>
+      <button class="btn primary" id="auth-open-btn" onclick="enterAsGuest({setup:true})">Open it now, no account</button>
+      <button class="btn" id="auth-guest-btn" onclick="enterAsGuest()">Something&rsquo;s pulling at me right now &#8594;</button>
+      <div class="auth-foot">No account, no setup. Just help, right now.</div>
+    </div>
 
-    <!-- THE DOOR BEFORE THE WALL. A person in a hard moment should never have to make an account
-         first — the help IS the product, and the evidence is blunt that a signup wall in front of the
-         first real value both loses people and hides the thing that actually helps. So: one real move,
-         no account. Signing up is offered afterwards as "keep this", never as the toll to get in.
-         The "kept on this device only" warning appears in enterAsGuest(), after the tap. -->
-    <div class="auth-or" aria-hidden="true">or</div>
-    <button class="btn" id="auth-guest-btn" onclick="enterAsGuest()">Something&rsquo;s pulling at me right now &#8594;</button>
-    <div class="auth-foot">No account, no setup. Just help, right now.</div>
-
+    <div class="auth-rest">
     <!-- Crisis help must never sit behind a login. If someone opens this app at their worst moment
          and can't get in, the numbers still have to be right here, one tap, on the first screen. They
          were a strip of 15px links joined by middots; each is a 44pt row now, which is the size a
@@ -4140,6 +4161,18 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
         <a class="ios-row" href="tel:116123"><span class="ios-row-body"><span class="ios-row-title">Samaritans</span><span class="ios-row-sub">United Kingdom</span></span><span class="ios-row-value">116 123</span></a>
         <a class="ios-row" href="https://findahelpline.com" target="_blank" rel="noopener"><span class="ios-row-body"><span class="ios-row-title">findahelpline.com</span><span class="ios-row-sub">Anywhere in the world</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></a>
       </div>
+    </div>
+
+    <div class="auth-mail">
+      <div class="auth-or">Sign in with email</div>
+      <input type="email" id="auth-email-input" placeholder="your.email@example.com" autocomplete="email" inputmode="email" aria-label="Your email">
+      <button class="btn" id="auth-send-otp-btn" onclick="authSendOtp()">Send verification code</button>
+      <div class="auth-foot">We only use your email to sign you in and keep your things safe.</div>
+      <!-- Shown only by bootWithoutCloud() when the app opened with no connection. The button stays
+           enabled on purpose: signal can return between reading this and tapping it, and a dead control
+           is worse than a failed request that explains itself. -->
+      <div id="auth-offline-note" class="auth-note" style="display:none">No connection right now, so the code can&rsquo;t reach you. You can still come in without an account &mdash; everything saves on this phone, and you can make one whenever you&rsquo;re back on.</div>
+    </div>
     </div>
   </div>
 
@@ -4267,7 +4300,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="obNextToWhy()">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <!-- WHY STEP - emotional anchor -->
@@ -4286,7 +4319,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="finishWhyStep()">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <!-- The faith picker: title over description, as rows. Each tradition keeps its own mark — those are
@@ -4316,14 +4349,14 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="obNext(5)">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <div class="ob-step" id="ob5">
     <div class="ob-title">What are you fighting?</div>
-    <div class="ob-desc">Select everything that applies. No judgement. The app helps you become who you said you’re becoming — free from these.</div>
+    <div class="ob-desc">Tap any that fit. No judgement. Some you quit, some you cut down, some you just keep an eye on. You can change any of them later.</div>
     <div role="checkbox" tabindex="0" aria-checked="false" class="vchips" id="vchip-wrap">
-      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Lust / PMO')">Lust / PMO</div>
+      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Lust / porn')">Lust / porn</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Weed')">Weed</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Vaping')">Vaping</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Gambling')">Gambling</div>
@@ -4331,7 +4364,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Food binging')">Food binging</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Anger')">Anger</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Overthinking')">Overthinking</div>
-      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Social media')">Social media</div>
+      <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Doomscrolling')">Doomscrolling</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Laziness')">Laziness</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Overspending')">Overspending</div>
       <div role="checkbox" tabindex="0" aria-checked="false" class="vchip" onclick="toggleChip(this,'Loneliness')">Loneliness</div>
@@ -4349,7 +4382,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <div class="ob-actions">
       <button class="btn primary" onclick="obNext(6)">Continue &#8594;</button>
-      <button class="btn quiet" onclick="obQuickFinish()">I’ll do this later</button>
+      <button class="btn quiet" onclick="obLater()">I’ll do this later</button>
     </div>
   </div>
   <div class="ob-step" id="ob6">
@@ -4905,7 +4938,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
     <!-- This line used to tell somebody in their first minute that the thing they had opened was empty
          until they fed it data. The entry point is a feeling, not a form. -->
-    <p class="card-body">Start wherever you feel something. When you want to, these four make it yours.</p>
+    <p class="card-body">Start wherever you feel something. When you want to, these make it yours.</p>
     <div id="firstrun-steps"></div>
     <div class="card-foot" id="firstrun-progress"></div>
   </div>
@@ -5342,7 +5375,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
            `<br><span 11px>` and one with a block span at 12px, so two neighbouring controls
            disagreed by a pixel. Headers are labels now; the sentences moved to footnotes. -->
       <div class="card-hd" style="margin-bottom:5px">Add a vice</div>
-      <input type="text" id="v-name" placeholder="Name it (e.g. weed, drinking, porn)..." style="margin-bottom:8px">
+      <input type="text" id="v-name" oninput="viceLimitHint()" placeholder="Name it (e.g. weed, drinking, porn)..." style="margin-bottom:8px">
       <input type="text" id="v-trigger" placeholder="When does it usually hit?">
     <label style="display:flex;align-items:flex-start;gap:10px;margin:12px 0;cursor:pointer;font-size:var(--t-sm);line-height:1.45;color:var(--tx2)">
       <input type="checkbox" id="v-track-consent" style="margin-top:2px;flex-shrink:0;width:16px;height:16px;accent-color:var(--go)">

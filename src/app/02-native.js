@@ -1153,7 +1153,9 @@ function isSetUpPerson(){
   try{ return !!(ls('totry_onboarded') || ls('totry_name') || ls('totry_guest')); }catch(_){ return false; }
 }
 function isGuest(){ try{ return !!ls('totry_guest') && !currentUser; }catch(_){ return false; } }
-function enterAsGuest(){
+// {setup:true} is "Open it now, no account": the same guest, sent through setup instead of to the Feeling Door.
+let _guestSetup = false;
+function enterAsGuest(opts){
   try{ ls('totry_guest', true); }catch(_){}
   try{ if(typeof logEvent==='function') logEvent('guest_enter',{}); }catch(_){}
   // Told once, on the way in, rather than as a fourth paragraph on the landing page. A guest's work
@@ -1169,8 +1171,12 @@ function enterAsGuest(){
   }catch(_){}
   try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='none'; }catch(_){}
   try{ const nn=document.getElementById('auth-not-now'); if(nn) nn.style.display='none'; }catch(_){}
-  try{ const ob=document.getElementById('onboard'); if(ob){ ob.classList.remove('active'); ob.style.display='none'; } }catch(_){}
   try{ document.querySelectorAll('.app').forEach(function(a){ a.classList.add('app-ready'); }); }catch(_){}
+  if(opts && opts.setup){
+    const st=document.getElementById('onboard');
+    if(st){ _guestSetup=true; st.classList.add('active'); st.style.display='block'; if(typeof obDots==='function') obDots(); return; }
+  }
+  try{ const ob=document.getElementById('onboard'); if(ob){ ob.classList.remove('active'); ob.style.display='none'; } }catch(_){}
   try{ if(typeof initApp==='function') initApp(); }catch(e){ console.warn('[guest] initApp:', e); }
   // Straight to the thing that helps — no home tour, no setup.
   setTimeout(function(){ try{ if(typeof openFeelingDoor==='function') openFeelingDoor(); }catch(e){ console.warn('[guest] door:', e); } }, 320);
@@ -1181,7 +1187,7 @@ function guestKeepThis(){
   try{ document.querySelectorAll('.modal-bg:not([id])').forEach(function(m){ m.remove(); });  /* :not([id]) is load-bearing. #journal-modal, #payday-modal and #rest-timer-overlay are STATIC elements that carry .modal-bg, so the bare selector deleted them from the DOM permanently. Three of these four sites are crisis paths I added in v434/v439 — meaning that after a person disclosed something serious, openJournal() threw on its first line ('Cannot set properties of null') and the journal composer was dead for the rest of the session. I diagnosed this exact symptom earlier as MY TEST's fault, which it also was; I did not check whether the shipped code did the same thing. It did. */ }catch(_){}
   try{ document.querySelectorAll('.totry-release-ov').forEach(function(o){ o.remove(); }); }catch(_){}
   try{ document.querySelectorAll('.breath-overlay').forEach(function(o){ o.remove(); }); }catch(_){}
-  try{ const ac=document.getElementById('auth-container'); if(ac) ac.style.display='flex'; }catch(_){}
+  try{ const ac=document.getElementById('auth-container'); if(ac){ ac.style.display='flex'; ac.classList.add('auth-keep'); } }catch(_){}
   // A WAY BACK. The sign-in screen covers the whole app (fixed, z-index 200), and the only way off it
   // was the guest button — which runs enterAsGuest(), so initApp() a second time over a session that
   // is already running, and then opens the Feeling Door on somebody who had only gone to Settings to
@@ -1252,8 +1258,7 @@ function bootWithoutCloud(reason){
       }, 900);
     } else {
       // Brand new with no connection. The code can't send — say so plainly instead of failing silently.
-      // The guest door sitting right under it ("Something's pulling at me right now") needs no network,
-      // so the person in the hard moment still gets in.
+      // Both ways in without an account need no network, so the person in the hard moment still gets in.
       if(ob){ ob.classList.remove('active'); ob.style.display = 'none'; }
       if(ac) ac.style.display = 'flex';
       if(typeof authShowStep === 'function') authShowStep('email');
@@ -1434,6 +1439,7 @@ async function checkAuthAndStart(){
       // an account request. That door exists for someone in a hard moment; asking them to register to get
       // back to what they wrote is the worst possible second impression. initApp() never ran for them
       // either, so migrations, faith labels and the receptivity bookkeeping were all skipped.
+      if(typeof _guestSetup!=='undefined' && _guestSetup) return;   // signal came back while they were in setup: opening Home now would drop their place
       document.getElementById('auth-container').style.display = 'none';
       const _ob=document.getElementById('onboard');
       if(_ob){ _ob.classList.remove('active'); _ob.style.display='none'; }

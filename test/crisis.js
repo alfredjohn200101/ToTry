@@ -1214,7 +1214,7 @@ const PROBE = `(() => {
     await page.waitForTimeout(2900);
     const way = [];
     for (const [step, box] of [['ob3','ob-identity'], ['ob-why','ob-why-text'], ['ob5','ob-custom']])
-      for (const button of ['Continue']) way.push({ step, box, button });
+      for (const button of ['Continue', 'do this later']) way.push({ step, box, button });
     way.push({ box:'journal-text' });
     for (const w of way) {
       const name = `${viewport.width} wide · ${w.box}${w.button ? ' · ' + w.button : ''}`;

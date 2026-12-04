@@ -30,6 +30,7 @@ function getFirstRunSteps(){
   const hasHabits = !!ls('totry_habits_touched');
   const coachHistory = ls('totry_coach_history') || [];
   return [
+    ...(typeof firstRunWho==='function' ? firstRunWho(!!(identity && identity.trim()) && vices && vices.length > 0 && hasHabits && coachHistory.length > 0) : []),
     {
       done: !!(identity && identity.trim()),
       label: 'Set who you\'re becoming',
@@ -260,6 +261,35 @@ function checkPostRelapse(){
     msg += (_fall[_tr] || _fall.secular);
     subEl.textContent = msg;
   }
+}
+
+// ── A NAME AND A PATH, FOR SOMEBODY WHO SKIPPED SETUP ─────────
+// Setup asks both. Somebody who came in through the Feeling Door was never asked, so the checklist offers
+// the two, and lets go of them once the other four are done: an offer left alone is an answer.
+function firstRunWho(restDone){
+  if(restDone) return [];
+  const skipped = !ls('totry_onboarded'), name = !!(ls('totry_name')||'').trim(), path = faithChosen();
+  const rows = [];
+  if(skipped || !name) rows.push({ done: name, label: 'Tell me your name', desc: 'So I know what to call you.', action: 'changeName()' });
+  if((skipped || !path) && !(ls('totry_faith_door_seen') && !path)) rows.push({ done: path, label: 'Do you have a path?', desc: 'A faith, or none. Either is fine here.', action: 'openPathPicker()' });
+  return rows;
+}
+// The same five rows Settings has, with none of them ticked: nobody has answered yet.
+function openPathPicker(){
+  const list = document.getElementById('faith-tradition-options');
+  if(!list) return;
+  const m = document.createElement('div');
+  m.className = 'modal-bg open';
+  m.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
+    '<h3>Do you have a path?</h3>' +
+    '<div class="modal-sub">The daily words, the reading and the way I speak to you follow it. You can change it any time in Settings.</div>' +
+    '<div class="ios-section"><div class="ios-list">' + list.innerHTML + '</div></div>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Not now</button></div>';
+  m.querySelectorAll('.faithtr-opt').forEach(b => {
+    b.classList.remove('active'); b.removeAttribute('aria-pressed');
+    b.addEventListener('click', () => { m.remove(); go('home'); });   // after the row's own setFaithTradition()
+  });
+  document.body.appendChild(m);
 }
 
 // ── TESTER SETUP CARD ─────────────────────────────────────────

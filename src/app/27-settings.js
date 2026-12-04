@@ -1057,7 +1057,7 @@ function showTermsOfUse(){
 }
 
 
-function changeName(){openFormModal('Your name','What should the app call you?',[{id:'name',label:'First name',type:'text',placeholder:'Your first name',value: (typeof userName!=='undefined'?userName:'')}],'Save',(vals)=>{if(!vals.name||!vals.name.trim())return 'Enter a name.';userName=vals.name.trim();ls('totry_name',userName);initSettingsTab();showToast('Name updated','Hey '+userName+'.');return true;});}
+function changeName(){openFormModal('Your name','What should the app call you?',[{id:'name',label:'First name',type:'text',placeholder:'Your first name',value: ls('totry_name')||''}],'Save',(vals)=>{if(!vals.name||!vals.name.trim())return 'Enter a name.';userName=vals.name.trim();ls('totry_name',userName);initSettingsTab();if(document.getElementById('tab-home')?.classList.contains('active'))go('home');showToast('Name updated','Hey '+userName+'.');return true;});}
 function logQuickWin(){
   const input=document.getElementById('quick-win-input');const text=input?.value.trim();
   // GATED, 12 Oct 2026. Persisted to `totry_wins` and replayed in the wins log afterwards.
