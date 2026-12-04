@@ -278,8 +278,6 @@ function commitMassAddLosses(){
   showToast('Logged honestly', dates.length + (dates.length===1?' slip recorded.':' slips recorded.') + ' Your record is true again — and your total clean days were kept.');
 }
 
-// Today, or late last night: 1am is when most people tell the truth about 11pm.
-function _slipIsFresh(ts){ return dayKeyOf(ts)===dayKeyOf() || Date.now()-new Date(ts).getTime() < 18*3600000; }
 function logLoss(whenISO){
   loadV();
   // A limit or a watch goal has no streak to reset, so the truth goes in the plain log instead.
@@ -379,8 +377,7 @@ function logLoss(whenISO){
     if(typeof renderHomeQuickWins==='function') renderHomeQuickWins();
     if(typeof autoTickHabits==='function') autoTickHabits();
     if(typeof renderHomeHabits==='function') renderHomeHabits();
-    // A day long gone is being put right, not lived through: the Undo line says enough.
-    if(_slipIsFresh(whenStr)) _graceAfterRelapse(v.n);
+    _graceAfterRelapse(v.n);
     return;
   }
   closeSos();
@@ -2530,7 +2527,7 @@ function saveViceUse(i){
   const credit=!!(document.getElementById('lu-credit')||{}).checked;
   // Today means now: noon would put a slip logged this morning in the future.
   const ts=(dateStr && dateStr!==_todayLocalISO())?new Date(dateStr+'T12:00:00').toISOString():new Date().toISOString();
-  let fresh=false, reset=false;
+  let restarted=false;
   const uses=ls('totry_vice_uses')||[];
   const rec={ v:v.n, ts, qty };
   if(cost>0){ rec.cost=cost; rec.credit=credit; }
@@ -2564,7 +2561,7 @@ function saveViceUse(i){
     // without adding a history entry — and the card read "came back 1 time" beside a clean streak
     // that had never been broken. One meaning: a slip that actually restarted the streak.
     if(_movesAnchor) v.relapseCount=(v.relapseCount||0)+1;
-    reset=_movesAnchor; fresh=_slipIsFresh(ts);
+    restarted=_movesAnchor;
   } else if(typeof viceMode==='function' && viceMode(v)==='moderate'){
     // A MODERATION GOAL HAD NOWHERE TO PUT A MISS. This branch only ever handled abstinence, so
     // "Log a day I missed" on a moderation card wrote the use into totry_vice_uses and stopped —
@@ -2580,7 +2577,7 @@ function saveViceUse(i){
   closeOpenSheets();
   try{ renderVices(); if(typeof renderScoreboard==='function') renderScoreboard(); if(typeof renderFinance==='function') renderFinance(); }catch(_){}
   try{ if(typeof syncToCloud==='function') syncToCloud(); if(typeof haptic==='function') haptic('tap'); }catch(_){}
-  if(fresh){ _graceAfterRelapse(v.n, reset); return; }
+  if(restarted){ _graceAfterRelapse(v.n); return; }   // an older day filled in behind the count changed nothing, so a thank you is enough
   if(typeof showToast==='function') showToast('Logged','Thank you for being honest. That’s the part that actually moves things.');
 }
 // Real use in the last 7 days — the honest denominator for limits and trends.

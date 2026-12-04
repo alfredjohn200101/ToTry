@@ -1012,6 +1012,8 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
    When a sheet is open the toast moves to the top of the screen instead, clear of the content it
    is talking about. One rule, so it holds for every sheet, not just the plate one. */
 body.sheet-open .milestone-toast,body.sheet-open .undo-snack{bottom:auto;top:calc(var(--st) + 12px)}
+/* left:50% leaves only half the phone to wrap in, so the line folded into a narrow tower over the sheet. */
+body.sheet-open .undo-snack{width:max-content;max-width:min(380px,calc(100vw - 32px))}
 /* A TOAST DOES NOT INTERCEPT TAPS UNLESS IT IS TAPPABLE. It sits at z-index 1200 over everything,
    and it has now been found covering FOUR different controls in one audit: the SOS undo button,
    two Feeling Door chips, both of the Companion's exits, and then the Companion's grab handle —

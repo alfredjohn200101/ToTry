@@ -1474,9 +1474,8 @@ function _celebrateFirstWin(){
   document.body.appendChild(m);
   if(typeof haptic==='function') haptic('celebrate');
 }
-// Where every slip in a quit fight ends today, whichever button told the truth about it.
-// `reset` false means the streak did not move, so there is nothing to offer back.
-function _graceAfterRelapse(viceName, reset){
+// Where every slip that restarts a quit fight ends, whichever button told the truth about it.
+function _graceAfterRelapse(viceName){
   loadV();
   const i = (vices||[]).findIndex(x => x && x.n === viceName);
   const total = i>=0 ? (vices[i].cleanDaysTotal||0) : 0;
@@ -1494,9 +1493,9 @@ function _graceAfterRelapse(viceName, reset){
     '<div class="moment-list">'+iosList([
       row('message','blue','Sit with me a moment','openCompanionForUrge()'),
       row('users','green','Reach a real person','bridgeToRealHelp(\'heavy\')'),
-      row('bulb','orange','Talk it through with your coach','go(\'coach\');setTimeout(()=>{if(typeof sendCoachPrompt===\'function\')sendCoachPrompt(\'I slipped today and I want to understand what led to it.\');},400)')
+      row('bulb','orange','Talk it through with your coach','go(\'coach\');setTimeout(()=>{if(typeof sendCoachPrompt===\'function\')sendCoachPrompt(\'I slipped and I want to understand what led to it.\');},400)')
     ])+'</div>'+
-    (i>=0 && reset!==false?'<button class="btn quiet" onclick="_lifeHappenedNotSlip('+i+');closeModal(this)">This was circumstance \u2014 don\u2019t reset me</button>':'<button class="btn quiet" onclick="closeModal(this)">Close</button>')+
+    (i>=0?'<button class="btn quiet" onclick="_lifeHappenedNotSlip('+i+');closeModal(this)">This was circumstance \u2014 don\u2019t reset me</button>':'<button class="btn quiet" onclick="closeModal(this)">Close</button>')+
     '</div>';
   document.body.appendChild(m);
 }

@@ -3,7 +3,7 @@
 module.exports = H => {
   const S = require('./lane-c-sheet.js')(H);
   const DRAW = ['iosRow', 'iosList', 'svgIcon', '_escFew', 'plural', '_todayLocalISO', 'viceMode', 'viceIsAbstinence', 'viceCleanDays', 'viceStreakAnchor', '_calDaysSince'];
-  const SLIP = ['logLoss', '_slipIsFresh', 'logHonestLoss', 'saveViceUse', 'openLogUse', 'viceCostsMoney', '_viceStakeKind', 'classifyVice', 'saveQuickLog', '_graceAfterRelapse', '_graceGo',
+  const SLIP = ['logLoss', 'logHonestLoss', 'saveViceUse', 'openLogUse', 'viceCostsMoney', '_viceStakeKind', 'classifyVice', 'saveQuickLog', '_graceAfterRelapse', '_graceGo',
     'logHonestlyBeforeIntervention', 'promptLossDate'].concat(DRAW);
   const ago = d => { const x = new Date(); x.setDate(x.getDate() - d); return x.toISOString(); };
   const quit = o => Object.assign({ n: 'Porn', mode: 'quit', startDate: ago(12), cleanDaysTotal: 44 }, o || {});
@@ -81,13 +81,18 @@ module.exports = H => {
   const one = graceOf(run('the fight card', quit({ startDate: new Date(Date.now() - 60000).toISOString(), cleanDaysTotal: 0 })))[0];
   H.ok(one && !/Still yours/.test(one.text), 'somebody on their first day is not told that 0 days are still theirs');
 
-  H.section('an older day, a limit and a watch goal keep the plain line');
-  const old = run('the fight card', quit({ startDate: ago(30) }), { els: lu(day(5)) });
-  H.ok(!old.drawn.length && old.calls.some(c => c[0] === 'toast' && /honest/.test(c[2])), 'a day put right from last week: a thank you, no sheet');
-  const back = stage(quit({ startDate: ago(30) })); back.fns.logLoss(ago(5));
-  H.ok(!back.drawn.length && back.page.undo, 'the same from "It happened earlier": the Undo line, no sheet');
-  const late = new Date(Date.now() - 3 * 3600000);
-  H.ok(stage(quit()).fns._slipIsFresh(late.toISOString()) && !stage(quit()).fns._slipIsFresh(ago(2)), 'three hours ago is tonight, even across midnight; two days ago is not');
+  H.section('the morning after, and a week later: if the count restarts, they are met');
+  // "Last night" is the commonest slip there is, and the card stores a day that is not today at noon.
+  [[1, 'logged the next morning with yesterday’s date'], [5, 'owned up to five days later']].forEach(([n, why]) => {
+    const s = run('the fight card', quit({ startDate: ago(30) }), { els: lu(day(n)) }), g = graceOf(s);
+    H.ok(g.length === 1 && !s.calls.some(c => c[0] === 'toast') && s.fns.viceCleanDays(s.v) === n, why + ': the same kind sheet, and the count is ' + s.fns.viceCleanDays(s.v) + ', from the real day');
+    const b = stage(quit({ startDate: ago(30) })); b.fns.logLoss(ago(n));
+    H.ok(graceOf(b).length === 1 && b.page.undo, 'the same from "It happened earlier" (' + n + '), with Undo');
+  });
+
+  H.section('filling in an old day, a limit and a watch goal keep the plain line');
+  const old = run('the fight card', quit({ startDate: ago(3) }), { els: lu(day(20)) });
+  H.ok(!old.drawn.length && old.fns.viceCleanDays(old.v) === 3 && old.calls.some(c => c[0] === 'toast' && /honest/.test(c[2])), 'a day from before this count began changes nothing, so it gets a thank you and no sheet');
   ['moderate', 'watch'].forEach(mode => {
     const start = ago(12), mk = () => ({ n: 'Scrolling', mode, startDate: start, modLimit: 2 });
     ['the SOS button', 'the first SOS screen'].forEach(k => {
@@ -145,7 +150,8 @@ module.exports = H => {
   // Fault injection: each old ending, put back, has to fail.
   H.section('CALIBRATION: the old endings are caught');
   const cor = (k, edit, why, bad) => H.ok(bad(run(k, null, null, edit)), 'CALIBRATION: ' + why);
-  cor('the fight card', s => s.replace('if(fresh){ _graceAfterRelapse(v.n, reset); return; }', ''), 'the card ending in a pop-up is caught', s => !graceOf(s).length && s.calls.some(c => c[0] === 'toast'));
+  cor('the fight card', s => s.replace('if(restarted){ _graceAfterRelapse(v.n); return; }', ''), 'the card ending in a pop-up is caught', s => !graceOf(s).length && s.calls.some(c => c[0] === 'toast'));
+  H.ok(!graceOf(run('the fight card', quit({ startDate: ago(30) }), { els: lu(day(1)) }, s => s.replace('restarted=_movesAnchor;', 'restarted=_movesAnchor && dayKeyOf(ts)===dayKeyOf();'))).length, 'CALIBRATION: kindness for today only is caught, the morning after gets a pop-up again');
   cor('the first SOS screen', s => s.replace("  _graceAfterRelapse(v.n);\n}", '}'), 'the SOS ending in silence is caught', s => !graceOf(s).length);
   cor('the SOS button', s => s.replace("row('users','green','Reach a real person'", "row('users','green','Later'"), 'a sheet with no real person is caught', s => { let n = 0; judge(graceOf(s)[0], ok => { if (!ok) n++; }); return n === 1; });
   const lost = won(s => s.replace(/theRelease\(\{did:'You stayed[^\n]*/, "showVerseToast('win','Word for your win');"));
