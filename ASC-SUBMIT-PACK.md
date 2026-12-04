@@ -1,5 +1,9 @@
 # App Store Connect — submission pack
 
+> ## ▶ 4 Dec 2026 — THE SUBMISSION IS BUILD 18 (v676), ONCE ITS PHONE CHECK IS STAMPED.
+> Paste "Notes — BUILD 18 (v676)". The BUILD 17 banner and note below are kept as the record of that build;
+> paste the 17 note only if build 17 itself is ever the one submitted.
+
 > ## ▶ 2 Dec 2026 — UPLOAD BUILD 17 (v675). BUILDS 15 AND 16 ARE RETIRED.
 >
 > **Review note: paste "Notes — BUILD 17 (v675)"**, not the BUILD 18 one under it. The build 18 note

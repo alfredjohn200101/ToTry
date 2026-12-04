@@ -3,6 +3,10 @@
 
 ---
 
+## ▶ 4 Dec 2026 — THE SUBMISSION IS BUILD 18, AFTER ITS PHONE CHECK. Build 17 is not being submitted.
+> Owner's decision. TestFlight → the on-device check → results stamped → submit build 18 with the
+> "Notes — BUILD 18 (v676)" note in `ASC-SUBMIT-PACK.md`. Anything below that says to submit 17 is older.
+
 ## ▶ 3 Dec 2026 — build 18 (v676) is archived for TESTFLIGHT, not review
 > `~/Library/Developer/Xcode/Archives/2026-12-03/ToTry-v676-build18.ipa`, verified out of the IPA
 > (FoundationModels weak-linked, minos 15.0, web bundle `0b605a821c67` = live). Build 17 below is still

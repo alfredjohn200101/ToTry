@@ -5,17 +5,54 @@
 > Do not treat a CLAIMED item as true until it is driven — this repo's own record is that most
 > "missing" features are already built.
 
-> ## ▶ 4 Dec 2026 — THE OWNER'S NEXT CLICK IS UPLOADING BUILD 17. DO NOT TOP UP GEMINI.
+> ## ▶ 4 Dec 2026 — THE OWNER DECIDED: TEST BUILD 18 ON A PHONE, THEN SUBMIT BUILD 18. ONE REVIEW, NOT TWO.
 >
-> Every "top up Gemini" step further down this file is WITHDRAWN. The project has no prepay set up, so it
-> cannot bill anyone, and the coach runs on the free providers. Past Gemini bills were real (Aug A$70, Sep and
-> Oct about A$16 each). **Mistral's free API ends on 1 Jan 2027**; do not turn on auto top-up there either.
-> If the food camera gets unreliable in January, the cheapest answer is one US$5 Gemini prepayment with
-> auto-reload OFF, which cannot charge more than it holds.
+> Build 17 is not being submitted. Besides the owner's reason (review the latest), build 18 has a safety
+> improvement 17 lacks: somebody who writes a reason AND a plan always gets a verified number, even when the
+> model only names a person. Re-measured 4 Dec on the free models: 2 of 3 such replies named a person with no
+> number, and the app's own net added Lifeline 13 11 14 to all three.
 >
-> **Waiting on the owner's yes:** deploy `ai-proxy` from commit 7b24100. Groq and Mistral were offering a
-> crisis line to 6 of 17 ordinary messages (0 of 18 with the fix), and an account with no credit is now asked
-> once. Server only: no new build, and it does not hold the upload.
+> 1. Upload build 18 to TestFlight and run the on-device check (steps in the 3 Dec banner below).
+> 2. Results pasted to Claude → stamp → **submit build 18** with the "Notes — BUILD 18 (v676)" note.
+> 3. If the check fails, or no iPhone 15 Pro or newer is to hand, cut build 19 with Apple's model switched off
+>    and submit that. Do not go back to 17.
+>
+> **Server: ai-proxy deployed 4 Dec** from commit 7b24100, downloaded and byte-identical. Live: 0 of 7 ordinary
+> messages were offered a crisis line. The voice stamp stays Gemini's: the probe does not stamp a run where the
+> model alone left out a verified number, and it measures the model without the app's net.
+>
+> **Is the web app the latest?** `npm run live` compares the live files with this repo byte for byte.
+>
+> **Do NOT top up Gemini.** Every such step further down is WITHDRAWN: the project has no prepay set up, so it
+> cannot bill anyone. Past bills were real (Aug A$70, Sep and Oct about A$16 each). **Mistral's free API ends on
+> 1 Jan 2027**; leave auto top-up off there too. If the food camera gets unreliable in January, the cheapest
+> answer is one US$5 Gemini prepayment with auto-reload OFF.
+
+> ## ANDROID — the plan (4 Dec 2026)
+>
+> **Today:** Android people can already use the web app (Chrome → Add to Home screen). `android/` is a Capacitor
+> project that has never been built or signed: targetSdk 36, versionCode 1, no keystore, only MainActivity.java.
+>
+> **The slow part is Google's, so it starts first.** A personal Play account made after 13 Nov 2023 needs a closed
+> test with 12 testers opted in for 14 days in a row before it can ask for a public release, then Google's review.
+> Account: US$25 once, government ID, and access to an Android phone.
+> https://support.google.com/googleplay/android-developer/answer/14151465
+> https://support.google.com/googleplay/android-developer/answer/6112435
+> New apps must target API 36 since 31 Aug 2026 (we do): https://support.google.com/googleplay/android-developer/answer/11926878
+>
+> 1. **Owner, any time:** open the Play Console account; find 15 to 20 people with Android phones and Gmail
+>    addresses (12 is the floor and people drop out). A story asking for testers is content too.
+> 2. **Claude, while Apple reviews:** first Android build. This Mac has ~4 GB free and no Android tools, so either
+>    free up space or build on GitHub's machines. Then the signing key (the owner keeps a copy), icons, back button.
+> 3. **Version 1:** same app, cloud coach. Kotlin for what is Swift-only and people notice: the app lock, the
+>    barcode scanner, sharing a file. Notifications, haptics and storage come with Capacitor. Leave Health Connect
+>    OUT of version 1 (the manifest asks for it today) so a health-permission review cannot hold the release.
+> 4. **Closed test, 14 days,** then production access.
+> 5. **Version 2: Google's on-device model (Gemini Nano, ML Kit Prompt API) as the main one**, the twin of Apple's.
+>    Same plugin shape (`OnDeviceAI`), so the routing in `api()` does not change. Beta in mid-2026 and only on
+>    recent flagships, so the cloud fallback matters MORE on Android. It takes images, which Apple's does not in
+>    SDK 26.5. https://developers.google.com/ml-kit/genai
+>    It needs its own phone check and stamp before anybody relies on it, as Apple's does.
 
 > **v677, the owner's direction (4 Dec): Apple's on-device model is the MAIN one, every other provider is the
 > fallback.** Counted from the code, 39 text call sites plus the photo paths:
@@ -35,7 +72,7 @@
 
 > ## ▶ 3 Dec 2026 — v676 ON THE WEB; BUILD 18 (the coach on the phone) IS ARCHIVED FOR TESTFLIGHT
 >
-> **Build 17 is still the one to SUBMIT for review** (unchanged; paste its frozen "Notes — BUILD 17"
+> ~~**Build 17 is still the one to SUBMIT for review**~~ (superseded 4 Dec, see the top; it said: unchanged; paste its frozen "Notes — BUILD 17"
 > note). **Build 18 is for TestFlight only until the on-device stamp exists** — preflight warns until
 > then, and the BUILD 18 note in ASC-SUBMIT-PACK.md describes the phone model build 17 does not have.
 >
