@@ -475,10 +475,13 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
 #nut-search-results:not(:empty){margin-bottom:12px}
 .nut-adding:not(:empty) ~ #fuel-plan-next,#nut-search-results:not(:empty) ~ #fuel-plan-next,
 #nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours,
-#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours-hd{display:none}
+#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours-hd,
+#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours+.ios-row::before{display:none}
 #nut-yours:not(:empty)+.ios-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--bd)}
 .yr .ios-row-title,.yr .ios-row-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plan-next .ios-row-title{white-space:normal}
+.plan-next .btn.row-btn{margin-right:40px}   /* clear of the orb, as .fr-add is */
+#fuel-plan-card>.ios-section{margin-top:28px}
 .logbar-in:focus{background:transparent}
 .logbar-ic{flex:0 0 auto;width:38px;align-self:stretch;background:transparent;border:0;
   color:var(--go);font-size:var(--t-base);line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -1085,6 +1088,7 @@ body.sheet-open .milestone-toast{bottom:auto;top:calc(var(--st) + 12px)}
    are smaller and neutral-coloured so the gold calorie figure stays the single focal point
    (Hevy's restraint: one accent, not five competing colours). */
 .macro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.no-nums .macro-grid,.no-nums #sm-micros-preview,.no-nums #sm-fix-open{display:none !important}
 .macro-met{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--rs);padding:10px 8px;text-align:center}
 .macro-met .mm-l{font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:4px}
 .macro-met .mm-v{font-family:var(--font-text);font-size:var(--t-xl);color:var(--tx2);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;letter-spacing:-0.01em}
@@ -2584,6 +2588,7 @@ button.footnote-link{background:transparent;border:0;padding:0;font-family:var(-
    stays — it is what keeps the button out of the floating orb's column (see _makeFoodResultRow). */
 .fr-add{flex:none;width:34px;height:34px;margin-right:40px;border:0;border-radius:var(--rp);
   background:var(--go);color:var(--on-tint);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.modal .fr-add{margin-right:0}
 .fr-add .ic{width:18px;height:18px;stroke-width:2.4}
 .fr-add:active{opacity:.7}
 .fr-fav{flex:none;width:36px;height:36px;background:none;border:0;padding:0;cursor:pointer;

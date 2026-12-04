@@ -3953,7 +3953,9 @@ function openServingModal(food){
   document.getElementById('sm-qty').value = '1';
   selectMealChip(currentMealSlot());
   updateServingPreview();
-  document.getElementById('serving-modal').classList.add('open');
+  const sheet = document.getElementById('serving-modal');
+  sheet.classList.toggle('no-nums', nutGentle());
+  sheet.classList.add('open');
 }
 function selectMealChip(meal){
   window.__currentMeal = meal;

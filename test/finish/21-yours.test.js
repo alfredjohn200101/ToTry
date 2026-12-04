@@ -55,6 +55,21 @@ module.exports = H => {
   H.ok(rFig.test(recipeSheet(false)), 'CALIBRATION: the recipe list and its ingredients carry figures with numbers on');
   H.ok(!rFig.test(recipeSheet(true)) && /Chilli/.test(recipeSheet(true)), 'and none with numbers off');
 
+  // Tapping the name opens the amount sheet, which printed the calories the row had just held back.
+  const amount = gentle => {
+    const made = {}, on = new Set();
+    const el = id => made[id] = made[id] || { style:{}, value:'1', textContent:'', innerHTML:'', appendChild(){},
+      classList:{ add:c => on.add(id + '.' + c), toggle:(c, v) => v && on.add(id + '.' + c), remove(){} } };
+    H.load(['openServingModal'], { currentFood:null, window:{}, nutGentle:() => gentle, applyFoodOverride(){}, selectMealChip(){}, currentMealSlot:() => 'lunch',
+      updateServingPreview(){}, document:{ getElementById:el, createElement:() => ({}) } }).openServingModal({ name:'Oats', brand:'', servings:[{ name:'1 bowl', cal:300 }] });
+    return [on.has('serving-modal.open'), on.has('serving-modal.no-nums')];
+  };
+  H.eq([amount(true), amount(false)], [[true, true], [true, false]], 'the amount sheet opens with no figures only when numbers are off');
+  const hide = (H.html.match(/^\.no-nums [^{]*\{display:none !important\}/m) || [''])[0];
+  const sm = H.html.slice(H.html.indexOf('id="serving-modal"')), smEnd = sm.slice(0, sm.indexOf('addFoodToLog()'));
+  H.ok(['.macro-grid','#sm-micros-preview','#sm-fix-open'].every(x => hide.includes(x)) && /class="macro-grid"[^]*id="sm-cal"[^]*id="sm-fat"/.test(smEnd),
+    'and that hides every figure on it: calories, the macros, the micros, and the way in to correct them');
+
   H.section('the diary is right after the log bar');
   const shell = H.html.slice(H.html.indexOf('id="tab-nourish"'));
   const pos = id => shell.indexOf('id="' + id + '"');
