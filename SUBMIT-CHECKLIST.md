@@ -3,7 +3,11 @@
 
 ---
 
-## ▶ 4 Dec 2026 — THE SUBMISSION IS BUILD 18, AFTER ITS PHONE CHECK. Build 17 is not being submitted.
+## ▶ 4 Dec 2026, evening — UPLOAD NOTHING YET. THE SUBMISSION IS BUILD 19 (v678), being finished now.
+> Owner's decision: finish the app, test once, then submit. Do not upload 17 or 18. The list and the order of
+> steps are at the top of `BUILD-NEXT.md`.
+
+## (superseded the same evening) 4 Dec 2026 — THE SUBMISSION IS BUILD 18, AFTER ITS PHONE CHECK. Build 17 is not being submitted.
 > Owner's decision. TestFlight → the on-device check → results stamped → submit build 18 with the
 > "Notes — BUILD 18 (v676)" note in `ASC-SUBMIT-PACK.md`. Anything below that says to submit 17 is older.
 
