@@ -12,12 +12,28 @@ function setDebtStrategy(type, fromUser){
       if(type==='avalanche'){
         loadF();
         if(!debts.some(d=>(parseFloat(d.interest)||0)>0) && typeof showToast==='function'){
-          showToast('Add interest rates','Avalanche ranks by interest — add each debt’s rate % so I can order them. Until then I’ll go smallest-first.');
+          showToast('Add interest rates','Tap the pencil on a debt and add its rate. Until then I’ll go smallest first.');
         }
       }
     }catch(_){}
     if(typeof renderFinance==='function') renderFinance();
   }
+}
+const DEBT_ORDER = { snowball:'smallest first', avalanche:'highest interest first' };
+function openDebtOrder(){
+  const cur = ls('totry_debt_strategy') || 'snowball';
+  const row = (type, title, sub) => '<button type="button" class="ios-row' + (cur === type ? ' active' : '') + '" id="strategy-' + type + '" aria-pressed="' + (cur === type) +
+    '" onclick="closeModal(this);setDebtStrategy(\'' + type + '\',true)"><span class="ios-row-body"><span class="ios-row-title" style="display:block">' + title + '</span>' +
+    '<span class="ios-row-sub" style="display:block">' + sub + '</span></span><span class="ios-row-check">' + svgIcon('check',16) + '</span></button>';
+  const m = document.createElement('div');
+  m.className = 'modal-bg open';
+  m.innerHTML = '<div class="modal"><div class="modal-handle"></div><h3>Which debt first?</h3>' +
+    '<div class="modal-sub">Anything extra goes on one debt at a time.</div>' +
+    '<div class="ios-list" style="margin-bottom:14px">' +
+      row('snowball', 'Smallest first', 'Each one you finish is a win that keeps you going. Some call it the snowball.') +
+      row('avalanche', 'Highest interest first', 'Costs the least overall. Some call it the avalanche.') +
+    '</div><button class="btn" onclick="closeModal(this)">Cancel</button></div>';
+  document.body.appendChild(m);
 }
 // The two things a stewardship tool owes you that we were never saying: what the debt actually
 // COSTS you each month, and whether the strategy you picked is genuinely the cheaper one. Honest and
@@ -28,8 +44,8 @@ function renderDebtTruth(){
   // list — a fourth grey at a fifth size, sitting directly above the section's real footnote. There is
   // one footnote under the debts and this writes into it.
   const foot=document.getElementById('debt-foot'); if(!foot) return;
-  foot.textContent = DEBT_FOOT;
   loadF();
+  foot.textContent = debts.length ? DEBT_FOOT : '';
   const active=debts.filter(d=>_debtBalance(d)>0); if(!active.length) return;
   const bits=[];
   const mi=totalMonthlyInterest(active);
@@ -42,8 +58,8 @@ function renderDebtTruth(){
       const save=(sn.interestPaid||0)-(av.interestPaid||0);
       const cur=ls('totry_debt_strategy')||'snowball';
       if(save>0) bits.push(cur==='avalanche'
-        ? 'Your Avalanche order saves about <b style="color:var(--gr)">'+curSym()+save.toLocaleString()+'</b> in interest versus smallest-first.'
-        : 'Avalanche would save about <b style="color:var(--gr)">'+curSym()+save.toLocaleString()+'</b> in interest — but Snowball wins on momentum, and the best plan is the one you keep doing.');
+        ? 'Highest interest first saves you about <b style="color:var(--gr)">'+curSym()+save.toLocaleString()+'</b> in interest over smallest first.'
+        : 'Highest interest first would save about <b style="color:var(--gr)">'+curSym()+save.toLocaleString()+'</b> in interest. Smallest first is easier to keep going, and the best plan is the one you keep doing.');
     }
   }
   if(!bits.length) return;
@@ -158,8 +174,9 @@ function reclaimedFigure(){
       let hasCost = false;
       try{ loadV(); hasCost = (vices||[]).some(v => v && (parseFloat(v.costAmount)||0) > 0); }catch(_){ }
       if(hasCost){
-        return { amount: totalReclaimed(), model: 'per-vice',
-                 desc: 'Reclaimed by staying clean \u2014 that\u2019s money toward your debt and your freedom.' };
+        const amount = totalReclaimed();
+        return { amount, model: 'per-vice',
+                 desc: amount > 0 ? 'That\u2019s money toward your debt and your freedom.' : 'Every clean day adds to this.' };
       }
     }
   }catch(_){ }
@@ -183,6 +200,8 @@ function renderReclaimed(){
 }
 function showMoneyMore(){
   window.__moneyMoreOpened = true;
+  // Drawn now, not on renderTransactions' timer: the card above shrinks, and the scroll would land past the first row.
+  try{ renderTransactions(); renderMoneyGate(); renderMoneyNext(); renderMoneyFolds(); }catch(_){ }
   document.querySelectorAll('#tab-money .money-more').forEach(el => { el.style.display = ''; });
   const row = document.getElementById('money-more-row'); if(row) row.style.display = 'none';
   const first = document.querySelector('#tab-money .money-more');
@@ -190,6 +209,18 @@ function showMoneyMore(){
   if(typeof haptic === 'function') haptic('tap');
 }
 
+const NOT_A_MONTH = 'Not a month yet — I will not turn a few days into a monthly figure and call it honest.';
+function _txSum(list, type){ return list.reduce((a, t) => a + (t && t.type === type ? (parseFloat(t.amount) || 0) : 0), 0); }
+function _soFarRows(tx){
+  const out = _txSum(tx, 'expense'), inn = _txSum(tx, 'income'), cs = curSym();
+  return tx.slice().sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0)).map(t => {
+    const what = t.note || t.category || 'Transaction', when = new Date(t.ts);
+    return iosRow({ title: what, chevron:false, tag:'div', cls:'tap', onclick:'editTransaction(' + _jsCode(JSON.stringify(t.id)) + ')',
+      trailing:'<button class="ios-row-x" aria-label="Delete this transaction" onclick="event.stopPropagation();deleteTransaction(' + _jsCode(JSON.stringify(t.id)) + ')">&#215;</button>',
+      sub: [isNaN(when) ? '' : when.toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' }), t.note ? t.category : ''].filter(Boolean).join(' · '),
+      value: (t.type === 'expense' ? '−' : '+') + cs + _moneyG(t.amount) });
+  }).join('') + iosRow({ title:'Total so far', value: inn > 0 ? cs + _moneyG(inn) + ' in, ' + cs + _moneyG(out) + ' out' : cs + _moneyG(out) });
+}
 function renderMoneyGate(){
   const gate = document.getElementById('money-gate');
   const readCard = document.getElementById('money-read-card');
@@ -206,23 +237,25 @@ function renderMoneyGate(){
   let hasAnything = false;
   try{
     hasAnything = (usaS > 0) || (indiaS > 0) ||
-      ['totry_subscriptions','totry_bills','totry_budgets','totry_assets','totry_giving',
+      ['totry_finance_goals','totry_subscriptions','totry_bills','totry_budgets','totry_assets','totry_giving',
        'totry_giving_pledge','totry_zakat','totry_poker_sessions','totry_family_contrib',
-       'totry_family_target','totry_payments'].some(function(k){
+       'totry_family_target','totry_payments','totry_payday'].some(function(k){
          const v = ls(k);
          return Array.isArray(v) ? v.length > 0 : !!(v && (typeof v !== 'object' || Object.keys(v).length));
        });
   }catch(_){ }
-  const empty = tx.length < 5 && !hasDebts && !hasReclaimed && !hasAnything;
+  const nothingElse = !hasDebts && !hasReclaimed && !hasAnything;
+  const few = tx.length > 0 && tx.length < 5;
+  const empty = tx.length < 5 && nothingElse;
 
   // The empty-state heroes are the ones that lie loudest — a debt-free date of "—" and $0
   // reclaimed read as "all good" to someone who has never told the app anything.
   // saved-hero has no display rule of its own, so '' genuinely restores it. df-hero does
   // (display:none), so '' HIDES it — undoing calcDebtFreeDate, which is the only thing that knows
   // whether there is an honest date to show. Force the hide here; leave the show to it.
-  const _sh = document.getElementById('saved-hero'); if(_sh) _sh.style.display = empty ? 'none' : '';
+  const _sh = document.getElementById('saved-hero'); if(_sh) _sh.style.display = (empty || (reclaimedFigure().model === 'none' && !(vices||[]).some(v => v && (parseFloat(v.owed)||0) > 0))) ? 'none' : '';
   const _dfh = document.getElementById('df-hero');   if(_dfh && empty) _dfh.style.display = 'none';
-  const mg = document.querySelector('#tab-money .money-gauge'); if(mg) mg.style.display = empty ? 'none' : '';
+  const mg = document.querySelector('#tab-money .money-gauge'); if(mg) mg.style.display = (empty || !hasDebts) ? 'none' : '';
 
   // Thirteen fully-built empty forms used to sit directly beneath the sentence "I don't know anything
   // about your money yet" — 2,839px of debt fields, subscription rows, budget setters and a poker
@@ -240,7 +273,16 @@ function renderMoneyGate(){
     if(moreRow) moreRow.style.display = empty ? '' : 'none';
   }
 
-  if(empty){
+  // The first spend shows straight away: what they logged and what it adds up to, with no monthly claim.
+  if(empty && few && !window.__moneyMoreOpened){
+    readCard.innerHTML = '';
+    gate.innerHTML = '<div class="ios-section"><div class="ios-header">So far</div><div class="ios-list">' + _soFarRows(tx) +
+      iosRow({ title:'Log another', tint:true, chevron:false, onclick:'openTransactionLogger()' }) +
+      iosRow({ title:'Import a bank statement', tint:true, chevron:false, onclick:'openCSVImport()' }) +
+      '</div><div class="ios-footnote">' + NOT_A_MONTH + '</div></div>';
+    return;
+  }
+  if(empty && !few && !window.__moneyMoreOpened){
     // The app speaking is the app speaking, so it speaks in the app's own face — .say is the display
     // role, not an inline font-family and a fake italic on the reading serif.
     readCard.innerHTML = '';
@@ -258,52 +300,30 @@ function renderMoneyGate(){
   if(!r){ readCard.innerHTML = ''; return; }
   const money = n => curSym()+Math.abs(Math.round(n)).toLocaleString();
   const staleDays = Math.floor((Date.now() - r.to.getTime())/86400000);
-  const neg = r.netPerMonth < 0;
-  // THE FLAG EXISTS; THIS CARD WAS NOT READING IT. spendingRead exports enoughForMonthly precisely
-  // so a caller can refuse to say "/mo" before there is a month behind it — and only the fuel plan
-  // was using it. This card is the Money tab's LEAD, headed "Your money, honestly", and from five
-  // transactions inside one week it printed "+$3,622/mo". Worse, "See the full read" directly
-  // beneath it opens a panel that labels the identical data "the last 5 days of your money" — the
-  // same object contradicting itself one tap apart. Say the span they actually have.
+  // Under three weeks of entries nothing here may say "a month": the figure is the span they really have.
   const _thin = r.enoughForMonthly === false;
-  const _spanLbl = 'over ' + Math.max(1, Math.round(r.spanDays || 0)) + ' days';
   const _net = _thin ? (r.income - r.spend) : r.netPerMonth;
-  const _negNow = _thin ? (_net < 0) : neg;
-  // THE LEAD OF THE SCREEN, BUILT FROM THE SYSTEM. It was a card with five hand-sized paragraphs —
-  // 13px, 15px, 13px tinted, 13px grey — a 17px figure floated to the right of the heading, and two
-  // half-width buttons squeezed to 9px of padding and a 15px label. The figure is a stat tile now,
-  // the sentences are the section's footnote, and the two ways on are full rows.
-  readCard.innerHTML = '<div class="ios-section">'+
-    '<div class="ios-header">Your money, honestly</div>'+
-    '<div class="ios-stats">'+
-      '<div class="ios-stat">'+
-        '<div class="ios-stat-label">'+(_thin?'Net':'Net per month')+'</div>'+
-        '<div class="ios-stat-value '+(_negNow?'bad':'good')+'">'+(_negNow?'−':'+')+money(_net)+'</div>'+
-        (_thin?'<div class="ios-stat-note">'+_spanLbl+'</div>':'')+
-      '</div>'+
+  // When every entry is from this month, the "Left over" tile above is already this same number.
+  const now = new Date(), ms = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const _same = _thin && tx.every(t => t && new Date(t.ts).getTime() >= ms);
+  const tiles = (_same ? '' : '<div class="ios-stat">'+
+        '<div class="ios-stat-label">'+(_thin ? (r.spanDays < 1.5 ? 'The last day' : 'The last '+Math.round(r.spanDays)+' days') : 'A usual month')+'</div>'+
+        '<div class="ios-stat-value '+(_net<0?'bad':'good')+'">'+(_net<0?'−':'+')+money(_net)+'</div>'+
+        '<div class="ios-stat-note">'+(_net<0?'more out than in':'left over')+'</div>'+
+      '</div>')+
       // The "biggest movable cost" is a per-MONTH number too, so it waits for the same evidence.
       (r.lockIn && !_thin
         ? '<div class="ios-stat"><div class="ios-stat-label">Biggest movable cost</div>'+
           '<div class="ios-stat-value">'+money(r.lockIn.perMonth)+'</div>'+
           '<div class="ios-stat-note">'+_escFew(r.lockIn.name)+', a month</div></div>'
-        : '')+
-    '</div>'+
-    '<div class="ios-list">'+
-      '<button type="button" class="ios-row" onclick="openSpendingRead()"><span class="ios-row-body"><span class="ios-row-title" style="display:block">See the full read</span></span><span class="ios-row-chevron">'+svgIcon('chevronright',14)+'</span></button>'+
-      '<button type="button" class="ios-row tint" onclick="openCSVImport()"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Update from a statement</span></span></button>'+
-    '</div>'+
+        : '');
+  readCard.innerHTML = '<div class="ios-section">'+
+    '<div class="ios-header">Your money, honestly</div>'+
+    (tiles ? '<div class="ios-stats">'+tiles+'</div>' : '')+
     '<div class="ios-footnote">'+
-      // The tile directly above already says "over N days" — that is the data. Saying it again here,
-      // 137pt lower with a two-row card between, made "That" reach back across two surfaces for a
-      // number the reader had to re-find. Lead with the judgement instead; the span is still on screen.
-      (_thin ? 'Not a month yet — I will not turn a few days into a monthly figure and call it honest. ' : '')+
+      (_thin ? NOT_A_MONTH + ' ' : '')+
       (staleDays > 9
-        ? 'Your last statement stops '+staleDays+' days ago. A balance sheet nobody feeds stops being true — import the latest when you get a minute.'
-        // The person's own locale, medium form ("17 Sep"), not a slash-numeric date forced to en-AU
-        // inside a spoken sentence — a US reader read 17/09/2026 in the wrong order. DISPLAY ONLY:
-        // the other toLocaleDateString('en-AU') calls in this app are STORAGE DAY KEYS (00-boot:667,
-        // 02-native:208/253/620/986, 06-train:275, 04-fight:570) and re-keying them would lose a
-        // person's saved days. This is the one that is read by a human.
+        ? 'Your last entry is '+staleDays+' days old. Import the latest statement when you get a minute and this stays true.'
         : 'Up to date as of '+r.to.toLocaleDateString(undefined,{day:'numeric',month:'short'})+'.')+
     '</div>'+
   '</div>';
@@ -318,9 +338,7 @@ function renderFinance(){
   const dl=document.getElementById('debt-list');if(!dl)return;dl.innerHTML='';
   const _noDebts = !debts.length;
   if(_noDebts){
-    // An italic, centred "No debts added yet" was the app's empty-state tell in eleven places. A list
-    // with nothing in it says so in its own row, in the same type as every other row.
-    dl.innerHTML='<div class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block;color:var(--tx3)">No debts added yet</span></span></div>';
+    const _df=document.getElementById('df-hero'); if(_df) _df.style.display='none';
   } else {
   const strategy=ls('totry_debt_strategy')||'snowball';
   const sorted=_sortDebtsByStrategy(debts.map((d,i)=>({...d,idx:i})), strategy);
@@ -348,10 +366,13 @@ function renderFinance(){
       '</span>'+
       '<span class="ios-row-value">'+(cleared?'Paid off':curSym()+Math.round(rem).toLocaleString())+'</span>'+
       '<button class="ios-row-x" aria-label="Edit '+_jsAttr(d.n)+'" onclick="event.stopPropagation();editDebt('+d.idx+')">'+svgIcon('edit',17)+'</button>';
-    item.onclick=()=>{ if(cleared){ editDebt(d.idx); return; } openFormModal('Log a payment','Payment toward '+d.n+'.',[{id:'amt',label:'Amount',type:'number',prefix:curSym(),placeholder:'e.g. 200'}],'Log payment',(vals)=>{const a=parseFloat(vals.amt);if(isNaN(a)||a<=0)return 'Enter an amount greater than 0.';loadF();debts[d.idx].p=Math.min(debts[d.idx].p+a,debts[d.idx].t);saveF();const payments=ls('totry_payments')||[];payments.push({amt:a,ts:new Date().toISOString(),date:new Date().toISOString(),debt:d.n});ls('totry_payments',payments.slice(-200));if(typeof syncToCloud==='function')syncToCloud();renderFinance();calcDebtFreeDate();checkMilestones();return true;});};
+    item.onclick=()=>{ if(cleared){ editDebt(d.idx); return; } openFormModal('Log a payment','Payment toward '+_escFew(d.n)+'.',[{id:'amt',label:'Amount',type:'number',prefix:curSym(),placeholder:'e.g. 200'}],'Log payment',(vals)=>{const a=parseFloat(vals.amt);if(isNaN(a)||a<=0)return 'Enter an amount greater than 0.';loadF();debts[d.idx].p=Math.min(debts[d.idx].p+a,debts[d.idx].t);saveF();const payments=ls('totry_payments')||[];payments.push({amt:a,ts:new Date().toISOString(),date:new Date().toISOString(),debt:d.n});ls('totry_payments',payments.slice(-200));if(typeof syncToCloud==='function')syncToCloud();renderFinance();calcDebtFreeDate();checkMilestones();return true;});};
     dl.appendChild(item);
   });
   }
+  const _open = debts.filter(d => _debtBalance(d) > 0.005).length;
+  dl.insertAdjacentHTML('beforeend', iosRow({ title:'Add a debt', tint:true, chevron:false, onclick:'openDebtLogger()' }) +
+    (_open > 1 ? iosRow({ title:'Order: ' + (DEBT_ORDER[ls('totry_debt_strategy')] || DEBT_ORDER.snowball), onclick:'openDebtOrder()' }) : ''));
   if(!_noDebts) calcDebtFreeDate();
   try{ renderDebtTruth(); }catch(_){}
   // Stewardship pipe: if any vice has a cost set, show the real reclaimed total (per-vice × clean
@@ -373,19 +394,15 @@ function renderFinance(){
     // the code disagreed. mg.before(sh) is what the comment always meant: every clean day is real
     // money back, and that is the line the 11pm man needs above the number that shames him.
     //
-    // Gated on reclaimed > 0, not on merely having a cost model. A "$0 RECLAIMED — set weekly vice
-    // spend below" hero leading the screen would be worse than the debt figures: it is the
-    // empty-state-that-lies problem renderMoneyGate already guards, moved to the top of the page.
-    // Idempotent — it only moves when it is not already in place.
+    // Gated on reclaimed > 0: a $0 figure leading the screen would be worse than the debts.
     try{
-      const mg = document.querySelector('#tab-money .money-gauge');
+      const top = document.getElementById('money-more-row'), mg = document.querySelector('#tab-money .money-gauge');
       const sh = document.getElementById('saved-hero');
-      if(mg && sh){
-        if(reclaimed > 0){ if(mg.previousElementSibling !== sh) mg.before(sh); }
-        else if(mg.nextElementSibling !== sh) mg.after(sh);
+      if(top && mg && sh){
+        const after = reclaimed > 0 ? top : mg;
+        if(after.nextElementSibling !== sh) after.after(sh);
       }
     }catch(_){}
-    if(sd) sd.textContent='Reclaimed by staying clean — that\u2019s money toward your debt and your freedom.';
     // Honest position, not a fictional total: if money is still owed for past use, say so and show
     // what's left before they're genuinely ahead. Being clean while you owe = less behind, not ahead.
     try{
@@ -416,11 +433,16 @@ function renderFinance(){
     // interest saved. Only possible because the fight and the money live in the same app.
     try{ renderReclaimedBuysFreedom(); }catch(_){}
   } else {
-  const vs=ls('totry_vs');if(vs){ if(typeof renderReclaimed==='function') renderReclaimed();
-    // Restore the input fields too, so it doesn't look like nothing saved when you return.
-    if(vs.fields){ const set=(id,v)=>{const el=document.getElementById(id); if(el && v) el.value=v;}; set('weed-s',vs.fields.w); set('vape-s',vs.fields.va); set('gamb-s',vs.fields.g); set('other-s',vs.fields.o); }
-    const ss=document.getElementById('sober-since'); if(ss && vs.since) ss.value=vs.since;
+    // A figure typed into the old weekly form is still theirs and still shown; the form itself is gone.
+    if(ls('totry_vs') && typeof renderReclaimed==='function') renderReclaimed();
   }
+  // What a fight cost is set on the fight. This is the one door to it from here, and only where money is part of it.
+  const ra = document.getElementById('reclaim-add');
+  if(ra){
+    const i = _hasCostModel || ls('totry_vs') || typeof _viceStakeKind !== 'function' ? -1
+      : (vices||[]).findIndex(v => v && v.kind !== 'letgo' && _viceStakeKind(v) !== 'behaviour');
+    ra.innerHTML = i < 0 ? '' : '<div class="ios-section"><div class="ios-list">' +
+      iosRow({ title:'Add what it was costing', sub:'Then I can show what staying clean gives back.', onclick:'editViceCost(' + i + ')' }) + '</div></div>';
   }
   renderTransactions();
 }

@@ -1331,7 +1331,7 @@ const SYNC_KEYS = [
   'totry_recipes','totry_custom_foods','totry_barcode_memory','totry_recent_foods','totry_water','totry_water_goal','totry_fasting','totry_fast_log','totry_usda_key','totry_esv_key','totry_nutritionix_id','totry_nutritionix_key',
   // Money — totry_f holds debts+savings, totry_payments holds logged payments
   'totry_finance_goals','totry_transactions','totry_debt_strategy','totry_savings_usa','totry_savings_india',
-  'totry_subscriptions','totry_bills','totry_budgets','totry_assets','totry_f','totry_payments','totry_family_contrib','totry_poker_sessions','totry_family_target',
+  'totry_subscriptions','totry_bills','totry_budgets','totry_assets','totry_f','totry_payments','totry_family_contrib','totry_poker_sessions','totry_family_target','totry_payday',
   // Habits & wins — totry_h is the habit grid, totry_trackers holds daily sleep/steps/weight
   'totry_habits','totry_h','totry_sv','totry_vs','totry_wins','totry_streaks',
   // A trophy case must survive a restore and a second device, or "once earned, earned" only

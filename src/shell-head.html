@@ -946,14 +946,9 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
    component that draws every other progress line here. */
 .bar-wrap{height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:4px}
 .bar{height:3px;background:var(--gr);border-radius:2px;transition:width 0.4s}
-.payday-result{background:var(--gr-bg);border:1px solid var(--gr-bd);border-radius:var(--r);padding:14px 16px;margin-bottom:12px;display:none}
-.payday-result h4{font-size:var(--t-base);font-weight:500;color:var(--gr);margin-bottom:10px}
-.pay-step{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid rgba(46,204,113,0.12)}
-.pay-step:last-child{border-bottom:none}
-.pay-n{width:20px;height:20px;border-radius:50%;background:var(--gr);color:#000;font-size:var(--t-mini);font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
-.pay-title{font-size:var(--t-sm);font-weight:500;color:var(--tx)}
-.pay-desc{font-size:var(--t-cap);color:var(--tx3);margin-top:1px;line-height:1.4}
-.pay-amt{font-family:var(--font-text);font-size:var(--t-base);font-weight:500;color:var(--gr);white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
+.payday-result{display:none;margin-top:20px}
+.payday-result a[href^="tel:"]{margin:1px 4px}
+.payday-result,.money-more{scroll-margin-top:calc(var(--st) + 64px)}
 .df-hero{background:var(--bl-bg);border:1px solid var(--bl-bd);border-radius:var(--r);padding:14px;text-align:center;margin-bottom:10px;display:none}
 .df-date{font-family:var(--font-text);font-size:28px;color:var(--bl);line-height:1}
 .df-lbl{font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);text-transform:uppercase;letter-spacing:0.01em;margin-top:4px}
@@ -2495,6 +2490,13 @@ button.footnote-link{background:transparent;border:0;padding:0;font-family:var(-
 .bar.warn{background:var(--go)}
 .bar.over{background:var(--re)}
 .money-gauge{margin-bottom:28px}
+.money-rest .tr-disclose{margin:0 0 8px}
+.money-rest .tr-disclose[open]{margin-bottom:24px}
+.money-rest .tr-disclose-body .ios-stats{margin-bottom:12px}
+#money-next-list:not(:empty){margin-bottom:12px}
+#tab-money .ios-footnote:empty{display:none}
+.pay-known{margin-bottom:16px}
+.pay-note{padding:8px 4px 0;margin-bottom:16px}
 
 /* THREE TILES DO NOT FIT A PHONE AT THE DEFAULT MINIMUM. .ios-stats auto-fits at minmax(140px,1fr),
    which on a 393pt screen wraps a three-up into 2 + 1 — In and Out side by side and Net orphaned on
@@ -6747,181 +6749,83 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       </button>
     </div>
   </div>
-  <div id="money-read-card"></div>
-  <!-- A DIRECT CHILD OF THE TAB, deliberately: renderFinance moves the reclaimed hero to sit before or
-       after this block depending on whether there is anything reclaimed yet, and npm run panels reads
-       the two as siblings of #tab-money to prove the freedom story leads once it is real. -->
+  <!-- #saved-hero and .money-gauge stay DIRECT CHILDREN of the tab: renderFinance moves the hero, and npm run panels
+       reads the two as siblings to prove the reclaimed figure leads once there is one. -->
+  <div class="saved-hero" id="saved-hero"><div class="saved-lbl">Reclaimed by staying clean</div><div class="saved-big" id="saved-num" data-cur-text="{c}0">$0</div><div class="saved-desc" id="saved-desc"></div></div>
+  <div id="reclaim-add"></div>
+
+  <div class="ios-section money-more" id="money-next">
+    <div class="ios-header">Next</div>
+    <div class="ios-list" id="money-next-list"></div>
+    <button class="btn primary" onclick="openPayday()">I just got paid</button>
+    <div class="payday-result" id="payday-result"></div>
+  </div>
+
   <div class="ios-stats money-gauge">
     <div class="ios-stat"><div class="ios-stat-label">Paid off</div><div class="ios-stat-value good" id="f-paid" data-cur-text="{c}0">$0</div></div>
     <div class="ios-stat"><div class="ios-stat-label">Debt left</div><div class="ios-stat-value bad" id="f-debt" data-cur-text="{c}0">$0</div></div>
   </div>
-  <!-- Dynamic goals list, sorted by priority -->
-  <div class="money-more" id="finance-goals-list"></div>
-  <!-- The two heroes. Both were centred tinted panels with a 1px border and a caps label under the
-       number — the shape a generated screen reaches for. They are cards now: the label above in the
-       section-header role, the figure in SF Rounded, the sentence underneath as a footnote, all left
-       aligned like every other piece of content on the screen. -->
   <div class="df-hero" id="df-hero"><div class="df-lbl">Projected debt-free date</div><div class="df-date" id="df-date">&#8212;</div><div class="df-desc" id="df-desc">Log payments to calculate</div></div>
-  <div class="saved-hero" id="saved-hero"><div class="saved-lbl">Reclaimed by staying clean</div><div class="saved-big" id="saved-num" data-cur-text="{c}0">$0</div><div class="saved-desc" id="saved-desc">Set weekly vice spend below</div></div>
-
-  <!-- Strategy — two mutually exclusive choices, so it is a list with a checkmark on the one in force,
-       the way iOS asks any "pick one of these". It was two bordered cards nested inside a card, with
-       the choice carried by a 2px border colour and a snowflake glyph in the title. -->
-  <div class="ios-section money-more">
-    <div class="ios-header">Payoff strategy</div>
-    <div class="ios-list">
-      <div class="ios-row tap active" id="strategy-snowball" onclick="setDebtStrategy('snowball', true)" role="button" tabindex="0" aria-label="Snowball, smallest debt first">
-        <span class="ios-row-body"><span class="ios-row-title" style="display:block">Snowball</span><span class="ios-row-sub" style="display:block">Smallest debt first. Builds momentum — every paid-off debt is a win that keeps you going.</span></span>
-        <span class="ios-row-check"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><polyline points="20,6 9,17 4,12"/></svg></span>
-      </div>
-      <div class="ios-row tap" id="strategy-avalanche" onclick="setDebtStrategy('avalanche', true)" role="button" tabindex="0" aria-label="Avalanche, highest interest first">
-        <span class="ios-row-body"><span class="ios-row-title" style="display:block">Avalanche</span><span class="ios-row-sub" style="display:block">Highest interest first. Saves the most money mathematically.</span></span>
-        <span class="ios-row-check"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><polyline points="20,6 9,17 4,12"/></svg></span>
-      </div>
-    </div>
-  </div>
-
-  <div class="ios-section money-more">
-    <button class="btn primary" onclick="openPayday()">I just got paid — allocate my money</button>
-    <div class="payday-result" id="payday-result"></div>
-  </div>
-
-  <!-- DEBTS. The header read "Debts — tap to log a payment", which is a sentence wearing a header's
-       clothes; the instruction is the section's footnote now and the header is the one word it is. -->
   <div class="ios-section money-more">
     <div class="ios-header">Debts</div>
     <div class="ios-list" id="debt-list"></div>
-    <div class="ios-footnote" id="debt-foot">Tap a debt to log a payment.</div>
-  </div>
-
-  <div class="ios-section money-more">
-    <div class="ios-header">Add a debt</div>
-    <div class="card">
-      <div class="row"><input type="text" id="dn" placeholder="Who you owe"><input type="number" id="dt" data-cur-ph="Total {c}" placeholder="Total $" style="max-width:110px;flex:none"></div>
-      <div class="row row-end"><input type="number" id="dp" data-cur-ph="Paid so far {c}" placeholder="Paid so far $"><label for="dd" class="field-col"><span class="lbl">Target date</span><input type="date" id="dd" aria-label="Target date to clear this debt"></label></div>
-      <div class="row"><input type="number" id="di" inputmode="decimal" placeholder="Interest rate % (for Avalanche)" step="0.1"></div>
-      <button class="btn" onclick="addDebt()">Add this debt</button>
-    </div>
+    <div class="ios-footnote" id="debt-foot"></div>
   </div>
 
   <div class="ios-section money-more">
     <div class="ios-header">Savings goals</div>
-    <div class="card">
-      <input type="text" id="goal-name" placeholder="Goal name (e.g. USA Trip, Emergency Fund)" style="margin-bottom:8px">
-      <div class="row"><input type="number" id="goal-target" data-cur-ph="Target {c}" placeholder="Target $"><input type="number" id="goal-current" data-cur-ph="Saved so far {c}" placeholder="Saved so far $"></div>
-      <button class="btn" onclick="addFinanceGoal()">Add goal</button>
-    </div>
-    <div class="ios-footnote">Add as many goals as you want. They appear at the top in priority order.</div>
+    <div class="ios-list" id="finance-goals-list"></div>
   </div>
 
-  <div class="ios-section money-more">
-    <div class="ios-header">Vice savings calculator</div>
-    <div class="card">
-      <div class="row"><input type="number" id="weed-s" data-cur-ph="Vice 1 weekly {c}" placeholder="Vice 1 weekly $"><input type="number" id="vape-s" data-cur-ph="Vice 2 weekly {c}" placeholder="Vice 2 weekly $"></div>
-      <div class="row"><input type="number" id="gamb-s" data-cur-ph="Vice 3 weekly {c}" placeholder="Vice 3 weekly $"><input type="number" id="other-s" data-cur-ph="Other {c}" placeholder="Other $"></div>
-      <span class="lbl">Clean since</span>
-      <input type="date" id="sober-since" aria-label="Clean since" style="margin-bottom:10px">
-      <button class="btn success" onclick="calcViceSavings()">Calculate money saved</button>
-    </div>
-  </div>
-
-  <!-- QUICK SPEND ENTRY — fast inline path -->
-  <div class="ios-section money-more">
-    <div class="ios-header">Quick spend</div>
-    <div class="card">
-      <div class="row">
-        <input type="number" id="qs-amount" inputmode="decimal" step="0.01" data-cur-ph="{c} amount" placeholder="$ amount">
-        <select id="qs-cat" aria-label="Category" style="max-width:150px;flex:none">
-          <option value="">Category…</option>
-          <option value="Food">Food</option>
-          <option value="Transport">Transport</option>
-          <option value="Bills">Bills</option>
-          <option value="Shopping">Shopping</option>
-          <option value="Entertainment">Entertainment</option>
-          <option value="Health">Health</option>
-          <option value="Other">Other</option>
-        </select>
-      </div>
-      <button class="btn" onclick="quickSpend()">Log expense</button>
-    </div>
-    <div class="ios-footnote">One tap to log a recent expense. Just the amount and the category.</div>
-  </div>
-
-  <!-- INCOME & EXPENSE TRACKING. Every one of these sections used to be a .card whose heading carried
-       an icon and a small grey "+ Add" button crowded against it; the two ways in are rows at the foot
-       of the list now, which is where iOS puts them. -->
-  <div class="ios-section money-more">
-    <div class="ios-header">This month</div>
-    <div id="money-month-summary"></div>
-    <div class="ios-list">
-      <button type="button" class="ios-row tint" onclick="openTransactionLogger()">
-        <span class="ios-row-body"><span class="ios-row-title" style="display:block">Add a transaction</span></span>
-      </button>
-      <button type="button" class="ios-row tint" onclick="openCSVImport()">
-        <span class="ios-row-body"><span class="ios-row-title" style="display:block">Import a bank statement</span></span>
-      </button>
-    </div>
-  </div>
-  <div class="money-more" id="money-category-breakdown"></div>
-  <div class="money-more" id="money-recent-transactions"></div>
-  <input type="file" id="csv-import-input" accept=".csv,text/csv" style="display:none" onchange="handleCSVFile(event)">
-
-  <!-- SUBSCRIPTIONS -->
-  <div class="ios-section money-more">
-    <div class="ios-header">Subscriptions</div>
-    <div id="sub-detect" style="display:none"></div>
-    <div class="ios-list" id="subscriptions-list"></div>
-    <div class="ios-footnote" id="subscriptions-total"></div>
-    <div class="ios-footnote">Track recurring expenses. Cancel what doesn’t serve you.</div>
-  </div>
-
-  <!-- UPCOMING BILLS -->
-  <div class="ios-section money-more">
-    <div class="ios-header">Upcoming bills</div>
-    <div class="ios-list" id="bills-list"></div>
-    <div class="ios-footnote">One-off or annual bills with a due date. We’ll surface the closest first.</div>
-  </div>
-
-  <!-- CATEGORY BUDGETS -->
-  <div class="ios-section money-more">
-    <div class="ios-header">Category budgets</div>
-    <div class="ios-list" id="budgets-list"></div>
-    <div class="ios-footnote">Set a monthly limit per category. See how close you are.</div>
-  </div>
-
-  <!-- NET WORTH -->
-  <div class="ios-section money-more">
-    <div class="ios-header">Net worth</div>
-    <div id="networth-summary"></div>
-    <div class="ios-list" id="assets-list"></div>
-    <div class="ios-footnote">Assets minus debts. Track over time.</div>
-  </div>
-
-  <!-- FAMILY CONTRIBUTION -->
-  <div class="ios-section money-more">
-    <div class="ios-header">Family contribution</div>
-    <div class="ios-list" id="family-contribution-list"></div>
-    <div class="ios-footnote" id="family-contribution-total"></div>
-    <div class="ios-footnote">Money you give to family. Track what you contribute over time.</div>
-  </div>
-
-  <!-- GIVING — tradition-swapped maths on one backbone. Private. Never a score. -->
+  <!-- GIVING: tradition-swapped maths on one backbone. Private. Never a score. -->
   <div class="ios-section money-more">
     <div class="ios-header" id="giving-title">Giving</div>
-    <div class="card" id="giving-body"></div>
-    <div class="ios-list">
-      <button type="button" class="ios-row tint" onclick="openGivingLog()" aria-label="Log giving">
-        <span class="ios-row-body"><span class="ios-row-title" style="display:block">Log giving</span></span>
-      </button>
-    </div>
+    <div class="ios-list" id="giving-body"></div>
+    <div class="ios-footnote" id="giving-foot"></div>
   </div>
 
-  <!-- POKER TRACKER (optional — second from bottom) -->
   <div class="ios-section money-more">
-    <div class="ios-header">Poker sessions</div>
-    <div id="poker-summary"></div>
-    <div class="ios-list" id="poker-list"></div>
-    <div class="ios-footnote">Log each session’s buy-in and cash-out. See if you’re up or down over time. Optional — only if you play.</div>
+    <div class="ios-header" id="money-month-hd">This month</div>
+    <div id="money-month-summary"></div>
+    <div class="ios-list" id="money-month-rows"></div>
+    <div class="ios-footnote" id="money-month-foot"></div>
+  </div>
+  <div id="money-read-card"></div>
+  <input type="file" id="csv-import-input" accept=".csv,text/csv" style="display:none" onchange="handleCSVFile(event)">
+  <div id="sub-detect" style="display:none"></div>
+
+  <!-- The rest folds to one row each, carrying its own number. One with nothing in it is only its Add row, below. -->
+  <div class="ios-section money-more money-rest">
+    <div class="ios-header">Also here</div>
+    <details class="tr-disclose" id="fold-spending" style="display:none">
+      <summary class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Where it went</span></span><span class="ios-row-value" id="fold-spending-v"></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>
+      <div class="tr-disclose-body"><div id="money-category-breakdown"></div><div id="money-recent-transactions"></div></div>
+    </details>
+    <details class="tr-disclose" id="fold-bills" style="display:none">
+      <summary class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Bills</span></span><span class="ios-row-value" id="fold-bills-v"></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>
+      <div class="tr-disclose-body"><div class="ios-list" id="bills-list"></div><div class="ios-footnote">One-off or yearly bills with a date. The closest one is at the top of this page.</div></div>
+    </details>
+    <details class="tr-disclose" id="fold-subs" style="display:none">
+      <summary class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Subscriptions</span></span><span class="ios-row-value" id="fold-subs-v"></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>
+      <div class="tr-disclose-body"><div class="ios-list" id="subscriptions-list"></div><div class="ios-footnote" id="subscriptions-total"></div><div class="ios-footnote">Track recurring expenses. Cancel what doesn’t serve you.</div></div>
+    </details>
+    <details class="tr-disclose" id="fold-budgets" style="display:none">
+      <summary class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Budgets</span></span><span class="ios-row-value" id="fold-budgets-v"></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>
+      <div class="tr-disclose-body"><div class="ios-list" id="budgets-list"></div></div>
+    </details>
+    <details class="tr-disclose" id="fold-worth" style="display:none">
+      <summary class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Net worth</span></span><span class="ios-row-value" id="fold-worth-v"></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>
+      <div class="tr-disclose-body"><div id="networth-summary"></div><div class="ios-list" id="assets-list"></div><div class="ios-footnote">What you own, less what you owe.</div></div>
+    </details>
+    <details class="tr-disclose" id="fold-family" style="display:none">
+      <summary class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Family</span></span><span class="ios-row-value" id="fold-family-v"></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>
+      <div class="tr-disclose-body"><div class="ios-list" id="family-contribution-list"></div><div class="ios-footnote" id="family-contribution-total"></div></div>
+    </details>
+    <details class="tr-disclose" id="fold-poker" style="display:none">
+      <summary class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Poker sessions</span></span><span class="ios-row-value" id="fold-poker-v"></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></summary>
+      <div class="tr-disclose-body"><div id="poker-summary"></div><div class="ios-list" id="poker-list"></div></div>
+    </details>
+    <div class="ios-list" id="money-adds"></div>
   </div>
 </div>
 
@@ -7904,9 +7808,20 @@ Amen.</div></div>
   <div class="modal">
     <div class="modal-handle"></div>
     <h3>You just got paid.</h3>
-    <p>Before anything else gets a share.</p>
-    <input type="number" id="paid-amt" data-cur-ph="Amount received ({c})" placeholder="Amount received ($)" style="margin-bottom:12px">
-    <button class="btn primary" onclick="calcPayday()" style="margin-bottom:8px">Tell me exactly what to do</button>
+    <p>Bills and living first. Then we’ll see what’s truly left.</p>
+    <label class="eyebrow" for="paid-amt" style="display:block">What came in</label>
+    <input type="number" inputmode="decimal" id="paid-amt" data-cur-ph="{c} amount" placeholder="$ amount" style="margin-bottom:14px">
+    <div class="ios-list pay-known" id="pay-known" style="display:none">
+      <button type="button" class="ios-row" onclick="_paySetup(true)"><span class="ios-row-body"><span class="ios-row-title" style="display:block" id="pay-known-t"></span><span class="ios-row-sub" style="display:block" id="pay-known-s"></span></span><span class="ios-row-value">Change</span></button>
+    </div>
+    <div id="pay-setup">
+      <label class="eyebrow" for="paid-every" style="display:block">I’m paid every</label>
+      <select id="paid-every" style="width:100%;min-height:44px;margin-bottom:14px"><option value="week">Week</option><option value="fortnight" selected>Fortnight</option><option value="month">Month</option></select>
+      <label class="eyebrow" for="paid-living" style="display:block">Living costs from each pay</label>
+      <input type="number" inputmode="decimal" id="paid-living" data-cur-ph="{c} roughly" placeholder="$ roughly">
+      <div class="ios-footnote pay-note">A guess is fine: rent, food, getting around, anyone you support, and the least you have to repay. Leave out any bill or subscription you’ve added here. I’ll only ask once.</div>
+    </div>
+    <button class="btn primary" onclick="calcPayday()" style="margin-bottom:8px">Show me a plan</button>
     <button class="btn" onclick="document.getElementById('payday-modal').classList.remove('open')">Cancel</button>
   </div>
 </div>

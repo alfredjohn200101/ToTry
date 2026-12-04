@@ -274,7 +274,7 @@ Best question I've been asked about this app: "I'm not religious, is it for me?"
 
 **HOOK (0–2s)**
 Spoken: *"I imported my own statement into my app to test a feature and it found money I forgot I was spending."*
-On-screen text: **"BEFORE"** over the empty Money tab. **The old line this shot was built on — *"No subscriptions tracked yet."* — no longer exists anywhere in the app.** Empty now reads: one row, **"Add a subscription"**, with *"Netflix, Spotify, the gym — anything that leaves every month."* under it and *"Track recurring expenses. Cancel what doesn’t serve you."* below that.
+On-screen text: **"BEFORE"** over the empty Money tab. **The old line this shot was built on — *"No subscriptions tracked yet."* — no longer exists anywhere in the app.** Empty now reads: one row, **"Add a subscription"**, with *"Netflix, Spotify, the gym — anything that leaves every month."* under it, near the foot of the tab. *"Track recurring expenses. Cancel what doesn’t serve you."* only shows once something is tracked and the Subscriptions row is open.
 Visual: straight to screen. No face on this one until the end.
 
 **THE PROBLEM**
@@ -287,11 +287,11 @@ The £11 a month you cancelled in your head two years ago and never actually can
 - The floating orb overlaps the right-hand **Not one** buttons at some scroll positions. Scroll so the row you are tapping is clear of it.
 
 **SCREEN ACTIONS**
-- 0–4s — Money tab. Title reads **"Stewardship"** (no full stop). **Subscriptions is hidden until you open the rest of the screen:** tap the **"Also here"** row (*"Debts, bills, subscriptions, budgets and giving"*), then scroll to **Subscriptions** — it renders as a caps section header, **SUBSCRIPTIONS**, with no emoji.
+- 0–4s — Money tab. Title reads **"Stewardship"** (no full stop). If the tab is empty, tap the **"Also here"** row (*"Debts, bills, subscriptions, budgets and giving"*) first. Then scroll to the foot, under the caps header **ALSO HERE**: with nothing tracked, subscriptions is one blue row, **Add a subscription**.
 - 4–10s — Scroll up to the **This month** section (caps header, **THIS MONTH**, no emoji). **The import is three sheets, not one tap:** tap the row **Import a bank statement** → sheet **"Import transactions"** → **Choose CSV file** → pick the export → sheet **"Review import"** (*"N new: X expenses (−$Y), Z income (+$W)"* over a preview of the first 8 rows) → confirm.
-- 10–18s — **A flat grey card** appears above the list (not gold, no border), with a small blue label at its top: **"FOUND IN YOUR STATEMENTS"** — then *"N charges that repeat like subscriptions — about **$X/year** between them. Not an accusation, just the ones you may have stopped noticing."*  ‹ **That last clause is the one line the app changed on you.** Your voiceover and ON-SCREEN TEXT say *"the ones you might not be choosing any more"*. Either say the screen’s words, or change `src/app/18-money-deep.js` back to yours before filming — your call, not mine. ›
+- 10–18s — **A flat grey card** appears just above **ALSO HERE** (not gold, no border), with a small blue label at its top: **"FOUND IN YOUR STATEMENTS"** — then *"N charges that repeat like subscriptions — about **$X/year** between them. Not an accusation, just the ones you may have stopped noticing."*  ‹ **That last clause is the one line the app changed on you.** Your voiceover and ON-SCREEN TEXT say *"the ones you might not be choosing any more"*. Either say the screen’s words, or change `src/app/18-money-deep.js` back to yours before filming — your call, not mine. ›
 - 18–26s — Each row: name, then `$amount/month · seen 5× · ~$X/yr`, with **Track** and **Not one** buttons. Tap **Track** on one of the **monthly** charges — on a monthly the card figure and the AFTER total agree exactly; on a weekly they differ by about $7. Toast: title **"Tracked"**, body *"<merchant> — about $X a year. Now it is a decision again."*
-- 26–32s — Freeze-frame text: **AFTER** over the now-populated subscriptions list with its total underneath — *"About $X a month, $Y a year."* — and the standing footnote *"Track recurring expenses. Cancel what doesn’t serve you."* below that.
+- 26–32s — **Subscriptions** is now one closed row showing *"$X a month"*. Tap it open. Freeze-frame text: **AFTER** over the list with its total underneath — *"About $X a month, $Y a year."* — and the standing footnote *"Track recurring expenses. Cancel what doesn’t serve you."* below that.
 - 32–38s — Your face for the first time, one line to camera.
 
 **VOICEOVER**
