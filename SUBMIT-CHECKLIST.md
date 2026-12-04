@@ -3,7 +3,7 @@
 
 ---
 
-## ▶ 4 Dec 2026, evening — UPLOAD NOTHING YET. THE SUBMISSION IS BUILD 19 (v678), being finished now.
+## ▶ 4 Dec 2026, evening — UPLOAD NOTHING YET. THE SUBMISSION IS BUILD 19 (v679), being finished now.
 > Owner's decision: finish the app, test once, then submit. Do not upload 17 or 18. The list and the order of
 > steps are at the top of `BUILD-NEXT.md`.
 

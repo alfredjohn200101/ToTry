@@ -1625,7 +1625,7 @@ function onDeviceCoachSys(){
     + (gentle ? ' Numbers are turned off for this person: never state a calorie count, a macro figure or a target.' : '');
 }
 
-// THE PT'S PROMPT ON THE PHONE (v678). buildPTCtx is about 9,000 characters, which leaves no room in the
+// THE PT'S PROMPT ON THE PHONE (v679). buildPTCtx is about 9,000 characters, which leaves no room in the
 // phone's window for a training answer. This keeps brotherSys() whole, safetyNote() with it, and what a
 // trainer needs; the whole-life brief and the long how-to-coach paragraph stay with the cloud prompt.
 function onDevicePTSys(){
@@ -4942,7 +4942,7 @@ async function sendPT(){
     return;
   }
   // Same as the coach: asked after the crisis gate, netted, and their message is kept for them. A phone
-  // that can answer needs no yes (v678), so the question is asked only where it cannot.
+  // that can answer needs no yes (v679), so the question is asked only where it cannot.
   const _ptPhone = (typeof aiTextReady==='function') && aiTextReady('pt');
   if(typeof aiConsent==='function' && aiConsent()==='unasked' && !_ptPhone){
     el.value = t; ar(el);

@@ -884,7 +884,7 @@ function bodyGoalProjection(){
     if(!goal) return null;                                   // no goal is a fine way to live
     const t = weightTrendDir();
     if(!t) return null;                                      // not enough behind them to be honest
-    // THE SAME "NOW" THE TILE SHOWS. getTrendWeight was a per-SAMPLE EMA until v678, so its lag was three WEIGH-INS:
+    // THE SAME "NOW" THE TILE SHOWS. getTrendWeight was a per-SAMPLE EMA until v679, so its lag was three WEIGH-INS:
     // three days for a daily weigher and three WEEKS for a weekly one. v570 rewrote the RATE to a
     // least-squares slope for precisely this reason and left the GAP on the EMA — so a weekly weigher
     // standing on their goal read "Now 81kg" in the tile and, 236px below it, "GOAL 81KG - About 15

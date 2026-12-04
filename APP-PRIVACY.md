@@ -215,7 +215,7 @@ v671 the AI row had no equivalent sentence.
 **v676: IN THE iPHONE APP, WITH APPLE INTELLIGENCE ON, SOME ANSWERS ARE WRITTEN ON THE PHONE ITSELF —
 AND NO ANSWER ON THIS PAGE CHANGES.** Twelve text surfaces (the coach chat, the PT, the SOS coach, the
 companion, the Feeling Door, the weekly check-in reply, the three explain cards, the weekly reflection, and
-the morning sentence and weekly read; nine until v678, which added the PT and the last two) ask
+the morning sentence and weekly read; nine until v679, which added the PT and the last two) ask
 Apple's on-device model first (FoundationModels, through `ios/App/App/OnDeviceAIPlugin.swift`). The morning
 sentence and the weekly read are written there with nobody tapping. It runs
 for a person who was never asked, because nothing goes to a third party for it: Apple's built-in model
@@ -243,7 +243,7 @@ by Apple's on-device model", plus "nothing was sent to an AI provider" where no 
 sheet that told a never-asked person a model would answer never opens on such a phone. Photos, web lookups,
 meal numbers and plans, prayers, and every surface that finds or quotes scripture stay on the provider path and
 still wait for the yes; the two unprompted writes go to a provider only after a yes, and then only when the phone
-could not write them. In the iPhone app nothing is sent to a provider for reminder wording any more (v678): those
+could not write them. In the iPhone app nothing is sent to a provider for reminder wording any more (v679): those
 reminders are fixed lines, and what came back was never read there. The label asks what leaves the device; this only reduces it, so every answer above
 stands. The copy says "until you say yes, nothing goes to an AI provider" for the phone's answers —
 never the promise without its condition, and never "nothing is sent", because the conversation still

@@ -8,21 +8,22 @@
 > ## ▶ 4 Dec 2026, evening — THE OWNER DECIDED: FINISH THE APP FIRST, THEN ONE PHONE TEST, THEN SUBMIT. BUILD 19.
 >
 > "No point uploading onto app store a half baked app." Builds 17 and 18 are NOT uploaded. The phone is an iPhone
-> 16 Pro Max, which runs Apple's model. One release (v678, build 19) closes a fixed list of 20 items found by
+> 16 Pro Max, which runs Apple's model. One release (v679, build 19) closes a fixed list of 20 items found by
 > walking every screen as a new person and as somebody months in; then the list is shut.
 >
 > | | Item | State |
 > |---|---|---|
 > | E1 | the evening examen checks each answer alone (a disclosure in one box was silenced by the others) | LIVE in v677 |
-> | C1 F1 F2 | one look for sheets and buttons; the first screen says what this is and opens without an account; setup | building |
-> | H1 H2 H3 | Home asks one thing, says only true things, and habits can be ticked there | building |
-> | M1 M2 M3 | the red button opens on help; kind words after a slip; each feeling lands in the right place | building |
-> | G1 G2 G3 | food goes to the meal you tapped; plan, recipes and shopping in one place; "Strength workout" starts one | building |
-> | D1 P1 | a payday plan that counts the bills first; nothing private on the lock screen | building |
-> | R1 S1 S2 | rituals with grace; saved prayers on every path; prayer times by method and place | building |
-> | A1 A2 | Apple's model first for the morning sentence, weekly read and trainer; one phone check covers it all | building |
+> | F1 | help is in front of the setup screens, and setup judges what the person typed | v678 (hotfix) |
+> | C1 F1 F2 | one look for sheets and buttons; the first screen says what this is and opens without an account; setup | joined in v679 |
+> | H1 H2 H3 | Home asks one thing, says only true things, and habits can be ticked there | joined in v679 |
+> | M1 M2 M3 | the red button opens on help; kind words after a slip; each feeling lands in the right place | joined in v679 |
+> | G1 G2 G3 | food goes to the meal you tapped; plan, recipes and shopping in one place; "Strength workout" starts one | joined in v679 |
+> | D1 P1 | a payday plan that counts the bills first; nothing private on the lock screen | joined in v679 |
+> | R1 S1 S2 | rituals with grace; saved prayers on every path; prayer times by method and place | joined in v679 |
+> | A1 A2 | Apple's model first for the morning sentence, weekly read and trainer; one phone check covers it all | joined in v679 |
 >
-> Then: merge → v678 → full gate → ONE adversarial sweep → new store screenshots → build 19 → TestFlight → the
+> Then: merge → v679 → full gate → ONE adversarial sweep → new store screenshots → build 19 → TestFlight → the
 > on-device check in Settings → `node scripts/ondevice-stamp.mjs <file>` → submit. If the check fails, switch
 > Apple's model off and submit that; never go back to 17 or 18. Twenty smaller items are NEXT, fifteen were dropped
 > (`build/v677/finish-review.json` on this Mac).
