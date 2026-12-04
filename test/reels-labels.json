@@ -490,6 +490,18 @@
   },
   {
    "script": 6,
+   "label": "ALSO HERE",
+   "needle": "also here",
+   "kind": "whole"
+  },
+  {
+   "script": 6,
+   "label": "Add a subscription",
+   "needle": "add a subscription",
+   "kind": "whole"
+  },
+  {
+   "script": 6,
    "label": "Also here",
    "needle": "also here",
    "kind": "whole"
@@ -538,12 +550,6 @@
   },
   {
    "script": 6,
-   "label": "SUBSCRIPTIONS",
-   "needle": "subscriptions",
-   "kind": "whole"
-  },
-  {
-   "script": 6,
    "label": "Stewardship",
    "needle": "stewardship",
    "kind": "whole"
@@ -588,12 +594,6 @@
    "script": 6,
    "label": "monthly",
    "needle": "monthly",
-   "kind": "whole"
-  },
-  {
-   "script": 6,
-   "label": "tap the",
-   "needle": "tap the",
    "kind": "whole"
   },
   {

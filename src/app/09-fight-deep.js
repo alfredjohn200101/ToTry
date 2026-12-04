@@ -2545,7 +2545,7 @@ function viceCostsMoney(v){
 function viceMayCostMoney(v){
   if(viceCostsMoney(v)) return true;
   if(!v || viceMode(v)==='letgo' || ['porn','scrolling'].indexOf(classifyVice(v.n))>=0) return false;
-  return !/\banger|angry|temper|\brage|lonel|overthink|worry|anxi|\blaz[iy]|procrastinat|gossip|\blying\b|\blies\b|swear|jealous|\benvy|\bpride\b|negativ|self.?(?:hat|doubt|talk|pity)|comparing|complain|nail|sleep/i.test(v.n||'');
+  return !/\banger|angry|temper|\brage|lonel|overthink|worry|anxi|\blaz[iy]|procrastinat|gossip|\blying\b|\blies\b|swear|jealous|\benvy|\bpride\b|negativ|self.?(?:hat|doubt|talk|pity)|comparing|complain|nail|sleep|\bcutting\b|self.?harm|shoplift|steal|\bbing[ei]|overeat|starv|purg|\bmy ex\b|\btime\b|\bphone\b/i.test(v.n||'');
 }
 function saveViceUse(i){
   loadV(); const v=vices[i]; if(!v) return;
@@ -3150,6 +3150,7 @@ function saveViceCost(i){
   saveV();
   closeOpenSheets();
   renderVices();
+  try{ renderFinance(); }catch(_){ }  // Money opens this sheet too, and is still on screen behind it
   const saved = viceMoneySaved(vices[i]);
   showToast('Saved', saved>0 ? (curSym()+saved.toLocaleString()+' reclaimed so far \u2014 see it in Money.') : 'Cost tracked.');
   haptic('success');

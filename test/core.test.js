@@ -4450,7 +4450,8 @@ H.section('dead code that was one caller away from confusing someone');
   H.ok(/function applyCurrencySymbols\(/.test(H.html), 'applyCurrencySymbols exists');
   H.ok((H.html.match(/applyCurrencySymbols\(\)/g) || []).length >= 3,
        'and is CALLED — at boot and when the setting changes, not just defined');
-  H.ok((H.html.match(/data-cur-(text|ph)="/g) || []).length >= 13,
+  // 5, not 13: Money's open forms became sheets (v678 D1), and a sheet writes curSym() itself.
+  H.ok((H.html.match(/data-cur-(text|ph)="/g) || []).length >= 5,
        'the static shell declares its currency sites for that filler');
 
   // Amounts must never be silently converted: a person's debt is not ours to reinterpret.

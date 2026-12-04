@@ -3,30 +3,27 @@
 // ═══════════════════════════════════════════════════
 // UNLIMITED FINANCE GOALS
 // ═══════════════════════════════════════════════════
-function addFinanceGoal(){
-  const name=document.getElementById('goal-name')?.value.trim();
-  const target=parseFloat(document.getElementById('goal-target')?.value||0);
-  const current=parseFloat(document.getElementById('goal-current')?.value||0);
-  if(!name||target<=0){
-    showToast('Missing info','Need a name and a target amount.');
-    return;
-  }
+function openGoalLogger(){
+  openFormModal('Add a savings goal', 'Something you want to have the money for.',
+    [ {id:'name', label:'What for', type:'text', placeholder:'e.g. Car repairs, a trip home'},
+      {id:'target', label:'How much you need', type:'number', prefix:curSym(), placeholder:'e.g. 1200'},
+      {id:'current', label:'Saved so far (optional)', type:'number', prefix:curSym(), placeholder:'0'} ],
+    'Add this goal', addFinanceGoal);
+}
+// Returns true, or the sentence the sheet shows under its fields.
+function addFinanceGoal(v){
+  const name=String(v.name||'').trim(), target=parseFloat(v.target), current=Math.max(0,parseFloat(v.current)||0);
+  if(!name) return 'What is it for? A word or two is enough.';
+  if(!(target>0)) return 'How much do you need? It needs a number above zero.';
   const goals=ls('totry_finance_goals')||[];
-  goals.push({
-    id:Date.now(),
-    name,
-    target,
-    current:current||0,
-    created:new Date().toISOString(),
-    priority:goals.length+1
-  });
+  goals.push({ id:Date.now(), name, target, current, created:new Date().toISOString(), priority:goals.length+1 });
   ls('totry_finance_goals',goals);
-  // Clear inputs
-  document.getElementById('goal-name').value='';
-  document.getElementById('goal-target').value='';
-  document.getElementById('goal-current').value='';
+  if(typeof syncToCloud==='function') syncToCloud();
   renderFinanceGoals();
+  if(typeof renderMoneyGate==='function') renderMoneyGate();
+  haptic('success');
   showToast('Goal added',name+' is now in your goals.');
+  return true;
 }
 
 function renderFinanceGoals(){
@@ -43,75 +40,35 @@ function renderFinanceGoals(){
     localStorage.removeItem('totry_savings_usa');
     localStorage.removeItem('totry_savings_india');
   }
-  if(!goals.length){
-    // It was an italic, centred, 15px grey sentence floating between two cards with nothing around
-    // it — the shape a screen takes when nobody decided what the empty state is. The section below
-    // already says how to add one, so an empty list says nothing at all.
-    container.innerHTML=''; container.className='money-more';
-    return;
-  }
-  // Sort by progress (most behind first = highest priority)
-  const sorted=[...goals].sort((a,b)=>{
-    const aProg=a.target>0?a.current/a.target:0;
-    const bProg=b.target>0?b.current/b.target:0;
-    return aProg-bProg; // furthest from goal first
-  });
-  // ONE CARD, NAMED ROLES. Every line of this used to be an inline recipe: a gold 11px "PRIORITY" set
-  // INSIDE the goal's own name, a 12px percentage beside it, a bar the card drew itself at a fifth
-  // height and radius, a 13px two-column strip, and three controls at 13px squeezed to 6px of padding
-  // — under the 44pt floor, and the red one a bare × that deletes a savings goal. The card keeps its
-  // name in the headline role, the numbers in the footnote role, the app's own bar component, and
-  // three controls a thumb can actually hit.
-  container.innerHTML='';
-  container.className='ios-section money-more';
-  const hd=document.createElement('div'); hd.className='ios-header'; hd.textContent='Savings goals';
-  container.appendChild(hd);
-  sorted.forEach(g=>{
-    const pct=g.target>0?Math.min(100,(g.current/g.target)*100):0;
-    const card=document.createElement('div');
-    card.className='card';
-    // NO SECOND CAPS LABEL. The section header "SAVINGS GOALS" sits 30pt above this card, and a
-    // "PRIORITY" eyebrow sat under it — same ink, measured (93,93,100) and (94,94,100), same left
-    // edge, two pixels apart in size — so the two read as one doubled header rather than as two
-    // things. It also said nothing the order has not: these are sorted furthest-from-target first,
-    // so the priority IS the first card.
-    card.innerHTML=
-      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">'+
-        '<div class="card-hd" style="margin-bottom:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_escFew(g.name)+'</div>'+
-        '<div class="ios-row-value">'+pct.toFixed(0)+'%</div>'+
-      '</div>'+
-      '<div class="bar-wrap" style="margin:8px 0 7px"><div class="bar" style="width:'+pct+'%"></div></div>'+
-      '<div class="ios-footnote" style="padding:0;display:flex;justify-content:space-between;gap:10px">'+
-        '<span>'+curSym()+Math.round(g.current).toLocaleString()+' of '+curSym()+Math.round(g.target).toLocaleString()+'</span>'+
-        '<span>'+curSym()+Math.round(g.target-g.current).toLocaleString()+' to go</span>'+
-      '</div>'+
-      // THE COMPONENTS EXIST. Add is .btn.field-btn — "the button on one row beside a field", which
-      // is literally what this is — instead of the same recipe hand-set inline. And deleting the
-      // whole goal is not a peer of adding to it: it was a filled pink .btn.danger the same height
-      // and weight as Add, one 8px gap away, holding a tiny red × written as &#215; (the encoding
-      // that hid 101 glyphs from the icon sweep). It is the app's own quiet remove control now —
-      // .fli-del, the same grey × the meal list and the weigh-in list carry, measured 40x50 here
-      // because a .row stretches its children — and deleteFinanceGoal still asks first and still
-      // offers an undo.
-      '<div class="row" style="margin:12px 0 0">'+
-        '<input type="number" placeholder="Add '+curSym()+'" aria-label="Amount to add to '+_jsAttr(g.name)+'" id="goal-add-'+g.id+'">'+
-        '<button class="btn field-btn" onclick="addToGoal('+g.id+')">Add</button>'+
-        '<button class="fli-del" onclick="deleteFinanceGoal('+g.id+')" aria-label="Delete this savings goal">×</button>'+
-      '</div>';
-    container.appendChild(card);
-  });
+  // Furthest from its target first, so the order is the priority.
+  const done=g=>g.target>0?(Number(g.current)||0)/g.target:0, whole=n=>curSym()+Math.round(n).toLocaleString();
+  container.innerHTML=[...goals].sort((a,b)=>done(a)-done(b)).map(g=>{
+    const cur=Number(g.current)||0, left=g.target-cur;
+    return '<div class="ios-row tap" onclick="addToGoal('+g.id+')">'+
+      '<span class="ios-row-body"><span class="ios-row-title" style="display:block">'+_escFew(g.name)+'</span>'+
+        '<span class="ios-row-sub" style="display:block">'+whole(cur)+(g.target>0?' of '+whole(g.target):' saved')+'</span>'+
+        (g.target>0?'<span class="bar-wrap"><span class="bar" style="width:'+Math.min(100,done(g)*100).toFixed(0)+'%"></span></span>':'')+'</span>'+
+      (g.target>0?'<span class="ios-row-value">'+(left>0?whole(left)+' to go':'Reached')+'</span>':'')+
+      '<button class="ios-row-x" aria-label="Delete '+_jsAttr(g.name)+'" onclick="event.stopPropagation();deleteFinanceGoal('+g.id+')">&#215;</button></div>';
+  }).join('')+iosRow({ title:'Add a goal', tint:true, chevron:false, onclick:'openGoalLogger()' });
 }
 
 function addToGoal(id){
-  const amount=parseFloat(document.getElementById('goal-add-'+id)?.value||0);
-  if(!amount||amount<=0)return;
-  const goals=ls('totry_finance_goals')||[];
-  const goal=goals.find(g=>g.id===id);
-  if(!goal)return;
-  goal.current=(goal.current||0)+amount;
-  ls('totry_finance_goals',goals);
-  renderFinanceGoals();
-  showToast('Added '+curSym()+_moneyG(amount),goal.name+' is now at '+curSym()+Math.round(goal.current).toLocaleString());
+  const g=(ls('totry_finance_goals')||[]).find(x=>x&&x.id===id);
+  if(!g)return;
+  openFormModal('Add to this goal', _escFew(g.name), [{id:'amt', label:'Amount', type:'number', prefix:curSym(), placeholder:'e.g. 50'}], 'Add it', v=>{
+    const amount=parseFloat(v.amt);
+    if(!(amount>0)) return 'Enter an amount greater than 0.';
+    const goals=ls('totry_finance_goals')||[], goal=goals.find(x=>x&&x.id===id);
+    if(!goal) return 'That goal is gone — close this and try again.';
+    goal.current=(Number(goal.current)||0)+amount;
+    ls('totry_finance_goals',goals);
+    if(typeof syncToCloud==='function') syncToCloud();
+    renderFinanceGoals();
+    haptic('success');
+    showToast('Added '+curSym()+_moneyG(amount),goal.name+' is now at '+curSym()+Math.round(goal.current).toLocaleString());
+    return true;
+  });
 }
 
 async function deleteFinanceGoal(id){

@@ -421,13 +421,11 @@ function openZakat(){
 }
 function _hawlLine(z){
   if(!z.hawlStart) return '';
-  const start = _hawlStartMs(z.hawlStart), doneAt = start + 354*86400000;
-  const left = Math.ceil((doneAt - Date.now()) / 86400000);
+  const doneAt = _hawlStartMs(z.hawlStart) + 354*86400000, left = Math.ceil((doneAt - Date.now()) / 86400000);
   const h = hijriParts(new Date(doneAt));
   const when = h ? (h.d+'/'+h.m+'/'+h.y+' AH') : new Date(doneAt).toLocaleDateString('en-AU');
-  return left > 0
-    ? '<div style="font-size:var(--t-cap);color:var(--tx3);margin-top:5px">Your lunar year completes around '+when+' — about '+left+' days. <button onclick="resetHawl()" style="background:none;border:none;color:var(--go);cursor:pointer;font-size:var(--t-cap)">Reset</button></div>'
-    : '<div style="font-size:var(--t-cap);color:var(--go);margin-top:5px">Your lunar year has completed. Whenever you’ve paid it, reset the year. <button onclick="resetHawl()" style="background:none;border:none;color:var(--go);cursor:pointer;font-size:var(--t-cap)">Reset</button></div>';
+  return iosRow({ title:'Your lunar year', onclick:'resetHawl()',
+    sub: left > 0 ? 'Completes around '+when+', about '+plural(left,'day')+' away' : 'It has completed. Once you’ve paid, start it again here.' });
 }
 // A helper the form and the reset both use, so the two can never drift.
 function _todayISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -465,49 +463,45 @@ function resetHawl(){
 }
 function renderGiving(){
   const el = document.getElementById('giving-body'); if(!el) return;
-  const cg = curGiving(), p = givingPledge(), t = givingTotals(), inc = monthIncome();
+  const cg = curGiving(), p = givingPledge(), t = givingTotals(), inc = monthIncome(), list = givingLog();
+  const set = p.mode === 'percent' || p.mode === 'amount', whole = n => curSym() + Math.round(Number(n) || 0).toLocaleString();
   const ttl = document.getElementById('giving-title'); if(ttl) ttl.textContent = cg.title;
-  let strip = '';
-  if(cg.mode === 'tithe'){
-    const sug = Math.round(inc * 0.10);
-    strip = inc > 0
-      ? '<div style="font-size:var(--t-base);color:var(--tx)">'+curSym()+sug.toLocaleString()+'<span style="font-size:var(--t-cap);color:var(--tx3)"> — a tenth of the '+curSym()+Math.round(inc).toLocaleString()+' that came in this month.</span></div><div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.5;margin-top:4px">A suggestion, not a debt. Give more, less, or nothing this month — nothing here holds it against you.</div>'
-      : '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.6">Log your income in the money tab above and I can suggest a figure from what actually came in — rather than a number from nowhere.</div>';
-  } else if(cg.mode === 'zakat'){
-    const z = zakatState();
-    strip = (z.last
-      ? '<div style="font-size:var(--t-base);color:var(--tx)">'+curSym()+z.last.due.toLocaleString()+'<span style="font-size:var(--t-cap);color:var(--tx3)"> — 2.5% of '+curSym()+z.last.net.toLocaleString()+', nisab '+curSym()+z.last.nisab.toLocaleString()+'.</span></div>'+_hawlLine(z)
-      : '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.6">Work out your zakat from what you’ve already tracked — savings, assets and debts are filled in for you, and every line is yours to correct.</div>')+
-      '<button class="btn subtle" onclick="openZakat()" style="margin-top:9px;padding:9px">'+(z.last?'Work it out again':'Calculate zakat')+'</button>'+
-      (z.last && z.last.due > 0 ? '<button class="btn" onclick="openGivingLog(\'zakat\')" style="margin-top:7px;background:transparent;color:var(--go);font-size:var(--t-sm);padding:9px;background:var(--fill2)">Log zakat paid</button>' : '');
-  } else {
-    const sug = p.mode === 'percent' ? Math.round(inc * (p.percent/100)) : (p.mode === 'amount' ? p.amount : 0);
-    strip = (p.mode === 'off'
-      ? '<div style="font-size:var(--t-cap);color:var(--tx3);line-height:1.6">'+(cg.mode==='pledge'?'Set your own share — a percent of what comes in, or a flat amount. Entirely optional.':'Set your own measure if it helps. Dāna has no fixed percentage, and nothing here will invent one.')+'</div>'
-      : '<div style="font-size:var(--t-base);color:var(--tx)">'+curSym()+sug.toLocaleString()+'<span style="font-size:var(--t-cap);color:var(--tx3)"> — '+(p.mode==='percent'?(p.percent+'% of the '+curSym()+Math.round(inc).toLocaleString()+' in this month'):'your monthly measure')+'. '+curSym()+Math.round(t.month).toLocaleString()+' given so far.</span></div>')+
-      '<button class="btn subtle" onclick="openPledge()" style="margin-top:9px;padding:9px">'+(p.mode==='off'?'Set a measure':'Change it')+'</button>';
+  const rows = [], z = cg.mode === 'zakat' ? zakatState() : null;
+  if(cg.mode === 'tithe' && !set && inc > 0)
+    rows.push(iosRow({ title:'A tenth of this month’s income', sub: list.length ? 'A suggestion, not a debt' : '', value: p.quiet ? '' : whole(inc * 0.10) }));
+  if(z){
+    rows.push(z.last
+      ? iosRow({ title:'Zakat', sub: p.quiet ? 'Work it out again' : '2.5% of '+whole(z.last.net)+', nisab '+whole(z.last.nisab), value: p.quiet ? '' : whole(z.last.due), onclick:'openZakat()' })
+      : iosRow({ title:'Calculate zakat', sub:'From the savings, assets and debts you’ve added. Every line is yours to correct.', onclick:'openZakat()' }));
+    if(_hawlLine(z)) rows.push(_hawlLine(z));
+    if(z.last && z.last.due > 0) rows.push(iosRow({ title:'Log zakat paid', tint:true, chevron:false, onclick:"openGivingLog('zakat')" }));
   }
-  const list = givingLog();
-  let body;
-  if(!list.length) body = '';
-  else if(p.quiet) body = '<p class="ios-footnote" style="padding:8px 0 0">'+list.length+' kept quietly. Amounts hidden.</p>';
-  else body = list.slice(0,10).map(x => '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bd)">'+
-      '<div><div style="font-size:var(--t-base);color:var(--tx)">'+curSym()+x.amount.toLocaleString()+'</div>'+
-      (x.to ? '<div style="font-size:var(--t-cap);color:var(--tx3)">'+_escFew(x.to)+'</div>' : '')+'</div>'+
-      '<div style="display:flex;align-items:center;gap:10px"><span style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3)">'+new Date(x.ts).toLocaleDateString('en-AU',{day:'numeric',month:'short'})+'</span>'+
-      '<button onclick="deleteGiving('+x.id+')" style="background:none;border:none;color:var(--tx3);font-size:var(--t-base);cursor:pointer">×</button></div></div>').join('')+
-      '<div style="font-family:var(--font-text);font-size:var(--t-cap);color:var(--tx3);text-align:center;margin-top:10px">'+curSym()+Math.round(t.year).toLocaleString()+' this year · '+curSym()+Math.round(t.all).toLocaleString()+' all time</div>';
-  // NO BOX INSIDE A BOX. The suggestion sat in its own --bg3 panel inside this card — a nested
-  // surface the design system does not have, and on the Money rebuild it read as a card with a
-  // slightly different card drawn inside it. Space separates it now, as it does everywhere else.
-  el.innerHTML = '<div class="say-body" style="margin-bottom:12px">'+cg.sub+'</div>'+
-    '<div style="margin-bottom:14px">'+strip+'</div>'+
-    body+
-    // The quiet paragraph under the hairline is a footnote, so it wears the footnote role rather than
-    // a fourth grey at its own line-height.
-    '<div class="ios-footnote" style="border-top:.5px solid var(--bd);margin-top:14px;padding:12px 0 0">'+
-      cg.quiet+' <button onclick="toggleGivingQuiet()" style="background:none;border:none;color:var(--go);cursor:pointer;font-size:var(--t-cap);padding:16px 0;margin:-16px 0;position:relative">'+(p.quiet?'Show amounts':'Hide amounts')+'</button><br>'+
-      'Spending on others tends to lift mood a little more than spending on yourself — real, but modest, and strongest when it’s your own choice and you can see who it reaches (Dunn, Aknin &amp; Norton). That’s the whole claim. Giving isn’t a mood technique, and there’s no score here: nothing is shared, ranked or counted against you.'+
-    '</div>';
+  rows.push(set
+    ? iosRow({ title:'Your measure', onclick:'openPledge()', sub: p.mode === 'percent' ? p.percent+'% of what comes in' : 'A set amount each month',
+        value: p.quiet ? '' : p.mode === 'amount' ? whole(p.amount) : inc > 0 ? whole(inc * p.percent / 100) : '' })
+    : iosRow({ title:'Set a measure', sub:'A share of what comes in, or a set amount', onclick:'openPledge()' }));
+  if(list.length) rows.push(iosRow({ title: p.quiet ? 'Kept quietly' : 'Given this year', value: p.quiet ? plural(list.length,'time') : whole(t.year), onclick:'openGivingRecord()' }));
+  rows.push('<button type="button" class="ios-row tint" onclick="openGivingLog()" aria-label="Log giving"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Log giving</span></span></button>');
+  if(list.length || set || (z && z.last)) rows.push('<label class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Hide amounts</span></span>'+
+    '<input type="checkbox" class="ios-switch" aria-label="Hide amounts"'+(p.quiet ? ' checked' : '')+' onclick="toggleGivingQuiet()"></label>');
+  el.innerHTML = rows.join('');
+  const foot = document.getElementById('giving-foot');
+  if(foot) foot.textContent = !list.length ? cg.sub : cg.mode === 'pledge' ? cg.quiet : cg.quiet.replace(/\.?$/, '. ') + 'Never ranked, and never counted against you.';
+  const rec = document.getElementById('giving-record'); if(rec) rec.innerHTML = _givingRecordRows();
+}
+function _givingRecordRows(){
+  const quiet = givingPledge().quiet;
+  return givingLog().map(x => iosRow({ title: x.to || 'Given', sub: new Date(x.ts).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}),
+    value: quiet || !(x.amount > 0) ? '' : curSym() + _moneyG(x.amount),
+    trailing:'<button class="ios-row-x" aria-label="Delete this record" onclick="deleteGiving('+Number(x.id)+')">&#215;</button>' })).join('') ||
+    iosRow({ title:'Nothing here now' });
+}
+function openGivingRecord(){
+  const m = document.createElement('div');
+  m.className = 'modal-bg open';
+  m.innerHTML = '<div class="modal"><div class="modal-handle"></div><h3>What you’ve given</h3><div class="modal-sub">Your own record, and nothing more.</div>'+
+    '<div class="ios-list" id="giving-record" style="margin-bottom:14px">'+_givingRecordRows()+'</div>'+
+    '<button class="btn" onclick="closeModal(this)">Close</button></div>';
+  document.body.appendChild(m);
 }
 // ── FINANCE ───────────────────────────────────────────────────

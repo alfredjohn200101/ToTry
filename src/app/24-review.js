@@ -354,7 +354,6 @@ function showWeeklySynthesisModal(synthesis){
     '<p style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:14px;font-style:italic">From your coach. Take a minute with this.</p>' +
     statsHtml +
     '<div style="font-family:var(--font-serif);font-size:var(--t-base);color:var(--tx);line-height:1.75;font-style:italic;background:var(--go-bg);border-left:3px solid var(--go);padding:14px;border-radius:0 10px 10px 0;margin-bottom:14px">' + synthesis.text.replace(/\n/g, '<br>') + '</div>' +
-    '<button class="btn primary" onclick="generateShareCard();closeModal(this)" style="margin-bottom:8px">Share this week</button>' +
     '<button class="btn" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
@@ -538,7 +537,6 @@ function showYearInReview(year){
     // The motto is the app speaking, so it is said in the app's own face — upright, not a centred
     // italic in the scripture face, which is reserved for scripture.
     '<div class="card year-motto"><div class="card-say">“The least we can do everyday, is to try.”</div><p class="card-body">You did. ' + stats.daysTried + ' time' + (stats.daysTried===1?'':'s') + ' this year.</p></div>' +
-    '<button class="btn primary" onclick="generateShareCard();closeModal(this)">Share this year</button>' +
     '<button class="btn sheet-alt" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);

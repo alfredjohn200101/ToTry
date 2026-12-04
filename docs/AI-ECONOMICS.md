@@ -26,7 +26,7 @@ Three answers, and the middle one is not what it looks like.
 | Surface | Fires | Guard |
 |---|---|---|
 | `showAIMorningSentence` | morning ritual | cached per day (`totry_ai_morning_<dayKey>`) |
-| `refreshAIPushMessages` | scheduled | throttled on `totry_ai_push_at` |
+| `refreshAIPushMessages` | scheduled | throttled on `totry_ai_push_private_at` |
 | `maybeUpdateCoachMemory` | after coach exchanges | once/day **and** only every 4 exchanges |
 | `getProgressiveSuggestion` | every Train open | cached on day + workout count |
 | `generateWeeklySynthesis` | Sundays | once per week key |

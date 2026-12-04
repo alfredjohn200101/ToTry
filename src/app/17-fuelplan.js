@@ -2157,7 +2157,7 @@ function spendingReadHTML(){
   // Say the span they ACTUALLY have. Math.max(0.5, …) inside spendingRead invents 15.2 days out of a
   // week, so six days of logging were reported as "about a month" and the totals divided accordingly.
   const period = r.enoughForMonthly === false
-    ? ('the last ' + Math.max(1, Math.round(r.spanDays)) + ' days')
+    ? (r.spanDays < 1.5 ? 'the last day' : 'the last ' + Math.round(r.spanDays) + ' days')
     : (r.months < 1.4 ? 'about a month' : Math.round(r.months) + ' months');
   let h = '';
 

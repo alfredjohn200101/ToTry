@@ -104,30 +104,6 @@ function spendingRead(){
   };
 }
 
-function quickSpend(){
-  const amount = parseFloat(document.getElementById('qs-amount')?.value || 0);
-  const cat = document.getElementById('qs-cat')?.value || '';
-  if(amount <= 0){ showToast('Enter an amount', 'How much was it?'); return; }
-  if(!cat){ showToast('Pick a category', 'Choose from the dropdown.'); return; }
-  const list = ls('totry_transactions') || [];
-  list.unshift({
-    id: Date.now(),
-    type: 'expense',
-    amount: amount,
-    category: cat,
-    note: '',
-    ts: new Date().toISOString(),
-    date: dayKeyOf()
-  });
-  ls('totry_transactions', list.slice(0, 1000)); // unified with confirmCSVImport — was 500 here, so one quick spend after a CSV import deleted 500 transactions
-  // Reset inputs
-  document.getElementById('qs-amount').value = '';
-  document.getElementById('qs-cat').value = '';
-  renderTransactions();
-  showToast('Logged', '−'+curSym() + _moneyG(amount) + ' · ' + cat);
-  haptic('success');
-}
-
 function openTransactionLogger(){
   const m = document.createElement('div');
   m.className = 'modal-bg open';
@@ -319,6 +295,7 @@ function renderTransactions(){
   // Deferred to the end of the turn so it cannot recurse if a renderer below ever calls back in.
   setTimeout(function(){
     try{ if(typeof renderMoneyGate==='function') renderMoneyGate(); }catch(_){ }
+    try{ renderMoneyNext(); renderMoneyFolds(); }catch(_){ }
   }, 0);
   const summary = document.getElementById('money-month-summary');
   const breakdown = document.getElementById('money-category-breakdown');
@@ -342,14 +319,23 @@ function renderTransactions(){
   const outR = Math.round(expenses);
   const net  = inR - outR;
   
-  // Three stat tiles, drawn by the tile component. They were three hand-built boxes with an 11px caps
-  // label tracked at 0.01em and a 17px figure \u2014 the same shape, drawn by hand, in four places on this
-  // screen alone, each with a slightly different padding.
-  summary.innerHTML = '<div class="ios-stats three">' +
+  // One to four entries are shown as themselves, never as a month.
+  const few = list.length > 0 && list.length < 5;
+  const hd = document.getElementById('money-month-hd'), rows = document.getElementById('money-month-rows'), foot = document.getElementById('money-month-foot');
+  if(hd) hd.textContent = few ? 'So far' : 'This month';
+  if(foot) foot.textContent = few ? NOT_A_MONTH : '';
+  summary.innerHTML = (few || !thisMonth.length) ? '' : '<div class="ios-stats three">' +
     '<div class="ios-stat"><div class="ios-stat-label">In</div><div class="ios-stat-value good">'+curSym() + inR.toLocaleString() + '</div></div>' +
     '<div class="ios-stat"><div class="ios-stat-label">Out</div><div class="ios-stat-value">'+curSym() + outR.toLocaleString() + '</div></div>' +
-    '<div class="ios-stat"><div class="ios-stat-label">Net</div><div class="ios-stat-value ' + (net >= 0 ? 'good' : 'bad') + '">'+(net < 0 ? '\u2212' : '') + curSym() + Math.abs(net).toLocaleString() + '</div></div>' +
+    '<div class="ios-stat"><div class="ios-stat-label">Left over</div><div class="ios-stat-value ' + (net >= 0 ? 'good' : 'bad') + '">'+(net < 0 ? '\u2212' : '') + curSym() + Math.abs(net).toLocaleString() + '</div></div>' +
   '</div>';
+  if(rows){
+    let read = null; try{ read = few ? null : spendingRead(); }catch(_){ }
+    rows.innerHTML = (few ? _soFarRows(list) : '') +
+      iosRow({ title: few ? 'Log another' : 'Log a spend', tint:true, chevron:false, onclick:'openTransactionLogger()' }) +
+      iosRow({ title:'Import a bank statement', tint:true, chevron:false, onclick:'openCSVImport()' }) +
+      (read ? iosRow({ title:'See the full read', onclick:'openSpendingRead()' }) : '');
+  }
   
   // Category breakdown for expenses
   if(breakdown){
@@ -369,7 +355,7 @@ function renderTransactions(){
     });
     const cats = Object.entries(byCategory).sort((a,b)=>b[1]-a[1]);
     if(cats.length){
-      breakdown.className = 'ios-section money-more';
+      breakdown.className = 'ios-section';
       breakdown.innerHTML = '<div class="ios-header">Spending by category</div><div class="ios-list">' +
         cats.map(([cat, amt]) => {
           const pct = expenses > 0 ? Math.round((amt / expenses) * 100) : 0;
@@ -380,7 +366,7 @@ function renderTransactions(){
           '</div>';
         }).join('') + '</div>';
     } else {
-      breakdown.className = 'money-more';
+      breakdown.className = '';
       breakdown.innerHTML = '';
     }
   }
@@ -396,15 +382,15 @@ function renderTransactions(){
       return (isFinite(tb)?tb:0) - (isFinite(ta)?ta:0);
     }).slice(0, 8);
     if(!recentList.length){
-      recent.className = 'money-more';
-      recent.innerHTML = '';
+      recent.className = 'ios-section';
+      recent.innerHTML = list.length ? '<div class="ios-list">' + iosRow({ title:'See all ' + list.length, tint:true, onclick:'openAllTransactions()' }) + '</div>' : '';
     } else {
       // "RECENT (THIS MONTH)" was an 11px caps label with a parenthesis inside it — a sentence in a
       // header's clothes. The header is the one word, the parenthesis is the section's footnote, and
       // the eight lines under it are rows: what it was, when and which category, the amount as the
       // row's value. The sign already says which way the money went, so only INCOMING is tinted — a
       // column of eight red amounts is the screen shouting at somebody for buying groceries.
-      recent.className = 'ios-section money-more';
+      recent.className = 'ios-section';
       recent.innerHTML = '<div class="ios-header">Recent</div><div class="ios-list">' +
         recentList.map(t => {
           const sign = t.type === 'expense' ? '\u2212' : '+';
@@ -432,6 +418,66 @@ function renderTransactions(){
   try{ renderBills(); }catch(_e){ console.warn('renderBills failed', _e); }
   try{ renderBudgets(); }catch(_e){ console.warn('renderBudgets failed', _e); }
   try{ renderNetWorth(); }catch(_e){ console.warn('renderNetWorth failed', _e); }
+}
+
+// What is nearest, and the tick for it, without opening anything.
+function renderMoneyNext(){
+  const box = document.getElementById('money-next-list'); if(!box) return;
+  const b = (ls('totry_bills') || []).filter(x => x && !x.paid && x.due && _dueLocalMidnight(x.due))
+    .sort((a, c) => _dueLocalMidnight(a.due) - _dueLocalMidnight(c.due))[0];
+  if(!b){ box.innerHTML = ''; return; }
+  const name = b.name || b.n || 'Bill';
+  box.innerHTML = iosRow({ tag:'div', html:true, title:_escFew(name),
+    sub:'<span style="color:' + _dueColor(b.due) + '">' + _escFew(_dueLabel(b.due)) + '</span>',
+    value: curSym() + _moneyG(Number(b.amount != null ? b.amount : b.amt) || 0),
+    trailing:'<button class="ios-row-x" style="color:var(--gr)" aria-label="Mark ' + _jsAttr(name) + ' paid" onclick="markBillPaid(' + b.id + ')">' + svgIcon('check', 18) + '</button>' });
+}
+// A poker ledger is not offered to someone fighting gambling. The sessions stay stored.
+function _hasGamblingFight(){
+  return (ls('totry_v') || []).some(v => v && v.kind !== 'letgo' && (_viceStakeKind(v) === 'gambling' || classifyVice(v.n) === 'gambling'));
+}
+// Each fold carries its own number; one with nothing in it is only its Add row.
+function renderMoneyFolds(){
+  const adds = document.getElementById('money-adds'); if(!adds) return;
+  const cs = curSym(), whole = n => cs + Math.round(n).toLocaleString(), rows = [];
+  const ms = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+  const fold = (id, value, add) => {
+    const f = document.getElementById('fold-' + id), v = document.getElementById('fold-' + id + '-v');
+    if(f) f.style.display = value == null ? 'none' : '';
+    if(v) v.textContent = value || '';
+    if(value == null && add) rows.push(iosRow(Object.assign({ tint:true, chevron:false }, add)));
+  };
+  const tx = ls('totry_transactions') || [];
+  const out = _txSum(tx.filter(t => t && new Date(t.ts).getTime() >= ms), 'expense');
+  fold('spending', tx.length < 5 ? null : out > 0 ? whole(out) : tx.length + ' logged');
+  const bills = (ls('totry_bills') || []).filter(b => b && !b.paid);
+  fold('bills', bills.length ? whole(bills.reduce((a, b) => a + (Number(b.amount != null ? b.amount : b.amt) || 0), 0)) : null,
+    { title:'Add a bill', onclick:'openBillLogger()' });
+  const subs = ls('totry_subscriptions') || [];
+  fold('subs', subs.length ? whole(subs.reduce((a, x) => a + monthlyEquivalent(x), 0)) + ' a month' : null,
+    { title:'Add a subscription', sub:'Netflix, Spotify, the gym \u2014 anything that leaves every month.', onclick:'openSubscriptionLogger()' });
+  const bud = ls('totry_budgets') || {}, cats = Array.isArray(bud) ? [] : Object.keys(bud);
+  let left = cats.reduce((a, c) => a + (Number(bud[c]) || 0), 0);
+  tx.forEach(t => { if(t && t.type === 'expense' && new Date(t.ts).getTime() >= ms && cats.indexOf(_budgetBucket(t.category, cats)) > -1) left -= (parseFloat(t.amount) || 0); });
+  fold('budgets', cats.length ? whole(Math.abs(left)) + (left < 0 ? ' over' : ' left') : null, { title:'Add a budget', onclick:'openBudgetLogger()' });
+  const assets = ls('totry_assets') || [];
+  loadF();
+  const net = Math.round(assets.reduce((a, x) => a + ((x && x.value) || 0), 0)) - Math.round(debts.reduce((a, d) => a + (d.t - d.p), 0));
+  fold('worth', assets.length ? (net < 0 ? '\u2212' : '') + whole(Math.abs(net)) : null,
+    { title:'Add an asset', sub:'Savings, a car, shares \u2014 for your net worth.', onclick:'openAssetLogger()' });
+  const fam = ls('totry_family_contrib') || [], target = ls('totry_family_target');
+  fold('family', (fam.length || (target && target.amount)) ? whole(fam.reduce((a, x) => a + (new Date(x.date).getTime() >= ms ? (Number(x.amount) || 0) : 0), 0)) + ' this month' : null,
+    { title:'Log money for family', onclick:'openFamilyContribution()' });
+  const poker = ls('totry_poker_sessions') || [];
+  fold('poker', poker.length && !_hasGamblingFight() ? plural(poker.length, 'session') : null);
+  adds.innerHTML = rows.join('');
+  adds.style.display = rows.length ? '' : 'none';
+}
+// Every writer below changes one of those numbers, so they share one redraw at the end of the turn.
+let _moneySoonT = 0;
+function _moneySoon(){
+  clearTimeout(_moneySoonT);
+  _moneySoonT = setTimeout(function(){ try{ renderMoneyGate(); renderMoneyNext(); renderMoneyFolds(); }catch(_){ } }, 0);
 }
 
 // ── SUBSCRIPTIONS ────────────────────────────────────────────
@@ -600,6 +646,7 @@ function setFamilyTarget(){
     });
 }
 function renderFamilyContribution(){
+  _moneySoon();
   const wrap = document.getElementById('family-contribution-list');
   const totalEl = document.getElementById('family-contribution-total');
   if(!wrap) return;
@@ -679,6 +726,7 @@ async function deletePokerSession(id){
   ls('totry_poker_sessions', list); if(typeof syncToCloud==='function') syncToCloud(); renderPoker();
 }
 function renderPoker(){
+  _moneySoon();
   const wrap = document.getElementById('poker-list');
   const sumEl = document.getElementById('poker-summary');
   if(!wrap) return;
@@ -912,6 +960,7 @@ function _otdSeen(){
 // barely moves, works out the period, and can say what the charge costs a YEAR, which is the counsel.
 // It has taken the other's only real advantage — reading the CSV importer's `desc` field — with it.
 function renderSubscriptions(){
+  _moneySoon();
   const list = ls('totry_subscriptions') || [];
   const box = document.getElementById('subscriptions-list');
   const totalBox = document.getElementById('subscriptions-total');
@@ -922,7 +971,7 @@ function renderSubscriptions(){
     '<span class="ios-row-body"><span class="ios-row-title" style="display:block">Add a subscription</span></span></button>';
   if(!list.length){
     box.innerHTML = addRow;
-    if(totalBox) totalBox.textContent = 'Netflix, Spotify, the gym \u2014 anything that leaves every month.';
+    if(totalBox) totalBox.textContent = '';
     return;
   }
   // Sort by monthly equivalent descending
@@ -1018,6 +1067,14 @@ function _dueColor(str){
   if(n <= 7) return 'var(--go)';
   return 'var(--tx3)';
 }
+// Read on a locked phone, so never a name, an amount or the word debt. The day before leaves time to do something
+// about it; if that morning has already gone, the day itself.
+function _dueNudge(parts){
+  const eve = new Date(parts[0], parts[1]-1, parts[2]-1, 9, 0, 0, 0);
+  const early = eve.getTime() > Date.now() + 60000;
+  return { at: early ? eve : new Date(parts[0], parts[1]-1, parts[2], 9, 0, 0, 0),
+    body: 'A bill is due ' + (early ? 'tomorrow' : 'today') + '. Tap to see it.' };
+}
 function scheduleBillReminders(){
   try{
     if(typeof Notify==='undefined' || !Notify.schedule) return 0;
@@ -1037,10 +1094,8 @@ function scheduleBillReminders(){
       if(parts.length !== 3 || parts.some(isNaN)) return;
       const at = new Date(parts[0], parts[1]-1, parts[2], 9, 0, 0, 0);
       if(at.getTime() <= Date.now() + 60000) return;        // already due or past — a nudge is noise now
-      const amt = Number(b.amount != null ? b.amount : b.amt) || 0;
-      Notify.schedule(_billNotifId(b), 'ToTry',
-        (b.name || 'A bill') + ' is due today' + (amt ? (' \u2014 ' + curSym() + amt.toLocaleString()) : '') + '.',
-        at, { route:'money' });
+      const nudge = _dueNudge(parts);
+      Notify.schedule(_billNotifId(b), 'ToTry', nudge.body, nudge.at, { route:'money' });
       n++;
     });
 
@@ -1058,9 +1113,8 @@ function scheduleBillReminders(){
       if(parts.length !== 3 || parts.some(isNaN)) return;
       const at = new Date(parts[0], parts[1]-1, parts[2], 9, 0, 0, 0);
       if(at.getTime() <= Date.now() + 60000) return;
-      Notify.schedule(id, 'ToTry',
-        (d.n || 'A debt') + ' is due today \u2014 ' + curSym() + Math.round(outstanding).toLocaleString() + ' left.',
-        at, { route:'money' });
+      const nudge = _dueNudge(parts);
+      Notify.schedule(id, 'ToTry', nudge.body, nudge.at, { route:'money' });
       n++;
     });
     return n;
@@ -1120,6 +1174,7 @@ async function deleteBill(id){
   renderBills();
 }
 function renderBills(){
+  _moneySoon();
   const list = ls('totry_bills') || [];
   const box = document.getElementById('bills-list');
   if(!box) return;
@@ -1260,6 +1315,7 @@ function _budgetBucket(cat, budgetCats){
   return _BUDGET_BUCKET[raw.toLowerCase()] || raw;
 }
 function renderBudgets(){
+  _moneySoon();
   let budgets = ls('totry_budgets') || {};
   // Legacy/malformed guard: older data (and a bad demo seed) stored an ARRAY of {cat,limit}; the render
   // expects a {category: limit} map. Coerce so we never show "$[object Object]" / "$NaN left".
@@ -1357,6 +1413,7 @@ async function deleteAsset(id){
   renderNetWorth();
 }
 function renderNetWorth(){
+  _moneySoon();
   const assets = ls('totry_assets') || [];
   const summary = document.getElementById('networth-summary');
   const box = document.getElementById('assets-list');
@@ -1373,7 +1430,7 @@ function renderNetWorth(){
   const _rDebts = Math.round(totalDebts);
   const netWorth = _rAssets - _rDebts;
   
-  summary.innerHTML = '<div class="ios-stats three">' +
+  summary.innerHTML = !assets.length ? '' : '<div class="ios-stats three">' +
     '<div class="ios-stat"><div class="ios-stat-label">Assets</div><div class="ios-stat-value good">'+curSym() + _rAssets.toLocaleString() + '</div></div>' +
     '<div class="ios-stat"><div class="ios-stat-label">Debts</div><div class="ios-stat-value bad">'+curSym() + _rDebts.toLocaleString() + '</div></div>' +
     '<div class="ios-stat"><div class="ios-stat-label">Net</div><div class="ios-stat-value ' + (netWorth >= 0 ? 'good' : 'bad') + '">'+curSym() + netWorth.toLocaleString() + '</div></div>' +
@@ -1394,28 +1451,35 @@ function renderNetWorth(){
     '</div>'
   ).join('') + addAsset;
 }
-function addDebt(){loadF();const n=document.getElementById('dn').value.trim(),t=parseFloat(document.getElementById('dt').value||'0'),p=parseFloat(document.getElementById('dp').value||'0'),due=document.getElementById('dd').value,interest=parseFloat(document.getElementById('di')?.value||'0')||0;
-  // Was a bare `if(!n||t<=0)return;`. Someone who filled in the amount and the due date but tapped
-  // "Add this debt" before typing who they owe got NOTHING: no row, no toast, no hint which field
-  // was the problem — indistinguishable from the button being broken.
-  if(!n){ if(typeof showToast==='function') showToast('Who is it owed to?','Give the debt a name so you can tell them apart.'); return; }
-  if(!(t>0)){ if(typeof showToast==='function') showToast('How much is owed?','Enter the total amount \u2014 it needs a number above zero.'); return; }
-  if(p > t){ if(typeof showToast==='function') showToast('Paid is more than the total','Check the two numbers \u2014 you cannot have paid off more than the debt.'); return; }
-  // Same as vices: the tombstone written when a debt is removed is keyed on the lowercased name,
-  // so adding that name back has to revoke it or the next pull deletes it again.
-  // AND THE NAME HAS TO BE UNIQUE, because the storage cannot hold two. The cloud merge builds a Map
-  // keyed on the lowercased name (01-sync.js: `const _dKey = d => String(d.n).toLowerCase()` feeding
-  // `debts.set(key, …)`), so a second debt called "Card" does not collide at some later date — it is
-  // silently dropped, with its payments, on the very next pull. The tombstone two lines below is keyed
-  // the same way, which is the app already telling us the name IS the identity. Two credit cards is
-  // not an exotic case; refusing at the door is far kinder than losing one a week later.
-  if(debts.some(function(d){ return d && String(d.n||'').toLowerCase() === String(n).toLowerCase(); })){
-    if(typeof showToast==='function') showToast('You already have a debt called that',
-      'Give them names you can tell apart \u2014 "Visa" and "Mastercard" rather than two of the same.');
-    return;
-  }
+function openDebtLogger(){
+  openFormModal('Add a debt', 'Only who and how much are needed. The rest can come later.',
+    [ {id:'n', label:'Owed to', type:'text', placeholder:'e.g. Visa, car loan, a friend'},
+      {id:'t', label:'Total owed', type:'number', prefix:curSym(), placeholder:'e.g. 2400'},
+      {id:'p', label:'Paid so far (optional)', type:'number', prefix:curSym(), placeholder:'e.g. 300'},
+      {id:'due', label:'Due date (optional)', type:'date'},
+      {id:'interest', label:'Interest % per year (optional)', type:'number', placeholder:'e.g. 19.9'} ],
+    'Add this debt', addDebt);
+}
+// Returns true, or the sentence the sheet shows under its fields.
+function addDebt(v){
+  loadF();
+  const n = String(v.n || '').trim(), t = parseFloat(v.t), p = Math.max(0, parseFloat(v.p) || 0), interest = Math.max(0, parseFloat(v.interest) || 0);
+  if(!n) return 'Who is it owed to? Give it a name so you can tell them apart.';
+  if(!(t > 0)) return 'How much is owed? It needs a number above zero.';
+  if(p > t) return 'Paid so far is more than the total. Check the two numbers.';
+  // The name IS the identity: the cloud merge and the tombstones are keyed on it, lowercased, so a second
+  // debt with the same name would be dropped with its payments on the next pull.
+  if(debts.some(function(d){ return d && String(d.n||'').toLowerCase() === String(n).toLowerCase(); }))
+    return 'You already have a debt called that. Give them names you can tell apart \u2014 "Visa" and "Mastercard".';
   try{ if(typeof tombstoneRevoke==='function') tombstoneRevoke('totry_f', String(n).toLowerCase()); }catch(_){ }
-  debts.push({n,t,p,due,interest});['dn','dt','dp','dd','di'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});saveF();renderFinance();}
+  debts.push({ n, t, p, due: v.due || '', interest });
+  saveF();
+  if(typeof syncToCloud==='function') syncToCloud();
+  renderFinance();
+  try{ scheduleBillReminders(); }catch(_){ }
+  haptic('success');
+  return true;
+}
 // A debt could be created and paid down but never CORRECTED. A typo in the name, a total entered as
 // 1200 instead of 12000, an interest rate learned later, a card that was closed — all of it was
 // permanent, and the freedom date was computed off the wrong number for as long as the app lived.
@@ -1560,77 +1624,173 @@ function _sortDebtsByStrategy(list, strategy){
 // moved to totry_finance_goals (see the migration in renderSavingsGoals). Deleted rather than left
 // lying around, because dead code that looks like a savings entry point is how the Zakat modal came to
 // read usaS/indiaS and always show $0.
-function calcViceSavings(){
-  const w=parseFloat(document.getElementById('weed-s').value||'0'),va=parseFloat(document.getElementById('vape-s').value||'0'),g=parseFloat(document.getElementById('gamb-s').value||'0'),o=parseFloat(document.getElementById('other-s').value||'0');
-  const weekly=w+va+g+o;if(!weekly){ if(typeof showToast==='function') showToast('Add a weekly amount','Enter at least one vice\u2019s weekly spend to calculate.'); return; }
-  const since=document.getElementById('sober-since').value;let weeks=1;
-  if(since){const days=Math.floor((Date.now()-new Date(since))/86400000);weeks=Math.max(1,Math.floor(days/7));}
-  const saved=Math.round(weekly*weeks);
-  // Persist below, but let the one owner decide what is displayed — see reclaimedFigure.
-  if(typeof renderReclaimed !== 'function'){ const sn=document.getElementById('saved-num'); if(sn) sn.textContent=curSym()+saved.toLocaleString(); }
-  const sd=document.getElementById('saved-desc');if(sd)sd.textContent=curSym()+_moneyG(weekly)+'/week \u00d7 '+weeks+' weeks. '+curSym()+saved.toLocaleString()+' redirected.';
-  ls('totry_vs',{weekly,since,saved,fields:{w,va,g,o}});
-  if(typeof renderReclaimed === 'function') renderReclaimed();
-  if(typeof syncToCloud==='function') syncToCloud();
-  haptic('success'); if(typeof showToast==='function') showToast('Saved',curSym()+saved.toLocaleString()+' redirected from vices.');
+// ── PAYDAY ────────────────────────────────────────────────────
+function _nextPayday(from, every){
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if(every === 'month'){
+    const day = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + 1);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  } else d.setDate(d.getDate() + (every === 'week' ? 7 : 14));
+  return d;
 }
-function openPayday(){document.getElementById('payday-modal').classList.add('open');}
+// Bills before the next pay, then living, then giving if they set one, then any bill ahead that the pays before it will
+// not reach. Debt and savings only ever share what is left. Whole cents throughout, so the rows add back up to the pay.
+function _moneyGshort(v){ return Number.isInteger(Number(v)) ? Number(v).toLocaleString() : _moneyG(v); }
+function paydayPlan(o){
+  const cents = v => Math.max(0, Math.round((parseFloat(v) || 0) * 100));
+  const whole = c => Math.floor(c / 100) * 100;
+  const next = _nextPayday(o.today, o.every);
+  const share = o.every === 'month' ? 1 : o.every === 'week' ? 12/52 : 12/26;
+  const steps = [], owed = b => cents(b.amount != null ? b.amount : b.amt);
+  const dated = (o.bills || []).filter(b => b && !b.paid && b.due).map(b => ({ b, at:_dueLocalMidnight(b.due) })).filter(x => x.at).sort((a, c) => a.at - c.at);
+  let left = cents(o.amount);
+  const take = (step, c) => { if(c > 0){ steps.push(Object.assign(step, { cents:c })); left -= c; } };
+  dated.filter(x => x.at < next).forEach(x => take({ kind:'bill', title: x.b.name || x.b.n || 'Bill', due: x.b.due }, owed(x.b)));
+  take({ kind:'subs', title:'Subscriptions' }, cents((o.subsMonthly || 0) * share));
+  take({ kind:'living', title:'Living' }, cents(o.living));
+  const at = d => { const t = d.due && _dueLocalMidnight(d.due); return t && t < next ? t.getTime() : Infinity; };
+  const open = _sortDebtsByStrategy((o.debts || []).filter(d => d && _debtBalance(d) > 0.005), o.strategy);
+  const dueDebts = open.filter(d => at(d) < Infinity).sort((a, c) => at(a) - at(c));
+  if(left < 0) return { state:'short', next, steps, gap: -left, left:0, dueDebts };
+  if(left === 0) return { state:'even', next, steps, gap:0, left:0, dueDebts };
+  const g = o.giving || {};
+  const measure = g.mode === 'percent' ? cents(o.amount) * (parseFloat(g.percent) || 0) / 100 : g.mode === 'amount' ? cents(g.amount) * share : 0;
+  take({ kind:'giving', title: g.word || 'Giving', part: Math.round(measure) > left }, Math.min(left, Math.round(measure)));
+  const spare = cents(o.amount) - steps.filter(s => s.kind === 'subs' || s.kind === 'living').reduce((a, s) => a + s.cents, 0);
+  let need = 0, sum = 0, far = [], pays = 0, pay = next;
+  dated.filter(x => x.at >= next && owed(x.b) > 0).forEach((x, i, all) => {
+    while(pays < 60 && pay <= x.at){ pays++; pay = _nextPayday(pay, o.every); }
+    sum += owed(x.b);
+    if(sum - pays * spare > need){ need = sum - pays * spare; far = all.slice(0, i + 1); }
+  });
+  take({ kind:'aside', title:'Put by for ' + (far.length === 1 ? far[0].b.name || far[0].b.n || 'a bill' : 'bills coming up'), due: far.length === 1 ? far[0].b.due : '' }, Math.min(left, Math.ceil(need / 100) * 100));
+  const free = left;
+  const order = dueDebts.concat(open.filter(d => at(d) === Infinity));
+  let extra = whole(free / 2);
+  order.forEach(d => {
+    const c = Math.min(extra, cents(_debtBalance(d)));
+    take({ kind:'debt', title: d.n, debt: d.n, due: at(d) < Infinity ? d.due : '' }, c);
+    extra -= c;
+  });
+  if(o.goal){
+    const room = o.goal.target > 0 ? cents(o.goal.target - (o.goal.current || 0)) : Infinity;
+    take({ kind:'savings', title: o.goal.name || 'Savings', goal: o.goal.id }, Math.min(room, whole(open.length ? free / 4 : free / 2)));
+  }
+  return { state:'ok', next, steps, gap:0, left, dueDebts };
+}
+function _paySetup(show){
+  const s = document.getElementById('pay-setup'), k = document.getElementById('pay-known');
+  if(s) s.style.display = show ? '' : 'none';
+  if(k) k.style.display = show ? 'none' : '';
+}
+function openPayday(){
+  const set = ls('totry_payday'), known = !!(set && set.living != null);
+  const val = (id, v) => { const el = document.getElementById(id); if(el) el.value = v; };
+  val('paid-amt', '');
+  val('paid-every', known ? set.every : 'fortnight');
+  val('paid-living', known ? set.living : '');
+  if(known){
+    document.getElementById('pay-known-t').textContent = 'Paid every ' + set.every;
+    document.getElementById('pay-known-s').textContent = curSym() + _moneyGshort(set.living) + ' to live on from each pay';
+  }
+  _paySetup(!known);
+  document.getElementById('payday-modal').classList.add('open');
+}
 function calcPayday(){
-  loadF();const amt=parseFloat(document.getElementById('paid-amt').value||'0');if(!amt)return;
-  document.getElementById('payday-modal').classList.remove('open');go('money');
-  const result=document.getElementById('payday-result');result.style.display='block';result.scrollIntoView({behavior:'smooth'});
-  const strategy=ls('totry_debt_strategy')||'snowball';
-  let rem=amt,steps=[];
-  const buf=Math.round(amt*0.05);steps.push({n:1,kind:'buffer',title:'Emergency buffer (5%)',desc:'Before anything. Non-negotiable.',amt:buf});rem-=buf;
-  // idx must be the ORIGINAL index (map before filter) so an applied payment lands on the right debt.
-  const sortedD=_sortDebtsByStrategy(debts.map((d,i)=>({...d,idx:i})).filter(d=>(d.t-d.p)>0), strategy);
-  if(sortedD.length){const top=sortedD[0],pay=Math.min(Math.round(rem*0.4),Math.round(top.t-top.p));steps.push({n:2,kind:'debt',debtIdx:top.idx,title:top.n+' \u2014 '+strategy+' priority',desc:'Your strategy says attack this first.',amt:pay});rem-=pay;}
-  if(sortedD.length>1){const s2=sortedD[1],p2=Math.min(Math.round(rem*0.25),Math.round(s2.t-s2.p));steps.push({n:3,kind:'debt',debtIdx:s2.idx,title:s2.n,desc:'Second priority debt.',amt:p2});rem-=p2;}
-  const saveAmt=Math.round(rem*0.5);steps.push({n:steps.length+1,kind:'savings',title:'Savings goals',desc:'Future you will thank current you.',amt:saveAmt});rem-=saveAmt;
-  if(rem>0)steps.push({n:steps.length+1,kind:'other',title:'Remaining / family',desc:'Flexible. Never take advantage.',amt:rem});
-  window.__paydaySteps = steps;
-  // A plan you have to re-type by hand isn't a plan, it's homework. "Apply" actually books the debt
-  // payments and the savings contribution \u2014 the feature finishing what it started.
-  const canApply = steps.some(s => (s.kind==='debt' || s.kind==='savings') && s.amt > 0);
-  result.innerHTML='<h4>Allocation for '+curSym()+amt.toLocaleString()+'</h4>'+steps.map(s=>'<div class="pay-step"><div class="pay-n">'+s.n+'</div><div style="flex:1"><div class="pay-title">'+_escFew(s.title)+'</div><div class="pay-desc">'+_escFew(s.desc)+'</div></div><div class="pay-amt">'+curSym()+s.amt.toLocaleString()+'</div></div>').join('')+
-    (canApply ? '<button class="btn primary" style="margin-top:14px" onclick="applyPaydayAllocation()">Apply this \u2014 book it all</button>' : '')+
-    '<button class="btn subtle" style="margin-top:8px" onclick="document.getElementById(\'payday-result\').style.display=\'none\'">Just showing me</button>';
+  const read = id => String((document.getElementById(id) || {}).value || '').trim();
+  const amt = parseFloat(read('paid-amt')), every = read('paid-every') || 'fortnight', living = parseFloat(read('paid-living'));
+  if(!(amt > 0)){ showToast('How much came in?', 'The amount that landed is all I need.'); return; }
+  if(!(living >= 0)){ _paySetup(true); showToast('What do you live on?', 'A rough figure is fine. Put 0 if someone else covers it.'); return; }
+  ls('totry_payday', { every, living });
+  if(typeof syncToCloud === 'function') syncToCloud();
+  loadF();
+  const pledge = givingPledge();
+  const plan = paydayPlan({ amount:amt, every, living, today:new Date(), bills:ls('totry_bills'),
+    subsMonthly:(ls('totry_subscriptions') || []).reduce((a, x) => a + monthlyEquivalent(x), 0),
+    giving:{ mode:pledge.mode, percent:pledge.percent, amount:pledge.amount, word:({ alms:'Almsgiving', sadaqah:'Sadaqah', dana:'D\u0101na' })[curGiving().kind] || 'Giving' },
+    debts, strategy:ls('totry_debt_strategy') || 'snowball', goal:_priorityGoal() });
+  document.getElementById('payday-modal').classList.remove('open');
+  go('money');
+  document.querySelectorAll('#tab-money .money-more').forEach(el => { el.style.display = ''; });
+  _showPaydayPlan(plan, amt);
 }
-// Book the allocation for real: pay down the named debts (and record each payment so the debt-free
-// projection has data), and move the savings slice into the top goal. One tap instead of re-entering
-// every number by hand.
+function _showPaydayPlan(plan, amt){
+  const el = document.getElementById('payday-result'); if(!el) return;
+  const cs = curSym(), money = c => cs + _moneyGshort(c / 100);
+  const until = plan.next.toLocaleDateString(undefined, { day:'numeric', month:'short' });
+  const sub = s => s.kind === 'bill' ? _dueLabel(s.due) : s.kind === 'subs' ? 'This pay\u2019s share of them'
+    : s.kind === 'living' ? 'Rent, food and the rest, until ' + until
+    : s.kind === 'giving' ? (s.part ? 'Less than your measure this time, and that is all right' : 'The measure you set')
+    : s.kind === 'aside' ? (s.due ? _dueLabel(s.due) + ', so it isn\u2019t all out of one pay' : 'So they don\u2019t all come out of one pay')
+    : s.kind === 'debt' ? (s.due ? _dueLabel(s.due) + ', so it goes first' : 'Extra, on top of what you have to repay') : 'Toward your goal';
+  const rows = plan.steps.map(s => iosRow({ title:s.title, sub:sub(s), value:money(s.cents) })).join('') +
+    (plan.state === 'ok' && plan.left > 0 ? iosRow({ title:'Left for you', sub:'To spend or to keep', value:money(plan.left) }) : '') +
+    (plan.state === 'short' ? iosRow({ title:'Short by', sub:'Less anything you have already put by', value:money(plan.gap) }) : '');
+  const debt = plan.steps.some(s => s.kind === 'debt'), save = plan.steps.some(s => s.kind === 'savings');
+  // Debts due before the next pay that nothing here goes to. The living figure may already hold the repayment, so it can't say they go unpaid.
+  const dueNow = debt ? [] : plan.dueDebts.map(d => _escFew(d.n) + ' is ' + _dueLabel(d.due).replace(/^D/, 'd'));
+  const due = dueNow.length > 1 ? dueNow.slice(0, -1).join(', ') + ' and ' + dueNow[dueNow.length - 1] : dueNow[0] || '';
+  const line = _moneyLineFor('debt');
+  const help = '<span style="display:block;margin-top:8px">You don\u2019t have to sort it alone. ' +
+    (line ? 'Someone whose job this is will go through it with you, in confidence. ' + _moneyLineHTML(line)
+          : 'If there is a free, not-for-profit debt adviser where you live, this is what they are for.') + '</span>';
+  let say = '', body = '';
+  if(plan.state === 'short'){
+    say = 'This pay doesn\u2019t reach all of it.';
+    body = 'That is a sum, not a verdict on you. Food and a roof come first. ' + (due ? due + ' too. ' : '') +
+      (due ? 'Ring whoever you owe and ask for more time, the sooner the better. '
+        : plan.steps.some(s => s.kind === 'bill') ? 'Ring whoever a bill is from and ask for more time, the sooner the better. ' : '') +
+      'Nothing extra goes on debts or savings from this one.' + help;
+  } else if(due){
+    const many = dueNow.length > 1;
+    say = 'This pay is all spoken for.';
+    body = due + ', and nothing extra is left for ' + (many ? 'them' : 'it') + '. If ' + (many ? 'those repayments aren' : 'that repayment isn') +
+      '\u2019t already in your living costs, ring whoever you owe and ask for more time, the sooner the better.' + help;
+  } else if(plan.state === 'even'){
+    say = 'Covered until ' + until + '.';
+    body = 'Bills and living use all of this pay. Nothing spare to share out, and nothing you need to find.';
+  }
+  window.__paydaySteps = plan.steps.filter(s => s.kind === 'debt' || s.kind === 'savings');
+  el.innerHTML = '<div class="ios-header">This pay, ' + cs + _moneyGshort(amt) + '</div>' +
+    (say ? '<div class="card"><div class="say">' + say + '</div><div class="say-body" style="margin-bottom:0">' + body + '</div></div>' : '') +
+    '<div class="ios-list">' + rows + '</div>' +
+    '<div class="ios-footnote">' + ((ls('totry_bills') || []).length ? '' : 'You haven\u2019t added any bills, so none are held back here. ') +
+      (plan.state === 'ok' ? 'A starting point, not a rule. Move it as you need to.' : 'Worked out to your next pay, around ' + until + '.') + '</div>' +
+    ((debt || save) ? '<button class="btn" style="margin-top:14px" onclick="applyPaydayAllocation()">Record the ' + (debt && save ? 'debt and savings' : debt ? 'debt payment' : 'savings') + '</button>' : '') +
+    '<button class="btn quiet" style="margin-top:8px" onclick="document.getElementById(\'payday-result\').style.display=\'none\'">Close</button>';
+  el.style.display = 'block';
+  try{ el.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(_){ }
+}
+// One tap instead of typing each number again. Found by name and id, never by position: a pull can reorder both lists.
 function applyPaydayAllocation(){
   const steps = window.__paydaySteps || [];
-  if(!steps.length) return;
+  window.__paydaySteps = [];
   loadF();
   let onDebts = 0, toSavings = 0, goalName = '';
-  const pays = ls('totry_payments') || [];
+  const pays = ls('totry_payments') || [], goals = ls('totry_finance_goals') || [], now = new Date().toISOString();
   steps.forEach(s => {
-    if(s.kind==='debt' && s.debtIdx != null && debts[s.debtIdx] && s.amt > 0){
-      const d = debts[s.debtIdx];
-      d.p = Math.min((parseFloat(d.p)||0) + s.amt, d.t); // never overpay past the total
-      onDebts += s.amt;
-      pays.push({ amt: s.amt, ts: new Date().toISOString(), debt: d.n });
-    }
-    if(s.kind==='savings' && s.amt > 0){
-      const goals = ls('totry_finance_goals') || [];
-      if(goals.length){
-        const _pg = (typeof _priorityGoal === 'function') ? _priorityGoal() : null;
-        let _gi = 0;
-        if(_pg){ const _f = goals.findIndex(x => (x.id != null && x.id === _pg.id) || x.name === _pg.name); if(_f > -1) _gi = _f; }
-        goals[_gi].current = (parseFloat(goals[_gi].current)||0) + s.amt;
-        ls('totry_finance_goals', goals); toSavings += s.amt; goalName = goals[_gi].name||'your goal';
-      }
+    const amt = s.cents / 100;
+    if(s.kind === 'debt'){
+      const d = debts.find(x => x && x.n === s.debt); if(!d) return;
+      d.p = Math.min((parseFloat(d.p) || 0) + amt, d.t);
+      onDebts += amt;
+      pays.push({ amt, ts:now, debt:d.n });
+    } else if(s.kind === 'savings'){
+      const g = goals.find(x => x && x.id === s.goal); if(!g) return;
+      g.current = (parseFloat(g.current) || 0) + amt;
+      toSavings += amt; goalName = g.name || 'your goal';
     }
   });
-  if(pays.length) ls('totry_payments', pays.slice(-200));
-  saveF();
+  if(onDebts > 0){ ls('totry_payments', pays.slice(-200)); saveF(); }
+  if(toSavings > 0) ls('totry_finance_goals', goals);
   try{ if(typeof syncToCloud==='function') syncToCloud(); }catch(_){}
-  try{ renderFinance(); if(typeof renderFinanceGoals==='function') renderFinanceGoals(); }catch(_){}
-  const el=document.getElementById('payday-result'); if(el) el.style.display='none';
-  try{ if(typeof haptic==='function') haptic('success'); }catch(_){}
-  const bits=[];
-  if(onDebts>0) bits.push(curSym()+Math.round(onDebts).toLocaleString()+' onto your debts');
-  if(toSavings>0) bits.push(curSym()+Math.round(toSavings).toLocaleString()+' to '+goalName);
-  if(typeof showToast==='function') showToast(bits.length?'Booked \u2713':'Nothing to book', bits.length?bits.join(' \u00b7 '):'Add a debt or a savings goal first.');
+  try{ renderFinance(); renderFinanceGoals(); if(onDebts > 0) checkMilestones(); }catch(_){}
+  const el = document.getElementById('payday-result'); if(el) el.style.display = 'none';
+  const bits = [];
+  if(onDebts > 0) bits.push(curSym() + _moneyGshort(onDebts) + ' onto your debts');
+  if(toSavings > 0) bits.push(curSym() + _moneyGshort(toSavings) + ' to ' + goalName);
+  if(!bits.length) return;
+  haptic('success');
+  showToast('Recorded', bits.join(', '));
 }
