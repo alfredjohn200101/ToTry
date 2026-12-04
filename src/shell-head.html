@@ -3013,14 +3013,14 @@ a.ios-row{text-decoration:none}
 .hero-sub{font-size:15px;color:var(--tx2);margin-top:6px;line-height:1.4;max-width:none;letter-spacing:-.004em}
 /* The identity line was 17px ITALIC — a caption in italics is the loudest of the small-text tells.
    It is the subheadline role: 15pt, upright, under the sentence it belongs to.
-   AND IT IS A CONTROL, NOT A CAPTION. #hero-identity opens Settings, and it was drawn as a second
+   AND IT IS A CONTROL, NOT A CAPTION. #hero-identity opens its own editor, and it was drawn as a second
    grey paragraph: same ink as the sentence above it, one step smaller, no chevron, no row box and a
    25px box to land a thumb on. A person read two subtitles, one of which happened to be tappable.
    It carries the system chevron now — the mark every other door in this app ends in — and a 44pt
    box. The words stay the person's own ink rather than going tint: they are their identity, not a
    link label, and the chevron is what says it goes somewhere. The size comes off the scale rather
    than a literal, which is all the !important was standing in for. */
-.hero-identity{margin-top:10px !important;padding:0 !important;min-height:44px;align-items:center;flex-wrap:nowrap}
+.hero-identity{margin-top:10px !important;padding:0 !important;min-height:44px;max-width:100%;align-items:center;flex-wrap:nowrap;background:none;border:0;text-align:left}
 .hero-identity-text{font-size:var(--t-sm);font-style:normal;color:var(--tx2);line-height:1.33;margin-top:0;letter-spacing:-0.004em;flex:0 1 auto}
 .hero-identity .ios-row-chevron{margin:0}
 .hero-journey{font-size:13px;color:var(--go);line-height:1.38;margin-top:8px;padding:5px 0;cursor:pointer;letter-spacing:-.006em}
@@ -4769,10 +4769,10 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div id="home-greeting-hi" class="hero-greeting"></div>
       <div id="home-greeting-sub" class="hero-sub"></div>
 
-      <div class="hero-identity" id="hero-identity" onclick="go('settings')" style="display:none">
+      <button type="button" class="hero-identity" id="hero-identity" onclick="editIdentity()" style="display:none">
         <span class="hero-identity-text" id="hero-identity-text"></span>
         <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
-      </div>
+      </button>
       <div id="journey-badge" class="hero-journey" onclick="editJourneyStart()" style="display:none"></div>
 
       <!-- THE one action — the single most important thing right now, big and reachable. -->
@@ -7150,7 +7150,7 @@ Amen.</div></div>
        place, every setting is an inset row with its value trailing, every on/off is a switch, and every
        explanation is the section's footnote. No id, handler, storage key or sentence of meaning changed. -->
   <h2 class="page-title">Settings</h2>
-  <p class="page-intro" data-intro-for="settings">The quiet controls. And the most important one of all is here too: the person you’re becoming.</p>
+  <p class="page-intro" data-intro-for="settings">The quiet controls.</p>
 
   <!-- Crisis resources always first, always visible. Each line was a paragraph led by a flag emoji with
        the name and the number running together mid-sentence, so the thing a person in trouble reaches

@@ -8080,7 +8080,8 @@ H.section('day one is not a failure, and the app does not put shame in a personâ
   // card saying "Day 1 of the fight". Two surfaces, one person, opposite arithmetic, and the one
   // that greets them was the discouraging one. Zero full days HAVE passed; it is the wrong thing to
   // say, not the wrong number.
-  H.ok(/mc === 0 \? 'day one'/.test(html), 'Home says "day one", agreeing with the vice card');
+  // v678 H2: the row speaks for one named fight, so there is no longest run to compare. Run in test/finish/21.
+  H.ok(/lead\.cleanDays \? plural\(lead\.cleanDays,'day'\)\+' clean' : 'Day one'/.test(html), 'Home says "Day one", agreeing with the vice card');
   H.ok(!/mc\+' day'\+\(mc===1\?'':'s'\)\+' clean'/.test(html), 'and never "0 days clean"');
   // The coach's FIRST offered question put "I have only hit 0/6 habits today" in a new person's own
   // mouth â€” a self-criticism about habits the app had suggested for them, on day one.
@@ -18952,7 +18953,8 @@ H.section('the spine is first, and no tour step points at nothing');
   // FOUR ROWS THAT NEVER TOUCH ARE FOUR APPS IN A LIST. "Integration IS the product" is the app's
   // own soul statement; every value here was computed independently with no sentence anywhere that
   // exists BECAUSE two fronts are both true.
-  H.ok(/_sess>0 && _cleanBest>0/.test(woven),
+  // v678 H2: it also needs the named fight clean for the whole week and no slip in any other.
+  H.ok(/_sess>0 && _clean>=7 && _noSlip/.test(woven),
     'the footer can say something true only because training AND the fight are both live');
   H.ok(/It fills in as you go/.test(woven),
     'and on day one it leads instead of tallying what is missing');
@@ -25405,6 +25407,7 @@ H.section('the meal plan reaches the brain, and "live" means somebody looked the
     const S = Object.assign({ totry_name: 'Sam' }, stores || {});
     const N = H.load(['computeProactiveNudge', '_tonightFromPlan', '_escFew'], {
       Date: FD, ls: k => (S[k] == null ? null : S[k]), getLifeState: () => ({ mealPlan: mp, sleep: null }),
+      welcomeBackDays: () => 0,      // v678 H2: the gone-quiet rule asks the shared reader
     });
     return N.computeProactiveNudge();
   };

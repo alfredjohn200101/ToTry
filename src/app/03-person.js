@@ -678,14 +678,8 @@ function getLifeState(){
   // ── READINESS ──
   const readiness = (typeof computeReadiness==='function') ? computeReadiness() : null;
 
-  // ── last activity across everything (for "gone quiet") ──
-  const lastActivity = Math.max(
-    workouts.reduce((m,w)=>Math.max(m,new Date(w.ts||w.date||0).getTime()||0),0),
-    evenings.reduce((m,e)=>Math.max(m,new Date(e.ts||0).getTime()||0),0),
-    checkins.reduce((m,c)=>Math.max(m,new Date(c.ts||c.date||0).getTime()||0),0),
-    journal7.reduce((m,j)=>Math.max(m,new Date(j.ts||0).getTime()||0),0)
-  );
-  const daysQuiet = lastActivity ? Math.floor((now-lastActivity)/86400000) : null;
+  // ── days since they wrote anything, anywhere (for "gone quiet") ──
+  const daysQuiet = (typeof daysSinceWrote==='function') ? daysSinceWrote() : null;
 
   const state = {
     now,

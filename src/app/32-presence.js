@@ -9,47 +9,55 @@ function toggleLowEnergyDay(){
   else { ls('totry_low_day', today); haptic('tap'); }
   refreshHomeTop();
 }
-// ── MONDAY CHECK-IN ── the week starts with a 20-second honest look, MacroFactor-style.
+// ── MONDAY CHECK-IN ── the week just gone in two or three sentences, the good first.
 function _isoWeekKey(){
   const d = new Date(); const t = new Date(d.getFullYear(),0,1);
   return d.getFullYear() + '-' + Math.ceil((((d - t) / 86400000) + t.getDay() + 1) / 7);
+}
+// What was good this past week, then at most one thing that slipped, and only in a part of life they use.
+function weekRead(){
+  const s = getLifeState(), now = Date.now(), gentle = typeof nutGentle==='function' && nutGentle();
+  const between = (t, from, to) => { const d = (now - new Date(t || 0).getTime()) / 86400000; return d >= from && d < to; };
+  const good = [], n = s.nutrition || {}, sl = s.sleep || {}, f = s.fight || {};
+  const won = Math.max(f.wins7 || 0, f.momentsWon7 || 0);          // one win is written to both
+  if(won) good.push('You turned away from ' + plural(won, 'urge') + '.');
+  const rituals = ritualLog('totry_mornings').concat(ritualLog('totry_evenings')).filter(x => x && x.ts);
+  const kept = new Set(rituals.filter(x => between(x.ts, 0, 7)).map(x => dayKeyOf(x.ts))).size;
+  if(kept) good.push('You kept a morning or an evening on ' + plural(kept, 'day') + '.');
+  const sessions = getUnifiedTraining().filter(t => t && t.ts);
+  const trained = sessions.filter(t => between(t.ts, 0, 7)).length;
+  if(trained) good.push('You trained ' + (trained === 1 ? 'once' : trained === 2 ? 'twice' : trained + ' times') + '.');
+  if(n.daysLogged7 >= 3) good.push('You wrote down what you ate on ' + n.daysLogged7 + ' days.');
+  if(sl.nights7 >= 3 && sl.avg7 >= 7) good.push('You slept about ' + sl.avg7 + ' hours a night.');
+  const paid = lsArr('totry_payments').filter(p => p && between(p.ts, 0, 7)).reduce((m, p) => m + (parseFloat(p.amt) || 0), 0);
+  if(paid > 0) good.push('You put ' + curSym() + Math.round(paid).toLocaleString() + ' towards what you owe.');
+
+  let gap = null;
+  const goal = ls('totry_nut_goals');
+  const fasting = typeof fastSeasonNow==='function' && fastSeasonNow();
+  if(sl.nights7 >= 3 && sl.avg7 < 6.5) gap = { say:'Sleep ran short, about ' + sl.avg7 + ' hours a night. One earlier night helps everything else.' };
+  else if(!trained && sessions.some(t => between(t.ts, 7, 28))) gap = { say:'No session made it in. One this week is plenty.', label:'Open Train', to:'train' };
+  else if(!gentle && !fasting && goal && goal.pro && n.daysLogged7 >= 3 && n.avgPro7 < goal.pro * 0.85)
+    gap = { say:'Protein ran about ' + Math.round(goal.pro - n.avgPro7) + 'g a day under your target. One extra serve at lunch closes it.', label:'Open Nourish', to:'nourish' };
+  else if(!kept && rituals.filter(x => between(x.ts, 7, 28)).length >= 3) gap = { say:'The mornings and evenings went quiet. Tonight is a fine place to start again.' };
+  return { good, gap };
 }
 function renderWeeklyCheckin(){
   const box = document.getElementById('weekly-checkin'); if(!box) return;
   const wk = _isoWeekKey();
   const dow = new Date().getDay(); // 1 = Monday
-  if(ls('totry_weekcheck') === wk || (dow !== 1 && dow !== 2)){ box.style.display = 'none'; return false; }
-  const now = Date.now(), week = 7 * 86400000;
-  const trained = (typeof getUnifiedTraining==='function' ? getUnifiedTraining() : (ls('totry_workouts')||[])).filter(t => t.ts && (now - new Date(t.ts).getTime()) < week).length;
-  const log = ls('totry_nutlog')||{}; const goals = ls('totry_nut_goals')||defaultNutGoals();
-  let proSum = 0, proDays = 0;
-  for(let i = 1; i <= 7; i++){
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const es = log[dayKeyOf(d)]||[];
-    if(es.length){ proDays++; proSum += es.reduce((a,e) => a + (parseFloat(e.pro)||0), 0); }
-  }
-  const proAvg = proDays ? Math.round(proSum / proDays) : 0;
-  const body = (ls('totry_body')||[]).filter(b => b.ts && b.weight);
-  const avg = arr => arr.length ? arr.reduce((a,b) => a + parseFloat(b.weight), 0) / arr.length : null;
-  const w1 = avg(body.filter(b => (now - new Date(b.ts).getTime()) < week));
-  const w2 = avg(body.filter(b => { const a = now - new Date(b.ts).getTime(); return a >= week && a < 2*week; }));
-  const wDelta = (w1 != null && w2 != null) ? (w1 - w2) : null;
-  // Local name shadows the global wDelta() formatter, so format through the module-level one by
-  // its own name. Printed 'kg' by hand until now \u2014 a pounds user read someone else's body.
-  const _wkStr = (wDelta == null) ? '' : (typeof window.wDelta === 'function' ? window.wDelta(wDelta) : ((wDelta>0?'+':'')+wDelta.toFixed(1)+'kg'));
-  let focus;
-  if(trained < 3) focus = 'Training was the gap \u2014 ' + trained + ' session' + (trained===1?'':'s') + ' last week. Book the first one today.';
-  else if(proDays >= 3 && proAvg < goals.pro * 0.85) focus = 'Protein ran ' + (goals.pro - proAvg) + 'g/day under target. One extra serve at lunch closes it.';
-  else if(wDelta != null && Math.abs(wDelta) > 1.2) focus = 'Weight moved ' + _wkStr + ' in a week \u2014 faster than intended. Worth a look.';
-  else focus = 'No weak link stands out. Hold the line and let the weeks stack.';
-  // Every label here was hand-painted: an 11px tint caps eyebrow, a 15px body, a 17px sentence and a
-  // button carrying three declarations its own class already makes. Same content, named roles.
+  box.style.display = 'none';
+  if(ls('totry_weekcheck') === wk || (dow !== 1 && dow !== 2)) return false;
+  const r = weekRead();
+  if(!r.good.length && !r.gap) return false;
+  const rest = r.good.slice(1, 2).concat(r.gap ? r.gap.say : []).join(' ');
   box.innerHTML = '<div class="card home-card" style="position:relative">'+
-    '<button class="card-x" onclick="ls(\'totry_weekcheck\',\''+wk+'\');renderWeeklyCheckin()" aria-label="Dismiss this weekly check-in" style="position:absolute;top:8px;right:8px;margin:0">\u00d7</button>'+
-    '<div class="eyebrow">Weekly check-in</div>'+
-    '<div class="card-body" style="margin-bottom:4px">Trained <b style="color:var(--tx)">'+trained+'\u00d7</b>'+(proDays?' \u00b7 protein <b style="color:var(--tx)">'+proAvg+'g/day</b>':'')+(wDelta!=null?' \u00b7 weight <b style="color:var(--tx)">'+_wkStr+'</b>':'')+'</div>'+
-    '<div class="card-say">'+focus+'</div>'+
-    '<button class="btn" onclick="ls(\'totry_weekcheck\',\''+wk+'\');go(\'grow\')">Read the full week</button></div>';
+    '<button class="card-x" onclick="ls(\'totry_weekcheck\',\''+wk+'\');renderWeeklyCheckin()" aria-label="Dismiss this look at your week" style="position:absolute;top:8px;right:8px;margin:0">\u00d7</button>'+
+    '<div class="eyebrow">This past week</div>'+
+    '<div class="card-say">'+(r.good[0] || 'You\u2019re here, and a new week is open.')+'</div>'+
+    (rest ? '<div class="card-body">'+rest+'</div>' : '')+
+    (r.gap && r.gap.to ? '<button class="btn" onclick="ls(\'totry_weekcheck\',\''+wk+'\');go(\''+r.gap.to+'\')">'+r.gap.label+'</button>' : '')+
+    '</div>';
   box.style.display = 'block';
   return true;
 }
@@ -73,15 +81,11 @@ function computeProactiveNudge(slot){
   const workouts = (ls('totry_workouts')||[]).filter(w => (w.ts||w.date));
   const evenings = ls('totry_evenings')||[];
   const journal = ls('totry_journal')||[];
-  const checkins = ls('totry_checkins')||[];
   const fightLog = ls('totry_fight_log')||[];
   const name = (ls('totry_name')||'').trim().split(' ')[0];
   // Every nudge's .text is rendered via innerHTML, so the person's OWN name must be escaped too —
   // a name containing < or & would otherwise break (or inject into) every nudge on the home screen.
   const hi = name ? ((typeof _escFew==='function' ? _escFew(name) : name) + ', ') : '';
-
-  // Helper: most recent timestamp across a set of streams
-  const lastTs = arr => arr.reduce((m,x)=>{ const t=new Date(x.ts||x.date||x.createdAt||0).getTime(); return t>m?t:m; }, 0);
 
   // RULE 0 — SHORT NIGHT. Sleep is the soil under every other pillar, so this speaks FIRST: a short
   // night weakens impulse control, spikes hunger, runs emotions hot and pushes choices toward risk.
@@ -152,18 +156,15 @@ function computeProactiveNudge(slot){
     }
   }catch(_){}
 
-  // RULE 2 — GONE QUIET. No reflection/check-in/workout logged in 3+ days, but was active before.
-  const lastActivity = Math.max(lastTs(evenings), lastTs(journal), lastTs(checkins), lastTs(workouts));
-  if(lastActivity > 0){
-    const daysQuiet = Math.floor((now - lastActivity)/86400000);
-    const wasActive = (evenings.length + journal.length + workouts.length) >= 5;
-    if(slot !== 'back' && daysQuiet >= 3 && wasActive){
-      return { id:'quiet'+dayKey(now), tone:'care',
-        eyebrow:'Checking in',
-        text: hi + 'it\u2019s been ' + daysQuiet + ' days since you logged anything. No guilt \u2014 life happens. I\u2019m just here, and a single small step today is a fine way back in.',
-        actions: [{label:'Talk to your Coach', onclick:'go(\'coach\')'},
-                  {label:'Not now', ghost:true, onclick:'dismissNudge(\'quiet'+dayKey(now)+'\')'}] };
-    }
+  // RULE 2 — GONE QUIET. Nothing written anywhere in 3+ days, by someone who had made a start, and the
+  // slot above is not already welcoming them.
+  const _away = slot === 'back' ? 0 : welcomeBackDays();
+  if(_away){
+    return { id:'quiet'+dayKey(now), tone:'care',
+      eyebrow:'Checking in',
+      text: hi + 'it\u2019s been ' + _awayWords(_away) + '. No guilt \u2014 life happens. I\u2019m just here, and a single small step today is a fine way back in.',
+      actions: [{label:'Talk to your Coach', onclick:'go(\'coach\')'},
+                {label:'Not now', ghost:true, onclick:'dismissNudge(\'quiet'+dayKey(now)+'\')'}] };
   }
 
   // RULE 2.5 — REACH OUT (relatedness: a presence that NOTICES the people you love). Fires on real
@@ -346,16 +347,47 @@ function renderHomeInsight(){
   return true;
 }
 
-// How many days since they wrote anything, when that is long enough to say so; else 0.
-function welcomeBackDays(){
-  const last = [ritualLog('totry_evenings'),ls('totry_journal'),ls('totry_workouts'),ls('totry_checkins')]
-    .flatMap(a => Array.isArray(a)?a:[])
-    .reduce((m,x)=>{ const t=new Date(x.ts||x.date||x.createdAt||0).getTime(); return t>m?t:m; }, 0);
-  if(!last) return 0;
-  const days = Math.floor((Date.now()-last)/86400000);
-  const everActive = (ritualLog('totry_evenings').length + (ls('totry_workouts')||[]).length) >= 5;
-  return (days >= 3 && everActive) ? days : 0;
+// Every dated thing the person writes here, whichever part of the app it is in. A new store that holds a
+// person's own entries belongs in this list, or somebody who only uses that part reads as gone.
+function _wroteTimes(){
+  const lists = ['totry_mornings','totry_evenings','totry_examens','totry_journal','totry_checkins','totry_workouts',
+  'totry_body','totry_measurements','totry_progress_photos','totry_prayers','totry_practices','totry_rosaries','totry_confessions',
+  'totry_masses','totry_sv','totry_letters','totry_promises','totry_reviews','totry_vice_uses','totry_fight_log','totry_moments_won',
+  'totry_feelings','totry_feeling_wins','totry_breath_log','totry_impulse_holds','totry_transactions','totry_payments','totry_giving',
+  'totry_hunger_log','totry_fast_log','totry_releases','totry_reachouts','totry_wins','totry_poker_sessions','totry_family_contrib'];
+  const now = Date.now(), out = [];
+  const add = x => {
+    const t = typeof x === 'number' ? x : !x ? 0 : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(x).trim()) ? _auKeyMs(x) : new Date(x).getTime();
+    if(t > 0 && t <= now) out.push(t);
+  };
+  // An id is the moment it was written, which a backdated entry's own date is not.
+  lists.forEach(k => ritualLog(k).forEach(e => { if(!e) return;
+    if(typeof e.id === 'number' && e.id > 1.5e12) add(e.id);
+    add(e.ts || e.createdAt || e.created || e.written || e.endTs || e.date); }));
+  const map = k => Object.entries(ls(k) || {});
+  map('totry_nutlog').forEach(([d, es]) => { if(Array.isArray(es) && es.length){ add(d); es.forEach(e => add(e && e.ts)); } });
+  map('totry_water').forEach(([d, ml]) => { if(ml > 0) add(d); });
+  map('totry_tgt').forEach(([d, e]) => { if(e) add(e.ts || d); });
+  // A night the watch filled in is not something they wrote.
+  map('totry_trackers').forEach(([d, e]) => { if(e && (e.sleepQuality > 0 || (e.sleep > 0 && e._sleepSrc !== 'health'))) add(d); });
+  lsArr('totry_v').forEach(v => { if(!v) return;
+    [v.lastLoss, v.lastWin, v.lastConfirm].forEach(add);
+    (v.urgelog || []).forEach(e => add(_urgeTs(e)));
+    (v.relapseHistory || []).forEach(r => add(r && r.date)); });
+  lsArr('totry_h').forEach(h => add(h && h.t));      // ticked by hand; the rest tick themselves
+  return out;
 }
+// When they last wrote anything at all, in ms; 0 if never.
+function lastWroteAnywhere(){ return _wroteTimes().reduce((m, t) => t > m ? t : m, 0); }
+// Calendar days since then, or null for somebody who has not started.
+function daysSinceWrote(){ const t = lastWroteAnywhere(); return t ? _calDaysSince(t) : null; }
+// The same days once it is long enough to welcome someone back, who had made a start; else 0.
+function welcomeBackDays(){
+  const days = daysSinceWrote();
+  return (days >= 3 && new Set(_wroteTimes().map(t => dayKeyOf(t))).size >= 3) ? days : 0;
+}
+// How long it has been, in words. Never a count of the days they missed.
+function _awayWords(days){ return days >= 21 ? 'a while' : days >= 7 ? 'a week or more' : 'a few days'; }
 function renderTodayForYou(slot){
   // The switch that marks a day as low lives in the fold, from day 4.
   const lowRow = document.getElementById('home-low-day');
@@ -378,7 +410,7 @@ function renderTodayForYou(slot){
     if(eyebrowEl) eyebrowEl.textContent = 'Welcome back';
     if(msgEl) msgEl.textContent = (first ? first + ', it' : 'It') + '\u2019s good to see you.';
     if(actEl) actEl.innerHTML =
-      '<p class="card-body">It\u2019s been ' + plural(days,'day') + ' since you wrote anything here, and that\u2019s alright. There\u2019s nothing to catch up on. One small thing is plenty.</p>' +
+      '<p class="card-body">It\u2019s been ' + _awayWords(days) + ', and that\u2019s alright. There\u2019s nothing to catch up on. One small thing is plenty.</p>' +
       '<button class="btn" onclick="go(&apos;coach&apos;)">Pick up where we left off</button>';
   } else {
     const lines = [

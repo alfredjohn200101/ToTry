@@ -353,7 +353,7 @@ function wovenWeek(){
     // every day a use was logged, from BOTH stores — the newer per-use log and the older history
     const slipped = {};
     try{ (ls('totry_vice_uses')||[]).forEach(function(u){ if(u&&u.ts) slipped[dayKeyOf(u.ts)]=1; }); }catch(_){}
-    vs.forEach(function(v){ try{ (v.relapseHistory||[]).forEach(function(r){ if(r&&r.date) slipped[dayKeyOf(r.date)]=1; }); }catch(_){} });
+    vs.forEach(function(v){ try{ if(v.lastLoss) slipped[dayKeyOf(v.lastLoss)]=1; (v.relapseHistory||[]).forEach(function(r){ if(r&&r.date) slipped[dayKeyOf(r.date)]=1; }); }catch(_){} });
     // the earliest day any vice was taken on
     let since = null;
     vs.forEach(function(v){
@@ -370,7 +370,7 @@ function wovenWeek(){
       const spirit= onDay(morn,k) || onDay(eve,k);
       const rest  = !!(trk[k] && trk[k].sleep);
       const n = (fight?1:0)+(body?1:0)+(spirit?1:0)+(rest?1:0);
-      out.push({ key:k, today:k===today, fight:fight, body:body, spirit:spirit, rest:rest, n:n });
+      out.push({ key:k, today:k===today, fight:fight, body:body, spirit:spirit, rest:rest, n:n, slipped:!!slipped[k] });
     });
   }catch(_){ }
   return out;
@@ -423,16 +423,18 @@ function renderLifeWoven(boxId, slot){
   // it costs the FIRST fact's number. The row takes the one about TODAY where there is one, and
   // the week belongs to the footer, which already says it without competing for the same 120px.
   const bodyTxt = bodyBits.length ? bodyBits[bodyBits.length-1] : 'Open';
-  // THE FIGHT — clean streak (quit) or holding the line (moderate)
-  const vs=(s.fight&&s.fight.vices)||[]; let fightTxt;
-  if(!vs.length) fightTxt='Yours to name';
-  else { const q=vs.filter(v=>viceIsAbstinence(v)); if(q.length){ const mc=Math.max.apply(null,q.map(v=>v.cleanDays||0));
-    // "0 days clean", sixty seconds after naming your first fight, directly under a vice card
-    // that says "Day 1 of the fight". Two surfaces, one person, opposite arithmetic \u2014 and the one
-    // that greets them is the discouraging one. Zero full days HAVE passed, so the number is not
-    // wrong; it is the wrong thing to say. Day one is where everybody starts, and where anybody
-    // who slips returns.
-    fightTxt = mc === 0 ? 'day one' : plural(mc,'day')+' clean'; } else { const lg=vs.filter(v=>v.kind==='letgo'); /* v.cleanDays is null for a letting-go goal BY DESIGN: viceCleanDays() refuses to count clean days for something that has no unclean ones. So `|| 0` printed 'letting go, day 0' forever — on day 1 and day 42 alike — while the vice card said '41 days of choosing yourself'. renderHomeQuickWins already counts this correctly from startDate; same sum here. */ const lgDay=lg.length?Math.max.apply(null,lg.map(function(v){ return v.letGoDays || 0; })):0; fightTxt = lg.length ? (lgDay>0 ? 'letting go, day '+lgDay : 'letting go') : 'holding your line'; } }
+  // THE FIGHT — one fight, by name, and the same one the Fight tab leads with. The longest run of several
+  // belonged to a fight the row never named.
+  const vs=(s.fight&&s.fight.vices)||[]; let fightTxt='Yours to name';
+  let lead=null;
+  if(vs.length){
+    try{ loadV(); const v=vices[leadFightIdx()]; lead=(v && vs.find(x=>x.name===v.n)) || null; }catch(_){ }
+    lead = lead || vs[0];
+    // No full day yet is "day one", which is what the vice card says too.
+    if(viceIsAbstinence(lead)) fightTxt = lead.cleanDays ? plural(lead.cleanDays,'day')+' clean' : 'Day one';
+    else if(lead.kind==='letgo') fightTxt = lead.letGoDays>0 ? 'Letting go, day '+lead.letGoDays : 'Letting go';
+    else fightTxt = 'Holding your line';
+  }
   // SPIRIT — the daily rhythm. A row VALUE states a value: iOS puts "On" and "Automatic" in this
   // slot, never an instruction. Its neighbours here say "30 days clean", "825 cal left", "$6,350
   // debt" — states — and this one said "set your intention", a lowercase imperative asking for the
@@ -457,7 +459,7 @@ function renderLifeWoven(boxId, slot){
   // lines under its own value on every phone. A row cell is one line that truncates; the component
   // knows that and no call site has to remember it.
   const rows=[
-    iosRow({icon:'shield',tone:'blue',title:'The fight',value:fightTxt,onclick:"go('fight')"}),
+    iosRow({icon:'shield',tone:'blue',title:'The fight',sub:lead?lead.name:'',value:fightTxt,onclick:"go('fight')"}),
     // Teal, not green: this row's value is body data (a weigh-in and what is left to eat), which is
     // the tone Grow's own Track row carries. Green is food, and it was carrying four meanings at once.
     iosRow({icon:'dumbbell',tone:'teal',title:'Body',value:bodyTxt,onclick:"go('grow')"}),
@@ -471,10 +473,7 @@ function renderLifeWoven(boxId, slot){
   // own soul statement and this is the surface that is supposed to show it — and every value here
   // was computed independently, with no sentence anywhere that exists BECAUSE two fronts are both
   // true. The footer carries one now, and it is only ever said when it is earned.
-  const _cleanBest = (function(){ try{
-    const q = vs.filter(function(v){ return viceIsAbstinence(v); });
-    return q.length ? Math.max.apply(null, q.map(function(v){ return v.cleanDays||0; })) : 0;
-  }catch(_){ return 0; } })();
+  const _clean = (lead && viceIsAbstinence(lead)) ? (lead.cleanDays||0) : 0;
   // A DEFAULT IS NOT SOMETHING THEY DID. `bodyBits` is non-empty for a brand-new person because a
   // calorie GOAL exists ("2,100 cal left") before they have logged anything — caught by screenshotting
   // the real first-run Home, where the day-one footer never appeared. Count a front as live only on
@@ -482,17 +481,23 @@ function renderLifeWoven(boxId, slot){
   const _live = [vs.length>0, (t.sessions7>0 || n.todayCal>0), (mornDone||evenDone), moneyBits.length>0]
                   .filter(Boolean).length;
   const _sess = t.sessions7||0;
+  const _wk = wovenWeek();
+  const _noSlip = !_wk.some(function(d){ return d.slipped; });
+  const _trainedToday = (typeof getUnifiedTraining==='function' ? getUnifiedTraining() : (ls('totry_workouts')||[]))
+    .some(function(x){ return x && x.ts && dayKeyOf(x.ts)===today; });
   let _footer = '';
   if(rc>=3) _footer = rc+' times, you came here and walked back into your life.';
   // Nothing anywhere: day one. Say what this IS, rather than four things it is not.
   else if(_live===0) _footer = 'It fills in as you go — one thing today is enough.';
-  // A cross-front fact: true only because two fronts are both true, which is the whole claim.
-  else if(_sess>0 && _cleanBest>0)
+  // A cross-front fact, and only a true one: a whole week clean in the fight on the row above, and no slip
+  // in any other.
+  else if(_sess>0 && _clean>=7 && _noSlip)
     _footer = plural(_sess,'session')+' this week, and you were clean through every one.';
-  else if(_sess>0 && (n.todayCal!=null && n.todayCal>0))
+  else if(n.todayCal>0 && _trainedToday)
     _footer = 'You trained today, and you fuelled it.';
-  else if(_cleanBest>0 && (mornDone||evenDone))
-    _footer = plural(_cleanBest,'day')+' clean, and you kept today\u2019s rhythm.';
+  else if(_clean>0 && _noSlip && (mornDone||evenDone))
+    _footer = plural(_clean,'day')+' clean, and you kept today\u2019s rhythm.';
+  else if(_sess>0) _footer = plural(_sess,'session')+' this week.';
   // ── THE PICTURE ────────────────────────────────────────────────────────────────────────────────
   // The owner's verdict on this card was four things: "a list not a picture", "the fronts don't
   // connect", "it doesn't lead", and buried (fixed earlier — it sits second on Home now). Four
@@ -506,7 +511,6 @@ function renderLifeWoven(boxId, slot){
   //     doors, they are the only place "$6,350 debt" can be said, and on day one four honest states
   //     beat four empty shapes. A micro-track inside a row was tried and rendered — it steals the
   //     value's width and truncated to "30 days cl..." and "$6,...", which is the defect v643 fixed.
-  const _wk = wovenWeek();
   const _wd = wovenDays(_wk);
   const FRONTS = [['fight','Fight'],['body','Body'],['spirit','Spirit'],['rest','Rest']];
   const _loom = (function(){
@@ -554,13 +558,15 @@ function renderLifeWoven(boxId, slot){
 
   // THE LEAD. Top rung is ANTI-ENGAGEMENT and that is deliberate: when today already holds two
   // threads the card does not ask for a third, it hands the person back to their life. That is the
-  // one button no competitor ships, and it is this app's soul stated as a control.
+  // one button no competitor ships, and it is this app's soul stated as a control. From 17:00 only, and
+  // a night's sleep is not a thing done today.
   const _todayD = _wk.length ? _wk[_wk.length-1] : null;
+  const _marks = _todayD ? [_todayD.fight,_todayD.body,_todayD.spirit].filter(Boolean).length : 0;
   let _lead = '';
   if(_live===0){
     _lead = '<div class="ios-footnote" style="margin-top:12px">It fills in as you go — one thing today is enough.</div>';
-  } else if(_todayD && _todayD.n>=2){
-    _lead = '<button class="btn quiet" style="width:100%;margin-top:14px" onclick="_logRelease(\'woven\');showToast(\'Enough\',\'You held more than one thing today. Go and live it.\')">You’ve done enough today</button>';
+  } else if(_marks>=2){
+    if(h>=17 && !evenDone) _lead = '<button class="btn quiet" style="width:100%;margin-top:14px" onclick="_logRelease(\'woven\');showToast(\'Enough\',\'You held more than one thing today. Go and live it.\')">You’ve done enough today</button>';
   } else if(boxId!=='ob-woven' && _todayD && !_todayD.body && !_heroHasButton() && !(slot===undefined ? homeSlot() : slot) && !evenDone && h>=5 && h<17){
     _lead = '<button class="btn" style="width:100%;margin-top:14px" onclick="go(\'grow\')">Put one thing into today</button>';
   }

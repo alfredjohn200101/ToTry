@@ -261,6 +261,7 @@ function toggleEveningHabit(hi){
   loadH();
   const ti = tIdx();
   habits[hi].d[ti] = habits[hi].d[ti] === 1 ? 0 : 1;
+  habits[hi].t = Date.now();                  // by hand; autoTickHabits never sets it
   saveH();
   // Ticking one here IS the person making the list theirs — the same signal adding one gives. The
   // first-run checklist used to infer that from "any d[] slot is 1", which autoTickHabits satisfies on

@@ -1063,6 +1063,7 @@ function checkGoneQuietWelcome(){
     const life = (typeof getLifeState==='function') ? getLifeState() : null;
     const daysQuiet = life && life.activity ? life.activity.daysQuiet : null;
     if(daysQuiet == null || daysQuiet < 3) return;
+    if(typeof homeSlot==='function' && homeSlot()==='back') return;      // Home is already saying it
     // Only welcome once per quiet-spell: remember the last spell we greeted.
     // READ IT AS WHAT IS STORED. This was `parseInt(ls(...)||'0', 10)`, unchanged since v479 — and
     // v650 changed the WRITE below from a day NUMBER to dayKeyOf()'s day STRING. parseInt stops at
@@ -1087,7 +1088,7 @@ function checkGoneQuietWelcome(){
     setTimeout(()=>{
       if(typeof showToast==='function'){
         showToast(hi + ' Good to see you.',
-          'It\u2019s been a few days \u2014 no guilt at all. Whatever happened, you\u2019re here now, and that\u2019s what counts. Tap if you want to ease back in.',
+          'It\u2019s been ' + _awayWords(daysQuiet) + ' \u2014 no guilt at all. Whatever happened, you\u2019re here now, and that\u2019s what counts. Tap if you want to ease back in.',
           ()=>{ try{ if(typeof go==='function') go('home'); }catch(_){} });
       }
     }, 1800);
