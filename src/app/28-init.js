@@ -756,8 +756,6 @@ async function initApp(){
   renderBody();updateTrackerDisplay();
   renderDayCounter();
   renderSavedVerses();
-  // Restore calorie app
-  const ca=ls('totry_ca');if(ca){const cn=document.getElementById('cal-name');const ci=document.getElementById('cal-icon');if(cn)cn.textContent=ca.name;if(ci)ci.innerHTML=ca.icon;}
   // Debt strategy
   const strat=ls('totry_debt_strategy')||'snowball';setDebtStrategy(strat);
   // Milestones

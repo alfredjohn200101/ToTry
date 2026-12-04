@@ -326,7 +326,7 @@ function renderUnifiedTraining(){
           (hasStrava ? '<button class="btn primary tr-empty-btn" onclick="syncStravaActivities();showToast(\'Syncing\',\'Checking Strava\u2026\')">Refresh now</button>' : '');
       } else {
         body = '<div class="ios-empty-title">Let\u2019s get you training</div>'+
-          '<div class="ios-empty-body">Already have a plan, or use Hevy / Strava? Link it and the coach works around it. Starting from nothing? I\u2019ll build you a plan and tell you today\u2019s session — no guesswork.</div>'+
+          '<div class="ios-empty-body">Already have a plan, or use Hevy? Link it and the coach works around it. Starting from nothing? I\u2019ll build you a plan and tell you today\u2019s session — no guesswork.</div>'+
           '<button class="btn primary tr-empty-btn" onclick="setupTraining()">Set up my training</button>';
       }
       // Was a centred .card with a 34px icon block, a 17px line, a 15px line and a width:auto

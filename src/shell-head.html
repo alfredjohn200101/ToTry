@@ -2709,10 +2709,21 @@ a.ios-row{text-decoration:none}
 .tr-session-time{font-family:var(--font-rounded);font-size:15px;font-weight:600;color:var(--go);font-variant-numeric:tabular-nums;flex:1;min-width:0}
 .btn.tr-tool{width:auto !important;min-height:34px !important;padding:0 12px !important;font-size:15px !important;font-weight:400 !important;background:var(--fill2) !important;border-radius:100px !important;display:inline-flex;align-items:center;gap:5px;flex:none}
 #pt-session-wrap{margin-bottom:28px}
+/* A workout on the go, and its exercise picker, each take the screen. */
+#tab-train.tr-live .page-intro,#tab-train.tr-live #pt-panel-log>:not(#pt-session-wrap){display:none !important}
+#pt-pick{display:none}
+#tab-train.tr-picking #pt-pick{display:block}
+#tab-train.tr-picking #pt-live,#tab-train.tr-picking>.page-title,#tab-train.tr-picking>.pt-tabs{display:none !important}
+#pt-pick .tr-session-bar{margin-top:8px}
+.tr-pick-hd{flex:1 !important}
+#pt-pick.typing #pt-ex-chips,#pt-pick.found #pt-ex-recent{display:none}
+#pt-live .ios-empty{padding:20px 24px 24px}
+#pt-session-exercises>.ios-section{margin-top:18px}
+.session-exercise{scroll-margin-top:calc(var(--st) + 60px)}
+.btn.tr-add-ex{display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.tr-add-ex .ic{width:18px;height:18px}
 .tr-session-actions{display:flex;gap:10px;margin-top:16px}
 .tr-session-actions .btn{flex:1}
-.tr-connect{color:var(--go) !important}
-.btn.tr-change{width:auto !important;min-height:32px !important;padding:0 10px !important;font-size:15px !important;background:var(--fill2) !important;border-radius:100px !important;flex:none}
 
 /* ── The exercise card, as Fitness draws a workout: opaque, dense, no borders. ─────────────────── */
 .session-exercise{background:var(--bg2) !important;border:0 !important;border-radius:12px !important;padding:12px 14px 10px !important;margin-bottom:10px !important;box-shadow:none !important}
@@ -5880,7 +5891,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <div class="ios-section">
       <div class="ios-header">Start a session</div>
       <div class="ios-list">
-        <button type="button" class="ios-row has-icon" onclick="document.getElementById('pt-ex-search')?.focus();document.getElementById('pt-ex-search')?.scrollIntoView({behavior:'smooth',block:'center'})">
+        <button type="button" class="ios-row has-icon" onclick="startStrengthWorkout()">
           <!-- A TONE IS A MEANING. Like Settings.app, the tile colour names the category — and this
                dumbbell sat on the tint blue while the IDENTICAL glyph sat on orange on Grow and on
                green in the calendar. One drawing, three colours, on three screens a person walks in
@@ -5934,87 +5945,57 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
         <div id="pt-split-overview"></div>
       </div>
     </details>
-    <div class="lbl">Add exercise</div>
-    <div class="tr-searchbar">
-      <!-- Enter-only, so typing "bench" showed nothing until you found the Go key — the same defect the
-           food search had. The library is 324 exercises deep and the only way in was to type blind. -->
-      <input type="text" id="pt-ex-search" placeholder="Search exercises..." autocomplete="off"
-             oninput="exSearchInput(this.value)"
-             onkeydown="if(event.key==='Enter')searchExercises(this.value)">
-      <button class="btn tr-find" onclick="searchExercises(document.getElementById('pt-ex-search').value)">Find</button>
-    </div>
-    <div class="tr-chips">
-      <button class="qb" onclick="searchExercises('chest')">Chest</button>
-      <button class="qb" onclick="searchExercises('back')">Back</button>
-      <button class="qb" onclick="searchExercises('shoulders')">Shoulders</button>
-      <button class="qb" onclick="searchExercises('biceps')">Biceps</button>
-      <button class="qb" onclick="searchExercises('triceps')">Triceps</button>
-      <button class="qb" onclick="searchExercises('legs')">Legs</button>
-      <button class="qb" onclick="searchExercises('core')">Core</button>
-      <!-- EXERCISE_DB has ten body parts and these chips listed seven, so glutes and forearms
-           were reachable only by guessing the right word into the search box. -->
-      <button class="qb" onclick="searchExercises('glutes')">Glutes</button>
-      <button class="qb" onclick="searchExercises('forearms')">Forearms</button>
-    </div>
-    <div id="pt-ex-results" class="tr-results"></div>
-    <div class="ios-footnote">Pick an exercise to start a strength session — or start one from the list at the top.</div>
-
-    <!-- Current session — only shows when exercises added -->
+    <!-- The workout. Shown as soon as one is started, before it has an exercise in it. -->
     <div id="pt-session-wrap" style="display:none">
-      <!-- The duration used to live INSIDE the .lbl, at a second size and the tint colour, so
-           "THIS SESSION 0M 01S" wrapped onto two lines of caps on every phone the moment the timer
-           passed a minute. Header left, elapsed time right, both on one line. -->
-      <div class="tr-session-bar">
-        <div class="ios-header tr-session-hd">This session</div>
-        <span id="session-duration" class="tr-session-time"></span>
-        <button class="btn quiet tr-tool" onclick="openWarmupCalc()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Warmup</button>
-        <button class="btn quiet tr-tool" onclick="openPlateMath()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 3v18M7 21h10M5 8h14"/><path d="M5 8 2 14a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/></svg> Plates</button>
+      <div id="pt-pick">
+        <div class="tr-session-bar">
+          <div class="ios-header tr-session-hd tr-pick-hd">Add exercise</div>
+          <button class="btn quiet tr-tool" onclick="closeExPicker()">Cancel</button>
+        </div>
+        <div class="tr-searchbar">
+          <!-- Enter-only, so typing "bench" showed nothing until you found the Go key — the same defect the
+               food search had. The library is 324 exercises deep and the only way in was to type blind. -->
+          <input type="text" id="pt-ex-search" placeholder="Search exercises..." autocomplete="off"
+                 oninput="exSearchInput(this.value)"
+                 onkeydown="if(event.key==='Enter')searchExercises(this.value)">
+          <button class="btn tr-find" onclick="searchExercises(document.getElementById('pt-ex-search').value)">Find</button>
+        </div>
+        <div class="tr-chips" id="pt-ex-chips">
+          <button class="qb" onclick="searchExercises('chest')">Chest</button>
+          <button class="qb" onclick="searchExercises('back')">Back</button>
+          <button class="qb" onclick="searchExercises('shoulders')">Shoulders</button>
+          <button class="qb" onclick="searchExercises('biceps')">Biceps</button>
+          <button class="qb" onclick="searchExercises('triceps')">Triceps</button>
+          <button class="qb" onclick="searchExercises('legs')">Legs</button>
+          <button class="qb" onclick="searchExercises('core')">Core</button>
+          <!-- EXERCISE_DB has ten body parts and these chips listed seven, so glutes and forearms
+               were reachable only by guessing the right word into the search box. -->
+          <button class="qb" onclick="searchExercises('glutes')">Glutes</button>
+          <button class="qb" onclick="searchExercises('forearms')">Forearms</button>
+        </div>
+        <div id="pt-ex-recent"></div>
+        <div id="pt-ex-results" class="tr-results"></div>
       </div>
-      <div id="pt-session-exercises"></div>
-      <div class="tr-session-actions">
-        <button class="btn primary" onclick="saveWorkoutSession()">Save session</button>
-        <button class="btn" onclick="clearWorkoutSession()">Clear</button>
+      <div id="pt-live">
+        <!-- The duration used to live INSIDE the .lbl, at a second size and the tint colour, so
+             "THIS SESSION 0M 01S" wrapped onto two lines of caps on every phone the moment the timer
+             passed a minute. Header left, elapsed time right, both on one line. -->
+        <div class="tr-session-bar">
+          <div class="ios-header tr-session-hd">This session</div>
+          <span id="session-duration" class="tr-session-time"></span>
+          <button class="btn quiet tr-tool" onclick="openWarmupCalc()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Warmup</button>
+          <button class="btn quiet tr-tool" onclick="openPlateMath()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 3v18M7 21h10M5 8h14"/><path d="M5 8 2 14a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/></svg> Plates</button>
+        </div>
+        <div id="pt-session-exercises"></div>
+        <button class="btn tr-add-ex" id="pt-add-ex" onclick="openExPicker()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/></svg> Add exercise</button>
+        <div class="tr-session-actions">
+          <button class="btn primary" id="pt-finish" onclick="saveWorkoutSession()">Finish workout</button>
+          <button class="btn" id="pt-discard" onclick="clearWorkoutSession()">Discard</button>
+        </div>
       </div>
     </div>
 
-    <!-- Tracker app links — supplementary, so they are a list at the bottom rather than a 2x2 grid
-         of bordered tiles whose green 12px sub-labels wrapped ("sync / workouts") and whose fourth
-         tile put a Change chip beside a title that broke across three lines. The tiles keep their
-         emoji: they are other companies' marks, named in core.test.js as content, not chrome. -->
-    <div class="ios-section">
-      <div class="ios-header">Connect a tracker app</div>
-      <div class="ios-list">
-        <div class="ios-row has-icon" onclick="openLinkedApp('hevy')">
-          <span class="app-link-icon ios-row-icon" style="background:#1C1C3A">&#x1F4AA;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block">Hevy</span><span class="ios-row-sub" style="display:block">Sync workouts</span></span>
-          <span class="ios-row-value tr-connect">Connect</span>
-        </div>
-        <div class="ios-row has-icon" onclick="openLinkedApp('strava')">
-          <span class="app-link-icon ios-row-icon" style="background:#FC4C02">&#x1F6B4;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block">Strava</span><span class="ios-row-sub" style="display:block">Sync activities</span></span>
-          <span class="ios-row-value tr-connect">Connect</span>
-        </div>
-        <a class="ios-row has-icon" href="strong://" onclick="tryApp(event,'strong://','https://apps.apple.com/app/strong-workout-tracker-gym-log/id464254577')">
-          <span class="app-link-icon ios-row-icon" style="background:#1A2A1A">&#x1F3CB;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block">Strong</span><span class="ios-row-sub" style="display:block">Opens the app</span></span>
-          <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
-        </a>
-        <div class="ios-row has-icon" onclick="smartCalAppClick()">
-          <span class="app-link-icon ios-row-icon" style="background:#1A2A1A" id="cal-icon">&#x1F957;</span>
-          <span class="ios-row-body"><span class="ios-row-title aln" style="display:block" id="cal-name">Tap to choose app</span><span class="ios-row-sub" style="display:block" id="cal-sub">Calorie tracker</span></span>
-          <button type="button" class="btn quiet tr-change" onclick="event.stopPropagation();changeCalApp()">Change</button>
-        </div>
-      </div>
-      <div id="cal-picker" class="ios-section" style="display:none">
-        <div class="ios-header">Choose your calorie app</div>
-        <div class="ios-list">
-          <button type="button" class="ios-row tint" onclick="setCalApp('MyFitnessPal','&#x1F957;','myfitnesspal://','https://apps.apple.com/app/myfitnesspal/id341232718')"><span class="ios-row-body"><span class="ios-row-title" style="display:block">MyFitnessPal</span></span></button>
-          <button type="button" class="ios-row tint" onclick="setCalApp('CalAI','&#x1F916;','calai://','https://apps.apple.com/app/cal-ai-calorie-tracker/id6480417616')"><span class="ios-row-body"><span class="ios-row-title" style="display:block">CalAI</span></span></button>
-          <button type="button" class="ios-row tint" onclick="setCalApp('Cronometer','&#x1F4CA;','cronometer://','https://apps.apple.com/app/cronometer/id1145935738')"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Cronometer</span></span></button>
-          <button type="button" class="ios-row tint" onclick="useToTryTracker()"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Use ToTry’s built-in tracker</span></span></button>
-        </div>
-      </div>
-    </div>
+    <div id="pt-train-links"></div>
   </div>
 
   <!-- ROUTINES PANEL

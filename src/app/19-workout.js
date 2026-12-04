@@ -6,6 +6,8 @@
 // consumer left. Deleted rather than left lying around: a base URL for a dead API is how someone
 // later builds a new call on top of one.
 let currentSession=[],restTimerInt=null,restTimeLeft=0;
+// A workout is open from the tap on 'Strength workout', before it has an exercise in it.
+let _sessionOpen=false,_exPicking=false;
 // RECORDS BEATEN DURING THIS SESSION, remembered as they happen. The tick handler writes the new best
 // to totry_prs the moment the set is ticked, so by the time Finish runs detectAndRecordPRs there is no
 // improvement left to find and the summary's PR banner came back EMPTY — for everyone who taps the ✓,
@@ -20,14 +22,16 @@ function startSessionTimer(){
   if(!__sessionStart) __sessionStart = Date.now();
   if(__sessionDurInt) clearInterval(__sessionDurInt);
   const tick=()=>{
+    // Walked away from a workout with nothing in it: close it, so its clock cannot run on.
+    if(_sessionOpen && !currentSession.length && !document.getElementById('tab-train')?.classList.contains('active')){ _closeEmptyWorkout(); return; }
     const el=document.getElementById('session-duration');
     if(!el || !__sessionStart) return;
     const s=Math.floor((Date.now()-__sessionStart)/1000);
     const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
     el.textContent = (h>0 ? h+'h '+m+'m' : m+'m '+String(sec).padStart(2,'0')+'s');
   };
-  tick();
   __sessionDurInt=setInterval(tick,1000);
+  tick();
 }
 function stopSessionTimer(){
   if(__sessionDurInt){ clearInterval(__sessionDurInt); __sessionDurInt=null; }
@@ -50,7 +54,7 @@ function releaseWakeLock(){
 }
 // Re-acquire if the user tabs away and back mid-workout
 document.addEventListener('visibilitychange', ()=>{
-  if(document.visibilityState==='visible' && currentSession.length>0) requestWakeLock();
+  if(document.visibilityState==='visible' && _sessionOpen) requestWakeLock();
 });
 
 // DEFAULT_SPLIT was removed at v600.6. A seven-day plan carrying the founder's own rehab program
@@ -74,11 +78,14 @@ function getUserSplit(){
 
 function initPTTab(){
   try{ if(typeof restoreSessionDraft==='function') restoreSessionDraft(); }catch(_){}
+  _exPicking=false;
+  if(!currentSession.length) _sessionOpen=false;
   renderWorkoutSession();loadTodaySplitCard();
   if(typeof renderSplitOverview==='function') renderSplitOverview();
   const history=ls('totry_workouts')||[];if(history.length>=2)getProgressiveSuggestion();
 }
 function setPTTab(tab){
+  if(_exPicking) closeExPicker();
   ['log','routines','history','mobility','ptcoach'].forEach(t=>{
     const p=document.getElementById('pt-panel-'+t);const b=document.getElementById('pt-sub-'+t);
     if(p)p.style.display=t===tab?'block':'none';if(b)b.classList.toggle('active',t===tab);

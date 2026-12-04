@@ -20488,23 +20488,9 @@ H.section('no live App Store link carries an id Apple does not resolve');
     H.eq(bad.length, 0,
       'no live App Store link points at the dead id ' + id + (bad.length ? ' -> ' + bad[0] : ''));
   });
-  // And the repair map still knows them, so somebody who ALREADY picked the dead one is fixed on use
-  // rather than left opening an "app unavailable" page forever.
-  let m = '';
-  try { m = H.code(H.extractFn('_repairStoreUrl')); } catch (e) { m = ''; }
-  H.ok(m.length > 40, '_repairStoreUrl was found by name (' + m.length + ' chars)');
-  DEAD.forEach(id => {
-    H.ok(m.indexOf(id) > 0 || H.html.indexOf("'" + id + "': '") > 0,
-      'the repair map still knows ' + id + ' so a stored copy of it is corrected');
-  });
-  let sc = '';
-  try { sc = H.code(H.extractFn('setCalApp')); } catch (e) { sc = ''; }
-  H.ok(/_repairStoreUrl\(st\)/.test(sc),
-    'setCalApp repairs the URL before persisting it — a wrong link here becomes a permanent one');
-  let ol = '';
-  try { ol = H.code(H.extractFn('openLinkedCalApp')); } catch (e) { ol = ''; }
-  H.ok(/_repairStoredCalApp\(\)/.test(ol),
-    'and what is already stored is repaired on use');
+  // v678: the calorie-app row is gone from Train, so no stored copy of an address is ever opened.
+  H.ok(!/ls\('totry_ca'/.test(H.code(H.html)),
+    'nothing opens a saved calorie-app address any more, so a stored dead one can do no harm');
 }
 
 // ── MONEY WAS THE ONLY PILLAR WITH NO THRESHOLD VOICE ───────────────────────────────────────────
