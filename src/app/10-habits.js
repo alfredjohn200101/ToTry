@@ -442,7 +442,8 @@ function autoTickHabits(){
       // "habits disappear after sync" desync — auto-tick ADDS based on real activity and
       // never depends on a stale log. Manual ticks (set elsewhere) are preserved because
       // we only ever set to 1 here, never back to 0.
-      if(shouldTick && h.d[idx]!==1){
+      // Unticked by hand today, their word stands.
+      if(shouldTick && h.d[idx]!==1 && h.off!==dateStr){
         h.d[idx]=1; anyTicked=true;
       }
     });
@@ -619,7 +620,7 @@ function addHabit(name, perWeek){
   loadH();
   if(habits.some(function(h){ return h && String(h.n).toLowerCase()===n.toLowerCase(); })) return 'dupe';
   const pw = Math.round(Number(perWeek));
-  habits.push(Object.assign({n:n, d:[0,0,0,0,0,0,0]}, (pw >= 1 && pw <= 7) ? {pw:pw} : {}));
+  habits.push(Object.assign({n:n, d:[0,0,0,0,0,0,0], c:new Date().toISOString()}, (pw >= 1 && pw <= 7) ? {pw:pw} : {}));
   saveH();
   try{ if(typeof syncToCloud==='function') syncToCloud('totry_h', habits); }catch(_){}
   renderHabits();

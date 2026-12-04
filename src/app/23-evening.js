@@ -123,8 +123,9 @@ function _examenSavedUnderneath(){
   const tick = document.getElementById('examen-done-today'); if(tick) tick.style.display = '';
   if(_eveningSavedToday()) showEveningDone();
 }
-function _eveningSavedToday(){ const t = dayKeyOf(); return ritualLog('totry_evenings').some(function(e){ return e && e.ts && dayKeyOf(e.ts) === t; }); }
-function _examenDoneToday(){ const t = dayKeyOf(); return (ls('totry_examens')||[]).some(function(e){ return e && e.ts && dayKeyOf(e.ts) === t; }); }
+// Tonight, by the one night rule: at half past midnight it is still the evening they saved.
+function _eveningSavedToday(){ const t = nightKey(); return ritualLog('totry_evenings').some(function(e){ return e && e.ts && nightKey(e.ts) === t; }); }
+function _examenDoneToday(){ const t = nightKey(); return (ls('totry_examens')||[]).some(function(e){ return e && e.ts && nightKey(e.ts) === t; }); }
 function eveningShowAll(){
   const panel = document.getElementById('reflect-panel-evening');
   if(!panel) return;
@@ -279,16 +280,22 @@ function renderEveningHabitTickList(){
   });
 }
 
+// The one hand toggle, for this list and for today's circle on Home.
 function toggleEveningHabit(hi){
   loadH();
   const ti = tIdx();
   habits[hi].d[ti] = habits[hi].d[ti] === 1 ? 0 : 1;
+  habits[hi].t = Date.now();                  // by hand; autoTickHabits never sets it
+  if(habits[hi].d[ti]) delete habits[hi].off; else habits[hi].off = dayKeyOf();
   saveH();
   // Ticking one here IS the person making the list theirs — the same signal adding one gives. The
   // first-run checklist used to infer that from "any d[] slot is 1", which autoTickHabits satisfies on
   // its own, so the step arrived pre-ticked on a brand-new install. Set the flag from a real act.
   try{ ls('totry_habits_touched', true); }catch(_){}
+  const held = document.activeElement && document.activeElement.classList.contains('hab-tick');
   renderEveningHabitTickList();
+  renderHomeHabits();
+  if(held) try{ document.querySelectorAll('#home-habit-list .hab-tick')[hi].focus(); }catch(_){}   // keeps VoiceOver's place
   haptic('light');
 }
 
@@ -892,7 +899,7 @@ function showDayActivityDetail(dateKey){
 // moves it more — and we chronically under-estimate how much it lands. So the third slot points at a
 // person, and offers to carry it. No streak, no daily obligation, no scoring — three lines on the
 // days you feel like it, and nothing at all on the days you don't.
-function _tgtKey(){ return dayKeyOf(); }
+function _tgtKey(){ return nightKey(); }   // a step of the evening, so the same night
 function getTGT(d){
   try{
     const all=ls('totry_tgt')||{}; const e=all[d||_tgtKey()]||null;
@@ -1040,6 +1047,25 @@ function _tgtCopyAndDone(){
   try{ renderTGT(); }catch(_){}
 }
 
+// An app left open until the next evening still has last night's words in the form. The form remembers
+// which saved entry it is showing, and on a new night it lets go of exactly those values. Anything typed
+// and never saved stays.
+function _eveningFields(e){
+  const r=e.rings||{}, t=e.tasks||[];
+  return {'evening-win':e.win,'evening-release':e.release,'evening-see':e.see,'evening-steps':e.steps,'evening-move':r.move,
+    'evening-exercise':r.exercise,'evening-stand':r.stand,'evening-total-burn':r.total,'eve-task1':t[0],'eve-task2':t[1],'eve-task3':t[2]};
+}
+function _eveningHolds(e){ window.__eveningHeld={night:nightKey(), fields:_eveningFields(e)}; }
+function _eveningLetGo(){
+  const held=window.__eveningHeld;
+  if(!held || held.night===nightKey()) return;
+  Object.keys(held.fields).forEach(function(id){ const n=document.getElementById(id), v=held.fields[id];
+    if(n && v!=null && n.value.trim()===String(v)) n.value=''; });
+  dayRating=3;
+  document.querySelectorAll('.dr-btn').forEach(function(b){ b.classList.remove('on'); });
+  const done=document.getElementById('evening-done'); if(done) done.style.display='none';
+  window.__eveningHeld=null;
+}
 function completeEvening(){
   const _todayStrForBurns = () => dayKeyOf();
   const win=document.getElementById('evening-win')?.value.trim()||'';
@@ -1082,11 +1108,13 @@ function completeEvening(){
   }catch(_){ }
   const goalsHit=window.__goalsHit||null;
   const log=ls('totry_evenings')||[];
-  const _todayStr=dayKeyOf();
+  const _night=nightKey();
   const entry={date:new Date().toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}),day:getDayCount(),rating:dayRating,win,release,see,flagged:!!_evCrisis,tasks,steps:stepsVal||null,rings,goalsHit,ts:new Date().toISOString()};
-  // Editable until midnight: replace today's existing entry rather than stacking duplicates.
-  const _exIdx=log.findIndex(e=>e.ts && dayKeyOf(e.ts)===_todayStr);
-  if(_exIdx>=0) log[_exIdx]=entry; else log.unshift(entry);
+  // The same night is edited in place. It keeps its own stamp, or a touch-up at half past midnight would
+  // move Thursday's evening onto Friday, and another device would keep both copies.
+  const _exIdx=log.findIndex(e=>e && e.ts && nightKey(e.ts)===_night);
+  if(_exIdx>=0) log[_exIdx]=Object.assign(entry,{ts:log[_exIdx].ts,date:log[_exIdx].date,day:log[_exIdx].day}); else log.unshift(entry);
+  _eveningHolds(entry);
   if(typeof logEvent==='function') logEvent('evening_done');
   ls('totry_evenings',log.slice(0,1200)); // keep years of reflections, not ~3 months — his honest evenings shouldn't silently vanish
   // Evening check-in is now done → re-run auto-tick so the evening habit (hidden from the tick
@@ -1162,12 +1190,13 @@ function initEveningTab(){
       else { _box.style.display='none'; }
     }
   }catch(_){}
-  // Editable until midnight: if today's evening reflection is already saved, prefill the fields so
+  // Editable all night: if tonight's evening reflection is already saved, prefill the fields so
   // the user can adjust it as the day finishes (e.g. steps added later) rather than starting blank
-  // or creating a duplicate. completeEvening() updates today's entry in place.
+  // or creating a duplicate. completeEvening() updates tonight's entry in place.
   try{
-    const today=dayKeyOf();
-    const todays=ritualLog('totry_evenings').find(e=>e.ts && dayKeyOf(e.ts)===today);
+    _eveningLetGo();
+    const tonight=nightKey();
+    const todays=ritualLog('totry_evenings').find(e=>e && e.ts && nightKey(e.ts)===tonight);
     if(todays){
       const setv=(id,v)=>{const n=document.getElementById(id); if(n&&v!=null&&n.value==='') n.value=v;};
       // THE IDS WERE WRONG, AND THAT ERASED PEOPLE'S EVENINGS. completeEvening() reads #evening-win,
@@ -1196,6 +1225,7 @@ function initEveningTab(){
       setv('evening-steps', todays.steps);
       if(todays.rings){ setv('evening-move', todays.rings.move); setv('evening-exercise', todays.rings.exercise); setv('evening-stand', todays.rings.stand); setv('evening-total-burn', todays.rings.total); }
       if(todays.tasks){ setv('eve-task1', todays.tasks[0]); setv('eve-task2', todays.tasks[1]); setv('eve-task3', todays.tasks[2]); }
+      _eveningHolds(todays);
     }
   }catch(_){ }
   const ps=document.getElementById('partner-section');
@@ -1215,8 +1245,7 @@ function initEveningTab(){
   try{ renderTGT(); }catch(_){}
   if(typeof updateExamenCount === 'function') updateExamenCount();
   // Reflect today's examen state — if done, show the green confirmation in the card.
-  const today=dayKeyOf();
-  const examenToday=(ls('totry_examens')||[]).some(e=>e.ts && dayKeyOf(e.ts)===today);
+  const examenToday=(ls('totry_examens')||[]).some(e=>e && e.ts && nightKey(e.ts)===nightKey());
   const edt=document.getElementById('examen-done-today');
   // '' rather than 'block': the confirmation is a flex row (a check beside its line), and an inline
   // display:block would stack the icon above the words.

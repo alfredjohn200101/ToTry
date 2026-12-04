@@ -238,7 +238,7 @@ function _feelMove(feeling){
   m.className='modal-bg open';
   let onclick = 'closeModal(this)';
   if(s.go==='__move') onclick = 'closeModal(this);theRelease({did:\'You chose to burn the buzz off instead of scrolling it away — twenty push-ups, or a fast walk round the block.\'})';
-  else if(s.go==='__nextstep') onclick = 'closeModal(this);brotherGuidance()';
+  else if(s.go==='__nextstep') onclick = 'closeModal(this);brotherGuidance(true)';
   else if(s.go==='__companion') onclick = 'closeModal(this);openCompanionForUrge()';
   else if(s.go==='__bridge') onclick = 'closeModal(this);bridgeToRealHelp(\'heavy\')';
   else if(s.go==='__procrast') onclick = 'closeModal(this);_startSmallestThing()';

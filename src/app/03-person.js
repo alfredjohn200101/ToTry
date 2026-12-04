@@ -321,8 +321,7 @@ function _sexDoorHTML(){
   try{
     if(ls('totry_sex_door_seen')) return '';
     // Days since INSTALL, not getDayCount(): a journey start set in Settings (the day they quit) makes
-    // getDayCount() read "Day 401" on install day, which asked about their body on day one — the
-    // trap renderTourPrompt was fixed for in this same release.
+    // getDayCount() read "Day 401" on install day, which asked about their body on day one.
     const day = (typeof daysInstalled==='function') ? daysInstalled() : 1;
     if(day < 3) return '';
     return '<div class="card">'+
@@ -497,7 +496,7 @@ function brotherSpeaks(moment){
 // THE BROTHER'S PROACTIVE COUNSEL — when a man turns to him and asks "what should I do right now?"
 // He reads the whole day (getNextStep is already whole-life aware) and speaks the ONE thing that
 // matters, in his voice, with a warm frame. Not crisis — direction. The other half of the brother.
-function brotherGuidance(){
+function brotherGuidance(fromDoor){
   try{
     const name = ls('totry_name') || '';
     const step = (typeof getNextStep==='function') ? getNextStep() : null;
@@ -513,8 +512,12 @@ function brotherGuidance(){
       if(bits.length) read = 'Looking at where you\u2019re at \u2014 '+bits.slice(0,2).join(', ')+'. ';
     }
     const headline = step ? step.text : 'Just take the next small step.';
-    const sub = step ? step.sub : 'You don\u2019t have to do everything. Just the next right thing.';
     const act = step ? step.action : null;
+    // The first night's step is "tell me how you are". Somebody who came here through that door has just
+    // done it, so for them this ends at the Release instead of opening the same door again.
+    const ends = !!fromDoor && act === 'feeling';
+    const sub = ends ? 'You came here tonight, and that\u2019s a good start. The rest will still be here tomorrow.'
+              : step ? step.sub : 'You don\u2019t have to do everything. Just the next right thing.';
 
     const m = document.createElement('div');
     m.className = 'modal-bg open'; m.style.alignItems='center';
@@ -523,8 +526,8 @@ function brotherGuidance(){
       '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">'+(read || ('Here\u2019s what I\u2019d point you to'+(name?', '+name:'')+'.'))+'</div>'+
       '<div style="font-family:var(--font-display);font-size:var(--t-title1);font-weight:700;color:var(--tx);line-height:1.25;margin-bottom:8px">'+String(headline).replace(/</g,'&lt;')+'</div>'+
       '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:20px">'+String(sub).replace(/</g,'&lt;')+'</div>'+
-      (act ? '<button class="btn primary" id="bg-do-it" style="margin-bottom:8px">Let\u2019s do it</button>' : '')+
-      '<button class="btn subtle" onclick="closeModal(this)">Not now</button>'+
+      (act ? '<button class="btn primary" id="bg-do-it" style="margin-bottom:8px">'+(ends ? 'Done for tonight' : 'Let\u2019s do it')+'</button>' : '')+
+      (ends ? '' : '<button class="btn subtle" onclick="closeModal(this)">Not now</button>')+
       '</div>';
     document.body.appendChild(m);
     // DEAD SINCE v407, ON A FIRST-FIVE-MINUTES SURFACE.
@@ -543,6 +546,7 @@ function brotherGuidance(){
       const _btn = m.querySelector('#bg-do-it');
       if(_btn) _btn.onclick = function(){
         try{ if(typeof closeModal==='function') closeModal(_btn); else m.remove(); }catch(_){ }
+        if(ends){ theRelease({ did:'You stopped for a minute and checked in with yourself.' }); return; }
         try{
           const fn = (typeof NEXT_STEP_ACTIONS === 'object') && NEXT_STEP_ACTIONS[act];
           if(typeof fn === 'function') fn((step && step.actionArg) || '');
@@ -679,14 +683,8 @@ function getLifeState(){
   // ── READINESS ──
   const readiness = (typeof computeReadiness==='function') ? computeReadiness() : null;
 
-  // ── last activity across everything (for "gone quiet") ──
-  const lastActivity = Math.max(
-    workouts.reduce((m,w)=>Math.max(m,new Date(w.ts||w.date||0).getTime()||0),0),
-    evenings.reduce((m,e)=>Math.max(m,new Date(e.ts||0).getTime()||0),0),
-    checkins.reduce((m,c)=>Math.max(m,new Date(c.ts||c.date||0).getTime()||0),0),
-    journal7.reduce((m,j)=>Math.max(m,new Date(j.ts||0).getTime()||0),0)
-  );
-  const daysQuiet = lastActivity ? Math.floor((now-lastActivity)/86400000) : null;
+  // ── days since they wrote anything, anywhere (for "gone quiet") ──
+  const daysQuiet = (typeof daysSinceWrote==='function') ? daysSinceWrote() : null;
 
   const state = {
     now,
@@ -7875,7 +7873,7 @@ function go(name){
     if(typeof renderTransactions==='function') renderTransactions();
   }
   if(name==='coach'){if(typeof renderCoachQuickReplies==='function')renderCoachQuickReplies();if(typeof restoreCoachMessages==='function' && !window.__coachRestored){restoreCoachMessages();window.__coachRestored=true;}if(typeof syncCoachClear==='function')syncCoachClear();}
-  if(name==='home'){if(typeof renderHomeGreeting==='function')renderHomeGreeting();if(typeof renderLifeWoven==='function')renderLifeWoven();renderHomeHabits();if(typeof renderNextStep==='function')renderNextStep();if(typeof renderReadinessCard==='function')renderReadinessCard();if(typeof renderWeeklyReflectionCard==='function')renderWeeklyReflectionCard();if(typeof renderTourPrompt==='function')renderTourPrompt();if(typeof renderHomeCalendar==='function')renderHomeCalendar();if(typeof renderTesterCard==='function')renderTesterCard();if(typeof renderHomeQuickWins==='function')renderHomeQuickWins();if(typeof checkPreviewBanner==='function')checkPreviewBanner();if(typeof renderTodayForYou==='function')renderTodayForYou();if(typeof renderHomeInsight==='function')renderHomeInsight();renderDayCounter();showAIMorningSentence();updateShareDayNum();generateWeeklySynthesis();checkLettersDue();checkYearInReviewPrompt();if(typeof refreshAIPushMessages==='function')refreshAIPushMessages();if(typeof applyHomeProgressiveDisclosure==='function')applyHomeProgressiveDisclosure();if(typeof renderHomeDepthFold==='function')renderHomeDepthFold();}
+  if(name==='home'){renderHomeHabits();refreshHomeTop();if(typeof renderReadinessCard==='function')renderReadinessCard();if(typeof renderWeeklyReflectionCard==='function')renderWeeklyReflectionCard();if(typeof renderHomeCalendar==='function')renderHomeCalendar();if(typeof renderHomeQuickWins==='function')renderHomeQuickWins();renderDayCounter();generateWeeklySynthesis();checkLettersDue();checkYearInReviewPrompt();if(typeof refreshAIPushMessages==='function')refreshAIPushMessages();if(typeof applyHomeProgressiveDisclosure==='function')applyHomeProgressiveDisclosure();if(typeof renderHomeDepthFold==='function')renderHomeDepthFold();}
   if(name==='settings'){
     // Each render is guarded independently: a single failing widget must never blank the whole
     // Settings page (which is what was happening). Failures are logged, the rest still render.
@@ -7963,35 +7961,7 @@ function renderDayCounter(){
   // the renders below read the globals they populate.
   loadV(); loadH(); loadF();
   loadTodaySplitCard();
-  const tmrw=ls('totry_tomorrow_tasks');
-  // Only show a list that was written FOR today (or last night). Nothing checked the stamp, so a list
-  // set on Sunday for Monday was still being presented as "Today's priorities" on Thursday.
-  const _tmrwFresh = (() => {
-    try{
-      if(!tmrw || !tmrw.date) return false;
-      const t = new Date(); const y = new Date(Date.now() - 86400000);
-      return dayKeyNorm(tmrw.date) === dayKeyOf(t) || dayKeyNorm(tmrw.date) === dayKeyOf(y);
-    }catch(_){ return false; }
-  })();
-  if(_tmrwFresh && tmrw&&tmrw.tasks?.length){
-    const det=document.getElementById('today-detail');
-    // `ti` WAS NEVER DECLARED HERE. Every other `split[ti]` in this bundle sits under its own
-    // `const ti = tIdx()`; this one did not, and there is no global `ti` — so the line threw
-    // ReferenceError the moment this branch was entered. The branch is entered whenever
-    // totry_tomorrow_tasks is dated today or yesterday, and saveEvening() writes that stamp as soon
-    // as ANY of the three "tomorrow" fields in the evening check-in is non-empty. So one typed task
-    // crashed renderDayCounter, and both hot callers are unguarded — initApp() (28-init.js) and
-    // go('home') — which took the whole rest of init with it: the welcome toast, renderHomeHabits,
-    // checkMilestones, the risk-window greeting, and the final go() that fills Home.
-    // Nothing in the gate ever seeds totry_tomorrow_tasks, which is why 2548 assertions, personas,
-    // panels and crisis were all green over a front-screen crash. The seed is the fix's other half.
-    const ti = (typeof tIdx==='function') ? tIdx() : 0;
-    const split=getUserSplit();const todayDetail=split[ti]?.detail||'';
-    if(det)det.textContent=todayDetail+'\n\nToday\'s priorities:\n'+tmrw.tasks.map((t,i)=>(i+1)+'. '+t).join('\n');
-  }
-  // Sabbath card — only on Sundays (getDay() === 0)
-  const sabbathCard = document.getElementById('sabbath-card');
-  if(sabbathCard) sabbathCard.style.display = (new Date().getDay() === 0) ? 'block' : 'none';
+  // Last night's three priorities and the Sunday card are Home's own: renderHomePriorities, renderHomeNoticing.
 }
 
 // ── MORNING ───────────────────────────────────────────────────

@@ -54,87 +54,6 @@ function whyForPrompt(){
     return one;
   }catch(_){ return ''; }
 }
-function renderIdentity(){
-  const id=ls('totry_identity');
-  const el=document.getElementById('identity-text');
-  const labelEl=document.querySelector('.identity-strip .id-label');
-  if(!el)return;
-  if(id){
-    // Identity set - show with highlighted "becoming" phrase
-    const _idp=_identityParts(id);
-    const txt=_escFew(_idp.lead)+'<em>'+_escFew(_idp.words)+'</em>';
-    // Evidence: reflect his own actions back as proof he's living into this identity.
-    // Identity isn't just a sentence — it's reinforced by what he's actually done.
-    const evEl=document.getElementById('identity-evidence');
-    let bits=[];
-    try{
-      loadV();
-      const wins=ls('totry_wins')||[];
-      // CLEAN DAYS DO NOT ADD UP ACROSS VICES — they are the same calendar days lived once. This
-      // summed them, so two vices kept clean through the same ten days read as twenty, on a screen
-      // whose woven row said "10 days clean" and whose TODAY card said "day 10 free of Lust" at the
-      // same moment. With the demo person it claimed 27 (23 + 4) where the 4 sit inside the 23.
-      // A number that overstates what someone has done is the same failure as one that understates
-      // it: they stop believing the screen. The longest current clean fight is what the rest of Home
-      // shows, so it is what this shows.
-      let totalClean=0;
-      (vices||[]).forEach(v=>{ if(viceIsAbstinence(v)) totalClean = Math.max(totalClean, (typeof viceCleanDays==='function'?viceCleanDays(v):0)); });
-      const dayCount = (typeof getDayCount==='function') ? getDayCount() : 0;
-      // The day count is already the persistent header badge on EVERY screen, it is in the coach's
-      // sentence above this, and it is on the share button below it — four times on one screen. This
-      // strip's job is the evidence nothing else carries: what the days were spent fighting for. The
-      // number stays only when there is nothing else true to say.
-      if(totalClean>0) bits.push(totalClean+' clean day'+(totalClean===1?'':'s')+' fought for');
-      if(wins.length>0) bits.push(wins.length+' win'+(wins.length===1?'':'s')+' logged');
-      if(!bits.length && dayCount>1) bits.push(dayCount+' days on the journey');
-    }catch(e){ bits=[]; }
-    // The hero line at the top of home already carries this sentence, in the place a person
-    // actually reads it. Printing the same words again 800px down the same screen was not
-    // emphasis, it was a stutter. When the hero has it and there is evidence to give, this strip
-    // leads with the evidence instead — the one thing the hero cannot say. With no evidence yet
-    // it keeps the sentence, so the strip is never empty and a new person still meets it here.
-    const heroHasIt = (function(){ try{ const hr=document.getElementById('hero-identity');
-      return !!hr && getComputedStyle(hr).display!=='none' && (hr.innerText||'').trim().length>0;
-    }catch(_){ return false; } })();
-    if(heroHasIt && bits.length){
-      // It read as a centred ITALIC sentence with a bare \u2713 glyph in front of it under a gold 11px
-      // caps label. Same words, same evidence, in the card's own body role \u2014 left-aligned, upright,
-      // and the tick is the icon language rather than a character borrowed from a font.
-      if(labelEl)labelEl.textContent='Proof you are living it';
-      el.innerHTML='<span style="color:var(--tx)">'+bits.slice(0,2).join(' \u00B7 ')+' \u2014 this is you, proving it.</span>';
-      if(evEl) evEl.style.display='none';
-    } else {
-      if(labelEl)labelEl.textContent='Who you are becoming';
-      el.innerHTML=txt;
-      if(evEl){
-        if(bits.length){
-          evEl.style.display='block';
-          evEl.textContent=bits.slice(0,2).join(' \u00B7 ')+' \u2014 this is you, proving it.';
-        } else { evEl.style.display='none'; }
-      }
-    }
-  }else{
-    // No identity - check if user has affirmations and rotate through them
-    const affirms=(typeof getAffirmations==='function'?getAffirmations():(ls('totry_affirms')||[]));
-    if(affirms.length){
-      const today=dayKeyOf();
-      const idx=Math.abs(hashStr(today))%affirms.length;
-      const affirm=affirms[idx];
-      if(labelEl)labelEl.textContent='Today\u2019s affirmation';
-      el.innerHTML='<span style="color:var(--tx)">'+_escFew(affirm)+'</span>';
-    }else{
-      if(labelEl)labelEl.textContent='Who you are becoming';
-      el.innerHTML='<span class="id-empty">You already know the person you want to be. Name them \u2014 then we build the system to get you there.</span>';
-    }
-  }
-}
-
-function hashStr(s){
-  let h=0;
-  for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;}
-  return h;
-}
-
 function saveIdentity(){
   const v=document.getElementById('settings-identity');
   if(!v)return;
@@ -157,7 +76,7 @@ function saveIdentity(){
   const full = _identitySentence(text);
   if(!full){showToast('Empty','Write what you are becoming first.');return;}
   ls('totry_identity',full);
-  renderIdentity();
+  renderHomeGreeting();
   showToast('Identity saved','This is who you are becoming.');
 }
 // Set/edit "who you're becoming" right where it's shown — no hunting through Settings. Used by the
@@ -176,7 +95,7 @@ function editIdentity(){
     const full = _identitySentence(t);
     if(!full) return 'Just name one thing.';
     ls('totry_identity',full);
-    if(typeof renderIdentity==='function') renderIdentity();
+    if(typeof renderHomeGreeting==='function') renderHomeGreeting();
     if(typeof showMorningFocus==='function') showMorningFocus();
     if(typeof showToast==='function') showToast('Identity saved','This is who you are becoming.');
     return true;
@@ -272,33 +191,7 @@ function saveCheckin(){
   });
 }
 
-// ── DUAL STREAKS ──────────────────────────────────────────────
-// Sober streak — longest CURRENT clean streak across all vices.
-// Each vice has its own clean count. The home-screen number reflects whichever
-// vice you're doing best on right now — so relapsing on one doesn't erase
-// progress on another. Per-vice detail lives in the Fight tab.
-function getSoberStreak(){
-  loadV();
-  if(!vices||!vices.length){
-    // No vices configured → count days since app start as best-effort.
-    // CLAMPED AT THE SOURCE. If the device clock sits behind totry_start — a phone with the wrong
-    // date, a restore from a device that was ahead, a flight across the date line — this went
-    // negative and Home rendered "-27 · SOBER STREAK · Days clean": the app telling someone their
-    // clean time is a debt. Every other elapsed-day count in this file is already clamped
-    // (getDayCount, totalDaysTrying, viceCleanDays); this was the one that was not. An unparseable
-    // date returns 0 too, so the card can never show NaN.
-    // ONE CONVENTION FOR "how long have I been here". This counted ELAPSED whole days from
-    // totry_start, while getDayCount() — which the header badge, the coach's sentence and the
-    // "Share my Day N" button all use — counts the first day as day 1. So on someone's first day
-    // Home showed "1 DAY IN" at the top, "Share my Day 1" at the bottom, and a 0 in the biggest
-    // number on the screen. Three numbers for one person, in one scroll. getDayCount() already
-    // clamps a device clock that sits behind totry_start, which is what the note above guarded.
-    return (typeof getDayCount==='function') ? getDayCount() : 1;
-  }
-  // Return the longest CURRENT clean streak across all vices
-  return Math.max(0, ...vices.map(v => viceCleanDays(v)));
-}
-
+// The days somebody kept coming back, with one missed day forgiven. Only the grace card says it.
 function getResilienceStreak(){
   const start=ls('totry_start');
   if(!start)return 1;
@@ -337,88 +230,6 @@ function getResilienceStreak(){
     else break;                                          // two in a row: the stretch ends
   }
   return Math.max(streak,1);
-}
-
-function renderDualStreaks(){
-  // The longest fight, not the longest clean streak — the streak is already on the nav card above.
-  // Falls back to the streak for anyone whose vices predate fightingSince having a value.
-  const sober=(function(){
-    try{
-      loadV();
-      // NO FIGHT NAMED = 0, not the journey day count. `d || getSoberStreak()` meant someone who has
-      // never named a vice saw "Day 12 · Days in the fight" while the woven row directly above said
-      // "no fight named yet" and the Fight tab's own hero said 0 — three numbers for one fact, on one
-      // scroll. This is the same fix v599 made to the Score hero, reaching the surface it missed;
-      // a rename or a recalculation landing on one screen and not its neighbour is the defect this
-      // codebase repeats most. The fallback stays for the real case it was written for: vices exist
-      // but predate fightingSince having a value.
-      if(!(vices||[]).length) return 0;
-      let d=0;
-      (vices||[]).forEach(v=>{ const n=(typeof viceFightDays==='function')?viceFightDays(v):0; if(n>d) d=n; });
-      return d || getSoberStreak();
-    }catch(_){ return getSoberStreak(); }
-  })();
-  const resilience=getResilienceStreak();
-  const sEl=document.getElementById('streak-sober');
-  const rEl=document.getElementById('streak-resilience');
-  if(sEl)sEl.textContent=sober;
-  if(rEl)rEl.textContent=resilience;
-  // The one number a slip can't take away: every time you came here and rode it out.
-  try{
-    const el=document.getElementById('urges-survived');
-    if(el){
-      const n=(ls('totry_moments_won')||[]).length;
-      if(n>0){
-        // It floated between two cards, centred, at 12px in the third grey with a gold bold numeral
-        // inside it — naked micro-copy at a size nothing else on the screen uses. It is the section's
-        // footnote now: 13pt, secondary, left-aligned under the tiles it is talking about.
-        el.style.display='block';
-        el.textContent=n+' urge'+(n===1?'':'s')+' ridden out, all time — that’s skill, and nothing resets it.';
-      } else { el.style.display='none'; el.textContent=''; }
-    }
-  }catch(_){}
-  // The tile counts the FIGHT now, not the clean streak, so "Days clean" here was relabelling the
-  // number under it — 106 days in the fight, described as 106 days clean. The number never being 0
-  // is also why the old "A fresh start" reframe is gone: a fight does not reset, so it has no zero
-  // to soften. The clean streak still lives on the nav card above, where it always did.
-  // ...and "Days since day 0" was the SECOND wrong label on the same number. It reads as days since
-  // the journey began, which is what the header on this very screen already shows — so the tile said
-  // 11 under a header saying day 43 and the two looked like a contradiction. The number is the
-  // longest FIGHT. Name that, in the same words the vice card uses ("Day N of the fight"), so the
-  // two surfaces agree about what is being counted.
-  // Singular on day one. This label was hardcoded plural, so the tile read "1 / Days in the fight" on
-  // the one day everybody starts — the "1 days clean" shape this project names as the sentence it says
-  // most. Read the number the tile is actually showing rather than recomputing it, so the two can
-  // never drift apart again.
-  try{
-    const ss=document.querySelector('.streak-card.sober .streak-sub');
-    const sn=document.querySelector('.streak-card.sober .streak-num');
-    const _n=sn?parseInt((sn.textContent||'').trim(),10):NaN;
-    if(ss) ss.textContent = (_n===1) ? 'Day in the fight' : 'Days in the fight';
-  }catch(_){}
-}
-
-// The number this explains is called "Days in the fight" on every screen — the header chip, the
-// tile, the woven row and the Fight card. This modal still called it "Sober streak", a name the
-// tile was deliberately renamed AWAY from (see the note at shell-head.html:2230) and which now
-// appears nowhere else in the app: a person tapped the tile and read about something they had
-// never seen. It also said "relapse" three times, against this app's own words for a fall — "a
-// lapse is feedback, not a verdict" (03-person.js) — and against the instruction it gives its own
-// model. If the tile is ever renamed again, rename it HERE in the same commit.
-function showResilienceInfo(){
-  const m=document.createElement('div');
-  m.className='modal-bg open';
-  m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
-    '<div style="font-size:var(--t-base);font-weight:500;color:var(--bl);margin-bottom:10px">What is the resilience streak?</div>'+
-    '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7;margin-bottom:14px">'+
-    '<strong style="color:var(--tx)">Days in the fight</strong> starts again at day one after a lapse. That is honest.<br><br>'+
-    '<strong style="color:var(--bl)">Resilience streak</strong> counts the days you showed up and tried, regardless of outcome — and it is built with grace: <strong>one missed day won’t break it</strong>. Miss two in a row and it starts again. One off day is being human, not failing.<br><br>'+
-    'Both matter. The first measures the clean stretch. The second measures the person you are becoming. A lapse starts the first again. Only giving up breaks the second.<br><br>'+
-    'Being straight with you: because one off day is forgiven, this number isn’t a claim that you were perfect every single day — it’s the length of the stretch you’ve kept coming back in. (Sobriety stays strictly honest: a relapse does reset the sober count — but never your resilience, and never the total days you’ve been trying.) And real habits take about <strong>66 days</strong> to form, not 21 — so this is a long game, and you’re in it.<br><br>'+
-    '<em style="color:var(--go);font-family:var(--font-display);font-weight:700;font-size:var(--t-base)">"I am not here because I made it. I am here because I am trying."</em>'+
-    '</div>'+
-    '<button class="btn primary" onclick="this.closest(\'.modal-bg\').remove()">Got it</button></div>';
-  document.body.appendChild(m);
 }
 
 // ── PROMISE LOG ──────────────────────────────────────────────
@@ -561,8 +372,6 @@ if(typeof go==='function'){
       maybeShowCheckin();
     }
     if(name==='home'){
-      renderIdentity();
-      renderDualStreaks();
       applySabbathMode();
     }
   };
@@ -571,14 +380,12 @@ if(typeof go==='function'){
 // ── HOOK INTO initApp ─────────────────────────────────────────
 if(typeof initApp==='function'){
   const _origInitApp=initApp;
-  // initApp is async. This used to call it WITHOUT awaiting, then immediately run the four renderers
+  // initApp is async. This used to call it WITHOUT awaiting, then immediately run the renderers
   // below — so they read state the original had not finished assembling yet, and every caller that does
   // `await initApp()` was really only awaiting the wrapper. Await it, and keep the wrapper async so the
   // boot paths that await it still get a settled app.
   window.initApp=async function(){
     try{ await _origInitApp(); }catch(e){ console.warn('[initApp]', e); }
-    try{ renderIdentity(); }catch(_){}
-    try{ renderDualStreaks(); }catch(_){}
     try{ applySabbathMode(); }catch(_){}
     setTimeout(maybeShowCheckin,2000);
   };

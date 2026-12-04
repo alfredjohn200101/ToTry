@@ -1,7 +1,4 @@
-// ── "TODAY, FOR YOU" — the adaptive daily presence ──
-// One warm voice that meets the man where he is. Decides what he most needs to see today:
-// a relapse is handled by the post-relapse card (we defer), otherwise we give him ONE clear
-// thing — and on a low-energy day we strip the ask down to the smallest possible step.
+// The slot's two gentle cards: welcome back after some days away, and a day the person marked as low.
 function isLowEnergyToday(){
   const today = dayKeyOf();
   return ls('totry_low_day') === today;
@@ -10,50 +7,59 @@ function toggleLowEnergyDay(){
   const today = dayKeyOf();
   if(ls('totry_low_day') === today){ ls('totry_low_day', ''); }
   else { ls('totry_low_day', today); haptic('tap'); }
-  renderTodayForYou();
+  refreshHomeTop();
 }
-// ── MONDAY CHECK-IN ── the week starts with a 20-second honest look, MacroFactor-style.
+// ── MONDAY CHECK-IN ── the week just gone in two or three sentences, the good first.
 function _isoWeekKey(){
   const d = new Date(); const t = new Date(d.getFullYear(),0,1);
   return d.getFullYear() + '-' + Math.ceil((((d - t) / 86400000) + t.getDay() + 1) / 7);
+}
+// What was good this past week, then at most one thing that slipped, and only in a part of life they use.
+function weekRead(){
+  const s = getLifeState(), now = Date.now(), gentle = typeof nutGentle==='function' && nutGentle();
+  const between = (t, from, to) => { const d = (now - new Date(t || 0).getTime()) / 86400000; return d >= from && d < to; };
+  const good = [], n = s.nutrition || {}, sl = s.sleep || {}, f = s.fight || {};
+  const won = Math.max(f.wins7 || 0, f.momentsWon7 || 0);          // one win is written to both
+  if(won) good.push('You turned away from ' + plural(won, 'urge') + '.');
+  const rituals = ritualLog('totry_mornings').concat(ritualLog('totry_evenings')).filter(x => x && x.ts);
+  const kept = new Set(rituals.filter(x => between(x.ts, 0, 7)).map(x => dayKeyOf(x.ts))).size;
+  if(kept) good.push('You kept a morning or an evening on ' + plural(kept, 'day') + '.');
+  const sessions = getUnifiedTraining().filter(t => t && t.ts);
+  const trained = sessions.filter(t => between(t.ts, 0, 7)).length;
+  if(trained) good.push('You trained ' + (trained === 1 ? 'once' : trained === 2 ? 'twice' : trained + ' times') + '.');
+  if(n.daysLogged7 >= 3) good.push('You wrote down what you ate on ' + n.daysLogged7 + ' days.');
+  if(sl.nights7 >= 3 && sl.avg7 >= 7) good.push('You slept about ' + sl.avg7 + ' hours a night.');
+  const paid = lsArr('totry_payments').filter(p => p && between(p.ts, 0, 7)).reduce((m, p) => m + (parseFloat(p.amt) || 0), 0);
+  if(paid > 0) good.push('You put ' + curSym() + Math.round(paid).toLocaleString() + ' towards what you owe.');
+
+  let gap = null;
+  const goal = ls('totry_nut_goals');
+  const fasting = typeof fastSeasonNow==='function' && fastSeasonNow();
+  if(sl.nights7 >= 3 && sl.avg7 < 6.5) gap = { say:'Sleep ran short, about ' + sl.avg7 + ' hours a night. One earlier night helps everything else.' };
+  else if(!trained && sessions.some(t => between(t.ts, 7, 28))) gap = { say:'No session made it in. One this week is plenty.', label:'Open Train', to:'train' };
+  else if(!gentle && !fasting && goal && goal.pro && n.daysLogged7 >= 3 && n.avgPro7 < goal.pro * 0.85)
+    gap = { say:'Protein ran about ' + Math.round(goal.pro - n.avgPro7) + 'g a day under your target. One extra serve at lunch closes it.', label:'Open Nourish', to:'nourish' };
+  else if(!kept && rituals.filter(x => between(x.ts, 7, 28)).length >= 3) gap = { say:'The mornings and evenings went quiet. Tonight is a fine place to start again.' };
+  return { good, gap };
 }
 function renderWeeklyCheckin(){
   const box = document.getElementById('weekly-checkin'); if(!box) return;
   const wk = _isoWeekKey();
   const dow = new Date().getDay(); // 1 = Monday
-  if(ls('totry_weekcheck') === wk || (dow !== 1 && dow !== 2)){ box.style.display = 'none'; return; }
-  const now = Date.now(), week = 7 * 86400000;
-  const trained = (typeof getUnifiedTraining==='function' ? getUnifiedTraining() : (ls('totry_workouts')||[])).filter(t => t.ts && (now - new Date(t.ts).getTime()) < week).length;
-  const log = ls('totry_nutlog')||{}; const goals = ls('totry_nut_goals')||defaultNutGoals();
-  let proSum = 0, proDays = 0;
-  for(let i = 1; i <= 7; i++){
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const es = log[dayKeyOf(d)]||[];
-    if(es.length){ proDays++; proSum += es.reduce((a,e) => a + (parseFloat(e.pro)||0), 0); }
-  }
-  const proAvg = proDays ? Math.round(proSum / proDays) : 0;
-  const body = (ls('totry_body')||[]).filter(b => b.ts && b.weight);
-  const avg = arr => arr.length ? arr.reduce((a,b) => a + parseFloat(b.weight), 0) / arr.length : null;
-  const w1 = avg(body.filter(b => (now - new Date(b.ts).getTime()) < week));
-  const w2 = avg(body.filter(b => { const a = now - new Date(b.ts).getTime(); return a >= week && a < 2*week; }));
-  const wDelta = (w1 != null && w2 != null) ? (w1 - w2) : null;
-  // Local name shadows the global wDelta() formatter, so format through the module-level one by
-  // its own name. Printed 'kg' by hand until now \u2014 a pounds user read someone else's body.
-  const _wkStr = (wDelta == null) ? '' : (typeof window.wDelta === 'function' ? window.wDelta(wDelta) : ((wDelta>0?'+':'')+wDelta.toFixed(1)+'kg'));
-  let focus;
-  if(trained < 3) focus = 'Training was the gap \u2014 ' + trained + ' session' + (trained===1?'':'s') + ' last week. Book the first one today.';
-  else if(proDays >= 3 && proAvg < goals.pro * 0.85) focus = 'Protein ran ' + (goals.pro - proAvg) + 'g/day under target. One extra serve at lunch closes it.';
-  else if(wDelta != null && Math.abs(wDelta) > 1.2) focus = 'Weight moved ' + _wkStr + ' in a week \u2014 faster than intended. Worth a look.';
-  else focus = 'No weak link stands out. Hold the line and let the weeks stack.';
-  // Every label here was hand-painted: an 11px tint caps eyebrow, a 15px body, a 17px sentence and a
-  // button carrying three declarations its own class already makes. Same content, named roles.
+  box.style.display = 'none';
+  if(ls('totry_weekcheck') === wk || (dow !== 1 && dow !== 2)) return false;
+  const r = weekRead();
+  if(!r.good.length && !r.gap) return false;
+  const rest = r.good.slice(1, 2).concat(r.gap ? r.gap.say : []).join(' ');
   box.innerHTML = '<div class="card home-card" style="position:relative">'+
-    '<button class="card-x" onclick="ls(\'totry_weekcheck\',\''+wk+'\');renderWeeklyCheckin()" aria-label="Dismiss this weekly check-in" style="position:absolute;top:8px;right:8px;margin:0">\u00d7</button>'+
-    '<div class="eyebrow">Weekly check-in</div>'+
-    '<div class="card-body" style="margin-bottom:4px">Trained <b style="color:var(--tx)">'+trained+'\u00d7</b>'+(proDays?' \u00b7 protein <b style="color:var(--tx)">'+proAvg+'g/day</b>':'')+(wDelta!=null?' \u00b7 weight <b style="color:var(--tx)">'+_wkStr+'</b>':'')+'</div>'+
-    '<div class="card-say">'+focus+'</div>'+
-    '<button class="btn" onclick="ls(\'totry_weekcheck\',\''+wk+'\');go(\'grow\')">Read the full week</button></div>';
+    '<button class="card-x" onclick="ls(\'totry_weekcheck\',\''+wk+'\');renderWeeklyCheckin()" aria-label="Dismiss this look at your week" style="position:absolute;top:8px;right:8px;margin:0">\u00d7</button>'+
+    '<div class="eyebrow">This past week</div>'+
+    '<div class="card-say">'+(r.good[0] || 'You\u2019re here, and a new week is open.')+'</div>'+
+    (rest ? '<div class="card-body">'+rest+'</div>' : '')+
+    (r.gap && r.gap.to ? '<button class="btn" onclick="ls(\'totry_weekcheck\',\''+wk+'\');go(\''+r.gap.to+'\')">'+r.gap.label+'</button>' : '')+
+    '</div>';
   box.style.display = 'block';
+  return true;
 }
 
 // ── WHAT I'M NOTICING ── honest, observed patterns from the user's own data. These are
@@ -64,7 +70,7 @@ function renderWeeklyCheckin(){
 // Each rule detects a pattern in the data and returns a short, human nudge with a tone.
 // Priority order matters — care (depletion, going quiet) outranks celebration.
 // Nudges are dismissible per-day so they never nag.
-function computeProactiveNudge(){
+function computeProactiveNudge(slot){
   const now = Date.now();
   const dayKey = ts => dayKeyOf(ts);
   const since = d => now - d*86400000;
@@ -75,15 +81,11 @@ function computeProactiveNudge(){
   const workouts = (ls('totry_workouts')||[]).filter(w => (w.ts||w.date));
   const evenings = ls('totry_evenings')||[];
   const journal = ls('totry_journal')||[];
-  const checkins = ls('totry_checkins')||[];
   const fightLog = ls('totry_fight_log')||[];
   const name = (ls('totry_name')||'').trim().split(' ')[0];
   // Every nudge's .text is rendered via innerHTML, so the person's OWN name must be escaped too —
   // a name containing < or & would otherwise break (or inject into) every nudge on the home screen.
   const hi = name ? ((typeof _escFew==='function' ? _escFew(name) : name) + ', ') : '';
-
-  // Helper: most recent timestamp across a set of streams
-  const lastTs = arr => arr.reduce((m,x)=>{ const t=new Date(x.ts||x.date||x.createdAt||0).getTime(); return t>m?t:m; }, 0);
 
   // RULE 0 — SHORT NIGHT. Sleep is the soil under every other pillar, so this speaks FIRST: a short
   // night weakens impulse control, spikes hunger, runs emotions hot and pushes choices toward risk.
@@ -117,8 +119,8 @@ function computeProactiveNudge(){
       return { id:'hold'+_h.ts, tone:'nudge',
         eyebrow:'You slept on it',
         text: hi + 'yesterday you held off on <b>'+_esc+'</b>'+(_h.amt?(' (about '+curSym()+Math.round(_h.amt).toLocaleString()+')'):'')+'. Still want it? Either answer is fine — the point was deciding it awake instead of in the moment.',
-        actions: [{label:'Still want it', onclick:'_resolveHold('+_h.ts+',true)'},
-                  {label:'Nah, it passed', ghost:true, onclick:'_resolveHold('+_h.ts+',false)'}] };
+        actions: [{label:'Still want it', onclick:'_resolveHold('+_h.ts+',true);dismissNudge(\'hold'+_h.ts+'\')'},
+                  {label:'Nah, it passed', ghost:true, onclick:'_resolveHold('+_h.ts+',false);dismissNudge(\'hold'+_h.ts+'\')'}] };
     }
   }catch(_){}
 
@@ -130,7 +132,7 @@ function computeProactiveNudge(){
     return { id:'overtrained', tone:'care',
       eyebrow:'A word before you train',
       text: hi + 'you\u2019ve trained ' + trainedDays.size + ' of the last 6 days without a real rest. Strength is built in recovery, not just effort. ' + (trainedToday ? 'You\u2019ve already moved today \u2014 maybe let that be enough.' : 'Today might be the day your body grows by resting.'),
-      actions: [{label:'Take a rest day', onclick:'ls(\'totry_low_day\', dayKeyOf());if(typeof renderTodayForYou===\'function\')renderTodayForYou();dismissNudge(\'overtrained\')'},
+      actions: [{label:'Take a rest day', onclick:'ls(\'totry_low_day\', dayKeyOf());dismissNudge(\'overtrained\');refreshHomeTop()'},
                 {label:'I\u2019m good', ghost:true, onclick:'dismissNudge(\'overtrained\')'}] };
   }
 
@@ -154,18 +156,15 @@ function computeProactiveNudge(){
     }
   }catch(_){}
 
-  // RULE 2 — GONE QUIET. No reflection/check-in/workout logged in 3+ days, but was active before.
-  const lastActivity = Math.max(lastTs(evenings), lastTs(journal), lastTs(checkins), lastTs(workouts));
-  if(lastActivity > 0){
-    const daysQuiet = Math.floor((now - lastActivity)/86400000);
-    const wasActive = (evenings.length + journal.length + workouts.length) >= 5;
-    if(daysQuiet >= 3 && wasActive){
-      return { id:'quiet'+dayKey(now), tone:'care',
-        eyebrow:'Checking in',
-        text: hi + 'it\u2019s been ' + daysQuiet + ' days since you logged anything. No guilt \u2014 life happens. I\u2019m just here, and a single small step today is a fine way back in.',
-        actions: [{label:'Talk to your Coach', onclick:'go(\'coach\')'},
-                  {label:'Not now', ghost:true, onclick:'dismissNudge(\'quiet'+dayKey(now)+'\')'}] };
-    }
+  // RULE 2 — GONE QUIET. Nothing written anywhere in 3+ days, by someone who had made a start, and the
+  // slot above is not already welcoming them.
+  const _away = slot === 'back' ? 0 : welcomeBackDays();
+  if(_away){
+    return { id:'quiet'+dayKey(now), tone:'care',
+      eyebrow:'Checking in',
+      text: hi + 'it\u2019s been ' + _awayWords(_away) + '. No guilt \u2014 life happens. I\u2019m just here, and a single small step today is a fine way back in.',
+      actions: [{label:'Talk to your Coach', onclick:'go(\'coach\')'},
+                {label:'Not now', ghost:true, onclick:'dismissNudge(\'quiet'+dayKey(now)+'\')'}] };
   }
 
   // RULE 2.5 — REACH OUT (relatedness: a presence that NOTICES the people you love). Fires on real
@@ -199,37 +198,7 @@ function computeProactiveNudge(){
     }
   }catch(_){}
 
-  // RULE 3 — STREAK AT RISK. A meaningful evening-reflection streak that hasn't been logged today, late in day.
   const hr = new Date().getHours();
-  if(hr >= 19){
-    const doneToday = evenings.some(e => dayKey(e.ts) === dayKey(now));
-    if(!doneToday){
-      // count consecutive prior days with an evening
-      let streak = 0;
-      for(let i=1;i<=30;i++){
-        const k = dayKeyOf(now - i*86400000);
-        if(evenings.some(e => dayKey(e.ts) === k)) streak++; else break;
-      }
-      // Third ask. The hero already says "Close the day" over a gold button, the Today-for-you card was
-      // de-duplicated against it, and 664px below THIS put a second gold [Close today] to the very same
-      // screen. Three requests for one act. What the streak knows that the hero does not is the streak
-      // itself, so when the hero is already asking, this keeps the fact and drops the duplicate button.
-      if(streak >= 3){
-        if(_heroAlreadyAsks('evening')){
-          return { id:'streak'+dayKey(now), tone:'nudge',
-            eyebrow:'Before the day closes',
-            text: hi + 'you\u2019ve closed ' + streak + ' evenings in a row. That\u2019s a real thread \u2014 ' +
-                  'worth not dropping tonight.',
-            actions: [{label:'Skip tonight', ghost:true, onclick:'dismissNudge(\'streak'+dayKey(now)+'\')'}] };
-        }
-        return { id:'streak'+dayKey(now), tone:'nudge',
-          eyebrow:'Before the day closes',
-          text: hi + 'you\u2019ve closed ' + streak + ' evenings in a row with a reflection. That\u2019s a real thread \u2014 worth not dropping tonight. Two lines is enough.',
-          actions: [{label:'Close today', onclick:'go(\'reflect\')'},
-                    {label:'Skip tonight', ghost:true, onclick:'dismissNudge(\'streak'+dayKey(now)+'\')'}] };
-      }
-    }
-  }
 
   // RULE 4 — THE TWO FIGHTS ARE ONE. When the body AND the soul both showed up this week —
   // workouts logged AND fights won — name the connection no secular app ever will: that the
@@ -276,13 +245,12 @@ function dismissNudge(id){
   ls('totry_nudge_dismissed', d);
   const box = document.getElementById('home-nudge');
   if(box){ box.style.display = 'none'; }
-  if(typeof renderHomeInsight === 'function') renderHomeInsight();
 }
-function renderProactiveNudge(){
+function renderProactiveNudge(slot, careOnly){
   const box = document.getElementById('home-nudge');
   if(!box) return false;
-  const n = computeProactiveNudge();
-  if(!n){ box.style.display='none'; return false; }
+  const n = computeProactiveNudge(slot);
+  if(!n || (careOnly && n.tone !== 'care')){ box.style.display='none'; return false; }
   // Respect a recent dismissal of this exact nudge.
   const dismissed = ls('totry_nudge_dismissed') || {};
   if(dismissed[n.id] && (Date.now() - dismissed[n.id]) < 20*3600000){ box.style.display='none'; return false; }
@@ -290,11 +258,8 @@ function renderProactiveNudge(){
   // sits on a tint here: the card is opaque like every other card, and the warmth is in the words.
   // Stacked, not side by side: these labels are whole phrases ("Open my fuel plan"), and two of them
   // sharing a row means the longer one wraps mid-phrase inside a 50pt button. Full width each.
-  const btns = (n.actions||[]).map(a =>
-    a.ghost
-      ? '<button class="btn" onclick="'+a.onclick+'">'+a.label+'</button>'
-      : '<button class="btn primary" onclick="'+a.onclick+'">'+a.label+'</button>'
-  ).join('');
+  // Grey on purpose: Home's one blue button is the hero's.
+  const btns = (n.actions||[]).map(a => '<button class="btn" onclick="'+a.onclick+'">'+a.label+'</button>').join('');
   box.innerHTML =
     '<div class="card home-card">'+
       '<div class="eyebrow">'+n.eyebrow+'</div>'+
@@ -304,11 +269,27 @@ function renderProactiveNudge(){
   box.style.display = 'block';
   return true;
 }
+// ONE THING NOTICED, AT MOST. The first of these with something to say is the only one drawn. Dismissing
+// it leaves the space empty rather than dealing the next card. On a Sunday the rest card has it, unless there
+// is something to say about how they are.
+function renderHomeNoticing(slot){
+  ['sabbath-card','tester-setup-card','home-nudge','weekly-checkin','home-insight','ai-morning-card'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.style.display = 'none';
+  });
+  if(slot === undefined) slot = homeSlot();
+  const day = (typeof daysInstalled === 'function') ? daysInstalled() : 99;
+  const sunday = new Date().getDay() === 0;
+  if(renderTesterCard()) return;
+  if(renderProactiveNudge(slot, sunday)) return;
+  if(sunday){ const rest = document.getElementById('sabbath-card'); if(rest) rest.style.display = 'block'; return; }
+  if(day >= 7 && renderWeeklyCheckin()) return;
+  if(day >= 4 && renderHomeInsight()) return;
+  // Nothing is known on install day, so the coach has nothing to have noticed.
+  if(day >= 2 && typeof showAIMorningSentence === 'function') showAIMorningSentence();
+}
 function renderHomeInsight(){
   const box = document.getElementById('home-insight');
-  if(!box) return;
-  // A live nudge owns the moment — don't stack a static insight under it.
-  if(typeof renderProactiveNudge === 'function' && renderProactiveNudge()){ box.style.display='none'; return; }
+  if(!box) return false;
   const now = Date.now();
   const cutoff = now - 28*86400000; // last 4 weeks
   const dayKey = (ts) => dayKeyOf(ts);
@@ -349,246 +330,113 @@ function renderHomeInsight(){
     }
   }
 
-  // 3) A simple, encouraging consistency observation if not enough for correlations.
+  // 3) A simple observation if not enough for correlations. Never the week's sessions: the woven card says those.
   if(!insights.length){
     const last7Evenings = ritualLog('totry_evenings').filter(e => e.ts && new Date(e.ts).getTime() >= now-7*86400000);
-    const last7Workouts = (ls('totry_workouts')||[]).filter(w => (w.ts||w.date) && new Date(w.ts||w.date).getTime() >= now-7*86400000);
-    if(last7Workouts.length >= 3){
-      insights.push('You\u2019ve trained ' + last7Workouts.length + ' times in the last week. That\u2019s a real rhythm \u2014 keep showing up.');
-    } else if(last7Evenings.length >= 4){
+    if(last7Evenings.length >= 4){
       insights.push('You\u2019ve closed ' + last7Evenings.length + ' of the last 7 evenings with a reflection. That habit of honesty with yourself is worth more than it looks.');
     }
   }
 
-  if(!insights.length){ box.style.display = 'none'; return; }
+  if(!insights.length){ box.style.display = 'none'; return false; }
   // Rotate which insight shows by day so it doesn't feel static.
   const pick = insights[getDayCount() % insights.length];
   box.innerHTML = '<div class="eyebrow">What I\u2019m noticing</div>' +
     '<div class="card-body" style="margin-bottom:0">' + pick + '</div>';
   box.style.display = 'block';
+  return true;
 }
 
-// The hero and this card were asking for the same thing, twice, on one screen. In the evening the hero
-// said "The day is winding down. Want to look back on it together before you rest?" over a gold
-// [Close the day], and 600px below, this card said "close the day honestly — how it went, one win,
-// one thing to release" over a gold [Reflect on today →]. Both are go('reflect'). The same at dawn:
-// [Begin the morning] and [Set my intention →], both go('morning').
-//
-// Two buttons to the same room is not emphasis, it is the app failing to notice what it has already
-// said — and a person reads that instantly, even when they could not name it. The hero keeps the ask,
-// because it is the part that is above the fold. This card stops repeating it and offers the thing
-// the hero does NOT: the other way to answer, for the evening when writing it out is beyond you.
-function _heroAlreadyAsks(kind){
-  try{
-    const a = document.getElementById('home-greeting-action');
-    return !!(a && a.style.display !== 'none' && a.dataset.act === kind &&
-              (a.textContent || '').trim());
-  }catch(_){ return false; }
+// Every dated thing the person writes here, whichever part of the app it is in. A new store that holds a
+// person's own entries belongs in this list, or somebody who only uses that part reads as gone.
+function _wroteTimes(){
+  const lists = ['totry_mornings','totry_evenings','totry_examens','totry_journal','totry_checkins','totry_workouts',
+  'totry_body','totry_measurements','totry_progress_photos','totry_prayers','totry_practices','totry_rosaries','totry_confessions',
+  'totry_masses','totry_sv','totry_letters','totry_promises','totry_reviews','totry_vice_uses','totry_fight_log','totry_moments_won',
+  'totry_feelings','totry_feeling_wins','totry_breath_log','totry_impulse_holds','totry_transactions','totry_payments','totry_giving',
+  'totry_hunger_log','totry_fast_log','totry_releases','totry_reachouts','totry_wins','totry_poker_sessions','totry_family_contrib',
+  'totry_blessings','totry_if_then','totry_relationships','totry_saved_meals','totry_cal_events','totry_bills','totry_assets',
+  'totry_subscriptions','totry_finance_goals'];
+  const now = Date.now(), out = [];
+  const add = x => {
+    const t = typeof x === 'number' ? x : !x ? 0 : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(x).trim()) ? _auKeyMs(x) : new Date(x).getTime();
+    if(t > 0 && t <= now) out.push(t);
+  };
+  // An id is the moment it was written, which a backdated entry's own date is not.
+  lists.forEach(k => ritualLog(k).forEach(e => { if(!e) return;
+    if(typeof e.id === 'number' && e.id > 1.5e12) add(e.id);
+    add(e.ts || e.createdAt || e.created || e.written || e.endTs || e.date);
+    add(e.lastContact); add(e.updatedAt); }));
+  // A synced run is still a day they showed up. Strava puts a Z on the local clock.
+  lsArr('totry_strava_activities').forEach(a => { if(a) add(a.ts || _wallClockZToUtc(a.date)); });
+  const map = k => Object.entries(ls(k) || {});
+  map('totry_nutlog').forEach(([d, es]) => { if(Array.isArray(es) && es.length){ add(d); es.forEach(e => add(e && e.ts)); } });
+  map('totry_water').forEach(([d, ml]) => { if(ml > 0) add(d); });
+  map('totry_tgt').forEach(([d, e]) => { if(e) add(e.ts || d); });
+  map('totry_read_plans').forEach(([id, e]) => add(e && e.ts));
+  Object.values((ls('totry_toolkit') || {}).seen || {}).forEach(add);
+  ['totry_values','totry_bible_last_position'].forEach(k => add((ls(k) || {}).ts));
+  add((ls('totry_fasting') || {}).startTs);
+  const ros = ls('totry_rosary_progress'); if(ros && ros.i > 0) add(ros.date);
+  // A night the watch filled in is not something they wrote.
+  map('totry_trackers').forEach(([d, e]) => { if(e && (e.sleepQuality > 0 || (e.sleep > 0 && e._sleepSrc !== 'health'))) add(d); });
+  lsArr('totry_v').forEach(v => { if(!v) return;
+    [v.lastLoss, v.lastWin, v.lastConfirm, v.stageAt, v.cba && v.cba.ts].forEach(add);
+    (v.urgelog || []).forEach(e => add(_urgeTs(e)));
+    (v.relapseHistory || []).forEach(r => add(r && r.date)); });
+  lsArr('totry_h').forEach(h => add(h && h.t));      // ticked by hand; the rest tick themselves
+  return out;
 }
+// When they last wrote anything at all, in ms; 0 if never.
+function lastWroteAnywhere(){ return _wroteTimes().reduce((m, t) => t > m ? t : m, 0); }
+// Calendar days since then, or null for somebody who has not started.
+function daysSinceWrote(){ const t = lastWroteAnywhere(); return t ? _calDaysSince(t) : null; }
+// The same days once it is long enough to welcome someone back, who had made a start; else 0.
+function welcomeBackDays(){
+  const days = daysSinceWrote();
+  return (days >= 3 && new Set(_wroteTimes().map(t => dayKeyOf(t))).size >= 3) ? days : 0;
+}
+// How long it has been, in words. Never a count of the days they missed.
+function _awayWords(days){ return days >= 21 ? 'a while' : days >= 7 ? 'a week or more' : 'a few days'; }
+function renderTodayForYou(slot){
+  // The switch that marks a day as low lives in the fold, from day 4.
+  const lowRow = document.getElementById('home-low-day');
+  if(lowRow) lowRow.style.display = ((typeof daysInstalled==='function') ? daysInstalled() : 99) >= 4 ? '' : 'none';
+  const lowBox = document.getElementById('tfy-low-toggle');
+  if(lowBox) lowBox.checked = isLowEnergyToday();
 
-function renderTodayForYou(){
   const card = document.getElementById('today-for-you');
   if(!card) return;
-  if(typeof renderWeeklyCheckin === 'function') renderWeeklyCheckin();
+  if(slot === undefined) slot = homeSlot();
+  if(slot !== 'back' && slot !== 'low'){ card.style.display = 'none'; return; }
   const name = (ls('totry_name') || '').trim();
   const first = name ? name.split(' ')[0] : '';
-
-  // If the post-relapse card is showing, it owns this moment — don't compete.
-  const relapseCard = document.getElementById('postrelapse-card');
-  if(relapseCard && relapseCard.style.display !== 'none'){ card.style.display = 'none'; return; }
-  // During first-run, the welcome card leads.
-  const firstRun = document.getElementById('firstrun-card');
-  if(firstRun && firstRun.style.display !== 'none'){ card.style.display = 'none'; return; }
-
-  card.style.display = 'block';
   const msgEl = card.querySelector('#tfy-message');
   const actEl = card.querySelector('#tfy-action');
   const eyebrowEl = card.querySelector('#tfy-eyebrow');
-  const lowToggle = card.querySelector('#tfy-low-toggle');
-  const low = isLowEnergyToday();
-  if(lowToggle){
-    lowToggle.style.color = low ? 'var(--go)' : 'var(--tx3)';
-    lowToggle.style.borderColor = low ? 'var(--go-bd)' : 'var(--bd)';
-    lowToggle.textContent = low ? '✓ Taking it easy' : 'Low day?';
-  }
 
-  // ── LOW-ENERGY DAY: strip everything back to one gentle, tiny step ──
-  if(low){
-    if(eyebrowEl) eyebrowEl.textContent = 'Today · gently';
+  if(slot === 'back'){
+    const days = welcomeBackDays();
+    if(eyebrowEl) eyebrowEl.textContent = 'Welcome back';
+    if(msgEl) msgEl.textContent = (first ? first + ', it' : 'It') + '\u2019s good to see you.';
+    if(actEl) actEl.innerHTML =
+      '<p class="card-body">It\u2019s been ' + _awayWords(days) + ', and that\u2019s alright. There\u2019s nothing to catch up on. One small thing is plenty.</p>' +
+      '<button class="btn" onclick="go(&apos;coach&apos;)">Pick up where we left off</button>';
+  } else {
     const lines = [
       'Some days, showing up is the whole victory.',
       'You opened the app. On a hard day, that counts.',
       'No pressure today. Just one small thing, if you can.',
       'Rest is not failure. Be kind to yourself today.'
     ];
-    if(msgEl) msgEl.textContent = first ? first + ', ' + lines[getDayCount() % lines.length].charAt(0).toLowerCase() + lines[getDayCount() % lines.length].slice(1) : lines[getDayCount() % lines.length];
-    if(actEl){
-      actEl.innerHTML =
-        '<button class="btn primary" onclick="go(&apos;coach&apos;)" style="margin-bottom:8px">Just talk to your Coach</button>' +
-        // openMyBook(), not the Bible tab: this sent a Muslim, a Buddhist and a secular person into
-        // Christian scripture from a card offered to all of them. The label follows the registry too.
-        '<button class="btn" onclick="openMyBook()" style="background:var(--bg3);font-size:var(--t-base)">Read ' +
-        ((typeof faithWordPhrase==='function') ? faithWordPhrase() : 'a word') + '</button>';
-    }
-    return;
+    const line = lines[getDayCount() % lines.length];
+    if(eyebrowEl) eyebrowEl.textContent = 'Today, gently';
+    if(msgEl) msgEl.textContent = first ? first + ', ' + line.charAt(0).toLowerCase() + line.slice(1) : line;
+    // openMyBook(), not the Bible tab: the card is offered to every tradition, and so is the label.
+    if(actEl) actEl.innerHTML = '<button class="btn" onclick="openMyBook()">Read ' +
+      ((typeof faithWordPhrase==='function') ? faithWordPhrase() : 'a word') + '</button>';
   }
-
-  // ── RETURNING AFTER A GAP: adaptive re-plan ──────────────────────────────────
-  // A coach doesn't open with "you missed 5 days." When a man comes back after a
-  // break, the plan bends to meet him: one small, frictionless re-entry step — never
-  // the full stack of everything he didn't do. This is what kills the streak-guilt
-  // that makes people quit apps for good.
-  (function(){
-    const lastBack = ls('totry_last_return_ease');
-    const tkNow = dayKeyOf();
-    if(lastBack === tkNow) return; // only ease once per day
-    const lastActivity = [ls('totry_evenings'),ls('totry_journal'),ls('totry_workouts'),ls('totry_checkins')]
-      .flatMap(a => Array.isArray(a)?a:[])
-      .reduce((m,x)=>{ const t=new Date(x.ts||x.date||x.createdAt||0).getTime(); return t>m?t:m; }, 0);
-    if(!lastActivity) return;
-    const daysAway = Math.floor((Date.now()-lastActivity)/86400000);
-    const everActive = (ritualLog('totry_evenings').length + (ls('totry_workouts')||[]).length) >= 5;
-    if(daysAway >= 3 && everActive){
-      ls('totry_last_return_ease', tkNow);
-      if(eyebrowEl) eyebrowEl.textContent = 'Welcome back';
-      if(msgEl) msgEl.textContent = (first ? first + ', it' : 'It') + '\u2019s good to see you. ' + daysAway + ' days away is nothing \u2014 we don\u2019t pick up the whole plan today, just one honest step. The rest follows on its own.';
-      if(actEl){
-        actEl.innerHTML =
-          '<button class="btn primary" onclick="go(&apos;coach&apos;)" style="margin-bottom:8px">Pick up where we left off</button>' +
-          '<button class="btn" onclick="go(&apos;reflect&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Just close today</button>';
-      }
-      card.__easedReturn = true;
-    }
-  })();
-  if(card.__easedReturn){ card.__easedReturn = false; return; }
-
-  // ── NORMAL DAY: give him ONE clear focus ──
-  loadV(); loadH();
-  if(eyebrowEl) eyebrowEl.textContent = 'Today';
-
-  // Priority 0 — THE DAY'S RHYTHM. The app should know what time it is: before noon, the
-  // morning ritual leads from Home (no hunting through Soul); evening leads to Reflect.
-  const _doneToday = (key) => {
-    const v = ls(key); if(!v) return false;
-    const tk = dayKeyOf();
-    if(Array.isArray(v)) return v.some(e => e && (dayKeyNorm(e.date) === tk || (typeof getDayCount==='function' && e.day === getDayCount()) || (e.ts && dayKeyOf(e.ts) === tk)));
-    if(typeof v === 'object') return !!v[tk];
-    return false;
-  };
-  const hr = new Date().getHours();
-  if(hr < 12 && !_doneToday('totry_mornings')){
-    // Same doubling at dawn: the hero's [Begin the morning] and this card's [Set my intention →] both
-    // go('morning'). The hero asks; this offers the lighter door for a morning that has no words in it.
-    if(_heroAlreadyAsks('morning')){
-      if(eyebrowEl) eyebrowEl.textContent = 'This morning';
-      // I wrote this today and it begins mid-sentence: the clause it is an "Or" to is the hero's, 800px
-      // above and off screen by the time you reach this. And the button said "Just carry one thing"
-      // while dropping the person into the Grow training tab, which is not where one thing gets named.
-      if(msgEl) msgEl.textContent = 'Not up to the full morning? Name one thing that would make today count.';
-      if(actEl) actEl.innerHTML =
-        '<button class="btn" onclick="go(&apos;morning&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Just the one thing</button>';
-      return;
-    }
-    if(eyebrowEl) eyebrowEl.textContent = 'This morning';
-    if(msgEl) msgEl.textContent = (first ? first + ', begin' : 'Begin') + ' the day before the day begins you — a word, your gratitude, your intention, ' + faithNudgeWords().act + '. A few quiet minutes.';
-    if(actEl){
-      actEl.innerHTML =
-        '<button class="btn primary" onclick="go(&apos;morning&apos;)" style="margin-bottom:8px">Begin your morning →</button>' +
-        '<button class="btn" onclick="go(&apos;grow&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Skip to the day</button>';
-    }
-    return;
-  }
-  if(hr >= 12 && hr < 17 && !_doneToday('totry_mornings')){
-    // The midday hero carries its own gold ("Check in with me"), so this branch made a second one and
-    // the rest-day nudge a third: three gold buttons on one screen for the whole 12:00-17:00 window.
-    // Same treatment the morning and evening branches already got — when the hero is asking, this card
-    // offers the other door instead of a competing hero.
-    if(_heroAlreadyAsks('companion')){
-      if(eyebrowEl) eyebrowEl.textContent = 'A gentle check';
-      if(msgEl) msgEl.textContent = 'The morning got away from you — that\u2019s alright. It can still be set.';
-      if(actEl) actEl.innerHTML =
-        '<button class="btn" onclick="go(&apos;morning&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Set my intention</button>';
-      return;
-    }
-    if(eyebrowEl) eyebrowEl.textContent = 'A gentle check';
-    if(msgEl) msgEl.textContent = (first ? first + ', the' : 'The') + ' morning got away from you — that\u2019s alright. It\u2019s not too late to set an intention for what\u2019s left of today.';
-    if(actEl){
-      actEl.innerHTML =
-        '<button class="btn primary" onclick="go(&apos;morning&apos;)" style="margin-bottom:8px">Set my intention →</button>' +
-        '<button class="btn" onclick="go(&apos;grow&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Just carry on</button>';
-    }
-    return;
-  }
-  if(hr >= 17 && !_doneToday('totry_evenings')){
-    if(_heroAlreadyAsks('evening')){
-      if(eyebrowEl) eyebrowEl.textContent = 'This evening';
-      if(msgEl) msgEl.textContent = 'Not up to writing it out? We can just talk it through instead.';
-      if(actEl) actEl.innerHTML =
-        '<button class="btn" onclick="go(&apos;coach&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Talk it out with Coach</button>';
-      return;
-    }
-    if(eyebrowEl) eyebrowEl.textContent = 'This evening';
-    if(msgEl) msgEl.textContent = (first ? first + ', close' : 'Close') + ' the day honestly — how it went, one win, one thing to release. Then rest.';
-    if(actEl){
-      actEl.innerHTML =
-        '<button class="btn primary" onclick="go(&apos;reflect&apos;)" style="margin-bottom:8px">Reflect on today →</button>' +
-        '<button class="btn" onclick="go(&apos;coach&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Talk it out with Coach</button>';
-    }
-    return;
-  }
-
-  // Priority 1: a vice with a strong streak worth protecting (his core fight)
-  let focusVice = null, bestStreak = -1;
-  (vices||[]).forEach(v => {
-    if(!viceIsAbstinence(v)) return; // only an abstinence streak can be protected
-    // Nor does a grief. A letting-go struggle (a breakup, a loss, an attachment being released) is
-    // not something a person is abstaining FROM, and Home was rendering it as one: "day 6 free of
-    // Letting go of her". That is the app misreading someone's mourning as a vice they are resisting,
-    // on the first screen they see. Every other surface already excludes kind:'letgo' from streaks.
-    if(v.kind === 'letgo') return;
-    const s = (typeof viceCleanDays === 'function') ? viceCleanDays(v) : 0;
-    if(s > bestStreak){ bestStreak = s; focusVice = v; }
-  });
-
-  // Priority 2: unticked habits today
-  loadH();
-  const ti = (new Date().getDay() + 6) % 7;
-  const untickedHabits = (habits||[]).filter(h => !(h.d && h.d[ti] === 1));
-
-  if(focusVice && bestStreak >= 1){
-    if(msgEl) msgEl.textContent = (first ? first + ', day ' : 'Day ') + bestStreak + ' free of ' + focusVice.n + '. Protect it today.';
-    if(actEl){
-      // No "Stay in the fight" button here — the "Fighting an urge right now?" section below
-      // already gives a direct, in-place way to go through an urge. This just nudges habits.
-      actEl.innerHTML =
-        (untickedHabits.length ? '<div style="font-size:var(--t-cap);color:var(--tx3);text-align:center;font-family:var(--font-text)">' + untickedHabits.length + ' habit' + (untickedHabits.length>1?'s':'') + ' still open today \u00b7 they tick as you log</div>' : '<div style="font-size:var(--t-cap);color:var(--tx3);text-align:center;font-family:var(--font-text)">If an urge hits, the section below is right there.</div>');
-    }
-    return;
-  }
-
-  if(untickedHabits.length){
-    const h = untickedHabits[0];
-    if(msgEl) msgEl.textContent = (first ? first + ', one' : 'One') + ' thing today: ' + h.n + '.';
-    if(actEl){
-      // NAME A ROUTE THAT EXISTS. This said "Tap its circle in Today's habits below" — but every one of
-      // the 42 cells in that grid has onclick === null, by design: ticking by hand lives in the evening
-      // check-in, and habits otherwise tick themselves from what you log. The card was instructing a
-      // tap that does nothing, on the app's first screen.
-      actEl.innerHTML = '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.5;margin-bottom:8px">It ticks itself when you log it \u2014 or tick it by hand tonight.</div>' +
-        '<button class="btn" onclick="go(\'reflect\')" style="background:var(--bg3);font-size:var(--t-base)">Tick it in tonight\u2019s check-in</button>';
-    }
-    return;
-  }
-
-  // Everything done / nothing set up yet — affirm and point forward
-  if((vices||[]).length === 0 && (habits||[]).length === 0){
-    if(msgEl) msgEl.textContent = (first ? first + ', let\'s' : 'Let\'s') + ' set the first stone. What are you fighting to become?';
-    if(actEl) actEl.innerHTML = '<button class="btn primary" onclick="go(&apos;fight&apos;)">Name what you\'re fighting</button>';
-    return;
-  }
-  if(eyebrowEl) eyebrowEl.textContent = 'Today · well done';
-  if(msgEl) msgEl.textContent = (first ? first + ', you\'ve' : 'You\'ve') + ' done today\'s work. This is who you\'re becoming.';
-  if(actEl) actEl.innerHTML = '<button class="btn" onclick="go(&apos;reflect&apos;)" style="background:var(--bg3);font-size:var(--t-base)">Reflect on today</button>';
+  card.style.display = 'block';
 }
 
 function renderHomeQuickWins(){
@@ -640,7 +488,7 @@ function renderHomeQuickWins(){
         : (v.startDate ? Math.floor((Date.now() - new Date(v.startDate).getTime())/86400000) : 0);
       const wins = v.w||0;
       const slips = v.relapseCount||0;
-      const bits = [cleanDays + 'd clean'];
+      const bits = [cleanDays ? cleanDays + 'd clean' : 'day one'];
       if(wins) bits.push(wins + (wins===1?' win':' wins'));
       if(slips) bits.push(slips + (slips===1?' slip':' slips'));
       stat = bits.join(' · ');

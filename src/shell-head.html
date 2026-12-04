@@ -1265,12 +1265,6 @@ details[open]>summary::after{transform:rotate(180deg)}
 
 
 /* ── IDENTITY LAYER (Stage 3) ── */
-.identity-strip{background:var(--go-bg);border:1px solid var(--go-bd);border-radius:var(--r);padding:14px 16px;margin-bottom:14px;text-align:center;cursor:pointer;transition:all 0.2s}
-.identity-strip:active{transform:scale(0.99)}
-.id-label{font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:6px;opacity:0.85}
-.id-text{font-family:var(--font-text);font-size:var(--t-lg);font-weight:400;color:var(--tx);line-height:1.5;font-style:italic}
-.id-text em{font-style:normal;color:var(--go);font-weight:500}
-.id-empty{font-family:var(--font-text);font-size:var(--t-base);color:var(--tx3);font-style:normal}
 
 .season-chip{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--rs);padding:12px 14px;cursor:pointer;transition:all 0.15s;margin-bottom:6px}
 .season-chip.on{border-color:var(--go-bd);background:var(--go-bg)}
@@ -1305,16 +1299,6 @@ details[open]>summary::after{transform:rotate(180deg)}
 .ci-val{font-family:var(--font-text);font-size:var(--t-cap);color:var(--go);width:22px;text-align:right;flex-shrink:0}
 .ci-save{margin-top:10px;padding:8px;font-size:var(--t-sm)}
 
-.dual-streaks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-.streak-card{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--rs);padding:12px;text-align:center;cursor:pointer;transition:border-color 0.15s,background 0.15s}
-.streak-card:active{border-color:var(--go-bd);background:var(--bg4)}
-.streak-card.sober{border-color:var(--gr-bd);background:var(--gr-bg)}
-.streak-card.resilience{border-color:var(--bl-bd);background:var(--bl-bg)}
-.streak-num{font-family:var(--font-text);font-size:32px;font-weight:500;line-height:1;margin-bottom:2px;font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;letter-spacing:-0.01em}
-.streak-card.sober .streak-num{color:var(--gr)}
-.streak-card.resilience .streak-num{color:var(--bl)}
-.streak-lbl{font-family:var(--font-text);font-size:var(--t-micro);text-transform:uppercase;letter-spacing:0.01em;color:var(--tx3)}
-.streak-sub{font-size:var(--t-mini);color:var(--tx3);margin-top:3px;font-style:italic;font-family:var(--font-text)}
 
 .promise-card{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--rs);padding:12px 14px;margin-bottom:8px;transition:all 0.15s}
 .promise-card.kept{border-color:var(--gr-bd);background:var(--gr-bg)}
@@ -1884,7 +1868,7 @@ body::before,.hdr::before,.home-hero::before,.score-hero::before,.sob-clock::bef
 .nb.active svg{transform:none !important;fill:var(--go-bg)}
 
 /* ── Surfaces: inset grouped cells. No borders, no shadows — separation is the grouped background. ─ */
-.card,.hub-card,.vice-card,.home-hero,.qa-btn,.sec-open,.food-result,.identity-strip,.sabbath-prayer-card{
+.card,.hub-card,.vice-card,.home-hero,.qa-btn,.sec-open,.food-result,.sabbath-prayer-card{
   background:var(--bg2) !important;border:0 !important;box-shadow:none !important;border-radius:var(--r) !important}
 .card{padding:16px !important}
 .home-hero{text-align:left !important}
@@ -1971,7 +1955,7 @@ input[type="checkbox"],input[type="radio"]{accent-color:var(--go)}
 /* Data stays SF Rounded: a stat tile, the breath timer. The two EARNED counts — the day a person is
    on, and the score they built — moved to .totry-count below. */
 .stat-num,.sos-timer-num{font-family:var(--font-rounded) !important;font-weight:600 !important;font-variant-numeric:tabular-nums;letter-spacing:0 !important}
-.hero-day,.score-big,.streak-card .streak-num{font-family:var(--font-display) !important;font-weight:500 !important;
+.hero-day,.score-big{font-family:var(--font-display) !important;font-weight:500 !important;
   letter-spacing:-.01em !important;font-variant-numeric:lining-nums}
 .bar-wrap,.goal-bar-wrap,.vice-bar-wrap{background:var(--fill) !important;border-radius:3px !important}
 
@@ -3038,14 +3022,14 @@ a.ios-row{text-decoration:none}
 .hero-sub{font-size:15px;color:var(--tx2);margin-top:6px;line-height:1.4;max-width:none;letter-spacing:-.004em}
 /* The identity line was 17px ITALIC — a caption in italics is the loudest of the small-text tells.
    It is the subheadline role: 15pt, upright, under the sentence it belongs to.
-   AND IT IS A CONTROL, NOT A CAPTION. #hero-identity opens Settings, and it was drawn as a second
+   AND IT IS A CONTROL, NOT A CAPTION. #hero-identity opens its own editor, and it was drawn as a second
    grey paragraph: same ink as the sentence above it, one step smaller, no chevron, no row box and a
    25px box to land a thumb on. A person read two subtitles, one of which happened to be tappable.
    It carries the system chevron now — the mark every other door in this app ends in — and a 44pt
    box. The words stay the person's own ink rather than going tint: they are their identity, not a
    link label, and the chevron is what says it goes somewhere. The size comes off the scale rather
    than a literal, which is all the !important was standing in for. */
-.hero-identity{margin-top:10px !important;padding:0 !important;min-height:44px;align-items:center;flex-wrap:nowrap}
+.hero-identity{margin-top:10px !important;padding:0 !important;min-height:44px;max-width:100%;align-items:center;flex-wrap:nowrap;background:none;border:0;text-align:left}
 .hero-identity-text{font-size:var(--t-sm);font-style:normal;color:var(--tx2);line-height:1.33;margin-top:0;letter-spacing:-0.004em;flex:0 1 auto}
 .hero-identity .ios-row-chevron{margin:0}
 .hero-journey{font-size:13px;color:var(--go);line-height:1.38;margin-top:8px;padding:5px 0;cursor:pointer;letter-spacing:-.006em}
@@ -3077,7 +3061,7 @@ button.vr:active{opacity:.5}
 .card-body{font-size:15px;color:var(--tx2);line-height:1.45;letter-spacing:-0.004em;margin-bottom:12px}
 .card-foot{font-size:13px;color:var(--tx2);line-height:1.38;letter-spacing:-.006em;margin-top:8px}
 .card-foot.tint{color:var(--go)}
-.card-x{background:none;border:0;color:var(--tx3);font-size:20px;line-height:1;cursor:pointer;flex:none;padding:12px;margin:-12px -12px -12px 0}
+.card-x{background:none;border:0;color:var(--tx3);font-size:20px;line-height:1;cursor:pointer;flex:none;min-width:44px;padding:12px;margin:-12px -16px -12px -6px}
 .card>.btn+.btn{margin-top:8px}
 /* Two choices side by side. Written out with `flex:1;font-size:17px` at every call site before. */
 .btn-row{display:flex;gap:8px}
@@ -3098,34 +3082,25 @@ button.vr:active{opacity:.5}
   letter-spacing:-0.004em;text-transform:none;color:var(--go);padding:9px 0 17px;margin:-9px 0 -17px}
 .hd-action:active{opacity:.4}
 
-/* The identity strip: a centred tint panel with an 11px gold caps label and an italic line, now an
-   ordinary card that reads left to right like everything else on the screen. */
-.identity-strip{text-align:left !important;padding:16px !important}
-.identity-strip:active{transform:none}
-.id-label{font-size:13px !important;color:var(--tx2) !important;opacity:1 !important;margin-bottom:6px !important}
-.id-text{font-size:17px !important;font-style:normal !important;line-height:1.35;letter-spacing:-0.006em}
-.id-text em{color:var(--tx) !important;font-weight:500}
-.id-empty{font-size:17px !important;color:var(--tx2) !important;letter-spacing:-0.006em}
-
-/* The two streaks, as the stat tiles the rest of the app uses. They were tinted boxes with coloured
-   borders, a coloured number and an italic caption — a second visual language for two numbers. */
-.dual-streaks{margin-bottom:22px}
-.streak-card{background:var(--bg2) !important;border:0 !important;border-radius:12px !important;
-  padding:12px 14px 14px !important;text-align:left !important}
-.streak-card:active{background:var(--bg4) !important}
-/* 42, not 34: the ToTry face carries a smaller x-height than San Francisco, so a number set in it
-   needs about a fifth more size to hold the same weight on a tile. The same reason .totry-count is 58
-   where the SF version was 40. */
-.streak-card .streak-num{font-size:42px !important;font-weight:500 !important;
-  color:var(--tx) !important;line-height:1.15;margin:2px 0 0 !important;letter-spacing:0}
-.streak-card .streak-sub{font-size:13px !important;font-style:normal !important;color:var(--tx2) !important;margin-top:2px !important}
-
-/* Today's habits. The card carried a nested --bg3 panel (a card inside a card) holding two scores,
-   a dotted underline standing in for a tap affordance, and a centred 11px strip of three
-   instructions joined by middots. Scores are stat tiles above the card; the strip is the section's
-   footnote below it; the affordances are the tint, which is what iOS uses to say "this is a link". */
-#home-habit-summary .ios-stat-value{font-size:22px}
-#home-habit-note{padding-top:9px}
+/* Today's habits: the name, six days of record, and today's circle, which is the one the evening ticks.
+   The circle sits in a 44pt button that overhangs the row's end, so it lines up with the card's edge. */
+.hab-row{display:grid;grid-template-columns:minmax(84px,1fr) repeat(6,minmax(16px,20px)) 34px;gap:3px;align-items:center}
+.hab-row+.hab-row{border-top:.5px solid var(--bd)}
+.hab-hd{font-size:13px;color:var(--tx3);text-align:center;margin-bottom:4px}
+.hab-hd .on{color:var(--go);padding-left:6px}
+.hab-name{min-width:0;min-height:44px;padding:9px 0;background:none;border:0;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
+.hab-name span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hab-name .hab-n{font-size:17px;line-height:1.25;letter-spacing:-0.006em;color:var(--tx);white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere}
+.hab-sub{font-size:13px;color:var(--tx3);margin-top:1px}
+.hab-sub.tint{color:var(--go)}
+.hab-day{width:100%;aspect-ratio:1/1;border-radius:50%;background:var(--fill2);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--tx3)}
+.hab-day.on{background:var(--gr);color:var(--on-tint)}
+.hab-day.on .ic{stroke-width:3}
+.hab-day.none{background:none}
+.hab-tick{width:44px;height:44px;margin:0 -8px 0 -2px;padding:0;background:none;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.hab-tick .tick:not(.is-on){box-shadow:inset 0 0 0 1.5px var(--go)}
+#home-priorities{border-top:.5px solid var(--bd);margin-top:6px;padding-top:14px}
+#home-priorities-list{white-space:pre-line;overflow-wrap:anywhere}
 /* The last row in a grouped set does not draw a separator — iOS ends the group with the surface. */
 #firstrun-steps>div:last-child{border-bottom:0 !important}
 
@@ -4846,15 +4821,26 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div id="home-greeting-hi" class="hero-greeting"></div>
       <div id="home-greeting-sub" class="hero-sub"></div>
 
-      <div class="hero-identity" id="hero-identity" onclick="go('settings')" style="display:none">
+      <button type="button" class="hero-identity" id="hero-identity" onclick="editIdentity()" style="display:none">
         <span class="hero-identity-text" id="hero-identity-text"></span>
         <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
-      </div>
+      </button>
       <div id="journey-badge" class="hero-journey" onclick="editJourneyStart()" style="display:none"></div>
 
       <!-- THE one action — the single most important thing right now, big and reachable. -->
       <button id="home-greeting-action" onclick="homeGreetingAction()" class="btn primary hero-action" style="display:none"></button>
     </div>
+  </div>
+
+  <!-- THE ONE SLOT. homeSlot() names the first of these that applies and only that one renders: grace after a
+       slip, the hard hour, welcome back, a low day, the first steps, the next event. -->
+  <!-- Post-relapse compassion — shows for 72h after a slip, leads with grace not "0 days" -->
+  <div id="postrelapse-card" class="card home-card" style="display:none">
+    <div class="eyebrow">You’re still here</div>
+    <div id="postrelapse-text" class="card-say"></div>
+    <div id="postrelapse-sub" class="card-body"></div>
+    <button class="btn primary" onclick="ackRelapseAndTalk()">Talk it through with your Coach</button>
+    <button class="btn" onclick="dismissRelapseCard()">I’m okay for now</button>
   </div>
 
   <!-- THE ONE NEXT THING. It was a translucent panel painted inside the hero — a blurred rectangle on
@@ -4870,68 +4856,9 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
   </div>
 
-  <!-- The day's word, on a surface of its own. Scripture keeps New York — a reading face.
-       ONE VERSE CARD, NOT TWO. Soul draws the same content as a card with its label INSIDE as an
-       eyebrow, the passage across the full measure and the action on its own line under the
-       reference; Home drew the label outside as a section header and hung two bare glyphs in the
-       card's right margin, vertically centred against the middle of a passage they had narrowed by
-       76px to make room for. Same words, two cards. This is Soul's: the eyebrow inside, the
-       scripture full measure, and the two tools as the app's own .verse-tools row — the same pair
-       Today, Plans and the Bible put under a passage, each one carrying its own word. -->
-  <!-- YOUR LIFE, WOVEN — the stewardship spine: the whole self at a glance, right under the hero.
-       One line per domain, each a door. This is the app's thesis made visible in the first second.
-       IT WAS THE FOURTH BLOCK ON HOME, with the scripture card between it and the hero — so the
-       sentence above was not true as built, and the owner's stated hook ("they saw their whole life
-       in one place") landed below the fold. Moved to where its own comment always said it went.
-       Scripture follows it rather than precedes it: the word of the day is the thing you sit with
-       AFTER you have seen where you are, and a person of no faith at all still gets the spine first. -->
-  <div id="home-woven"></div>
-
-  <div class="ios-section" id="home-verse-section">
-    <div class="verse-pill hero-verse" onclick="nextVerse()">
-      <div class="eyebrow">Today&#8217;s word</div>
-      <p id="hdr-verse">Loading today&#8217;s word...</p>
-      <button type="button" class="vr" id="hdr-ref" onclick="event.stopPropagation();readHdrVerseContext()" aria-label="Read this verse in its chapter"></button>
-      <div class="verse-tools">
-        <button class="btn vsave" id="vsave-btn" aria-label="Save this verse" onclick="event.stopPropagation();saveHdrVerse()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg> Save</button>
-        <button class="btn vshare" id="vshare-btn" aria-label="Make a card from this verse" onclick="event.stopPropagation();shareVerseFrom('hdr-verse','hdr-ref')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Make a card</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tester setup card — shows once for allowlisted Strava testers who haven't connected yet. -->
-  <div id="tester-setup-card" class="card home-card" style="display:none">
-    <div class="home-card-top">
-      <div class="eyebrow">You’re a Strava tester</div>
-      <button class="card-x" onclick="dismissTesterCard()" aria-label="Dismiss">×</button>
-    </div>
-    <div class="card-say">Thanks for testing this. Two taps to connect Strava:</div>
-    <div class="card-body">1. Tap below to open Connected apps.<br>2. Find Strava → tap <b>Connect</b> → authorize.<br>Your runs and rides will start syncing in.</div>
-    <button class="btn primary" onclick="dismissTesterCard();go('settings');setTimeout(()=>document.getElementById('connected-apps-section')?.scrollIntoView({behavior:'smooth',block:'center'}),300)">Connect Strava now</button>
-  </div>
-
-  <!-- Post-relapse compassion — shows for 72h after a slip, leads with grace not "0 days" -->
-  <div id="postrelapse-card" class="card home-card" style="display:none">
-    <div class="eyebrow">You’re still here</div>
-    <div id="postrelapse-text" class="card-say"></div>
-    <div id="postrelapse-sub" class="card-body"></div>
-    <button class="btn primary" onclick="ackRelapseAndTalk()">Talk it through with your Coach</button>
-    <button class="btn" onclick="dismissRelapseCard()">I’m okay for now</button>
-  </div>
-
-  <!-- "Today, for you" — the adaptive daily presence. Meets the man where he is:
-       a single focus on a normal day, a stripped-back ask on a low day, a hand after a
-       relapse, and the Coach always one tap away. Populated by renderTodayForYou(). -->
-  <div id="weekly-checkin" style="display:none"></div>
-  <!-- Proactive coach nudge — fires only when a real pattern is detected (overtrained, gone quiet,
-       streak at risk, momentum worth naming). Sits above the static insight and takes priority. -->
-  <div id="home-nudge" style="display:none"></div>
-  <div id="home-insight" class="card home-card" style="display:none"></div>
+  <!-- Welcome back after a few days away, or the gentle card on a day they marked as low. -->
   <div id="today-for-you" class="card home-card" style="display:none">
-    <div class="home-card-top">
-      <div class="eyebrow" id="tfy-eyebrow">Today</div>
-      <button id="tfy-low-toggle" class="qb" onclick="toggleLowEnergyDay()">Low day?</button>
-    </div>
+    <div class="eyebrow" id="tfy-eyebrow">Today</div>
     <div id="tfy-message" class="card-say"></div>
     <div id="tfy-action"></div>
   </div>
@@ -4949,60 +4876,8 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <div class="card-foot" id="firstrun-progress"></div>
   </div>
 
-  <!-- YOUR COACH SAYS — it was a purple 11px caps label on a blue-tinted card with a hardcoded
-       rgba border, a serif ITALIC sentence, and a right-aligned 11px "Tap to refresh". The coach
-       speaking is the app's own voice, so the sentence keeps the ToTry face — upright, at a size
-       you can read — on an ordinary opaque card, under the one section-header role. -->
-  <div class="ai-morning-card card home-card" id="ai-morning-card" style="display:none;cursor:pointer" onclick="refreshAIMorning()">
-    <div class="eyebrow">Your coach says</div>
-    <div id="ai-morning-text" class="card-say">Loading...</div>
-    <div class="card-foot tint">Tap to refresh</div>
-  </div>
-
-  <!-- Identity strip (now standalone — AI morning is a peer above). Was a centred tint-filled panel
-       with an 11px gold caps label and an italic line; it is a card with the same section header as
-       every other section, and its sentence reads left-aligned like everything else on the screen. -->
-  <div class="identity-strip card home-card" id="identity-strip" onclick="go('settings')">
-    <div class="id-label eyebrow">Who you are becoming</div>
-    <div class="id-text" id="identity-text">
-      <span class="id-empty">Name the person you’re becoming &mdash; I’ll hold you to it, gently</span>
-    </div>
-    <div id="identity-evidence" class="card-foot" style="display:none"></div>
-  </div>
-
-  <!-- The two streaks that matter. They were colour-tinted boxes with coloured borders, a coloured
-       number and an ITALIC caption — two tiles painted in a language nothing else on the screen
-       speaks. They are stat tiles now, the same ones Money and Grow use: an opaque surface, a
-       13pt section label, an SF Rounded number, a 13pt note. The words and the numbers are
-       unchanged, and so are the class names the renderer writes into. -->
-  <div class="dual-streaks ios-stats">
-    <!-- This said "Sober streak · Days clean" — the same number as the "The fight · 9 days clean"
-         card 656px above it, in a second visual language, going to the same screen. Home said one
-         truth twice and never said the one that matters more: the fight does not reset, and a person
-         carrying a broken streak still has it. -->
-    <div class="streak-card sober ios-stat" onclick="go('fight')">
-      <!-- I changed this from "Sober streak · Days clean" earlier today because it repeated the woven
-           row's NUMBER, and in doing so gave it the row's WORDS instead: "The fight · 9 days clean"
-           656px above, and "The fight · 10 · Days in" here — two controls labelled the same thing,
-           carrying different numbers, opening the same tab. The fact is right and worth keeping; the
-           label had to stop colliding with the row that owns that name. -->
-      <div class="streak-lbl ios-stat-label">Still in it</div>
-      <div class="streak-num ios-stat-value" id="streak-sober">0</div>
-      <div class="streak-sub ios-stat-note">Days since day 0</div>
-    </div>
-    <div class="streak-card resilience ios-stat" onclick="showResilienceInfo()">
-      <div class="streak-lbl ios-stat-label">Resilience streak</div>
-      <div class="streak-num ios-stat-value" id="streak-resilience">0</div>
-      <div class="streak-sub ios-stat-note">Days you tried</div>
-    </div>
-  </div>
-  <!-- Lifetime coping deposits. Clean-days measure abstinence and reset; THIS measures the skill you
-       actually built, and a slip can never take it off you. (Marlatt: each urge you cope with raises
-       self-efficacy, which is what predicts the next one going better.) It was centred 12px micro-copy
-       floating between two cards; it is the section's footnote now, at the one footnote size. -->
-  <div id="urges-survived" class="ios-footnote" style="display:none"></div>
-  <span id="hero-quote" style="display:none"></span>
-  <span id="streak-dots" style="display:none"></span>
+  <!-- YOUR LIFE, WOVEN — the whole person at a glance, one line per front, each a door. -->
+  <div id="home-woven"></div>
 
   <!-- Today's habits — primary daily action. The manage/add affordance has to live here: it is the only
        route to creating a habit, and before this there was none anywhere in the app. -->
@@ -5013,11 +4888,68 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <span>Today&#8217;s habits</span>
     <button class="hd-action" onclick="openManageHabits()" aria-label="Add or edit your habits">Add or edit</button>
   </div>
-  <div id="home-habit-summary" class="ios-stats" style="display:none;margin-bottom:12px"></div>
   <div class="card">
     <div id="home-habit-list"></div>
+    <!-- The three things they wrote last night for today, where today's things are. -->
+    <div id="home-priorities" style="display:none">
+      <div class="eyebrow">Today’s priorities</div>
+      <div id="home-priorities-list" class="card-body flush"></div>
+    </div>
   </div>
-  <div id="home-habit-note" class="ios-footnote" style="display:none"></div>
+
+  <!-- The day's word, on a surface of its own. Scripture keeps New York — a reading face.
+       ONE VERSE CARD, NOT TWO. Soul draws the same content as a card with its label INSIDE as an
+       eyebrow, the passage across the full measure and the action on its own line under the
+       reference; Home drew the label outside as a section header and hung two bare glyphs in the
+       card's right margin, vertically centred against the middle of a passage they had narrowed by
+       76px to make room for. Same words, two cards. This is Soul's: the eyebrow inside, the
+       scripture full measure, and the two tools as the app's own .verse-tools row — the same pair
+       Today, Plans and the Bible put under a passage, each one carrying its own word. -->
+  <div class="ios-section" id="home-verse-section">
+    <div class="verse-pill hero-verse" onclick="nextVerse()">
+      <div class="eyebrow">Today&#8217;s word</div>
+      <p id="hdr-verse">Loading today&#8217;s word...</p>
+      <button type="button" class="vr" id="hdr-ref" onclick="event.stopPropagation();readHdrVerseContext()" aria-label="Read this verse in its chapter"></button>
+      <div class="verse-tools">
+        <button class="btn vsave" id="vsave-btn" aria-label="Save this verse" onclick="event.stopPropagation();saveHdrVerse()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg> Save</button>
+        <button class="btn vshare" id="vshare-btn" aria-label="Make a card from this verse" onclick="event.stopPropagation();shareVerseFrom('hdr-verse','hdr-ref')"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Make a card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTICING. One card at most, chosen by renderHomeNoticing(). -->
+  <!-- Tester setup card — shows once for allowlisted Strava testers who haven't connected yet. -->
+  <div id="tester-setup-card" class="card home-card" style="display:none">
+    <div class="home-card-top">
+      <div class="eyebrow">You’re a Strava tester</div>
+      <button class="card-x" onclick="dismissTesterCard()" aria-label="Dismiss">×</button>
+    </div>
+    <div class="card-say">Thanks for testing this. Two taps to connect Strava:</div>
+    <div class="card-body">1. Tap below to open Connected apps.<br>2. Find Strava → tap <b>Connect</b> → authorize.<br>Your runs and rides will start syncing in.</div>
+    <button class="btn" onclick="dismissTesterCard();go('settings');setTimeout(()=>document.getElementById('connected-apps-section')?.scrollIntoView({behavior:'smooth',block:'center'}),300)">Connect Strava now</button>
+  </div>
+
+  <!-- Sundays only, and it is that day's one card. -->
+  <div class="sabbath-prayer-card" id="sabbath-card" style="display:none">
+    <div class="sabbath-title">Sabbath day &#x1f54a;&#xfe0f;</div>
+    <div class="sabbath-text" id="sabbath-text">Rest is also discipline.<br>You don’t have to perform today.<br>God designed you to need this.</div>
+  </div>
+
+  <div id="home-nudge" style="display:none"></div>
+  <div id="weekly-checkin" style="display:none"></div>
+  <div id="home-insight" class="card home-card" style="display:none"></div>
+  <!-- YOUR COACH SAYS — it was a purple 11px caps label on a blue-tinted card with a hardcoded
+       rgba border, a serif ITALIC sentence, and a right-aligned 11px "Tap to refresh". The coach
+       speaking is the app's own voice, so the sentence keeps the ToTry face — upright, at a size
+       you can read — on an ordinary opaque card, under the one section-header role. -->
+  <div class="ai-morning-card card home-card" id="ai-morning-card" style="display:none;cursor:pointer" onclick="refreshAIMorning()">
+    <div class="eyebrow">Your coach says</div>
+    <div id="ai-morning-text" class="card-say">Loading...</div>
+    <div class="card-foot tint">Tap to refresh</div>
+  </div>
+
+  <span id="hero-quote" style="display:none"></span>
+  <span id="streak-dots" style="display:none"></span>
 
   <!-- DEPTH FOLD — the everyday home is the hero + spine + habits. The deeper day (schedule,
        in-the-moment help, readiness, weekly reflection) tucks behind ONE tap so home stays a glance,
@@ -5054,16 +4986,18 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     </div>
   </div>
 
+  <!-- A day they can mark as low: Home asks less until tomorrow. Unlocks on day 4. -->
+  <div class="ios-section" id="home-low-day" style="display:none">
+    <div class="ios-list">
+      <label class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Take today gently</span><span class="ios-row-sub" style="display:block">Home asks less of you until tomorrow</span></span><input type="checkbox" class="ios-switch" id="tfy-low-toggle" onchange="toggleLowEnergyDay()" aria-label="Take today gently"></label>
+    </div>
+  </div>
+
   <!-- Readiness signal (WS6) — recovery-aware, ties training + sleep + soul together. -->
   <div id="home-readiness-card" style="display:none"></div>
 
   <!-- Weekly reflection (WS-A) — pull-based, surfaces ~weekly. AI connects body + discipline + spirit. -->
   <div id="home-weekly-reflection-card" style="display:none"></div>
-  </div><!-- /home-depth-body -->
-
-  <!-- Guided-tour offer (shown once): auto for brand-new users, a gentle one-time prompt for
-       people who were already signed in before the tour existed. Never nags after a choice. -->
-  <div id="home-tour-prompt" class="card home-card" style="display:none"></div>
 
   <!-- Today's training mission — only when there's a real plan, populated by renderHome() -->
   <!-- #today-detail is written with textContent and a '\n\n' between the two sentences, and
@@ -5078,17 +5012,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div id="today-detail" class="card-body" style="margin-top:5px;white-space:pre-line"></div>
     </div>
   </div>
-
-  <!-- Sabbath prayer (only Sundays — render shown/hidden via JS) -->
-  <div class="sabbath-prayer-card" id="sabbath-card" style="display:none">
-    <div class="sabbath-title">Sabbath day &#x1f54a;&#xfe0f;</div>
-    <div class="sabbath-text" id="sabbath-text">Rest is also discipline.<br>You don’t have to perform today.<br>God designed you to need this.</div>
-  </div>
-
-  <!-- Share Day X (moved to bottom — celebratory, not primary) -->
-  <button class="btn" onclick="generateShareCard()">
-    <svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Share my Day <span id="share-day-num"></span>
-  </button>
+  </div><!-- /home-depth-body -->
 </div>
 
 <!-- ═══════════════════════════════════════════════════ -->
@@ -7286,7 +7210,7 @@ Amen.</div></div>
        place, every setting is an inset row with its value trailing, every on/off is a switch, and every
        explanation is the section's footnote. No id, handler, storage key or sentence of meaning changed. -->
   <h2 class="page-title">Settings</h2>
-  <p class="page-intro" data-intro-for="settings">The quiet controls. And the most important one of all is here too: the person you’re becoming.</p>
+  <p class="page-intro" data-intro-for="settings">The quiet controls.</p>
 
   <!-- Crisis resources always first, always visible. Each line was a paragraph led by a flag emoji with
        the name and the number running together mid-sentence, so the thing a person in trouble reaches
@@ -7548,6 +7472,8 @@ Amen.</div></div>
     <button class="btn primary" onclick="loadDemoData()">Load demo data</button>
     <button class="btn" onclick="exitDemoMode()">Restore my real data</button>
     <button class="btn" onclick="startFeatureTour()">Play guided tour</button>
+    <button class="btn" id="weekly-content-btn" onclick="generateWeeklyContent()">Make this week&rsquo;s content</button>
+    <div id="weekly-content-out" style="display:none"></div>
   </div>
 
   <!-- Community moderation — dev-only. Review user-submitted exercises/foods before they go live
@@ -7708,6 +7634,7 @@ Amen.</div></div>
            which boots to the email-code sign-in screen. Somebody who taps Support because they
            cannot get in landed on the thing they could not get into. -->
       <button type="button" class="ios-row has-icon" onclick="openSupportPage()"><span class="ios-row-icon tone-blue"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="ios-row-body"><span class="ios-row-title" style="display:block">Help &amp; FAQ</span><span class="ios-row-sub" style="display:block">Export or delete your data, reminders, and how to reach a human</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></button>
+      <button type="button" class="ios-row has-icon" onclick="startFeatureTour()"><span class="ios-row-icon tone-blue"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10"/><polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88"/></svg></span><span class="ios-row-body"><span class="ios-row-title" style="display:block">Take a look around</span><span class="ios-row-sub" style="display:block">A 60-second walk through how it fits together</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></button>
       <button type="button" class="ios-row has-icon" onclick="openFeedback()"><span class="ios-row-icon tone-yellow"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.75V17h8v-2.25A7 7 0 0 0 12 2z"/></svg></span><span class="ios-row-body"><span class="ios-row-title" style="display:block">Help improve ToTry</span><span class="ios-row-sub" style="display:block">Send feedback or report a bug</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></button>
       <button type="button" class="ios-row has-icon" onclick="openReportContent()"><span class="ios-row-icon tone-red"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="ios-row-body"><span class="ios-row-title" style="display:block">Report shared content</span><span class="ios-row-sub" style="display:block">A community food or exercise name that shouldn&rsquo;t be there</span></span><span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span></button>
     </div>

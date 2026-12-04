@@ -20,85 +20,151 @@ function ritualLog(key){
   return [];
 }
 
-// THE FIRST NIGHT, LATE — one rule, read by both places Home can offer the evening ritual. Somebody
-// who installed tonight has usually come in through the Feeling Door, and the Release they were just
-// handed said "put me down, go live the next hour". v674 stopped the greeting offering an eight-step
-// ritual at 21:00 on day one, and the NEXT row then offered it instead: its dedupe hid it only while
-// the greeting's button was asking, and the button was gone. Two copies of a rule drift, so there is
-// one. daysInstalled(), never getDayCount(): a journey start set back to the day somebody quit reads
-// "Day 401" on the night they install.
-function _firstNightLate(hour){
-  return hour >= 21 && typeof daysInstalled==='function' && daysInstalled() <= 1;
+// THE FIRST NIGHT. One rule, read by the greeting, its button and getNextStep(): somebody who installed
+// tonight came in through a feeling, so they are asked how they are and offered no ritual.
+// daysInstalled(), never getDayCount(): a journey start set back to the day somebody quit reads "Day 401".
+function _firstNight(hour){
+  return (hour >= 17 || hour < 5) && typeof daysInstalled==='function' && daysInstalled() <= 1;
+}
+// WHICH NIGHT A MOMENT BELONGS TO. Until 5am it is still the night before. Home and the evening page both
+// ask this, or Home says the day is open while the page opens last night's entry and writes over it.
+function nightKey(t){
+  if(typeof t === 'string' && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(t)) return dayKeyNorm(t);
+  const d = new Date(t === undefined ? Date.now() : t);
+  if(d.getHours() < 5) d.setDate(d.getDate() - 1);
+  return dayKeyOf(d);
+}
+// The day is closed once the evening is saved; the examen is optional and not part of the question.
+function dayClosedToday(){
+  const now = nightKey();
+  return ritualLog('totry_evenings').some(e => e && e.ts && nightKey(e.ts) === now);
+}
+
+// The learned hard hour first (it may be evening, not midnight), else late at night. Only for somebody
+// fighting something, and it opens the breath that knows which fight it is.
+function _hardHourStep(hour){
+  try{
+    if(typeof loadV==='function') loadV();
+    const _vs = (typeof vices!=='undefined' && Array.isArray(vices)) ? vices.filter(v=>v&&v.n) : [];
+    if(!_vs.length) return null;
+    const _block = (typeof _viceBlockLabel==='function') ? _viceBlockLabel(hour) : null;
+    let _hardVice = null;
+    _vs.forEach(v=>{ try{ const p=(typeof analyzeUrgePatterns==='function')?analyzeUrgePatterns(v.n):null; if(p && p.riskWindow===_block) _hardVice=v; }catch(_){} });
+    if(_hardVice){
+      return { text:'This is usually your hard hour', sub:'Right around when '+_hardVice.n+' tends to pull. Nothing has to be happening — get ahead of it with me.', action:'breath', actionArg:String(_hardVice.n) };
+    }
+    if(hour >= 22 || hour < 5){
+      return { text:'The hard hour’s near', sub:'Late hours are when it pulls — get ahead of it. One slow minute, before anything rises.', action:'breath' };
+    }
+  }catch(_){ }
+  return null;
+}
+// The next thing on today's calendar, including anything that started in the last half hour.
+function _nextEventStep(){
+  if(typeof _calEvents !== 'function') return null;
+  const nowMin = new Date().getHours()*60 + new Date().getMinutes();
+  const todayDow = (new Date().getDay()+6)%7;
+  const nx = (_calEvents()||[])
+    .filter(e => e && e.day === todayDow && e.start)
+    .map(e => { const [h,m]=e.start.split(':').map(Number); return {...e, _min:h*60+(m||0)}; })
+    .filter(e => e._min >= nowMin - 30)
+    .sort((a,b)=>a._min-b._min)[0];
+  if(!nx) return null;
+  const mins = nx._min - nowMin;
+  const whenTxt = mins <= 0 ? 'now' : mins < 60 ? ('in '+mins+' min') : ('at '+nx.start);
+  return { text: nx.title, sub: 'Coming up '+whenTxt+' · tap to see your day', action:'calendar' };
+}
+
+// ONE SLOT UNDER THE BUTTON. The first of these that applies is the only card Home shows there. Grace
+// leads, and a closed day is asked for nothing more except to get ahead of the hard hour.
+function homeSlot(){
+  try{
+    const hour = new Date().getHours();
+    if(typeof recentSlip==='function' && recentSlip()) return 'grace';
+    if(_hardHourStep(hour)) return 'hard';
+    if(dayClosedToday()) return '';
+    if(typeof welcomeBackDays==='function' && welcomeBackDays()) return 'back';
+    if(typeof isLowEnergyToday==='function' && isLowEnergyToday()) return 'low';
+    if(typeof firstRunOpen==='function' && firstRunOpen()) return 'first';
+    if(_nextEventStep()) return 'event';
+  }catch(_){ }
+  return '';
+}
+// Every Home card that depends on the slot, from ONE reading of it, so no two can disagree.
+function refreshHomeTop(){
+  const slot = homeSlot();
+  [renderHomeGreeting, checkPreviewBanner, renderNextStep, renderTodayForYou, renderHomePriorities, renderHomeNoticing]
+    .forEach(fn => { try{ fn(slot); }catch(e){ console.warn('[home]', e); } });
+  try{ renderLifeWoven('home-woven', slot); }catch(e){ console.warn('[home]', e); }
+}
+
+// THE THREE THEY WROTE LAST NIGHT FOR TODAY. Shown from the morning until the day is closed: not the moment
+// they are typed, and not the day after. A cry for help typed in one of those boxes is never read back as a task.
+function homePriorities(){
+  const t = ls('totry_tomorrow_tasks');
+  if(!t || !Array.isArray(t.tasks) || dayClosedToday()) return [];
+  const last = new Date(); if(last.getHours() < 5) last.setDate(last.getDate() - 1);
+  last.setDate(last.getDate() - 1); last.setHours(12, 0, 0, 0);
+  const when = t.ts || dayKeyNorm(t.date);
+  return (when && nightKey(when) === dayKeyOf(last)) ? t.tasks.filter(x => typeof x === 'string' && x.trim() && !crisisInAny([x])) : [];
+}
+function renderHomePriorities(){
+  const box = document.getElementById('home-priorities'), list = document.getElementById('home-priorities-list');
+  if(!box || !list) return;
+  const tasks = homePriorities();
+  list.textContent = tasks.map((x, i) => (i + 1) + '. ' + x).join('\n');
+  box.style.display = tasks.length ? 'block' : 'none';
+}
+
+// The done card. If they set themselves something for this week, it is said back to them here and only
+// here, after "Rest", never as a step. goalsForBrain scrubs it, and both sinks are text.
+function _doneStep(){
+  let _goalSub = '';
+  try{
+    const _gb = (typeof goalsForBrain === 'function') ? goalsForBrain() : null;
+    let _gl = (_gb && _gb.week) ? String(_gb.week) : '';
+    if(_gl.length > 90) _gl = _gl.slice(0, 90).replace(/\s+\S*$/, '').replace(/[\s\u00b7,;:]+$/, '') + '\u2026';
+    if(_gl) _goalSub = 'Rest. This week you set out to: \u201c' + _gl + '\u201d';
+  }catch(_){ _goalSub = ''; }
+  return { text:'You\u2019ve done today\u2019s work', sub:_goalSub || 'Rest, or revisit anything you like.', action:'reflect', done:true };
 }
 
 function getNextStep(){
   const today = dayKeyOf();
   const hour = new Date().getHours();
-  // 0. HARD-MOMENT AWARENESS (the nervous system). Late night is the classic danger window for
-  // most compulsions — gently put the companion in front of them BEFORE anything routine.
-  // Prefer HIS learned hard hour over a blanket assumption \u2014 if the pattern engine knows when a
-  // fight tends to pull, honour THAT (it may be evening, not midnight). Fall back to late night.
-  // Only for someone actually fighting something, and it opens the integrated moment door (which
-  // knows the vice, the stakes, the whole life), not a blank chat.
-  try{
-    if(typeof loadV==='function') loadV();
-    const _vs = (typeof vices!=='undefined' && Array.isArray(vices)) ? vices.filter(v=>v&&v.n) : [];
-    if(_vs.length){
-      const _block = (typeof _viceBlockLabel==='function') ? _viceBlockLabel(hour) : null;
-      let _hardVice = null;
-      _vs.forEach(v=>{ try{ const p=(typeof analyzeUrgePatterns==='function')?analyzeUrgePatterns(v.n):null; if(p && p.riskWindow===_block) _hardVice=v; }catch(_){} });
-      if(_hardVice){
-        return { text:'This is usually your hard hour', sub:'Right around when '+_hardVice.n+' tends to pull. Nothing has to be happening \u2014 get ahead of it with me.', action:'breath', actionArg:String(_hardVice.n) };
-      }
-      if(hour >= 22 || hour < 5){
-        return { text:'The hard hour\u2019s near', sub:'Late hours are when it pulls \u2014 get ahead of it. One slow minute, before anything rises.', action:'breath' };
-      }
-    }
-  }catch(_){ }
+  // 0. The hard hour comes before anything routine, even on a day already closed.
+  const _hard = _hardHourStep(hour);
+  if(_hard) return _hard;
+  if(dayClosedToday()) return _doneStep();
+  // The first night asks one thing. The text also has to read right from "what should I do?".
+  if(_firstNight(hour)){
+    return { text:'That’s enough for tonight', sub:'You’re here. If something is still sitting with you, tell me how you are.', action:'feeling' };
+  }
   // 0b. RECOVERY AWARENESS. Low readiness + no training yet today \u2192 steer toward rest, not pushing.
   try{
     if(typeof computeReadiness === 'function'){
       const _r = computeReadiness();
       const _trained = (typeof getUnifiedTraining==='function') && getUnifiedTraining().some(t=>t.ts && dayKeyOf(t.ts)===today);
-      if(_r && _r.level === 'rest' && !_trained && hour >= 7 && hour < 20){
+      if(_r && _r.level === 'rest' && !_trained && hour >= 7 && hour < 17){
         return { text:'Your body needs rest today', sub:'Recovery is low \u2014 go gentle. Mobility or a walk, not a max effort.', action:'mobility' };
       }
     }
   }catch(_){ }
   // 1. Morning ritual not done yet today?
   const morningToday = ritualLog('totry_mornings').some(m=>m.ts && dayKeyOf(m.ts)===today);
-  if(!morningToday && hour < 12){
-    return { text:'Start your morning', sub:'Set today\u2019s intention and gratitude.', softenOk:true, action:'morning' };
+  if(!morningToday && hour >= 5 && hour < 12){
+    return { text:'Start your morning', sub:'Set today\u2019s intention and gratitude.', action:'morning' };
   }
-  // 2. After the morning: surface the next thing actually on the calendar today.
-  if(typeof _calEvents === 'function'){
-    const nowMin = new Date().getHours()*60 + new Date().getMinutes();
-    const todayDow = (new Date().getDay()+6)%7;
-    const upcoming = (_calEvents()||[])
-      .filter(e => e.day === todayDow && e.start)
-      .map(e => { const [h,m]=e.start.split(':').map(Number); return {...e, _min:h*60+(m||0)}; })
-      .filter(e => e._min >= nowMin - 30)  // include things starting within the last half hour
-      .sort((a,b)=>a._min-b._min);
-    if(upcoming.length){
-      const nx = upcoming[0];
-      const mins = nx._min - nowMin;
-      const whenTxt = mins <= 0 ? 'now' : mins < 60 ? ('in '+mins+' min') : ('at '+nx.start);
-      return { text: nx.title, sub: 'Coming up '+whenTxt+' \u00b7 tap to see your day', action:'calendar' };
-    }
+  // 2. After the morning: the next thing actually on the calendar today.
+  const _event = _nextEventStep();
+  if(_event) return _event;
+  // 3. From 17:00 closing the day comes before asking about training.
+  if(hour >= 17){
+    return { text:'Close your day', sub:_nextStepCloseSub(), action:'reflect' };
   }
-  // 3. No training logged today?
   const trainedToday = (typeof getUnifiedTraining==='function') && getUnifiedTraining().some(t=>t.ts && dayKeyOf(t.ts)===today);
-  if(!trainedToday && hour >= 10 && hour < 21){
-    return { text:'Log today\u2019s training', sub:'A workout, a walk, anything you did.', softenOk:true, action:'train' };
-  }
-  // 3. Evening: examen / reflection not done? Not on the first night, late — the greeting says rest,
-  //    and this falls through to the done card, which says it too.
-  if(hour >= 17 && !_firstNightLate(hour)){
-    const examenToday = (ls('totry_examens')||[]).some(e=>e.ts && dayKeyOf(e.ts)===today);
-    const eveningToday = ritualLog('totry_evenings').some(e=>e.ts && dayKeyOf(e.ts)===today);
-    if(!eveningToday || !examenToday){
-      return { text:'Close your day', sub:_nextStepCloseSub(), softenOk:true, action:'reflect' };
-    }
+  if(!trainedToday && hour >= 10){
+    return { text:'Log today’s training', sub:'A workout, a walk, anything you did.', action:'train' };
   }
   // 4. Morning's done but it's still early and nothing else pressing — gentle prayer nudge.
   // totry_prayer_done has ZERO writers anywhere in the app, so this was permanently falsy and the home's
@@ -146,18 +212,7 @@ function getNextStep(){
                action:'reflect' };
     }
   }catch(_){ }
-  // 6. Done. If they set themselves something for this week, say it back to them here and ONLY here \u2014
-  //    after "Rest", never as a step. On an active step it would be one more thing to do; on the done
-  //    card it is their own words, remembered. Scrubbed one-line text from goalsForBrain, and both
-  //    sinks are text (renderNextStep uses textContent, brotherGuidance escapes `<`).
-  let _goalSub = '';
-  try{
-    const _gb = (typeof goalsForBrain === 'function') ? goalsForBrain() : null;
-    let _gl = (_gb && _gb.week) ? String(_gb.week) : '';
-    if(_gl.length > 90) _gl = _gl.slice(0, 90).replace(/\s+\S*$/, '').replace(/[\s\u00b7,;:]+$/, '') + '\u2026';
-    if(_gl) _goalSub = 'Rest. This week you set out to: \u201c' + _gl + '\u201d';
-  }catch(_){ _goalSub = ''; }
-  return { text:'You\u2019ve done today\u2019s work', sub:_goalSub || 'Rest, or revisit anything you like.', action:'reflect', done:true };
+  return _doneStep();
 }
 // The home's time-aware greeting — this is what makes the home FEEL different through the day.
 // Morning: invite setting the day. Midday/afternoon: a light check-in. Evening: invite closing it.
@@ -226,15 +281,11 @@ function applyHomeProgressiveDisclosure(){
     // Advanced surfaces, each with the day they unlock. Before that, they're hidden so the home
     // stays calm and graspable. (If a card is already hidden by its own logic, we leave it hidden.)
     const gates = [
-      { id:'home-insight',              unlock:4 },
       { id:'home-readiness-card',       unlock:3 },
       { id:'home-weekly-reflection-card', unlock:7 },
       { id:'home-quickwin-wrap',        unlock:3 },
       { id:'home-calendar-card',        unlock:5 },
-      { id:'today-for-you',             unlock:4 },
-      // A new person has no 'last week' — the weekly check-in only shames them. Hold it until a real
-      // week of data exists. And 'today's mission' is premature before any rhythm is established.
-      { id:'weekly-checkin',            unlock:7 },
+      // The noticing cards hold their own day gates, in renderHomeNoticing().
       { id:'home-today-mission-wrap',   unlock:3 }
     ];
     gates.forEach(g=>{
@@ -265,7 +316,7 @@ function renderHomeDepthFold(){
   if(!toggle||!body) return;
   // Anything worth showing? Check each child's own render intent (style.display) — the body may be
   // collapsed, so offsetHeight would read 0 for all of them.
-  const ids=['home-calendar-card','home-quickwin-wrap','home-readiness-card','home-weekly-reflection-card'];
+  const ids=['home-calendar-card','home-quickwin-wrap','home-low-day','home-readiness-card','home-weekly-reflection-card','home-today-mission-wrap'];
   const anyContent = ids.some(id=>{ const el=document.getElementById(id); return el && el.style.display!=='none'; });
   if(!anyContent){ toggle.style.display='none'; body.style.display='none'; body.dataset._open='0'; return; }
   toggle.style.display='block';
@@ -323,7 +374,7 @@ function wovenWeek(){
     // every day a use was logged, from BOTH stores — the newer per-use log and the older history
     const slipped = {};
     try{ (ls('totry_vice_uses')||[]).forEach(function(u){ if(u&&u.ts) slipped[dayKeyOf(u.ts)]=1; }); }catch(_){}
-    vs.forEach(function(v){ try{ (v.relapseHistory||[]).forEach(function(r){ if(r&&r.date) slipped[dayKeyOf(r.date)]=1; }); }catch(_){} });
+    vs.forEach(function(v){ try{ if(v.lastLoss) slipped[dayKeyOf(v.lastLoss)]=1; (v.relapseHistory||[]).forEach(function(r){ if(r&&r.date) slipped[dayKeyOf(r.date)]=1; }); }catch(_){} });
     // the earliest day any vice was taken on
     let since = null;
     vs.forEach(function(v){
@@ -340,7 +391,7 @@ function wovenWeek(){
       const spirit= onDay(morn,k) || onDay(eve,k);
       const rest  = !!(trk[k] && trk[k].sleep);
       const n = (fight?1:0)+(body?1:0)+(spirit?1:0)+(rest?1:0);
-      out.push({ key:k, today:k===today, fight:fight, body:body, spirit:spirit, rest:rest, n:n });
+      out.push({ key:k, today:k===today, fight:fight, body:body, spirit:spirit, rest:rest, n:n, slipped:!!slipped[k] });
     });
   }catch(_){ }
   return out;
@@ -349,7 +400,7 @@ function wovenWeek(){
 // compute, which is the card's whole claim stated as a number rather than asserted in a sentence.
 function wovenDays(week){ try{ return (week||wovenWeek()).filter(function(d){ return d.n>=2; }).length; }catch(_){ return 0; } }
 
-function renderLifeWoven(boxId){
+function renderLifeWoven(boxId, slot){
   const box=document.getElementById(boxId||'home-woven'); if(!box) return;
   const s=(typeof getLifeState==='function')?getLifeState():null;
   if(!s){ box.innerHTML=''; return; }
@@ -393,23 +444,26 @@ function renderLifeWoven(boxId){
   // it costs the FIRST fact's number. The row takes the one about TODAY where there is one, and
   // the week belongs to the footer, which already says it without competing for the same 120px.
   const bodyTxt = bodyBits.length ? bodyBits[bodyBits.length-1] : 'Open';
-  // THE FIGHT — clean streak (quit) or holding the line (moderate)
-  const vs=(s.fight&&s.fight.vices)||[]; let fightTxt;
-  if(!vs.length) fightTxt='Yours to name';
-  else { const q=vs.filter(v=>viceIsAbstinence(v)); if(q.length){ const mc=Math.max.apply(null,q.map(v=>v.cleanDays||0));
-    // "0 days clean", sixty seconds after naming your first fight, directly under a vice card
-    // that says "Day 1 of the fight". Two surfaces, one person, opposite arithmetic \u2014 and the one
-    // that greets them is the discouraging one. Zero full days HAVE passed, so the number is not
-    // wrong; it is the wrong thing to say. Day one is where everybody starts, and where anybody
-    // who slips returns.
-    fightTxt = mc === 0 ? 'day one' : plural(mc,'day')+' clean'; } else { const lg=vs.filter(v=>v.kind==='letgo'); /* v.cleanDays is null for a letting-go goal BY DESIGN: viceCleanDays() refuses to count clean days for something that has no unclean ones. So `|| 0` printed 'letting go, day 0' forever — on day 1 and day 42 alike — while the vice card said '41 days of choosing yourself'. renderHomeQuickWins already counts this correctly from startDate; same sum here. */ const lgDay=lg.length?Math.max.apply(null,lg.map(function(v){ return v.letGoDays || 0; })):0; fightTxt = lg.length ? (lgDay>0 ? 'letting go, day '+lgDay : 'letting go') : vs.some(v=>v.mode==='moderate') ? 'holding your line' : 'just watching'; } }
+  // THE FIGHT — one fight, by name, and the same one the Fight tab leads with. The longest run of several
+  // belonged to a fight the row never named.
+  const vs=(s.fight&&s.fight.vices)||[]; let fightTxt='Yours to name';
+  let lead=null;
+  if(vs.length){
+    try{ loadV(); const v=vices[leadFightIdx()]; lead=(v && vs.find(x=>x.name===v.n)) || null; }catch(_){ }
+    lead = lead || vs[0];
+    // No full day yet is "day one", which is what the vice card says too.
+    if(viceIsAbstinence(lead)) fightTxt = lead.cleanDays ? plural(lead.cleanDays,'day')+' clean' : 'Day one';
+    else if(lead.kind==='letgo') fightTxt = lead.letGoDays>0 ? 'Letting go, day '+lead.letGoDays : 'Letting go';
+    // Somebody only watching loneliness or anger is not holding a line.
+    else fightTxt = lead.mode==='moderate' ? 'Holding your line' : 'Just watching';
+  }
   // SPIRIT — the daily rhythm. A row VALUE states a value: iOS puts "On" and "Automatic" in this
   // slot, never an instruction. Its neighbours here say "30 days clean", "825 cal left", "$6,350
   // debt" — states — and this one said "set your intention", a lowercase imperative asking for the
   // third time on one screen for something the hero's own button already asks for. Same four
   // states, said as states, and "day closed ✓" loses the typed check: a character borrowed from a
   // font is not this app's icon language, and the row is a door, not a checkbox.
-  const mornDone=ritualLog('totry_mornings').some(dOn); const evenDone=ritualLog('totry_evenings').some(dOn);
+  const mornDone=ritualLog('totry_mornings').some(dOn); const evenDone=dayClosedToday();
   const spiritTxt = evenDone?'Day closed' : mornDone?'Morning kept' : (h<15?'Morning open':'Evening open');
   // MONEY
   const m=s.money||{}; const moneyBits=[];
@@ -427,7 +481,7 @@ function renderLifeWoven(boxId){
   // lines under its own value on every phone. A row cell is one line that truncates; the component
   // knows that and no call site has to remember it.
   const rows=[
-    iosRow({icon:'shield',tone:'blue',title:'The fight',value:fightTxt,onclick:"go('fight')"}),
+    iosRow({icon:'shield',tone:'blue',title:'The fight',sub:lead?lead.name:'',value:fightTxt,onclick:"go('fight')"}),
     // Teal, not green: this row's value is body data (a weigh-in and what is left to eat), which is
     // the tone Grow's own Track row carries. Green is food, and it was carrying four meanings at once.
     iosRow({icon:'dumbbell',tone:'teal',title:'Body',value:bodyTxt,onclick:"go('grow')"}),
@@ -441,10 +495,7 @@ function renderLifeWoven(boxId){
   // own soul statement and this is the surface that is supposed to show it — and every value here
   // was computed independently, with no sentence anywhere that exists BECAUSE two fronts are both
   // true. The footer carries one now, and it is only ever said when it is earned.
-  const _cleanBest = (function(){ try{
-    const q = vs.filter(function(v){ return viceIsAbstinence(v); });
-    return q.length ? Math.max.apply(null, q.map(function(v){ return v.cleanDays||0; })) : 0;
-  }catch(_){ return 0; } })();
+  const _clean = (lead && viceIsAbstinence(lead)) ? (lead.cleanDays||0) : 0;
   // A DEFAULT IS NOT SOMETHING THEY DID. `bodyBits` is non-empty for a brand-new person because a
   // calorie GOAL exists ("2,100 cal left") before they have logged anything — caught by screenshotting
   // the real first-run Home, where the day-one footer never appeared. Count a front as live only on
@@ -452,17 +503,25 @@ function renderLifeWoven(boxId){
   const _live = [vs.length>0, (t.sessions7>0 || n.todayCal>0), (mornDone||evenDone), moneyBits.length>0]
                   .filter(Boolean).length;
   const _sess = t.sessions7||0;
+  const _wk = wovenWeek();
+  // After days away nobody here knows how those days went, so the week is not called clean.
+  const _noSlip = !_wk.some(function(d){ return d.slipped; }) && !(typeof welcomeBackDays==='function' && welcomeBackDays());
+  const _trainedToday = (typeof getUnifiedTraining==='function' ? getUnifiedTraining() : (ls('totry_workouts')||[]))
+    .some(function(x){ return x && x.ts && dayKeyOf(x.ts)===today; });
   let _footer = '';
   if(rc>=3) _footer = rc+' times, you came here and walked back into your life.';
   // Nothing anywhere: day one. Say what this IS, rather than four things it is not.
   else if(_live===0) _footer = 'It fills in as you go — one thing today is enough.';
-  // A cross-front fact: true only because two fronts are both true, which is the whole claim.
-  else if(_sess>0 && _cleanBest>0)
-    _footer = plural(_sess,'session')+' this week, and you were clean through every one.';
-  else if(_sess>0 && (n.todayCal!=null && n.todayCal>0))
+  // A cross-front fact, and only a true one: a whole week clean in the fight on the row above, and no slip
+  // in any other.
+  else if(_sess>0 && _clean>=7 && _noSlip)
+    _footer = plural(_sess,'session')+' in seven days, and you were clean through every one.';
+  else if(n.todayCal>0 && _trainedToday)
     _footer = 'You trained today, and you fuelled it.';
-  else if(_cleanBest>0 && (mornDone||evenDone))
-    _footer = plural(_cleanBest,'day')+' clean, and you kept today\u2019s rhythm.';
+  else if(_clean>0 && _noSlip && (mornDone||evenDone))
+    _footer = plural(_clean,'day')+' clean, and you kept today\u2019s rhythm.';
+  // "In seven days", like the picture under it: the habits below count from Monday and say "this week".
+  else if(_sess>0) _footer = plural(_sess,'session')+' in seven days.';
   // ── THE PICTURE ────────────────────────────────────────────────────────────────────────────────
   // The owner's verdict on this card was four things: "a list not a picture", "the fronts don't
   // connect", "it doesn't lead", and buried (fixed earlier — it sits second on Home now). Four
@@ -476,7 +535,6 @@ function renderLifeWoven(boxId){
   //     doors, they are the only place "$6,350 debt" can be said, and on day one four honest states
   //     beat four empty shapes. A micro-track inside a row was tried and rendered — it steals the
   //     value's width and truncated to "30 days cl..." and "$6,...", which is the defect v643 fixed.
-  const _wk = wovenWeek();
   const _wd = wovenDays(_wk);
   const FRONTS = [['fight','Fight'],['body','Body'],['spirit','Spirit'],['rest','Rest']];
   const _loom = (function(){
@@ -499,7 +557,8 @@ function renderLifeWoven(boxId){
     });
     return g+'</svg>';
   })();
-  const _loomBlock =
+  // Seven empty days is a grid of nothing, so it is drawn once there is one mark in it.
+  const _loomBlock = !_wk.some(function(d){ return d.n>0; }) ? '' :
     '<div style="display:flex;gap:10px;align-items:stretch;margin:4px 0 14px">'+
       '<div style="display:flex;flex-direction:column;justify-content:space-between;padding:2px 0">'+
         FRONTS.map(function(f){ return '<div style="font-family:var(--font-text);font-size:13px;color:var(--tx2);line-height:1">'+f[1]+'</div>'; }).join('')+
@@ -523,28 +582,28 @@ function renderLifeWoven(boxId){
 
   // THE LEAD. Top rung is ANTI-ENGAGEMENT and that is deliberate: when today already holds two
   // threads the card does not ask for a third, it hands the person back to their life. That is the
-  // one button no competitor ships, and it is this app's soul stated as a control.
+  // one button no competitor ships, and it is this app's soul stated as a control. From 17:00 only, and
+  // a night's sleep is not a thing done today.
   const _todayD = _wk.length ? _wk[_wk.length-1] : null;
+  const _marks = _todayD ? [_todayD.fight,_todayD.body,_todayD.spirit].filter(Boolean).length : 0;
   let _lead = '';
   if(_live===0){
     _lead = '<div class="ios-footnote" style="margin-top:12px">It fills in as you go — one thing today is enough.</div>';
-  } else if(_todayD && _todayD.n>=2){
-    _lead = '<button class="btn quiet" style="width:100%;margin-top:14px" onclick="_logRelease(\'woven\');showToast(\'Enough\',\'You held more than one thing today. Go and live it.\')">You’ve done enough today</button>';
-  } else if(_todayD && !_todayD.body){
+  } else if(_marks>=2){
+    if(h>=17 && !evenDone) _lead = '<button class="btn quiet" style="width:100%;margin-top:14px" onclick="_logRelease(\'woven\');showToast(\'Enough\',\'You held more than one thing today. Go and live it.\')">You’ve done enough today</button>';
+  } else if(boxId!=='ob-woven' && _todayD && !_todayD.body && !_heroHasButton() && !(slot===undefined ? homeSlot() : slot) && !evenDone && h>=5 && h<17){
     _lead = '<button class="btn" style="width:100%;margin-top:14px" onclick="go(\'grow\')">Put one thing into today</button>';
-  } else if(_todayD && !_todayD.spirit){
-    _lead = '<button class="btn" style="width:100%;margin-top:14px" onclick="go(\'soul\')">Close the day</button>';
   }
 
   box.innerHTML =
     '<div class="ios-section"><div class="card home-card" style="padding:16px">'+
       '<div class="eyebrow">Your life, woven</div>'+
       _count + _sayHtml + _loomBlock +
-      '<div style="margin:0 -16px">'+iosList(rows)+'</div>'+
+      '<div style="margin:0 -16px -28px">'+iosList(rows)+'</div>'+
       _lead+
     '</div></div>';
 }
-function renderHomeGreeting(){
+function renderHomeGreeting(slot){
   const hiEl = document.getElementById('home-greeting-hi');
   const subEl = document.getElementById('home-greeting-sub');
   const actEl = document.getElementById('home-greeting-action');
@@ -553,7 +612,8 @@ function renderHomeGreeting(){
   const h = new Date().getHours();
   const today = dayKeyOf();
   const didMorning = ritualLog('totry_mornings').some(m => m.ts && dayKeyOf(m.ts)===today);
-  const didEvening = ritualLog('totry_evenings').some(e => e.ts && dayKeyOf(e.ts)===today);
+  const didEvening = dayClosedToday();
+  if(slot === undefined) slot = homeSlot();
 
   let hi, sub, actLabel='', actType='', daypart;
   if(h < 5){
@@ -568,22 +628,21 @@ function renderHomeGreeting(){
   } else if(h < 17){
     daypart='day';
     hi = (name ? ('How\u2019s the day, '+name+'?') : 'How\u2019s the day going?');
-    sub = didMorning ? 'You set out with intention this morning. Still on the path?' : 'The day\u2019s underway \u2014 it\u2019s never too late to choose how you meet it.';
+    sub = didMorning ? 'You set out with intention this morning. It still counts.' : 'The day\u2019s underway \u2014 it\u2019s never too late to choose how you meet it.';
     actLabel = 'Check in with me'; actType='companion';
   } else {
     daypart='dusk';
     hi = (name ? ('Good evening, '+name+'.') : 'Good evening.');
-    if(didEvening){ sub = 'You\u2019ve closed the day honestly. Rest well \u2014 tomorrow is grace, new again.'; }
-    // DAY ONE, LATE. Somebody who installed tonight has usually come in through the Feeling Door, and
-    // the Release they were just handed said "put me down, go live the next hour". Home then offered
-    // an eight-step evening ritual. On the first night it says what the before-5am branch says, with
-    // no button; the ritual is still one tab away for anybody who wants it. The rule lives in
-    // _firstNightLate(), because getNextStep() has to ask exactly the same question.
-    else if(_firstNightLate(h)){
-      sub = 'Rest is part of the work. When you\u2019re ready, the morning will be here.';
-    }
-    else { sub = 'The day is winding down. Want to look back on it together before you rest?'; actLabel='Close the day'; actType='evening'; }
+    sub = 'The day is winding down. Want to look back on it together before you rest?'; actLabel='Close the day'; actType='evening';
   }
+  // A closed day is asked for nothing more.
+  if(didEvening && h >= 5){ sub = 'You\u2019ve closed the day honestly. Rest well \u2014 tomorrow is grace, new again.'; actLabel=''; actType=''; }
+  // The first night asks how they are, at any hour of it, and offers no ritual.
+  else if(!didEvening && _firstNight(h)){ sub = 'You\u2019re here. That\u2019s enough for tonight.'; actLabel='How are you right now?'; actType='feeling'; }
+  // A day they marked as low is asked for nothing but company.
+  else if(slot === 'low'){ sub = 'Go gently. Nothing here has to be done today.'; actLabel='Check in with me'; actType='companion'; }
+  // After a slip the grace card holds the one button, and the sentence above it asks nothing.
+  if(slot === 'grace'){ sub = 'Start here. Everything else can wait.'; actLabel=''; actType=''; }
   if(h >= 21 || h < 5) daypart = 'night';
   try{ document.body.setAttribute('data-daypart', daypart); }catch(_){}
   // Identity line in the hero (what they're becoming), quietly shown.
@@ -608,77 +667,39 @@ function homeGreetingAction(){
   if(t==='morning') go('morning');
   else if(t==='evening') go('reflect'); // the evening ritual lives in tab-reflect ("close the day"); go('evening') was a dead-end
   else if(t==='companion'){ if(typeof openCompanionForUrge==='function') openCompanionForUrge(); }
+  else if(t==='feeling'){ if(typeof openFeelingDoor==='function') openFeelingDoor(); }
+}
+function _heroHasButton(){
+  const a = document.getElementById('home-greeting-action');
+  return !!(a && a.style.display !== 'none' && (a.textContent || '').trim());
 }
 
-// The hero's button names the ACT ('morning' / 'evening' / 'companion'); the next step names the
-// ACTION it runs ('morning' / 'reflect' / …). These two pairs are the same room by different names —
-// the evening ritual lives in tab-reflect — and they are the only two that can collide. Declared
-// above its one reader, because in one shared top-level scope a const has a temporal dead zone.
-const _HERO_ACT = { morning:'morning', reflect:'evening' };
-function renderNextStep(){
+// The slot's row: the hard hour or the next event. Everything else getNextStep() can ask for is already
+// the hero's button, and two buttons to one room is not emphasis.
+function renderNextStep(slot){
   const el = document.getElementById('next-step-anchor');
   if(!el) return;
-  // The row lives in a grouped section with its own header, so hiding the ROW alone would leave a
-  // "NEXT" label sitting over an empty list. Hide the section; the row's own display stays in step.
+  if(slot === undefined) slot = homeSlot();
   const sec = document.getElementById('next-step-section');
-  const _hide = () => { el.style.display='none'; if(sec) sec.style.display='none'; };
-  // Don't compete with the first-run card for brand-new users. Same clock as that card
-  // (daysInstalled, not getDayCount): with the card on install days and this guard on journey days,
-  // somebody 40 days in who reset their journey start lost this row for three days with no checklist
-  // above it, and somebody who set day one back to the day they quit got both on minute one.
-  if(!ls('totry_firstrun_dismissed') && daysInstalled() <= 3){ _hide(); return; }
-  const step = getNextStep();
-  // TWO ASKS FOR ONE ACT. The hero's filled button and this row resolved to the same room — "Begin
-  // the morning" 24pt above "Start your morning", both go('morning') — and the softening subtitle
-  // ("just this one thing for now") sat under the SECOND copy of the first thing. 32-presence.js
-  // dedupes its own card against the hero for exactly this reason, in _heroAlreadyAsks: "two buttons
-  // to the same room is not emphasis". This row never asked. The hero keeps the ask because it is
-  // above the fold; NEXT appears when the hero is hidden or is asking for something else.
-  if(typeof _heroAlreadyAsks === 'function' && _heroAlreadyAsks(_HERO_ACT[step.action])){ _hide(); return; }
+  const step = slot === 'hard' ? _hardHourStep(new Date().getHours()) : slot === 'event' ? _nextEventStep() : null;
+  // Hide the SECTION: hiding the row alone would leave a "NEXT" label over an empty list.
+  if(!step){ el.style.display='none'; if(sec) sec.style.display='none'; return; }
   const t = document.getElementById('next-step-text');
   const sub = document.getElementById('next-step-sub');
   if(t) t.textContent = step.text;
-  // On a heavy day (several things pending), gently acknowledge it and narrow to just this one —
-  // reduces the paralysis of seeing every open loop at once. Calm, not naggy; only when it applies.
-  let subText = step.sub;
-  try{
-    if(!step.done && typeof _countOpenLoops==='function'){
-      const open = _countOpenLoops();
-      // keepSub was opt-OUT, so I marked three steps and missed the calendar one — whose headline is a
-      // bare user-typed event title ("Physio with Dan") and whose sub carries the only "when" on the
-      // card ("Coming up in 20 min"). Overwriting it left an appointment with no time anywhere on the
-      // screen. Worse, opt-out means the NEXT step added here inherits the trap by default.
-      // Inverted: a step is softened only if it says its sub is generic encouragement.
-      if(open >= 4 && step.softenOk) subText = 'A lot\u2019s on your plate today \u2014 don\u2019t carry it all at once. Just this one thing for now.';
-    }
-  }catch(_){}
-  if(sub) sub.textContent = subText;
+  if(sub) sub.textContent = step.sub;
   el.dataset.action = step.action;
   if(step.actionArg != null) el.dataset.actionArg = String(step.actionArg);
   else delete el.dataset.actionArg;
-  el.style.opacity = step.done ? '0.75' : '1';
   el.style.display = 'flex';
   if(sec) sec.style.display = '';
-}
-// Count the open daily loops (used only to soften the framing on heavy days — never to nag).
-function _countOpenLoops(){
-  const today = dayKeyOf();
-  let open = 0;
-  try{
-    if(!ritualLog('totry_mornings').some(m=>m.ts && dayKeyOf(m.ts)===today)) open++;
-    if(!ritualLog('totry_evenings').some(e=>e.ts && dayKeyOf(e.ts)===today)) open++;
-    if(typeof loadH==='function'){ loadH(); const ti=(typeof tIdx==='function')?tIdx():0; const undone=(typeof habits!=='undefined'&&Array.isArray(habits))?habits.filter(h=>h.d&&h.d[ti]!==1).length:0; if(undone>0) open++; }
-    const trained = (typeof getUnifiedTraining==='function') && getUnifiedTraining().some(t=>t.ts && dayKeyOf(t.ts)===today);
-    if(!trained) open++;
-  }catch(_){}
-  return open;
 }
 // The next-step action used to be a STRING OF CODE stored on a DOM dataset attribute and run through
 // `new Function(action)()`. Every value was a literal except one, which interpolated the person's own
 // vice name — defended by stripping quotes and backslashes. That denylist held, but it is the fragile
 // way to secure an eval sink, and the sink itself was reachable from a DOM attribute in an app that has
 // already had two XSS fixes. So there is no sink any more: the dataset carries a KEY, the argument
-// travels as DATA, and the only things that can run are the seven listed here.
+// travels as DATA, and the only things that can run are the ones listed here.
 const NEXT_STEP_ACTIONS = {
   morning:  () => go('morning'),
   reflect:  () => go('reflect'),
@@ -686,6 +707,7 @@ const NEXT_STEP_ACTIONS = {
   train:    () => go('train'),
   calendar: () => go('calendar'),
   mobility: () => { go('train'); setTimeout(function(){ try{ setPTTab('mobility'); }catch(_){ } }, 250); },
+  feeling:  () => { if(typeof openFeelingDoor==='function') openFeelingDoor(); },
   breath:   (arg) => { if(typeof _hardHourBreath==='function') _hardHourBreath(arg || undefined); },
 };
 function doNextStep(){
@@ -695,20 +717,14 @@ function doNextStep(){
   if(!fn){ if(key) console.warn('unknown next-step action:', key); return; }
   try{ fn(el.dataset.actionArg || ''); }catch(e){ console.warn('next step action failed', e); }
 }
+// Today's circle ticks the habit, here and in the evening alike: one ring, one toggle. The six days before
+// it are only a record. No score and no streak; a planned rest day is not a miss.
 function renderHomeHabits(){
   autoTickHabits();
   loadH();
   const ti = tIdx();
   const list = document.getElementById('home-habit-list');
   if(!list) return;
-  list.innerHTML = '';
-  // The two scores and the instructions are a stat pair ABOVE the card and a footnote BELOW it now,
-  // so the card holds only the grid. Both are hidden until there is something to put in them.
-  const sumBox = document.getElementById('home-habit-summary');
-  const noteBox = document.getElementById('home-habit-note');
-  if(sumBox){ sumBox.innerHTML=''; sumBox.style.display='none'; }
-  if(noteBox){ noteBox.textContent=''; noteBox.style.display='none'; }
-
   if(!habits.length){
     // Used to read "Add them in Settings" — there is no habit UI in Settings, so this sent every new
     // user looking for something that does not exist. Now it offers the thing directly, in the
@@ -716,231 +732,34 @@ function renderHomeHabits(){
     list.innerHTML = '<div class="ios-empty">'+svgIcon('target',44)+
       '<div class="ios-empty-title">No habits yet</div>'+
       '<div class="ios-empty-body">Pick one small thing you want to be true of you most days.</div>'+
-    '</div><button class="btn primary" onclick="openAddHabit()">Add your first habit</button>';
+    '</div><button class="btn" onclick="openAddHabit()">Add your first habit</button>';
     return;
   }
-  
-  // Build the LAST 7 DAYS rolling history (today inclusive on the right edge).
-  // We read habit history if it exists, otherwise fall back to this week's d[] array
-  // mapping Monday=0..Sunday=6 onto the last 7 calendar days.
-  const today = new Date();
-  const dayLabels = [];
-  for(let offset = 6; offset >= 0; offset--){
-    const d = new Date(today.getTime() - offset * 86400000);
-    dayLabels.push({
-      letter: ['S','M','T','W','T','F','S'][d.getDay()],
-      isToday: offset === 0,
-      offset: offset, // 6 = oldest, 0 = today
-      date: d
-    });
-  }
-  
-  // Helper to read habit completion for a given offset (0=today, 1=yesterday, ...)
-  // We use the d[] array indexed by getDay()-style mapping where d[0]=Monday..d[6]=Sunday
-  // Today's index in d[] is ti. So offset N back = (ti - N + 7) % 7.
-  const cellFor = (habit, offset) => {
-    const idx = ((ti - offset) % 7 + 7) % 7;
-    return habit.d[idx] === 1;
-  };
-  
-  // Header: past 7 days perfect-day count
-  // Only days this week are knowable (the ring holds Monday->Sunday of the current week), so counting
-  // six days back claimed knowledge of days whose slots belong to a different week.
-  let pastPerfect = 0;
-  // DAYS WE CAN ACTUALLY SPEAK TO: ones that have happened this week AND that the person has had
-  // the app for. Counting from Monday alone graded days before they installed — someone who signed
-  // up on a Saturday met a card reading "0/5 perfect" and six rows of "0/5 this week", a verdict on
-  // five days they had never seen. getDayCount() is 1 on the first day, so this is 0 then, and the
-  // card falls to its own "starts today" / "day one" copy.
-  const _daysHere = (typeof getDayCount === 'function') ? Math.max(0, getDayCount() - 1) : 6;
-  // ...but never argue with their own data. A tick on an earlier day this week is proof they were
-  // here for it, whatever the install date says — a restored backup, a reinstall, a device clock
-  // that moved. Clamping on getDayCount() alone told someone with three sessions logged this week
-  // that it was their first day.
-  let _tickedBack = 0;
-  for(let off = 1; off <= Math.min(6, ti); off++){
-    if(habits.some(h => cellFor(h, off))) _tickedBack = off;
-  }
-  const knowable = Math.min(6, ti, Math.max(_daysHere, _tickedBack));
-  // Counted INCLUSIVE of today, because the seven cells beside these captions include today. The
-  // loops started at off=1 while the row rendered a tick for off=0, so every caption sat exactly
-  // one behind its own ticks: "5/5 this week" printed next to six green cells.
-  const elapsed = knowable + 1;
-  // A HABIT WITH A WEEKLY TARGET CANNOT MAKE A DAY IMPERFECT. v565 taught the habit ROW about h.pw and
-  // stopped there, so someone who lifts three times a week and has hit all three read "2/4 perfect" in
-  // 18px at the top of this card while the row 40px below it said "3 of 3 \u2713". One week, measured two
-  // ways, and the headline is the one that judges. A day a target habit is not due is not a failure, so
-  // only genuinely daily habits can decide whether a day was perfect.
-  const _isDaily = h => !(h && h.pw >= 1 && h.pw <= 6);
-  const _dailyHabits = habits.filter(_isDaily);
-  for(let off = 0; off <= knowable; off++){
-    if(_dailyHabits.length && _dailyHabits.every(h => cellFor(h, off))) pastPerfect++;
-  }
-  // And when EVERY habit is a weekly target there are no perfect days to count — "0/4 perfect" would be
-  // a verdict on a week the person may be winning. Measure the week itself instead.
-  const _weeklyOnly = !_dailyHabits.length && habits.length > 0;
-  let _wkHits = 0, _wkTarget = 0;
-  if(_weeklyOnly) habits.forEach(h => {
-    _wkTarget += h.pw;
-    for(let off = 0; off <= knowable; off++) if(cellFor(h, off)) _wkHits++;
-  });
-  const todayDone = habits.filter(h => cellFor(h, 0)).length;
-  const todayTotal = habits.length;
-  
-  // THE SCORES ARE STAT TILES, NOT A PANEL INSIDE THE CARD. This was a --bg3 box nested inside the
-  // habit card \u2014 a card inside a card \u2014 with the two labels in one grey and the two numbers in two
-  // different greys, the right-hand one wearing a DOTTED UNDERLINE to suggest it could be tapped.
-  // They are the same tiles Money and Grow use, on the ground above the card, and the tappable one
-  // says so in the tint, which is how iOS says it.
-  const summary = sumBox || list;
-  summary.innerHTML =
-    '<div class="ios-stat">' +
-      '<div class="ios-stat-label">' + (knowable ? 'This week so far' : 'This week') + '</div>' +
-      '<div class="ios-stat-value" style="font-size:22px">' +
-        (knowable
-          ? (_weeklyOnly ? (_wkHits + ' of ' + _wkTarget + ' this week' + (_wkHits >= _wkTarget ? ' \u2713' : ''))
-                         : (pastPerfect + '/' + elapsed + ' perfect'))
-          : 'starts today') + '</div>' +
-    '</div>' +
-    '<div class="ios-stat" style="cursor:pointer" id="home-habit-today">' +
-      '<div class="ios-stat-label">Today so far</div>' +
-      '<div class="ios-stat-value" style="font-size:22px;color:var(--go)">' + todayDone + '/' + todayTotal + '</div>' +
-    '</div>';
-  if(sumBox) sumBox.style.display = '';
-  // This card counted the day and offered no way to move it. The grid is deliberately read-only
-  // (ticking belongs to the evening, where it is one step of closing the day) \u2014 but "0/3" with no
-  // route is a scoreboard with no game. The score itself is now the door to the tick list.
-  const _todayTile = summary.querySelector('#home-habit-today');
-  if(_todayTile) _todayTile.onclick = function(){
-    if(typeof go !== 'function') return;
-    go('reflect');
-    // go('reflect') lands on evening step 0 — the mood question — and the tick boxes are on step 3,
-    // so "tap today's score to tick them off" put the person three taps from any tick box. Land on
-    // the step that actually HOLDS the list, found at runtime rather than hardcoded, because the
-    // evening's step anchors have been renumbered before and a magic 3 would rot silently.
-    let _tries = 0;
-    const _land = function(){
-      const tl = document.getElementById('evening-habit-tick-list');
-      const holder = tl && tl.closest ? tl.closest('[data-mstep]') : null;
-      const n = holder ? parseInt(holder.getAttribute('data-mstep'), 10) : NaN;
-      if(isFinite(n) && typeof eveningStep === 'function'){ eveningStep(n); return; }
-      if(++_tries < 12) setTimeout(_land, 90);   // the flow renders on a timeout after go()
-    };
-    setTimeout(_land, 120);
-  };
-  
-  // Day-letter row across the top
-  const headerRow = document.createElement('div');
-  // The name column used to be 1 of 8 EQUAL columns, which on a 375px iPhone left it 36px wide — so
-  // every habit rendered as "Mor…", "No v…", "Pra…" and the grid became unreadable at a glance. The day
-  // cells only ever hold a tick or a dot, so they are clamped small and the name takes what is left.
-  headerRow.style.cssText = 'display:grid;grid-template-columns:minmax(84px,1.6fr) repeat(7,minmax(16px,22px));gap:3px;align-items:center;margin-bottom:4px;padding:0;max-width:100%';
-  headerRow.innerHTML = '<div></div>' + dayLabels.map(d =>
-    '<div style="font-family:var(--font-text);font-size:13px;text-align:center;color:' + (d.isToday ? 'var(--go)' : 'var(--tx3)') + '">' + d.letter + '</div>'
-  ).join('');
-  list.appendChild(headerRow);
-  
-  // Each habit as a row: name on left, last 7 day cells on right (oldest left, today right)
-  habits.forEach((h, hi) => {
-    const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:minmax(84px,1.6fr) repeat(7,minmax(16px,22px));gap:3px;align-items:center;padding:10px 0;border-top:.5px solid var(--bd);max-width:100%';
-    
-    // Past 6 days hit count for at-a-glance pattern
-    let pastHits = 0;
-    for(let off = 0; off <= knowable; off++) if(cellFor(h, off)) pastHits++;
-    // Against a TARGET when the person set one, against elapsed days when they did not. Someone who
-    // lifts three times a week and has done all three was reading "3/5 this week" — measured against
-    // days that merely passed, so two planned rest days looked like two failures. With a target it
-    // reads "3 of 3 this week" and goes green, which is the truth.
-    const _pw = (h && h.pw >= 1 && h.pw <= 7) ? h.pw : null;
-    const _weekHits = (function(){ let n = 0; for(let off = 0; off <= knowable; off++) if(cellFor(h, off)) n++; return n; })();
-    const pastColor = _pw
-      ? (_weekHits >= _pw ? 'var(--gr)' : _weekHits >= Math.ceil(_pw * 0.6) ? 'var(--go)' : 'var(--tx3)')
-      : (pastHits >= 5 ? 'var(--gr)' : pastHits >= 3 ? 'var(--go)' : 'var(--tx3)');
-    
-    const nameCell = document.createElement('div');
-    nameCell.style.cssText = 'min-width:0;overflow:hidden';
-    const _anc = habitAnchor(h);
-    // The name is the door to the anchor. The 7 cells stay read-only exactly as before — this is
-    // not ticking, so it doesn't break the "ticking lives in the evening" rule.
-    nameCell.style.cursor = 'pointer';
-    // The name carried a DOTTED UNDERLINE to advertise its tap, and its two sub-lines sat at 11px in
-    // two different colours. The name is a plain row title; both sub-lines are the one 13pt footnote
-    // size, and the tap is advertised the way iOS advertises one \u2014 the anchor line in the tint.
-    nameCell.innerHTML =
-      '<div style="font-size:17px;letter-spacing:-0.006em;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + _escFew(h.n) + '</div>' +
-      (_anc
-        ? '<div style="font-family:var(--font-text);font-size:13px;color:var(--go);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">after ' + _escFew(_anc) + '</div>'
-        : (!window.__anchorHintShown ? (window.__anchorHintShown = true, '<div style="font-family:var(--font-text);font-size:13px;color:var(--go);margin-top:1px">Anchor it to a cue</div>') : '')) +
-      '<div style="font-family:var(--font-text);font-size:13px;color:' + pastColor + ';margin-top:1px">' + (knowable ? ((_pw ? (_weekHits + ' of ' + _pw + (_weekHits >= _pw ? ' \u2713' : '')) : (pastHits + '/' + elapsed)) + ' this week') : 'day one') + '</div>';
-    nameCell.onclick = function(){ if(typeof openHabitAnchor==='function') openHabitAnchor(hi); };
-    row.appendChild(nameCell);
-    
-    // 7 day cells: index 0 = 6 days ago (leftmost), index 6 = today (rightmost)
-    dayLabels.forEach((dl, idx) => {
-      const offset = 6 - idx; // 6=oldest, 0=today
-      const done = cellFor(h, offset);
-      const isToday = dl.isToday;
-      // Days before this Monday sit outside what the ring can speak to — its seven slots describe the
-      // CURRENT week only. Drawing them as empty circles read as "you missed that day", which is a
-      // different lie from the stale ticks that used to appear there. Shown as unknown instead.
-      const unknown = offset > ti;
-      
-      const cell = document.createElement('div');
-      let bg, border, color, mark;
-      
-      // FILLED OR EMPTY, NEVER DOTTED. Each state here was a different BORDER — dotted for no record,
-      // dashed for today, solid green for done — so one row of seven days read as four kinds of sketch
-      // outline, which is as generated-looking as this screen gets. A day is a dot: filled when it
-      // happened, an empty recess when it did not, a tint ring on today. And the mark inside was set
-      // in "DM Mono, monospace", a family this app does not ship — every one of these cells has been
-      // rendering in the browser's own Courier.
-      if(unknown){
-        bg = 'transparent';
-        border = '0';
-        color = 'var(--tx3)';
-        mark = '\u2013';                       // en dash: no record, not a miss
-      } else if(done){
-        bg = isToday ? 'var(--go)' : 'var(--gr)';
-        border = '0';
-        color = 'var(--on-tint)';
-        mark = '✓';
-      } else if(isToday){
-        bg = 'var(--fill2)';
-        border = '1.5px solid var(--go)';
-        color = 'var(--go)';
-        mark = '';
-      } else {
-        bg = 'var(--fill2)';
-        border = '0';
-        color = 'var(--tx3)';
-        mark = '';
-      }
-
-      cell.style.cssText =
-        'width:100%;max-width:26px;aspect-ratio:1/1;min-height:24px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;' +
-        'font-family:var(--font-rounded);font-size:13px;font-weight:600;box-sizing:border-box;' +
-        'background:' + bg + ';border:' + border + ';color:' + color + ';user-select:none' +
-        '';   // no cursor:pointer — this grid is deliberately read-only (see below), so it must not
-              // advertise a tap it will not honour.
-
-      cell.textContent = mark;
-      // Home grid is READ-ONLY — an at-a-glance view of the last 7 days. Habits auto-tick from
-      // logged activity; manual ticking lives in the evening reflection, not here.
-      row.appendChild(cell);
-    });
-    
-    list.appendChild(row);
-  });
-  
-  // THE INSTRUCTIONS ARE A FOOTNOTE, NOT A STRIP. This was three separate instructions joined by
-  // middots, centred, at 11px, inside the card \u2014 the "Manage \u00b7 edit \u00b7 remove" shape that reads as
-  // generated wherever it appears. Two sentences, at the one footnote size, outside the card, where
-  // iOS puts the note that explains a grouped section.
-  if(noteBox){
-    noteBox.textContent = 'Tap a name to anchor it to something you already do. Tap today\u2019s score to tick them off \u2014 the last six days run to the left.';
-    noteBox.style.display = '';
-  }
+  // Six days back to today. The ring holds Monday to Sunday of this week, so a day before Monday, or before
+  // the habit was theirs to keep, is a dash: no record, not a miss.
+  const offs = [6,5,4,3,2,1,0];
+  const cell = (h, off) => h.d[((ti - off) % 7 + 7) % 7] === 1;
+  const here = (typeof daysInstalled === 'function') ? daysInstalled() - 1 : 6;
+  list.innerHTML = '<div class="hab-row hab-hd" aria-hidden="true"><span></span>' + offs.map(off => {
+      const d = new Date(); d.setDate(d.getDate() - off);
+      return '<span' + (off ? '' : ' class="on"') + '>' + 'SMTWTFS'[d.getDay()] + '</span>';
+    }).join('') + '</div>' +
+    habits.map((h, hi) => {
+      const since = h.c ? _calDaysSince(h.c) : here;
+      let n = 0; for(let off = 0; off <= ti; off++) if(cell(h, off)) n++;
+      const pw = (h.pw >= 1 && h.pw <= 7) ? h.pw : 0;
+      const anc = habitAnchor(h), done = cell(h, 0);
+      return '<div class="hab-row">' +
+        '<button type="button" class="hab-name" onclick="openHabitAnchor(' + hi + ')"><span class="hab-n">' + _escFew(h.n) + '</span>' +
+          (anc ? '<span class="hab-sub tint">after ' + _escFew(anc) + '</span>' : '') +
+          (n ? '<span class="hab-sub">' + n + (pw ? ' of ' + pw : '') + ' this week</span>' : '') + '</button>' +
+        offs.slice(0, 6).map(off => {
+          const on = off <= ti && cell(h, off), none = off > ti || (off > since && !on);
+          return '<span aria-hidden="true" class="hab-day' + (none ? ' none' : on ? ' on' : '') + '">' + (none ? '\u2013' : on ? svgIcon('check', 12) : '') + '</span>';
+        }).join('') +
+        '<button type="button" class="hab-tick" role="checkbox" aria-checked="' + done + '" aria-label="' + _escFew(h.n) + ', today" onclick="toggleEveningHabit(' + hi + ')">' +
+          '<span class="tick' + (done ? ' is-on' : '') + '">' + svgIcon('check', 14) + '</span></button></div>';
+    }).join('');
 }
 
 

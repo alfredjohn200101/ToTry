@@ -162,7 +162,7 @@ module.exports = H => {
   const evening = (src, o) => {
     const log = [], saved = {};
     const g = {
-      dayKeyOf: () => '4/12/2026', getDayCount: () => 9, dayRating: 3, reconcileBurns() {}, logEvent() {}, autoTickHabits() {}, renderHomeHabits() {},
+      dayKeyOf: () => '4/12/2026', nightKey: () => '4/12/2026', _eveningHolds() {}, getDayCount: () => 9, dayRating: 3, reconcileBurns() {}, logEvent() {}, autoTickHabits() {}, renderHomeHabits() {},
       ls: (k, v) => { if (v === undefined) return saved[k] || null; saved[k] = v; if (k === 'totry_evenings') log.push('saved'); },
       window: {}, crisisInAny: f => f.some(x => /cant go on/.test(x)) ? 'suicide' : null,
       document: { getElementById: id => id === 'evening-release' ? { value: o.release || '' } : null, querySelectorAll: () => [],
@@ -188,7 +188,7 @@ module.exports = H => {
     const el = () => ({ style: {} });
     const els = { 'evening-done': el(), 'evening-done-examen': el(), 'tab-reflect': { scrollTop: 400 },
       'reflect-panel-evening': { classList: { add: c => cls.add(c), remove: c => cls.delete(c) }, querySelector: () => null } };
-    const L = H.load(['showEveningDone', 'eveningFinished', '_examenDoneToday'], { document: { getElementById: id => els[id] || null }, ls: () => examens });
+    const L = H.load(['showEveningDone', 'eveningFinished', '_examenDoneToday', 'nightKey'], { document: { getElementById: id => els[id] || null }, ls: () => examens });
     L.showEveningDone();
     return { cls, els };
   };

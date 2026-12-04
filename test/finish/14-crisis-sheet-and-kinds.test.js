@@ -96,6 +96,7 @@ module.exports = H => {
   const hint = (src, vices, open) => {
     const els = {}, el = () => ({ style: {}, dataset: {}, classList: { add() {} }, appendChild() {}, innerHTML: '', get firstElementChild() { return el(); } });
     const known = { vices, window: { __fightOpen: open, __viceTickerRunning: true }, viceMode: L.viceMode, viceIsAbstinence: v => L.viceMode(v) === 'quit', viceNeedsCheckIn: () => false,
+      leadFightIdx: new Function('vices', 'viceNeedsCheckIn', H.extractFn('leadFightIdx') + '; return leadFightIdx;')(vices, () => false),
       viceCleanDays: () => 0, viceFightDays: () => 1, viceFrequencyRead: () => null, ls: () => null,
       document: { getElementById: id => els[id] || (els[id] = el()), createElement: el, querySelectorAll: () => [], querySelector: () => null } };
     const scope = new Proxy(known, { has: (t, k) => typeof k === 'string' && k !== 'renderVices', get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => '' });

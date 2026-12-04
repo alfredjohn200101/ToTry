@@ -106,17 +106,6 @@ function addFreeze(reason){
 
 
 // ═══════════════════════════════════════════════════
-// PASS 4: AI MORNING SENTENCE
-// ═══════════════════════════════════════════════════
-
-// Update share button day number on render
-function updateShareDayNum(){
-  const el=document.getElementById('share-day-num');
-  if(el)el.textContent=getDayCount();
-}
-
-
-// ═══════════════════════════════════════════════════
 // PASS 4: "I NEED TO TALK" + WEEKLY SYNTHESIS
 // ═══════════════════════════════════════════════════
 function openNeedTalk(){

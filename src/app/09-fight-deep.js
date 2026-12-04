@@ -625,6 +625,19 @@ function _orderFightEmptyState(){
   }catch(_){ }
 }
 
+// The one fight that leads, on this tab and on Home: a check-in due, else the one slipped in most
+// recently, else the first.
+function leadFightIdx(){
+  let due = -1, recent = -1, recentT = 0;
+  (vices||[]).forEach((v, ix) => {
+    if(!v) return;
+    try{ if(due < 0 && typeof viceNeedsCheckIn === 'function' && viceNeedsCheckIn(v)) due = ix; }catch(_){ }
+    const t = v.lastLoss ? new Date(v.lastLoss).getTime() : 0;
+    if(t && t > recentT){ recentT = t; recent = ix; }
+  });
+  return due >= 0 ? due : recent >= 0 ? recent : 0;
+}
+
 function renderVices(){
   loadV();const list=document.getElementById('vices-list');if(!list)return;
   list.innerHTML='';let tw=0;
@@ -637,17 +650,7 @@ function renderVices(){
   // needs you — a check-in due, or the one you fell to most recently, else the first. Tapping a row
   // opens it and closes the other. With a single fight nothing changes: it is open, and it is the
   // card it always was.
-  const _openIdx = (function(){
-    if(window.__fightOpen != null && vices[window.__fightOpen]) return window.__fightOpen;
-    let due = -1, recent = -1, recentT = 0;
-    (vices||[]).forEach((v, ix) => {
-      if(!v) return;
-      try{ if(due < 0 && typeof viceNeedsCheckIn === 'function' && viceNeedsCheckIn(v)) due = ix; }catch(_){ }
-      const t = v.lastLoss ? new Date(v.lastLoss).getTime() : 0;
-      if(t && t > recentT){ recentT = t; recent = ix; }
-    });
-    return due >= 0 ? due : recent >= 0 ? recent : 0;
-  })();
+  const _openIdx = (window.__fightOpen != null && vices[window.__fightOpen]) ? window.__fightOpen : leadFightIdx();
   const _many = (vices||[]).length > 1;
   // The closed fights are collected and rendered as ONE inset grouped list beneath the open card,
   // rather than appended between cards in index order. They were separate hand-rolled buttons on the

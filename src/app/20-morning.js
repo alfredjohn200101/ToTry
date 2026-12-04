@@ -364,9 +364,7 @@ function renderWeeklyReflectionCard(){
   card.innerHTML = '<div class="lbl">Your week</div>'+
     '<div class="card" style="background:var(--go-bg);border-color:var(--go-bd)">'+
       '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:12px">Take a moment to see your week honestly \u2014 body, discipline, and spirit, woven together.</div>'+
-      '<button class="btn primary" id="weekly-reflection-btn" onclick="generateWeeklyReflection()" style="font-size:var(--t-base)">Reflect on my week</button>'+
-      '<button class="btn" id="weekly-content-btn" onclick="generateWeeklyContent()" style="font-size:var(--t-base);margin-top:8px;background:none;color:var(--go);background:var(--fill2)">'+svgIcon("film",14)+' Make this week\u2019s content</button>'+
-      '<div id="weekly-content-out" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)"></div>'+
+      '<button class="btn" id="weekly-reflection-btn" onclick="generateWeeklyReflection()">Reflect on my week</button>'+
       '<div id="weekly-reflection-out" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)"></div>'+
     '</div>';
 }

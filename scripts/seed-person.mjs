@@ -39,7 +39,7 @@ export function seedSource() {
     const S = (k, v) => localStorage.setItem(k, JSON.stringify(v));
     S('totry_onboarded', true); S('totry_name', 'Alfred'); S('totry_sex', 'male'); S('totry_faith_tradition', 'christianity');
     S('totry_identity', 'A man who is present, steady, and keeps his word.'); S('totry_why', 'So my kids get the version of me that shows up.');
-    S('totry_journey_start', a[1]);
+    S('totry_journey_start', a[1]); S('totry_start', a[1]);   // finishOnboard writes totry_start; without it boot stamped today and Home took day 161 for a first night
     // THE DEMO SEED'S LEAD VICE IS THE ONE THAT RENDERS LARGE IN THE STORE SCREENSHOT.
     // 03-fight.png showed PORN as the lead card's eyebrow label. App Store Review guideline 2.3.8
     // requires screenshots to meet a 4+ rating even when the app is rated higher, because

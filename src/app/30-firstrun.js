@@ -1,15 +1,7 @@
-// ── HOME HABITS WIDGET ────────────────────────────────────────
-// ── THE FIRST-RUN AND POST-RELAPSE CARDS ON HOME ─────────────
-// This also used to show a "New here" banner for a person's first seven days: "This app comes alive
-// with data. Here's what it looks like after 60 days." with a "Preview Day 60" button into a sheet of
-// invented progress (a heatmap, muscle volume, a debt figure, a coach line quoting a verse). It was the
-// third card introducing the app in the first week, and the one that sold DATA to somebody who came in
-// through a feeling — the opposite of the entry point. Removed, with its sheet (showAppPreview) and its
-// dismiss (dismissPreviewBanner), so the first week speaks in one voice. The name stays because go()'s
-// home branch calls it for the two cards it still renders.
-function checkPreviewBanner(){
-  renderFirstRun();
-  checkPostRelapse();
+// The two cards that can lead Home's one slot. refreshHomeTop() passes the slot it read.
+function checkPreviewBanner(slot){
+  renderFirstRun(slot);
+  checkPostRelapse(slot);
 }
 
 // ── FIRST-RUN GUIDANCE ────────────────────────────────────────
@@ -26,7 +18,7 @@ function getFirstRunSteps(){
   // ticks "No vice today" for a person who has merely NAMED something to fight, so on a brand-new
   // install the step was already ✓ before they had touched a habit at all. A checklist that
   // congratulates you for work you have not done teaches you to ignore it. Both real acts — adding
-  // one (10-habits.js) and ticking one in the evening (23-evening.js) — now set the flag themselves.
+  // one (10-habits.js) and ticking one (23-evening.js) — now set the flag themselves.
   const hasHabits = !!ls('totry_habits_touched');
   const coachHistory = ls('totry_coach_history') || [];
   return [
@@ -60,27 +52,20 @@ function getFirstRunSteps(){
     }
   ];
 }
-function renderFirstRun(){
+// The checklist is open for the first ten days OF THE INSTALL, until it is dismissed or done. Not
+// getDayCount(): that honours a journey start somebody set back to the day they quit.
+function firstRunOpen(){
+  if(ls('totry_firstrun_dismissed') || daysInstalled() > 10) return false;
+  return getFirstRunSteps().some(s => !s.done);
+}
+function renderFirstRun(slot){
   const card = document.getElementById('firstrun-card');
   if(!card) return;
-  // Never show past day 10 OF THE INSTALL, or once the user has dismissed it.
-  // It asked getDayCount(), which honours the Settings journey-start override — so somebody who set
-  // day one back to the day they quit never saw this card at all (the tour said "Welcome in." in its
-  // place), and somebody 40 days in who reset their journey got "Welcome. Let's set the foundation"
-  // again. How long they have HAD the app is daysInstalled(), and renderTourPrompt and renderNextStep
-  // ask the same thing, so the three cards share one window.
-  if(ls('totry_firstrun_dismissed') || daysInstalled() > 10){
-    card.style.display = 'none';
-    return;
-  }
+  if(slot === undefined) slot = homeSlot();
   const steps = getFirstRunSteps();
   const doneCount = steps.filter(s => s.done).length;
-  // Auto-hide once all four are complete
-  if(doneCount === steps.length){
-    card.style.display = 'none';
-    ls('totry_firstrun_dismissed', true);
-    return;
-  }
+  if(doneCount === steps.length && !ls('totry_firstrun_dismissed')) ls('totry_firstrun_dismissed', true);
+  if(slot !== 'first'){ card.style.display = 'none'; return; }
   card.style.display = 'block';
   const stepsEl = document.getElementById('firstrun-steps');
   if(stepsEl){
@@ -172,81 +157,59 @@ function ackChangelog(){
 
 function dismissFirstRun(){
   ls('totry_firstrun_dismissed', true);
-  const card = document.getElementById('firstrun-card');
-  if(card) card.style.display = 'none';
-  // This called checkPreviewBanner() so that dismissing the checklist revealed the 60-day preview
-  // banner straight away. The banner is gone, and nothing else that call rendered depends on this
-  // card being dismissed, so the call went with it.
+  refreshHomeTop();   // the next thing in the slot, if there is one
 }
 
 // ── POST-RELAPSE COMPASSION ───────────────────────────────────
 // The 72 hours after a slip are the most fragile. Instead of greeting the user with a
 // reset "0 days" counter, we lead with grace: their resilience is intact, today is a fresh
 // start, and the Coach is one tap away. Shows only when a relapse happened within 72h.
-// Find the most recent relapse timestamp (shared by the ack helpers below).
-function _mostRecentRelapseTs(){
+// The slip the grace card is for: the latest one in any fight, within 72 hours, not yet acknowledged.
+function recentSlip(){
   loadV();
-  let mostRecent = null;
-  (vices||[]).forEach(v => { if(v.lastLoss){ const t = new Date(v.lastLoss).getTime(); if(!mostRecent || t > mostRecent) mostRecent = t; } });
-  return mostRecent;
+  let ts = 0, vice = null;
+  (vices||[]).forEach(v => { if(v && v.lastLoss){ const t = new Date(v.lastLoss).getTime(); if(t > ts){ ts = t; vice = v; } } });
+  if(!ts) return null;
+  const hours = (Date.now() - ts) / 3600000;
+  if(hours > 72 || hours < 0 || ls('totry_relapse_ack_' + Math.floor(ts/1000))) return null;
+  return { ts, hours, vice };
 }
 function dismissRelapseCard(){
-  const ts = _mostRecentRelapseTs();
-  if(ts){ ls('totry_relapse_ack_' + Math.floor(ts/1000), 1); }
-  const card = document.getElementById('postrelapse-card');
-  if(card) card.style.display = 'none';
-  if(typeof renderTodayForYou === 'function') renderTodayForYou();
+  const slip = recentSlip();
+  if(slip) ls('totry_relapse_ack_' + Math.floor(slip.ts/1000), 1);
+  refreshHomeTop();
 }
 function ackRelapseAndTalk(){
   // Acknowledge first so the prompt clears once they come back, then open the coach.
-  const ts = _mostRecentRelapseTs();
-  if(ts){ ls('totry_relapse_ack_' + Math.floor(ts/1000), 1); }
+  const slip = recentSlip();
+  if(slip) ls('totry_relapse_ack_' + Math.floor(slip.ts/1000), 1);
   if(typeof openNeedTalk === 'function'){ openNeedTalk(); }
   else { go('coach'); }
 }
-function checkPostRelapse(){
+function checkPostRelapse(slot){
   const card = document.getElementById('postrelapse-card');
   if(!card) return;
-  loadV();
-  if(!vices || !vices.length){ card.style.display = 'none'; return; }
-  
-  // Find the most recent relapse across all vices
-  let mostRecent = null;
-  let relapsedVice = null;
-  vices.forEach(v => {
-    if(v.lastLoss){
-      const t = new Date(v.lastLoss).getTime();
-      if(!mostRecent || t > mostRecent){ mostRecent = t; relapsedVice = v; }
-    }
-  });
-  
-  if(!mostRecent){ card.style.display = 'none'; return; }
-  
-  const hoursSince = (Date.now() - mostRecent) / 3600000;
-  // Only within 72h, and not if they've dismissed this specific relapse
-  const dismissKey = 'totry_relapse_ack_' + Math.floor(mostRecent / 1000);
-  if(hoursSince > 72 || hoursSince < 0 || ls(dismissKey)){
-    card.style.display = 'none';
-    return;
-  }
-  
+  if(slot === undefined) slot = homeSlot();
+  const slip = slot === 'grace' ? recentSlip() : null;
+  if(!slip){ card.style.display = 'none'; return; }
+
   card.style.display = 'block';
-  const total = relapsedVice ? (relapsedVice.cleanDaysTotal || 0) : 0;
+  const total = slip.vice.cleanDaysTotal || 0;
   const resilience = (typeof getResilienceStreak === 'function') ? getResilienceStreak() : 0;
-  
+
   const textEl = document.getElementById('postrelapse-text');
   const subEl = document.getElementById('postrelapse-sub');
   if(textEl){
-    if(hoursSince < 24){
-      textEl.textContent = 'Yesterday doesn\'t cancel who you\'re becoming.';
+    if(slip.hours < 24){
+      textEl.textContent = 'One hard day doesn\'t cancel who you\'re becoming.';
     } else {
       textEl.textContent = 'You came back. That\'s the whole game.';
     }
   }
   if(subEl){
     let msg = '';
-    if(total > 0) msg += 'Your ' + total + ' total clean days are still yours — a slip doesn\'t erase them. ';
-    if(resilience > 0) msg += 'You\'ve shown up ' + resilience + ' days running. ';
+    if(total > 0) msg += (total === 1 ? 'Your one clean day is' : 'Your ' + total + ' clean days are') + ' still yours. A slip doesn\'t erase ' + (total === 1 ? 'it' : 'them') + '. ';
+    if(resilience > 1) msg += 'You\'ve kept coming back for ' + resilience + ' days. ';
     // The line that meets someone right after a slip has to be in THEIR tradition. Proverbs was
     // quoted to everyone — including the default-secular person, who chose no scripture at all, and
     // a Muslim or Buddhist who chose a different one. The thought is universal; the citation is not.
@@ -301,7 +264,9 @@ function renderTesterCard(){
   const approved = (typeof isStravaApproved === 'function') && isStravaApproved();
   const alreadyConnected = !!ls('totry_strava_token');
   const dismissed = !!ls('totry_tester_card_dismissed');
-  el.style.display = (approved && !alreadyConnected && !dismissed) ? 'block' : 'none';
+  const show = approved && !alreadyConnected && !dismissed;
+  el.style.display = show ? 'block' : 'none';
+  return show;
 }
 function dismissTesterCard(){
   ls('totry_tester_card_dismissed', true);

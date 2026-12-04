@@ -734,7 +734,8 @@ async function initApp(){
   // Apply saved theme immediately to avoid FOUC
   if(typeof applyTheme === 'function') applyTheme(ls('totry_theme') || 'system');
   userName=ls('totry_name')||'Friend';
-  if(!ls('totry_start'))ls('totry_start',new Date().toISOString());
+  // Somebody with a journey start and no install date on file is not new tonight.
+  if(!ls('totry_start'))ls('totry_start',ls('totry_journey_start')||new Date().toISOString());
   // Set the day
   vi = pickAdaptiveVerseIndex();
   if(typeof pickDailyContextualVerse==='function'){ vi = pickDailyContextualVerse(); } showV(activeVerses()[vi]);
