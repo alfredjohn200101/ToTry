@@ -1080,9 +1080,8 @@ const AWKWARD = { totry_guest:true, totry_onboarded:true, totry_name:"Aisha O'Br
   // person's gratitude and intention perfectly and then said NOTHING back. They are the END of the
   // ritual, not a step, so they are excluded from assignment entirely.
   //
-  // And the evening only closes once the examen is done. Its nudge said "scroll up to begin it" and
-  // called scrollIntoView on a card that stepping had hidden — pointing at something not on screen.
-  // It has to take them to the step instead.
+  // And the evening ends when it is SAVED (v678). It used to withhold its ending until the examen was
+  // done as well, so somebody who had finished was sent on to five more questions.
   {
     const ctx = await browser.newContext({ viewport:{ width:414, height:896 } });
     const page = await ctx.newPage();
@@ -1119,18 +1118,21 @@ const AWKWARD = { totry_guest:true, totry_onboarded:true, totry_name:"Aisha O'Br
       if(typeof completeEvening==='function') await completeEvening();
       await new Promise(x=>setTimeout(x,900));
       const panel=document.getElementById('reflect-panel-evening');
-      const card=document.getElementById('examen-card');
-      const r=card ? card.getBoundingClientRect() : null;
+      // v678: saved is done. The ending shows straight away, alone, with the examen offered inside it.
+      const on=id=>{ const el=document.getElementById(id); const r=el?el.getBoundingClientRect():null; return !!(r && r.height>0 && r.top < window.innerHeight); };
       return { saved:(ls('totry_evenings')||[]).length > before,
                step:(panel.querySelector('.mstep-label')||{}).textContent || '?',
-               examenOnScreen: !!(card && r.height>0 && r.top < window.innerHeight && getComputedStyle(card).display!=='none') };
+               doneOnScreen: on('evening-done'), examenOffered: on('evening-done-examen'),
+               formGone: !on('evening-win') && !on('examen-card') };
     });
     if (!e.saved) findings.push('evening: completing it saved nothing');
-    else if (!e.examenOnScreen)
-      findings.push(`evening: it says the examen closes the day and then leaves them on "${e.step}" with the examen off screen`);
+    else if (!e.doneOnScreen || !e.formGone)
+      findings.push(`evening: it saved and did not end — still on "${e.step}"${e.doneOnScreen ? ' with the form beside the ending' : ', the ending off screen'}`);
+    else if (!e.examenOffered)
+      findings.push('evening: the ending does not offer the examen to somebody who has not done it');
 
     if (!findings.some(f => f.startsWith('morning:') || f.startsWith('evening:')))
-      console.log('rituals: the morning confirms what it saved, and the evening takes you to the examen it asks for');
+      console.log('rituals: the morning confirms what it saved, and the evening ends when it is saved, with the examen offered inside it');
     await ctx.close();
   }
 

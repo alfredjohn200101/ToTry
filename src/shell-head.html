@@ -3469,6 +3469,9 @@ a.crisis-num{display:inline-flex;align-items:center;min-height:44px;padding:0;ma
 #tab-today .verse-tools .btn,#tab-bible .verse-tools .btn,#tab-plans .verse-tools .btn{flex:1;min-width:0;min-height:44px;font-size:15px !important}
 .salah-next-name{font-family:var(--font-display);font-size:34px;font-weight:500;line-height:1.1;letter-spacing:0;color:var(--tx);margin-top:2px}
 .salah-next-in{font-family:var(--font-rounded);font-size:17px;color:var(--tx2);font-variant-numeric:tabular-nums;margin-top:2px}
+/* The name of a calculation is the whole point of its row, so it is never cut. */
+.ios-row.salah-how .ios-row-value{max-width:66%}
+#salah-box>.btn+.btn{margin-top:8px}
 
 /* PRACTICE: the counter is one hero — a name, the bead, the count — so it is centred, the one shape
    docs/DESIGN.md allows to be. The bead was a radial gradient ending in a hardcoded purple, with a
@@ -3491,6 +3494,8 @@ a.crisis-num{display:inline-flex;align-items:center;min-height:44px;padding:0;ma
 .practice-done .ic{width:44px;height:44px;color:var(--gr);stroke-width:2;margin-bottom:8px}
 .practice-done .card-sub{margin:6px 0 18px}
 .fh-out{margin-top:14px;padding-top:14px;border-top:.5px solid var(--bd)}
+#fh-kept{margin-top:28px}
+#fh-kept,#saint-prayer-out{scroll-margin-top:calc(var(--st) + 60px)}
 .asma-back{justify-content:flex-start !important;width:auto;padding-left:0 !important;margin:-6px 0 6px}
 .asma-back .ic{width:20px;height:20px;stroke-width:2.4}
 .asma-ar{flex:none;font-size:22px;color:var(--tx)}
@@ -3638,14 +3643,15 @@ input.list-field:not([type="checkbox"]):not([type="radio"]):not([type="range"]){
 .ritual-done-title{font-family:var(--font-display);font-size:34px;font-weight:500;line-height:1.1;letter-spacing:0;color:var(--tx);margin-bottom:10px}
 .ritual-done-line{font-size:17px;line-height:1.41;letter-spacing:-0.006em;color:var(--tx2);max-width:320px;margin:0 auto}
 .ritual-done .btn{margin-top:22px}
+.ritual-ended > *:not(#evening-done){display:none !important}
+.ritual-done .card{text-align:left;margin:28px 0 0}
+.ritual-done .card .btn{margin-top:12px}
 /* The name, signed in its own face and gold — the one place the ritual says it. */
 .ritual-brand{font-family:var(--font-brand);font-style:italic;font-size:1.12em;color:var(--brand)}
 
 /* The examen card and the evening's reach-out, from the card roles. */
 #examen-card{margin-bottom:16px}
 #examen-card .card-body{margin-bottom:12px}
-/* Asked to look here by completeEvening(). A class because .card's box-shadow is !important. */
-#examen-card.is-called{box-shadow:0 0 0 2px var(--go) !important}
 .examen-past .ios-row-sub{display:-webkit-box !important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #examen-card .btn.quiet{margin:2px 0 -8px}
 .examen-done{margin:8px 0 0}
@@ -4560,8 +4566,8 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       </button>
       <button type="button" class="ios-row has-icon" id="soul-bless-card" onclick="openBlessing()">
         <span class="ios-row-icon tone-pink"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span>
-        <span class="ios-row-body"><span class="ios-row-title" id="soul-bless-title" style="display:block">Bless the people you carry</span>
-          <span class="ios-row-sub" id="soul-bless-desc" style="display:block">Hold them one at a time — yourself, someone you love, a stranger, someone difficult, everyone. Ends by naming one person to actually go to.</span></span>
+        <span class="ios-row-body"><span class="ios-row-title" id="soul-bless-title" style="display:block">Bless your people</span>
+          <span class="ios-row-sub" id="soul-bless-desc" style="display:block">For the people you carry, one at a time. Ends with one to actually go to.</span></span>
         <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
       </button>
     </div>
@@ -6365,14 +6371,13 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div class="card-hd">Prayers of the saints</div>
       <p class="card-body">Pray with the words of the saints. Tap one to read it — and save it to recite again.</p>
       <div class="feeling-cloud flush">
-        <button class="qb" onclick="showSaintPrayer('St Francis of Assisi','Peace Prayer')">St Francis · Peace</button>
-        <button class="qb" onclick="showSaintPrayer('St Ignatius of Loyola','Suscipe (Take Lord, Receive)')">St Ignatius · Surrender</button>
-        <button class="qb" onclick="showSaintPrayer('St Teresa of Ávila','Let Nothing Disturb You (Nada te turbe)')">St Teresa · Let nothing disturb you</button>
-        <button class="qb" onclick="showSaintPrayer('St Thomas Aquinas','Prayer Before Study')">Aquinas · Before study</button>
-        <button class="qb" onclick="showSaintPrayer('St Augustine','Late Have I Loved You')">Augustine · Late have I loved</button>
-        <button class="qb" onclick="showSaintPrayer('St Patrick','The Breastplate')">St Patrick · Breastplate</button>
-        <button class="qb" onclick="showSaintPrayer('St Padre Pio','Stay With Me')">Padre Pio · Stay with me</button>
-        <button class="qb" onclick="showSaintPrayer('Cardinal Newman','Prayer for Trust')">Newman · Trust</button>
+        <button class="qb" onclick="showSaintPrayer('francis')">Peace Prayer</button>
+        <button class="qb" onclick="showSaintPrayer('ignatius')">St Ignatius · Surrender</button>
+        <button class="qb" onclick="showSaintPrayer('teresa')">St Teresa · Let nothing disturb thee</button>
+        <button class="qb" onclick="showSaintPrayer('aquinas')">Aquinas · Before study</button>
+        <button class="qb" onclick="showSaintPrayer('augustine')">Augustine · Too late did I love Thee</button>
+        <button class="qb" onclick="showSaintPrayer('patrick')">St Patrick · Breastplate</button>
+        <button class="qb" onclick="showSaintPrayer('newman')">Newman · Trust</button>
       </div>
       <div id="saint-prayer-out" class="tr-card-out" style="display:none"></div>
     </div>
@@ -7099,14 +7104,14 @@ Amen.</div></div>
     <div id="tgt-card" class="tgt-block">
       <div id="tgt-body"></div>
     </div>
-    <!-- Ignatian Examen — THE FINAL, defining step of the evening. Once done, the day is closed.
+    <!-- Ignatian Examen — an optional extra: saving the check-in is what closes the day.
          It was labelled twice: "THE LAST STEP — YOUR EXAMEN" in capitals above the card, and
          "IGNATIAN EXAMEN · 5 STEPS" in 12px tint capitals inside it. One label, outside, where every
          other section on this screen carries its own; applyFaithExamen() names it per tradition. -->
     <div class="lbl" id="examen-label">Ignatian Examen · 5 steps</div>
     <div class="card ritual-card" id="examen-card">
       <div class="card-title">Walk through your day with God.</div>
-      <p class="card-body">A 600-year-old practice. Five questions. This closes your day — do it last.</p>
+      <p class="card-body">A 600-year-old practice. Five questions, if you have five more minutes.</p>
       <button class="btn examen-begin" onclick="startExamen()">Begin the Examen</button>
       <button class="btn quiet" onclick="showExamenHistory()"><span>View past <span id="examen-noun-plural">examens</span> (<span id="examen-count">0</span>)</span></button>
       <div id="examen-done-today" class="vice-pledge examen-done" style="display:none"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><polyline points="20,6 9,17 4,12"/></svg><span><span id="examen-done-noun">Examen</span> complete for today.</span></div>
@@ -7116,7 +7121,13 @@ Amen.</div></div>
     <div id="evening-done" class="ritual-done" style="display:none">
       <div class="ritual-done-title">Day complete. Rest well.</div>
       <div class="ritual-done-line">You showed up today — and that means more than you think. The least any of us can do, every single day, is at least <em class="ritual-brand">ToTry</em>. Tomorrow’s a fresh one.</div>
-    <button class="btn primary" onclick="go('home')">Back to Today</button>
+      <button class="btn primary" onclick="go('home')">Back to Today</button>
+      <div class="card" id="evening-done-examen">
+        <div class="card-title">If you have five more minutes</div>
+        <p class="card-body">Five quiet questions about today. The day is closed either way.</p>
+        <button class="btn examen-begin" onclick="startExamen()">Begin the Examen</button>
+      </div>
+      <button class="btn quiet" onclick="renderEveningFlow()">Change something I wrote</button>
     </div>
   </div>
 

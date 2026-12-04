@@ -108,16 +108,13 @@ function fastSeasonNow(whenTs){
 // Suhoor/iftar from the same free Aladhan endpoint the Salah card already uses. Cached per day and
 // device-local — never asks for location on its own, only uses what's already been given.
 async function _seasonTimes(){
-  const key = _salahDateStr(); const c = ls('totry_fast_times');
-  if(c && c.key === key && c.fajr) return c;
-  let url = null;
-  try{ const g = geoCoarse(); if(g) url = 'https://api.aladhan.com/v1/timings/'+key+'?latitude='+g.lat+'&longitude='+g.lng+'&method='+SALAH_METHOD+''; }catch(_){}   // coarsened — see geoCoarse()
-  if(!url){ const city = ls('totry_city'); if(city) url = 'https://api.aladhan.com/v1/timingsByCity/'+key+'?city='+encodeURIComponent(city)+'&country=&method='+SALAH_METHOD+''; }
-  if(!url) return null;
+  const place = _salahPlace(); if(!place) return null;
+  const url = _salahUrl(place), c = ls('totry_fast_times');
+  if(c && c.key === url && c.fajr) return c;
   try{
     const r = await _fetchT(url, 8000); const j = await r.json();
     if(j.code !== 200 || !j.data) return null;
-    const out = {key:key, fajr:j.data.timings.Fajr, maghrib:j.data.timings.Maghrib};
+    const out = {key:url, fajr:j.data.timings.Fajr, maghrib:j.data.timings.Maghrib};
     ls('totry_fast_times', out); return out;
   }catch(_){ return null; }
 }
@@ -126,7 +123,7 @@ function _seasonSetCity(){
     [{id:'city', label:'City', type:'text', placeholder:'e.g. Melbourne', value: ls('totry_city')||''}],
     'Save', (v) => {
       if(!v.city) return 'Enter a city.';
-      ls('totry_city', v.city); localStorage.removeItem('totry_fast_times');
+      ls('totry_city', v.city); localStorage.removeItem('totry_geo');
       renderFastSeason(); return true;
     });
 }

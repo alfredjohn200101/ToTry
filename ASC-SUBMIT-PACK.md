@@ -662,7 +662,7 @@ AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The fi
 
 SHARED CONTENT. Community food and exercise names are pre-moderated — nothing is shown to anyone until it is approved, and anything flagged is withheld. Settings → Report shared content lets any person report an item, which reaches me directly. There are no profiles, no author names, no comments, no messaging and no feed: the only thing one person ever sees of another is a plain food or exercise name in a search list. There is therefore no user to block, which is why no block control exists.
 
-CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (53 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
+CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (55 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
 
 STRAVA appears as invite-only by design — Strava's API caps our connected-athlete count, so most users see an honest explanation plus a manual-log alternative.
 
@@ -694,9 +694,9 @@ What matters in that text:
   `src/shell-head.html:4060` renders `&rsquo;` and `&#8594;`. The block above has them. The markdown
   in `APP-REVIEW-NOTES.md` uses a straight apostrophe; a reviewer searching for the literal string
   would not find it.
-- **53, not 57.** I bracket-matched the `const DOORS = [` array in `test/crisis.js` with a
-  string-aware walker (anchor asserted unique; it refuses an unbalanced array): **53 top-level
-  doors**. The 57 in the docs is the suite's own headline, `checks - DOORS.length`, which includes
+- **55, not 59.** I bracket-matched the `const DOORS = [` array in `test/crisis.js` with a
+  string-aware walker (anchor asserted unique; it refuses an unbalanced array): **55 top-level
+  doors**. The 59 in the docs is the suite's own headline, `checks - DOORS.length`, which includes
   four crisis surfaces that are not text entry points.
 
 ---

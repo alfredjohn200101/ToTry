@@ -18,7 +18,7 @@ module.exports = H => {
   H.ok(!meet(swap(jm, "zIndex = '1000'", "zIndex = '500'")), 'CALIBRATION: at the ordinary sheet height it is behind setup');
 
   H.section('setup judges what the person typed, not only the sentence the app makes of it');
-  const ID = H.load(['_identitySentence', '_identityLead']);
+  const ID = H.load(['_identitySentence', '_identityLead', '_identityGap', '_identityNamed', '_identityUnframe']);
   const D = H.load(['detectCrisis', 'crisisInAny', 'journalCrisisOf']);
   const run = (src, typed) => {
     const log = { met: 0, kept: null, next: false };

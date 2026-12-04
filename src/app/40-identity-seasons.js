@@ -61,11 +61,8 @@ function renderIdentity(){
   if(!el)return;
   if(id){
     // Identity set - show with highlighted "becoming" phrase
-    let txt=id;
-    if(txt.toLowerCase().startsWith('i am becoming a person who')){
-      const rest=txt.substring(26);
-      txt='I am becoming a person who<em>'+rest+'</em>';
-    }
+    const _idp=_identityParts(id);
+    const txt=_escFew(_idp.lead)+'<em>'+_escFew(_idp.words)+'</em>';
     // Evidence: reflect his own actions back as proof he's living into this identity.
     // Identity isn't just a sentence — it's reinforced by what he's actually done.
     const evEl=document.getElementById('identity-evidence');
@@ -124,7 +121,7 @@ function renderIdentity(){
       const idx=Math.abs(hashStr(today))%affirms.length;
       const affirm=affirms[idx];
       if(labelEl)labelEl.textContent='Today\u2019s affirmation';
-      el.innerHTML='<span style="color:var(--tx)">'+affirm+'</span>';
+      el.innerHTML='<span style="color:var(--tx)">'+_escFew(affirm)+'</span>';
     }else{
       if(labelEl)labelEl.textContent='Who you are becoming';
       el.innerHTML='<span class="id-empty">You already know the person you want to be. Name them \u2014 then we build the system to get you there.</span>';
@@ -166,7 +163,7 @@ function saveIdentity(){
 // Set/edit "who you're becoming" right where it's shown — no hunting through Settings. Used by the
 // morning's identity line so its empty state invites and acts, instead of pointing elsewhere.
 function editIdentity(){
-  const cur = (ls('totry_identity')||'').replace(/^I am becoming a person who /i,'');
+  const cur = _identityForEdit(ls('totry_identity'));
   if(typeof openFormModal!=='function'){ if(typeof go==='function') go('settings'); return; }
   openFormModal('Who you’re becoming','Finish the sentence. This is the person today is for — you can change it anytime.',[{id:'identity',label:'I am becoming a person who…',type:'text',placeholder:'keeps their promises, even to themselves',value:cur}],'Save',(vals)=>{
     const t=(vals.identity||'').trim(); if(!t) return 'Just name one thing.';
@@ -527,10 +524,8 @@ if(typeof initSettingsTab==='function'){
   window.initSettingsTab=function(){
     _origInitSettings();
     setTimeout(()=>{
-      const id=ls('totry_identity')||'';
-      const v=id.replace(/^i am becoming a person who /i,'');
       const idEl=document.getElementById('settings-identity');
-      if(idEl)idEl.value=v;
+      if(idEl)idEl.value=_identityForEdit(ls('totry_identity'));
       renderSeasonSettings();
     },60);
   };

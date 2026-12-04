@@ -3,7 +3,7 @@
 module.exports = H => {
   const steps = ['ob1', 'ob2', 'ob-moment', 'ob-what', 'ob-fork', 'ob3', 'ob-why', 'ob-faith', 'ob4', 'ob5', 'ob6'];
   const detect = t => /i want to kill myself/i.test(String(t)) ? 'suicide' : null;   // stand-in; npm run crisis drives the real one
-  const NAMES = ['obSkipMoment', 'obLater', 'obNextToWhy', 'finishWhyStep', 'obNext', 'obPersistVices', '_identitySentence', '_identityLead'];
+  const NAMES = ['obSkipMoment', 'obLater', 'obNextToWhy', 'finishWhyStep', 'obNext', 'obPersistVices', '_identitySentence', '_identityLead', '_identityGap', '_identityNamed', '_identityUnframe'];
   const build = corrupt => {
     const srcs = NAMES.map(n => H.extractFn(n)).join('\n');
     const src = corrupt ? corrupt(srcs) : srcs;

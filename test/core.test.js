@@ -2703,9 +2703,10 @@ H.section('a crisis response is never conditional, and never destroys the app')
   //    and when it was ticked the app fired a success haptic and asked "Want to share today?" instead.
   const ce = code.slice(code.indexOf('function completeEvening('), code.indexOf('function completeEvening(') + 9000);
   const iCrisis = ce.indexOf('if(_evCrisis)');
-  const iExamen = ce.indexOf('if(!examenToday)');
-  H.ok(iCrisis > 0 && iExamen > 0, 'both branches exist');
-  H.ok(iCrisis < iExamen, 'the crisis response runs BEFORE the examen branch, not inside it');
+  // v678: the examen branch is gone. Saving is what ends the evening, so the ending is what the crisis response must beat.
+  const iEnding = ce.indexOf('showEveningDone()');
+  H.ok(iCrisis > 0 && iEnding > 0, 'both branches exist');
+  H.ok(iCrisis < iEnding, 'the crisis response runs BEFORE the ending is shown, not inside it');
   H.eq((ce.match(/if\(_evCrisis\)/g) || []).length, 1, 'there is exactly one crisis branch, not a stale copy');
 }
 
@@ -17610,7 +17611,9 @@ H.section('the argument-shaped doors are gated, and none celebrates over a discl
   {
     const mk = (note) => {
       let saved = null, met = false, toast = null, verse = false, haptics = [];
-      const r = run(['markPrayerAnswered'], {
+      // v678: the words come from _keptWords(), one set per path; this drives the Christian one.
+      const r = run(['_keptWords', 'markPrayerAnswered'], {
+        faithTradition: () => 'christianity', _prayerNoun: () => 'prayer',
         askText: () => Promise.resolve(note),
         ls: (k, v) => { if(v === undefined) return [{ id: 7, text: 'for mum' }]; saved = v; },
         renderPrayers: () => {}, haptic: h => haptics.push(h),
@@ -18715,7 +18718,7 @@ H.section('the identity sentence is made in one place, and reads like English');
   // editIdentity, obNextToWhy and a DEAD obNext(4) copy that tested a different prefix — so the same
   // typed sentence could be stored two ways. Byte-identical in v601, so the owner's report was never
   // explained by a stale build; upgrading would have changed nothing.
-  const L = H.load(['_identitySentence', '_identityLead']);
+  const L = H.load(['_identitySentence', '_identityLead', '_identityGap', '_identityNamed', '_identityUnframe']);
   const hero = (id) => { let t = id.replace(/^I am\s+/i, '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
   // THE DOUBLED SUBJECT — the one that is unambiguously broken English.
@@ -18891,7 +18894,7 @@ H.section('the identity frame fits the words, and the migration does not restate
   // — which reads perfectly — and came back as "a person who a man who is present...". Worse, the
   // v1->v2 migration ran the composer over what was ALREADY stored and wrote the result back, so
   // good text was rewritten into broken text in place, with no way back to it.
-  const L = H.load(['_identitySentence', '_identityLead', '_identityNeedsRepair']);
+  const L = H.load(['_identitySentence', '_identityLead', '_identityNeedsRepair', '_identityGap', '_identityNamed', '_identityUnframe']);
 
   // A NOUN PHRASE IS ALREADY THE THING THEY ARE BECOMING — it needs no "person who" at all.
   H.eq(L._identitySentence('A man who is present, steady, and keeps his word.'),
@@ -22621,7 +22624,8 @@ H.section('SOS, the Release, the two-minute timer and the rosary are announced a
   //     shows up as a named failure rather than as a count moving by one. Three of these blamed the
   //     PERSON — "Try describing your goal differently" told somebody their words were the problem
   //     when nothing had been sent.
-  [['searchBible', 11], ['generateIntentionPrayer', 11], ['showSaintPrayer', 11],
+  //     (showSaintPrayer left this list in v678: the saints' prayers are in the app and ask no model.)
+  [['searchBible', 11], ['generateIntentionPrayer', 11],
    ['generatePrayerFor', 11], ['parsePastedRecipe', 14], ['_fuelGenerate', 17],
    ['_fuelAddSnack', 17], ['_fuelSwapMeal', 17], ['_fuelLivePrices', 17],
    ['generateWeeklyContent', 21], ['generateWeeklyReflection', 21],

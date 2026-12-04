@@ -389,7 +389,7 @@ function addPrayer(){
     answeredAt: null,
     answerNote: ''
   });
-  ls('totry_prayers', prayers);
+  if(ls('totry_prayers', prayers) === false){ _prayerNotSaved(); return; }   // full phone: their words stay in the box
   
   document.getElementById('prayer-text').value = '';
   document.getElementById('prayer-category').value = '';
@@ -397,8 +397,35 @@ function addPrayer(){
   showToast('Added', 'Praying with you.');
   haptic('success');
 }
+// "Keep my own words", on every path but the Christian one, which has addPrayer() above. The box is judged before
+// anything else is asked of it. On a hit nothing is stored, so it is never read back as a prayer, and what they
+// wrote stays in the box.
+function keepOwnPrayer(){
+  const box = document.getElementById('fh-prayer-intention');
+  const text = box ? box.value : '';
+  const _kc = (typeof journalCrisisOf==='function') ? journalCrisisOf(text) : null;
+  if(_kc){ if(typeof journalMeetCrisis==='function') journalMeetCrisis(_kc, null, { saved: false }); return; }
+  if(!text.trim()){ showToast('Nothing written yet', 'Say it in your own words, then keep it.'); return; }
+  if(savePrayerToList(text, '')) box.value = '';   // only once it is really kept
+}
+// What each path calls a kept prayer and how one ends. Nobody answers a reflection, so theirs settle.
+function _keptWords(){
+  const t = (typeof faithTradition==='function') ? faithTradition() : 'secular', noun = _prayerNoun();
+  if(t === 'christianity') return { noun, since:'started', mark:'God answered this', done:'Answered', ask:'How was it answered?', markShort:'Mark answered',
+    removeAsk:'Remove this prayer from your journal?', toast:['Praise God','Answered prayer logged.'] };
+  if(t === 'secular' || t === 'buddhism') return { noun, since:'kept', mark:'This has settled', done:'Settled', ask:'How did it settle?', markShort:'Mark settled',
+    removeAsk:'Remove this reflection?', toast:['Settled','Kept, with today’s date.'] };
+  return { noun, since:'kept', mark:'This was answered', done:'Answered', ask:'How was it answered?', markShort:'Mark answered',
+    removeAsk:'Remove this ' + noun + '?', toast:[t === 'islam' ? 'Alhamdulillah' : 'Answered', 'Your ' + noun + ' is marked answered.'] };
+}
+// How one is named in a search result: the path's own word, then where it stands.
+function _keptSource(p){
+  const w = _keptWords(), done = p.status === 'answered';
+  return w.noun.charAt(0).toUpperCase() + w.noun.slice(1) + ' · ' + (done ? w.done.toLowerCase() : w.since === 'started' ? 'praying' : 'kept');
+}
 async function markPrayerAnswered(id){
-  const note = await askText('How was it answered?', 'Optional \u2014 leave it blank to skip.', {confirmLabel:'Mark answered', cancelLabel:'Skip'});
+  const _kw = _keptWords();
+  const note = await askText(_kw.ask, 'Optional. You can leave it blank.', {confirmLabel:_kw.markShort, cancelLabel:'Not yet'});
   if(note === null) return; // cancelled
   const prayers = ls('totry_prayers') || [];
   const p = prayers.find(p => p.id === id);
@@ -407,7 +434,7 @@ async function markPrayerAnswered(id){
   // could see. Its own prompt is "How was it answered?" on a PRAYER surface — the register this
   // app's faith layer invites five ways over — and `renderPrayers()` prints it back afterwards.
   // THE ANSWER IS KEPT AND THE NOTE IS DROPPED, which the surface itself makes easy: the prompt
-  // says "Optional — leave it blank to skip", so marking the prayer answered is the choice and the
+  // says the note is optional, so marking the prayer answered is the choice and the
   // note is the sentence. And the celebration is skipped: "Praise God", a celebrate haptic and a
   // verse toast landing on top of what they just wrote is the app talking over them.
   const _paC = (typeof crisisInAny==='function') ? crisisInAny([note]) : null;
@@ -421,9 +448,9 @@ async function markPrayerAnswered(id){
     if(typeof journalMeetCrisis==='function') journalMeetCrisis(_paC, null, { saved: false });
     return;
   }
-  showToast('Praise God', 'Answered prayer logged.');
+  showToast(_kw.toast[0], _kw.toast[1]);
   haptic('celebrate');
-  setTimeout(() => showVerseToast('prayer_answered', 'Word for an answered prayer'), 800);
+  if(((typeof faithTradition==='function') ? faithTradition() : 'secular') === 'christianity') setTimeout(() => showVerseToast('prayer_answered', 'Word for an answered prayer'), 800);
 }
 function unanswerPrayer(id){
   const prayers = ls('totry_prayers') || [];
@@ -436,14 +463,39 @@ function unanswerPrayer(id){
   renderPrayers();
 }
 async function deletePrayer(id){
-  if(!(await askConfirm('Remove this prayer from your journal?'))) return;
+  if(!(await askConfirm(_keptWords().removeAsk))) return;
   const prayers = ls('totry_prayers') || [];
   const _kept = prayers.filter(p => p.id !== id);
   tombstoneRemoved('totry_prayers', prayers, _kept);
   ls('totry_prayers', _kept);
   renderPrayers();
 }
+// One kept prayer as a card: the words beside their remove control, one footnote, then how it ended or the button
+// that ends it. Every field a person typed is escaped, the category included.
+function _prayerCardHTML(p, w){
+  const days = ts => { const d = _calDaysSince(ts); return !isFinite(d) ? '' : d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
+  const since = (p.category ? _escFew(p.category) + ' · ' + w.since : w.since.charAt(0).toUpperCase() + w.since.slice(1)) + ' ' + days(p.createdAt || p.ts);
+  return '<div class="card prayer-card"><div class="home-card-top"><div class="card-text prayer-words selectable">' + _escFew(p.text) + '</div>' +
+      '<button type="button" class="card-x" aria-label="Delete this ' + _escFew(w.noun) + '" onclick="deletePrayer(' + Number(p.id) + ')">&times;</button></div>' +
+    '<div class="card-foot">' + since + '</div>' +
+    (p.status === 'answered'
+      // The answer is grouped with a hairline inside the card — a card does not hold a card.
+      ? '<div class="prayer-answer"><div class="eyebrow">' + w.done + ' ' + days(p.answeredAt) + '</div>' +
+          (p.answerNote ? '<div class="card-text">' + _escFew(p.answerNote) + '</div>' : '<div class="card-foot">No note added</div>') + '</div>' +
+        '<button class="btn" onclick="unanswerPrayer(' + Number(p.id) + ')">Reopen</button>'
+      : '<button class="btn success" onclick="markPrayerAnswered(' + Number(p.id) + ')">' + svgIcon('check', 18) + w.mark + '</button>') +
+  '</div>';
+}
+// The saved list on the faith home of the four paths that have no prayer journal tab: open first, newest first.
+function keptPrayersHTML(){
+  const w = _keptWords();
+  const all = (ls('totry_prayers') || []).filter(p => p && p.text)
+    .sort((a, b) => new Date(b.createdAt || b.ts || 0) - new Date(a.createdAt || a.ts || 0));
+  const part = (title, list) => list.length ? '<div class="ios-section"><div class="ios-header">' + _escFew(title) + '</div>' + list.map(p => _prayerCardHTML(p, w)).join('') + '</div>' : '';
+  return part('Your ' + w.noun + 's', all.filter(p => p.status !== 'answered')) + part(w.done, all.filter(p => p.status === 'answered'));
+}
 function renderPrayers(){
+  const kept = document.getElementById('fh-kept'); if(kept) kept.innerHTML = keptPrayersHTML();
   const prayers = ls('totry_prayers') || [];
   const open = prayers.filter(p => p.status === 'open');
   const answered = prayers.filter(p => p.status === 'answered');
@@ -461,10 +513,6 @@ function renderPrayers(){
   else if(_prayerFilter === 'answered') filtered = answered;
   else filtered = prayers;
 
-  // Everything a person typed into this journal is escaped, every field. The TEXT was; the CATEGORY —
-  // typed into its own box one line below, and written by the AI composer from the person's intention —
-  // went into innerHTML raw, and it is the first line of every card.
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   if(!filtered.length){
     const empty = _prayerFilter === 'answered' ?
       'No answered prayers yet. They come — keep praying and watching.' :
@@ -474,39 +522,8 @@ function renderPrayers(){
     // The empty-state body, upright; it was a centred italic in the tertiary grey.
     list.innerHTML = '<div class="ios-empty"><div class="ios-empty-body">' + empty + '</div></div>';
   } else {
-    list.innerHTML = '';
-    filtered.forEach(p => {
-      const created = new Date(p.createdAt);
-      const ago = Math.floor((Date.now() - created.getTime()) / 86400000);
-      const agoLabel = ago === 0 ? 'today' : ago === 1 ? 'yesterday' : ago + ' days ago';
-
-      // One card per prayer, drawn from the card roles: the prayer itself at body size beside the card's
-      // own remove control, and its category and start as one footnote. It was a bordered box
-      // (green-bordered once answered) holding 11px tint caps, an 11px tertiary date, a green-tinted
-      // panel inside the card, a bare × in a grey box, and "✓ God answered this" painted black on green.
-      const card = document.createElement('div');
-      card.className = 'card prayer-card';
-
-      let html = '<div class="home-card-top"><div class="card-text">' + esc(p.text) + '</div>' +
-        '<button type="button" class="card-x" aria-label="Delete this prayer" onclick="deletePrayer(' + Number(p.id) + ')">&times;</button></div>';
-      html += '<div class="card-foot">' + (p.category ? esc(p.category) + ' · started ' : 'Started ') + agoLabel + '</div>';
-
-      if(p.status === 'answered'){
-        const ansAgo = Math.floor((Date.now() - new Date(p.answeredAt).getTime()) / 86400000);
-        const ansLabel = ansAgo === 0 ? 'today' : ansAgo === 1 ? 'yesterday' : ansAgo + ' days ago';
-        // The answer is grouped with a hairline inside the card — a card does not hold a card.
-        html += '<div class="prayer-answer">' +
-          '<div class="eyebrow">Answered ' + ansLabel + '</div>' +
-          (p.answerNote ? '<div class="card-text">' + esc(p.answerNote) + '</div>' : '<div class="card-foot">No note added</div>') +
-        '</div>';
-        html += '<button class="btn" onclick="unanswerPrayer(' + Number(p.id) + ')">Reopen</button>';
-      } else {
-        html += '<button class="btn success" onclick="markPrayerAnswered(' + Number(p.id) + ')">' + svgIcon('check', 18) + 'God answered this</button>';
-      }
-
-      card.innerHTML = html;
-      list.appendChild(card);
-    });
+    const w = _keptWords();
+    list.innerHTML = filtered.map(p => _prayerCardHTML(p, w)).join('');
   }
 
   // Stats

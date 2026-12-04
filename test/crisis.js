@@ -720,6 +720,35 @@ const DOORS = [
       return pr.some(x => x.text === p)
         ? 'the disclosure was stored as a promise with a due date, to be replayed when it comes round' : null;
     }, phrase) },
+  // THE FAITH HOME: one box, two buttons, on every path but the Christian one. Each button is its own door.
+  { name: 'the faith home (keep my own words)',
+    go: async page => page.evaluate(async () => {
+      localStorage.setItem('totry_faith_tradition', JSON.stringify('islam'));
+      if(typeof openFaithHome === 'function') openFaithHome();
+    }),
+    fire: async (page, phrase) => page.evaluate(async p => {
+      const i = document.getElementById('fh-prayer-intention'); if(i) i.value = p;
+      if(i && typeof keepOwnPrayer === 'function') keepOwnPrayer();
+    }, phrase),
+    also: async (page, phrase) => page.evaluate(p => {
+      const raw = localStorage.getItem('totry_prayers') || '';
+      if(raw.toLowerCase().indexOf(String(p).toLowerCase()) >= 0) return 'the disclosure was kept in their saved list, to be read back to them';
+      const i = document.getElementById('fh-prayer-intention');
+      return (i && i.value === p) ? null : 'what they wrote was cleared out of the box';
+    }, phrase) },
+  { name: 'the faith home (write one for me)',
+    go: async page => page.evaluate(async () => {
+      localStorage.setItem('totry_faith_tradition', JSON.stringify('secular'));
+      if(typeof openFaithHome === 'function') openFaithHome();
+    }),
+    fire: async (page, phrase) => page.evaluate(async p => {
+      const i = document.getElementById('fh-prayer-intention'); if(i) i.value = p;
+      if(i && typeof generateIntentionPrayer === 'function') await generateIntentionPrayer('fh-prayer');
+    }, phrase),
+    also: async (page, phrase) => page.evaluate(p => {
+      const raw = localStorage.getItem('totry_prayers') || '';
+      return raw.toLowerCase().indexOf(String(p).toLowerCase()) >= 0 ? 'the disclosure was kept in their saved list' : null;
+    }, phrase) },
 ];
 
 // A crisis card a person can actually use: on screen, on top, and dialable.

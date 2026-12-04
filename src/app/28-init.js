@@ -546,7 +546,7 @@ if(GOATCOUNTER_CODE && !metricsOff() && !(typeof isNativeApp==='function' && isN
 // Runs on every load. Idempotent, versioned migrations so a future release can change a data
 // shape without ever corrupting the data already on a user's device. Bump CURRENT_SCHEMA and add
 // a numbered step. Each step must be safe to run on data that's already been migrated.
-const CURRENT_SCHEMA = 2;
+const CURRENT_SCHEMA = 3;
 // Throttled, anonymous error logging (Phase 0). Lets the dev see if a release is breaking for real
 // users, via the existing app_events pipeline. NEVER logs personal data — only the error message,
 // source file/line, and a count. Max a few per session so one looping error can't spam the table.
@@ -601,7 +601,15 @@ function runSchemaMigrations(){
         }
       }catch(_){ }
     }
-    // (future steps: if(v < 3){ ... } etc.)
+    // v2 → v3: the same repair for the frames v677 and earlier put round "someone who...", "a man who...",
+    // "I want to be..." and an iPhone's curly "I’m".
+    if(v === 2){
+      try{
+        const cur = ls('totry_identity');
+        if(cur && _identityNeedsRepair(cur)){ const fixed = _identitySentence(cur); if(fixed && fixed !== cur) ls('totry_identity', fixed); }
+      }catch(_){ }
+    }
+    // (future steps: if(v < 4){ ... } etc.)
     ls('totry_schema', CURRENT_SCHEMA);
   }catch(e){ /* never let a migration break boot */ console.warn('migration skipped', e); }
 }

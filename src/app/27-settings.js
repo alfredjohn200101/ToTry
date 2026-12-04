@@ -1129,7 +1129,7 @@ function _searchOpenSaved(){
   else if(typeof go==='function') go('soul');
 }
 function _searchOpenPrayer(){
-  if(typeof openPrayerSection==='function'){ openPrayerSection(); return; }
+  if(typeof openPrayerSection==='function'){ openPrayerSection(true); return; }
   if(typeof go==='function') go('soul');
 }
 function runUniversalSearch(query){
@@ -1253,7 +1253,7 @@ function runUniversalSearch(query){
       const created = new Date(p.createdAt);
       const days = Math.floor((Date.now() - created.getTime()) / 86400000);
       results.push({
-        source: 'Prayer · ' + (p.status === 'answered' ? 'answered' : 'praying'),
+        source: _keptSource(p),
         sourceColor: p.status === 'answered' ? 'var(--gr)' : 'var(--tx2)',
         date: days === 0 ? 'today' : days + ' day' + (days===1?'':'s') + ' ago',
         body: p.text,
