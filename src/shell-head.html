@@ -463,7 +463,20 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
    COMMON FOODS). The capsule and the row ARE one group — both are ways to log — so the 8 inside it
    stays and the gap above it becomes the section gap. Margins collapse between siblings, so this has
    to out-measure the hero's own 18 rather than add to it. */
-#tab-nourish .logbar{margin-top:28px}
+#tab-nourish .logbar{margin-top:28px;scroll-margin-top:calc(var(--st) + 60px)}
+/* Where the next food will go. Under the bar, so choosing a meal never moves the bar. */
+.nut-adding{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 4px 16px;
+  font-size:var(--t-sm);letter-spacing:-0.004em;color:var(--tx2)}
+.nut-adding:empty{display:none}
+.nut-adding b{font-weight:600;color:var(--tx)}
+.nut-adding button{flex:none;min-height:44px;padding:0 16px;background:none;border:0;color:var(--go);
+  font-family:var(--font-text);font-size:var(--t-base);cursor:pointer}
+/* Results already lead with Yours, so the shelf steps aside while they are up. */
+#nut-search-results:not(:empty){margin-bottom:12px}
+#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours,
+#nut-search-results:not(:empty) ~ #nut-yours-sec #nut-yours-hd{display:none}
+#nut-yours:not(:empty)+.ios-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--bd)}
+.yr .ios-row-title,.yr .ios-row-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logbar-in:focus{background:transparent}
 .logbar-ic{flex:0 0 auto;width:38px;align-self:stretch;background:transparent;border:0;
   color:var(--go);font-size:var(--t-base);line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -5533,18 +5546,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
     <!-- A bare text "+" at 17px is not a control anybody can read. Same handler, the app's own icon. -->
     <button class="logbar-ic" aria-label="Quick add calories" onclick="openQuickAdd()"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/></svg></button>
   </div>
-  <!-- "More ways to log ›" was a hand-painted button with a ::after text glyph for its chevron — squat,
-       mitred and 3pt shorter than the SVG chevron on every other row in the app, one component away
-       from Train's. It is the component now: an inset list holding one row, which is also where its
-       28px section gap comes from. -->
-  <div class="ios-section">
-    <div class="ios-list">
-      <button type="button" class="ios-row" onclick="openMoreWaysToLog()">
-        <span class="ios-row-body"><span class="ios-row-title">More ways to log</span></span>
-        <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
-      </button>
-    </div>
-  </div>
+  <div id="nut-adding" class="nut-adding" aria-live="polite"></div>
   <!-- TWO INPUTS, ON PURPOSE. capture="environment" opens the rear camera straight away and removes
        Photo Library entirely; leaving it off gives the OS chooser (Take Photo / Photo Library / Files)
        and can never open a viewfinder. Neither one alone is right, and for a long time only the second
@@ -5559,13 +5561,18 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
        estimator. No `capture` attribute — a recipe is something already on the phone. -->
   <input type="file" id="recipe-shot-input" accept="image/*" style="display:none" onchange="handleRecipeScreenshot(event)">
   <input type="file" id="food-csv-input" accept=".csv" style="display:none" onchange="importFoodCSV(event)">
-  <div id="nut-search-results" style="margin-bottom:12px"></div>
-  <div id="nut-recent-foods" style="margin-bottom:12px"></div>
-  <div id="nut-saved-meals" style="margin-bottom:12px"></div>
-  <!-- His foods, not a stock list. renderQuickFoods() counts what he has actually logged. -->
-  <!-- row-gap was 23px against a 5px column-gap: two wrapped lines of chips with four times the air
-       between the rows as between the chips, which reads as a layout nobody looked at. -->
-  <div id="nut-quick-foods" style="display:flex;column-gap:8px;row-gap:8px;margin-bottom:20px;flex-wrap:wrap"></div>
+  <div id="nut-search-results"></div>
+  <!-- One short list of what they already eat (renderYours), with the other ways in as its last row. -->
+  <div class="ios-section" id="nut-yours-sec">
+    <div class="ios-header" id="nut-yours-hd" style="display:none"></div>
+    <div class="ios-list">
+      <div id="nut-yours"></div>
+      <button type="button" class="ios-row" onclick="openMoreWaysToLog()">
+        <span class="ios-row-body"><span class="ios-row-title">More ways to log</span></span>
+        <span class="ios-row-chevron"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><polyline points="9,4 17,12 9,20"/></svg></span>
+      </button>
+    </div>
+  </div>
   <!-- Today's diary. It is a LIST, so it is inset grouped lists — one section per meal — not one
        bordered card holding four hand-drawn header rows. renderNutritionLog builds it. -->
   <div id="nut-log-list" class="nut-diary"><div class="ios-empty"><div class="ios-empty-title">Nothing logged yet</div></div></div>

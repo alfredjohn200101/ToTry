@@ -4515,10 +4515,14 @@ H.section('dead code that was one caller away from confusing someone');
 // number the app was never going to record. The search list was already repaired for exactly this.
 {
   H.section('the row shows what the button logs');
-  const rrf = fnBodyOf(H.html, 'renderRecentFoods');
-  H.ok(/_quickServing\(f\)/.test(rrf), 'the recents row reads the serving the (+) will log');
-  H.ok(!/fr-cal">' \+ f\.cal/.test(rrf), 'and never prints the bare stored figure');
-  H.ok(/_qs\.label/.test(rrf), 'and names the serving, so the number is not unitless');
+  // v678: the recents shelf became the one "Yours" list, so the row it draws is asked directly.
+  const bar = { name:'Protein bar', per100:true, cal:488, pro:40, servings:[{ name:'1 bar (50g)', cal:244, pro:20 }] };
+  const Y = H.load(['_yoursItems','_yoursRow','_quickServing','nutPick','iosRow','_jsCode','_escFew','svgIcon'], {
+    NUTRIENTS:['cal','pro','carb','fat'], nutGentle:() => false, ls:(k) => k === 'totry_recent_foods' ? [bar] : null });
+  const barRow = Y._yoursRow(Y._yoursItems('lunch')[0]);
+  H.ok(/244 cal/.test(barRow), 'the row in Yours reads the serving the (+) will log');
+  H.ok(!/488/.test(barRow), 'and never prints the bare stored figure');
+  H.ok(/1 bar \(50g\)/.test(barRow), 'and names the serving, so the number is not unitless');
 
   // startDate is the streak ANCHOR, rewritten on every relapse — taking the earliest of two devices
   // silently restored the streak a person had just honestly ended, and pushed that back to the cloud.
@@ -7187,10 +7191,16 @@ H.section('third-party product text is escaped');
   H.section('numbers off means numbers off, on the fastest paths too');
   H.ok(!/showToast\('Logged \\u2713', food\.name \+ ' \\u2014 ' \+ _qs\.cal/.test(H.html),
     'the quick-log toasts no longer announce the calorie count');
-  H.ok((H.html.match(/nutGentle\(\)\) \? (m|food|f)\.name/g) || []).length >= 3,
-    'all three quick-log toasts are gated');
-  H.ok(/nutGentle\(\) \) \? '<div class="fr-macros"><\/div>'|nutGentle\(\) \)\s*\n?\s*\? \('<div class="fr-macros">/.test(H.html),
-    'and the recents list under the search box drops its calorie figure');
+  // v678: every way of logging confirms through nutAdded() and every "Yours" row is drawn by _yoursRow(),
+  // so the two are RUN with numbers off instead of counting the old call shapes.
+  const said = (off) => { let t = ''; H.load(['nutAdded','nutMealWord'], { window:{}, nutGentle:() => off,
+    showToast:(a, b) => { t = a + ' | ' + b; } }).nutAdded('dinner', 'Mums lamb curry', '520 cal'); return t; };
+  H.ok(said(false) === 'Added to Dinner | Mums lamb curry — 520 cal' && said(true) === 'Added to Dinner | Mums lamb curry',
+    'every quick-log toast goes through one gated line: ' + said(true));
+  const yRow = (off) => H.load(['_yoursRow','iosRow','_jsCode','_escFew','svgIcon'], { nutGentle:() => off })
+    ._yoursRow({ kind:'food', name:'Oats', label:'1 bowl', cal:320, pro:12, plus:'a()', open:'b()' });
+  H.ok(/320 cal/.test(yRow(false)) && !/320|P 12/.test(yRow(true)) && /1 bowl/.test(yRow(true)),
+    'and the Yours list drops its calorie figure and keeps the serving');
 
   H.section('the crash draft holds the work, not the shell');
   // _saveSessionDraft ran only from renderWorkoutSession, which fires when the exercise LIST changes.
@@ -14229,15 +14239,13 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
 // parser does it, and each is handed to `new Function`. Calibrated by restoring the old chain,
 // which produces 9 of 18 non-compiling with the byte-identical production messages.
 {
-  H.section('every handler renderRecentFoods emits compiles');
-  let html = '';
-  const slot = { set innerHTML(v) { html = v; }, get innerHTML() { return html; } };
+  // v678: recents, saved meals and recipes are one list, drawn by _yoursAll(); same names, same checks.
+  H.section('every handler the Yours list emits compiles');
   const names = ['Oats', "Mum's granola", 'Line\nBreak Bar', 'Trailing\\', 'a&apos;b', 'Oak 2% "Lite"'];
-  const L = H.load(['renderRecentFoods','_jsAttr','_escFew','_quickServing','nutGentle','svgIcon','currentMealSlot'], {
-    document: { getElementById: (id) => id === 'nut-recent-foods' ? slot : null },
-    ls: () => names.map((n, i) => ({ name: n, cal: 100 + i, pro: 10, count: 1, fav: i % 2 === 0 })),
+  const L = H.load(['_yoursAll','_yoursItems','_yoursRow','iosRow','iosList','_jsCode','_escFew','_quickServing','nutGentle','svgIcon','currentMealSlot'], {
+    ls: (k) => k === 'totry_recent_foods' ? names.map((n, i) => ({ name: n, cal: 100 + i, pro: 10, count: 1, fav: i % 2 === 0 })) : null,
   });
-  L.renderRecentFoods();
+  const html = L._yoursAll();
   H.ok(html.length > 500, 'it rendered (' + html.length + ' chars) \u2014 CALIBRATION: an empty render ' +
     'would make every check below pass vacuously');
 
@@ -14246,7 +14254,7 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
   let total = 0; const broken = [];
   for (const m of html.matchAll(/on(?:click|change)="([^"]*)"/g)) {
     total++;
-    try { new Function('logRecentFood', 'toggleFavFood', 'quickLogRecent', decode(m[1])); }
+    try { new Function('logRecentFood', 'toggleFavFood', 'quickLogRecent', 'closeModal', decode(m[1])); }
     catch (e) { broken.push(decode(m[1]).slice(0, 40).replace(/\n/g, '\\n') + ' → ' + e.message.slice(0, 30)); }
   }
   H.ok(total >= 12, 'it emits ' + total + ' inline handlers');
@@ -20631,7 +20639,8 @@ H.section('gentle mode hides the macros at EVERY sink that prints them, not just
     const span = spanBack(i);
     sinks.push({ i: i + 1, walked: span !== null, gated: span !== null && /nutGentle\(\)|_frG|_pmG/.test(span) });
   });
-  H.ok(sinks.length >= 4, 'found the .fr-macros sinks that print a figure (' + sinks.length + ')');
+  // v678: recents and saved meals stopped being .fr-macros cards (they are rows, gated in _yoursRow), so 3 are left.
+  H.ok(sinks.length >= 3, 'found the .fr-macros sinks that print a figure (' + sinks.length + ')');
   H.eq(sinks.filter(s => !s.walked).length, 0, 'every sink’s enclosing statement was bounded, so none was judged on a runaway walk');
   const open = sinks.filter(s => s.walked && !s.gated);
   H.eq(open.length, 0,
