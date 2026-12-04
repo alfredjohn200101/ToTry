@@ -670,18 +670,15 @@ function openManageHabits(){
   loadH();
   const m=document.createElement('div'); m.className='modal-bg open';
   const rows = habits.length
-    ? habits.map(function(h,i){
-        return '<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--bd)">'+
-          '<div style="flex:1;font-size:var(--t-base);color:var(--tx)">'+_escFew(h.n)+'</div>'+
-          '<button onclick="closeModal(this);deleteHabit('+i+')" style="background:none;border:none;color:var(--tx3);font-size:var(--t-sm);cursor:pointer;padding:6px 8px">Remove</button>'+
-        '</div>';
-      }).join('')
+    ? '<div class="moment-list moment-picks">'+iosList(habits.map(function(h,i){
+        return iosRow({ title:h.n, trailing:'<button class="ios-row-x" aria-label="Remove '+_escFew(h.n)+'" onclick="closeModal(this);deleteHabit('+i+')">&#215;</button>' });
+      }))+'</div>'
     : '<div class="empty-note">Nothing on your list yet.</div>';
   m.innerHTML='<div class="modal"><div class="modal-handle"></div>'+
-    '<h3 style="margin-bottom:4px">Your habits</h3>'+
-    '<p style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:12px;line-height:1.55">Small and few beats long and forgotten. Removing one is a choice, not a failure.</p>'+
+    '<h3>Your habits</h3>'+
+    '<p class="modal-sub">Small and few beats long and forgotten. Removing one is a choice, not a failure.</p>'+
     rows+
-    '<button class="btn primary" style="margin-top:14px;margin-bottom:8px" onclick="closeModal(this);openAddHabit()">+ Add a habit</button>'+
+    '<button class="btn primary" style="margin-bottom:8px" onclick="closeModal(this);openAddHabit()">Add a habit</button>'+
     '<button class="btn quiet" onclick="closeModal(this)">Done</button></div>';
   document.body.appendChild(m);
 }

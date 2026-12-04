@@ -686,6 +686,24 @@ function updateSynthesisCount(){
   const el = document.getElementById('synthesis-count');
   if(el) el.textContent = (ls('totry_syntheses') || []).length;
 }
+// The year picker and the Sundays count live on Soul now; they used to be filled only when Settings opened, so
+// Soul showed an empty picker and a 0 to somebody with Sundays to read. One filler, both callers. With one year
+// there is nothing to pick, so the row stays away.
+function renderRecordControls(){
+  updateSynthesisCount();
+  const sel = document.getElementById('year-review-select');
+  if(!sel) return;
+  const now = new Date().getFullYear();
+  const t = new Date(ls('totry_start') || Date.now()).getFullYear();
+  const first = (t > 2000 && t <= now) ? t : now;
+  const keep = parseInt(sel.value, 10);
+  let h = '';
+  for(let y = now; y >= first; y--) h += '<option value="' + y + '">' + y + '</option>';
+  sel.innerHTML = h;
+  sel.value = String((keep >= first && keep <= now) ? keep : now);
+  const row = sel.closest('.ios-row');
+  if(row) row.style.display = first === now ? 'none' : '';
+}
 
 
 // ═══════════════════════════════════════════════════

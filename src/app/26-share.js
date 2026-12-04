@@ -647,7 +647,7 @@ function openFeedback(){
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal" style="max-height:90vh"><div class="modal-handle"></div>' +
     '<h3>Help improve ToTry</h3>' +
-    '<p class="modal-sub">Honest and specific helps most. What happened, what you expected, what you\'d want instead.</p>' +
+    '<p class="modal-sub">Honest and specific helps most. What happened, what you expected, what you\u2019d want instead.</p>' +
     // The type is a pick-one, so it is the segmented control. The label above it was 11px caps with no
     // tracking; the checkbox under the field was a 15px line in the third grey with a browser tick box.
     '<div class="lbl">Type</div>' +
@@ -656,7 +656,7 @@ function openFeedback(){
       '<button class="meal-chip" id="fb-type-idea" onclick="setFeedbackType(\'idea\')">'+svgIcon("bulb")+' Idea</button>' +
       '<button class="meal-chip" id="fb-type-other" onclick="setFeedbackType(\'other\')">'+svgIcon("message")+' Other</button>' +
     '</div>' +
-    '<textarea id="fb-text" class="fb-text" placeholder="Tell me what\'s on your mind..."></textarea>' +
+    '<textarea id="fb-text" class="fb-text" placeholder="Tell me what\u2019s on your mind\u2026"></textarea>' +
     '<div class="ios-list sheet-list"><label class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Include basic app info</span><span class="ios-row-sub" style="display:block">Helps me debug</span></span>' +
       '<input type="checkbox" class="ios-switch" id="fb-include-state" aria-label="Include basic app info" checked></label></div>' +
     '<button class="btn primary" onclick="submitFeedback()">Send</button>' +

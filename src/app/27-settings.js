@@ -125,20 +125,9 @@ function initSettingsTab(){
   const themeSel = document.getElementById('settings-theme');
   if(themeSel) themeSel.value = ls('totry_theme') || 'system';
   
-  // Populate year-review dropdown
-  const yrSel = document.getElementById('year-review-select');
-  if(yrSel){
-    const startYear = new Date(ls('totry_start') || Date.now()).getFullYear();
-    const currentYear = new Date().getFullYear();
-    yrSel.innerHTML = '';
-    for(let y = currentYear; y >= startYear; y--){
-      const opt = document.createElement('option');
-      opt.value = y;
-      opt.textContent = y;
-      yrSel.appendChild(opt);
-    }
-  }
-  
+  // The year picker and the Sundays count sit on Soul; renderRecordControls fills them for both screens.
+  if(typeof renderRecordControls === 'function') renderRecordControls();
+
   // Reminder times live in totry_push_prefs and are rendered by the reminders card itself
   // (renderPushSetting → #push-time-morning / #push-time-evening, saved by savePushTimes). This used to
   // restore them from `totry_reminder_times` — a key nothing has ever written — into #notif-morning /
@@ -1043,10 +1032,10 @@ function openUniversalSearch(){
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal" style="max-height:92vh"><div class="modal-handle"></div>' +
     '<h3>Search your history</h3>' +
-    '<p class="modal-sub">Across journal, wins, saved verses, examens, prayers. Type 2+ characters.</p>' +
+    '<p class="modal-sub">Your journal, wins, saved verses, ' + (typeof _examenNoun==='function' ? _examenNoun().toLowerCase() : 'examen') + 's and prayers. Two letters or more.</p>' +
     '<input type="text" id="search-input" class="search-field" placeholder="Try a word, a name, a feeling..." oninput="runUniversalSearch(this.value)" autofocus>' +
     '<div id="search-results" class="search-results"></div>' +
-    '<button class="btn legal-close" onclick="closeModal(this)">Close</button>' +
+    '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
   '</div>';
   document.body.appendChild(m);
   setTimeout(() => {

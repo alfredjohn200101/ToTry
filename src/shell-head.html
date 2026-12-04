@@ -506,8 +506,8 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
    secondary grey, the only "decline" in the app that is just dimmer text. The app already names this
    role: .footnote-link, a footnote a thumb can land on at 44pt. On iOS a decline is a control in the
    tint too, so both are tint; the sentence above them is what says which is which. */
-.setup-strip{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:0;
-  margin:14px 0 0;background:transparent;border:0}
+.setup-strip{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:0 18px;
+  margin:14px 0 8px;background:transparent;border:0}
 .setup-strip-t{font-size:var(--t-cap);color:var(--tx2);line-height:1.38;letter-spacing:-.006em}
 .setup-strip-acts{display:flex;align-items:center;gap:18px}
 /* THE PADDED HIT BOX, which .cal-gentle already uses eight rows above in this same card: the target is
@@ -949,8 +949,8 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
 .mood-row{display:flex;gap:6px;margin-bottom:12px;justify-content:space-between}
 .mood-btn{font-size:24px;padding:10px 8px;border-radius:var(--rs);border:1px solid var(--bd);background:var(--bg3);cursor:pointer;flex:1;text-align:center;transition:all 0.15s}
 .mood-btn.on{border-color:var(--go-bd);background:var(--go-bg)}
-.prompt-block{background:var(--go-bg);border:1px solid var(--go-bd);border-radius:var(--rs);padding:10px 12px;margin-bottom:10px}
-.prompt-q{font-family:var(--font-text);font-size:var(--t-md);font-style:italic;color:var(--tx);line-height:1.5}
+.prompt-block{background:var(--cell);border-radius:var(--rm);padding:12px 14px;margin-bottom:12px}
+.prompt-q{font-family:var(--font-text);font-size:var(--t-md);color:var(--tx);line-height:1.5}
 /* .body-chart was a second card surface inside the card surface — a tertiary panel with its own
    border holding the weight trend. A chart is rich content, so it lives in a .card like everything
    else that is not a list, and the class is gone rather than left to be re-used by accident. */
@@ -3400,6 +3400,7 @@ a.crisis-num{display:inline-flex;align-items:center;min-height:44px;padding:0;ma
 .moment-field{min-height:88px;line-height:1.4;margin-bottom:14px}
 .moment-field.tall{min-height:130px}
 .moment-list+.btn.quiet{margin-top:2px}
+.vp-goal{margin-bottom:16px}
 .moment-then{margin-top:8px}
 .moment-note.moment-then{margin-top:12px}
 .moment-picks .ios-row-title{white-space:normal}
@@ -5594,7 +5595,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
          row title, which is the shape docs/DESIGN.md names outright. A row title is sentence case,
          one line; what it needs to explain goes in the row's value. -->
     <summary class="nut-target-row">
-      <svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="nut-target-t">Your target</span><span class="nut-target-v">Goals &amp; TDEE</span>
+      <svg class="ic" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="nut-target-t">Your target</span><span class="nut-target-v">Calories and macros</span>
     </summary>
     <div class="card" style="margin-top:8px">
       <div style="font-size:var(--t-sm);color:var(--tx3);margin-bottom:8px;line-height:1.5">Already know your macros? Enter them directly. Leave carbs/fat blank if you only track calories + protein.</div>
@@ -6560,7 +6561,7 @@ input[type="range"]{background:transparent !important;border:0 !important;box-sh
       <div class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Sleep</span></span><input type="number" class="row-field" id="settings-sleep-goal" placeholder="8 hours" aria-label="Nightly sleep target in hours"></div>
       <div class="ios-row"><span class="ios-row-body"><span class="ios-row-title" style="display:block">Water</span></span><input type="number" class="row-field" id="settings-water-goal" placeholder="2500 ml" aria-label="Daily water target in millilitres"></div>
     </div>
-    <div class="ios-footnote">Calorie and protein goals are set in Nourish, by the TDEE calculator.</div>
+    <div class="ios-footnote">Calorie and protein goals are set in Nourish, under Your target.</div>
   </div>
   <div class="ios-section"><button class="btn" onclick="saveAllTargets()">Save targets</button></div>
 
@@ -7811,7 +7812,7 @@ Amen.</div></div>
       <button class="mood-btn" onclick="setMood(this,'&#128578;')">&#128578;</button>
       <button class="mood-btn" onclick="setMood(this,'&#128170;')">&#128170;</button>
     </div>
-    <textarea id="journal-text" placeholder="Write honestly. This is just for you..." style="height:150px;resize:none;margin-bottom:10px"></textarea>
+    <textarea id="journal-text" placeholder="Write honestly. This is just for you…" style="height:150px;resize:none;margin-bottom:10px"></textarea>
     <div class="row" style="margin-bottom:12px">
       <div style="flex:1"><div style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:5px">Urges fought</div><input type="number" id="j-urges" placeholder="0" min="0"></div>
       <div style="flex:1"><div style="font-size:var(--t-cap);color:var(--tx3);margin-bottom:5px">Urges won</div><input type="number" id="j-wins" placeholder="0" min="0"></div>
@@ -7821,7 +7822,7 @@ Amen.</div></div>
       <input type="date" id="journal-date" style="font-family:var(--font-text);font-size:var(--t-lg)">
     </div>
     <button class="btn primary" onclick="saveEntry()" style="margin-bottom:8px">Save entry</button>
-    <button class="btn" onclick="document.getElementById('journal-modal').classList.remove('open')">Cancel</button>
+    <button class="btn quiet" onclick="document.getElementById('journal-modal').classList.remove('open')">Cancel</button>
   </div>
 </div>
 

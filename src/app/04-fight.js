@@ -1737,11 +1737,8 @@ function openWindDown(){
   m.innerHTML='<div class="modal" style="max-height:88vh;overflow-y:auto"><div class="modal-handle"></div>'+
     '<h3>Land the day.</h3>'+
     '<div class="modal-sub">Four small things, same order every night. It works by repetition, not willpower \u2014 your body learns the sequence and starts winding down before you do.</div>'+
-    steps.map(function(x){ return '<div style="display:flex;gap:11px;align-items:flex-start;margin-bottom:11px">'+
-      '<div style="font-size:var(--t-hd);flex-shrink:0;width:26px;text-align:center;color:var(--go)">'+(svgIcon(x[0],18)||x[0])+'</div>'+
-      '<div style="flex:1"><div style="font-size:var(--t-base);color:var(--tx);margin-bottom:2px">'+x[1]+'</div>'+
-      '<div style="font-size:var(--t-sm);color:var(--tx3);line-height:1.55">'+x[2]+'</div></div></div>'; }).join('')+
-    '<button class="btn primary" style="margin-top:6px" onclick="closeModal(this);openBreath(\'sleep\',{reason:\'winddown\'})">Breathe me down first</button>'+
+    '<div class="moment-list moment-picks">'+iosList(steps.map(function(x){ return iosRow({ icon:x[0], tone:'indigo', title:x[1], sub:x[2] }); }))+'</div>'+
+    '<button class="btn primary" onclick="closeModal(this);openBreath(\'sleep\',{reason:\'winddown\'})">Breathe me down first</button>'+
     '<button class="btn subtle" style="margin-top:8px" onclick="closeModal(this);theRelease({did:\'You landed the day on purpose \u2014 and the phone is going down with it.\'})">I\u2019m putting it down</button>'+
   '</div>';
   document.body.appendChild(m);

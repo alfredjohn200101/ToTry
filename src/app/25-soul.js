@@ -819,58 +819,31 @@ function openShareCustomizer(){
   // Build the field list — only show fields with real data
   const fields = [
     {key:'showDay', icon:'calendar', label:'Day '+dayCount, desc:'Days into your journey'},
-    {key:'showCatchphrase', icon:'sparkle', label:'"The least we can do everyday, is to try."', desc:'The catchphrase'},
-    longestStreak > 0 ? {key:'showStreak', icon:'flame', label:longestStreak+' day clean streak', desc:'Your longest current vice streak'} : null,
-    totalWins > 0 ? {key:'showWins', icon:'shield', label:totalWins+' urges fought', desc:'Total wins to date'} : null,
-    identity ? {key:'showIdentity', icon:'user', label:'Identity statement', desc:'Who you\'re becoming'} : null,
-    todayWorkout ? {key:'showWorkout', icon:'dumbbell', label:'Today\'s workout', desc:(todayWorkout.splitFocus || todayWorkout.type || 'Trained today')} : null,
+    {key:'showCatchphrase', icon:'sparkle', label:'The line behind the name', desc:'The least we can do everyday, is to try.'},
+    longestStreak > 0 ? {key:'showStreak', icon:'flame', label:plural(longestStreak,'day')+' clean', desc:'Your longest current run'} : null,
+    totalWins > 0 ? {key:'showWins', icon:'shield', label:plural(totalWins,'urge')+' fought and won', desc:'All time'} : null,
+    identity ? {key:'showIdentity', icon:'user', label:'Who you\u2019re becoming', desc:identity.slice(0,80)} : null,
+    todayWorkout ? {key:'showWorkout', icon:'dumbbell', label:'Today\u2019s workout', desc:(todayWorkout.splitFocus || todayWorkout.type || 'Trained today')} : null,
     habitsTotal > 0 ? {key:'showHabits', icon:'check', label:'Habits: '+habitsToday+'/'+habitsTotal+' today', desc:'How you showed up today'} : null,
-    journalCount > 0 ? {key:'showJournalCount', icon:'edit', label:journalCount+' journal entries', desc:'Times you reflected in writing'} : null,
+    journalCount > 0 ? {key:'showJournalCount', icon:'edit', label:plural(journalCount,'entry').replace(' ',' journal '), desc:'Times you reflected in writing'} : null,
     debtPaid > 0 ? {key:'showFinance', icon:'wallet', label:curSym()+Math.round(debtPaid).toLocaleString()+' debt paid', desc:'Money fight progress'} : null,
-    (openPrayers + answeredPrayers) > 0 ? {key:'showPrayers', icon:'flame', label:answeredPrayers+' prayers I marked answered', desc:'Out of '+openPrayers+' active · only YOU log these'} : null,
+    (openPrayers + answeredPrayers) > 0 ? {key:'showPrayers', icon:'flame', label:plural(answeredPrayers,'prayer')+' I marked answered', desc:openPrayers+' still open'} : null,
     {key:'showAffirmation', icon:'message', label:'A motivational close', desc:'A short affirming line'},
   ].filter(Boolean);
   
   const m = document.createElement('div');
   m.className = 'modal-bg open';
-  m.style.alignItems = 'center';
-  
   m.innerHTML = '<div class="modal" style="max-height:92vh"><div class="modal-handle"></div>' +
-    '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:4px">Customize · what goes public</div>' +
-    '<h3 style="margin-bottom:6px">Pick what to share</h3>' +
-    '<p style="font-size:var(--t-sm);color:var(--tx3);line-height:1.6;margin-bottom:14px">Tap to toggle. Only what\'s ticked appears on the share card. Your private data stays private.</p>' +
-    '<div id="share-customizer-fields" style="margin-bottom:14px">' +
-      fields.map((f, i) => 
-        '<label class="share-field-row" data-key="' + f.key + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border-radius:var(--rs);margin-bottom:6px;cursor:pointer;' + (prefs[f.key] ? 'border-color:var(--go);background:linear-gradient(135deg,var(--go-bg),transparent)' : '') + '">' +
-          '<input type="checkbox" data-field="' + f.key + '" ' + (prefs[f.key] ? 'checked' : '') + ' style="width:18px;height:18px;cursor:pointer">' +
-          '<div style="line-height:1;color:var(--go)">' + svgIcon(f.icon,19) + '</div>' +
-          '<div style="flex:1;min-width:0">' +
-            '<div style="font-size:var(--t-base);color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + f.label + '</div>' +
-            '<div style="font-family:var(--font-text);font-size:var(--t-micro);color:var(--tx3);margin-top:2px">' + f.desc + '</div>' +
-          '</div>' +
-        '</label>'
-      ).join('') +
+    '<h3>Pick what to share</h3>' +
+    '<p class="modal-sub">Only what\u2019s switched on appears on the card. Everything else stays private.</p>' +
+    '<div id="share-customizer-fields" class="moment-list">' +
+      iosList(fields.map(f => iosRow({ tag:'label', cls:'share-field-row', icon:f.icon, tone:f.tone || 'blue', title:f.label, sub:f.desc,
+        trailing:'<input type="checkbox" class="ios-switch" data-field="' + f.key + '" ' + (prefs[f.key] ? 'checked' : '') + '>' }))) +
     '</div>' +
     '<button class="btn primary" onclick="createCustomShareCard()" style="margin-bottom:8px">Generate share card</button>' +
     '<button class="btn quiet" onclick="closeModal(this)">Back</button>' +
   '</div>';
   document.body.appendChild(m);
-  
-  // Wire up live border-color toggle on checkbox change
-  setTimeout(() => {
-    document.querySelectorAll('.share-field-row input[type="checkbox"]').forEach(cb => {
-      cb.addEventListener('change', (e) => {
-        const row = e.target.closest('.share-field-row');
-        if(e.target.checked){
-          row.style.borderColor = 'var(--go)';
-          row.style.background = 'linear-gradient(135deg,var(--go-bg),transparent)';
-        } else {
-          row.style.borderColor = 'var(--bd)';
-          row.style.background = 'var(--bg3)';
-        }
-      });
-    });
-  }, 50);
 }
 
 function createCustomShareCard(){

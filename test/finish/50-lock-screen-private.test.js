@@ -106,7 +106,7 @@ module.exports = H => {
   H.section('clean days and urges are off the share card until somebody ticks them');
   const share = prefs => {
     let made = null;
-    const S = H.load(['openShareCustomizer', '_publicSafe', 'classifyVice'], {
+    const S = H.load(['openShareCustomizer', '_publicSafe', 'classifyVice', 'plural', 'iosRow', 'iosList'], {
       ls: k => (k === 'totry_share_prefs' ? prefs : k === 'totry_identity' ? 'I am becoming a person who is free of porn' : null),
       loadV: () => {}, vices: [{ n: 'Porn', w: 7 }], viceCleanDays: () => 12, getDayCount: () => 20, loadH: () => {}, tIdx: () => 0, habits: [],
       loadF: () => {}, debts: [], curSym: () => '$', svgIcon: () => '', setTimeout: () => {},
