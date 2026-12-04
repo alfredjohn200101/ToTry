@@ -1,7 +1,8 @@
 // The morning and the evening speak with grace, and the evening ends when it is saved. The shipped functions run
 // here; nothing below reads a wording out of the source except where it says so.
 module.exports = H => {
-  const ID = H.load(['_identitySentence', '_identityLead', '_identityParts', '_identityForEdit', '_identityNeedsRepair']);
+  const IDS = ['_identitySentence', '_identityLead', '_identityGap', '_identityNamed', '_identityUnframe'];
+  const ID = H.load([...IDS, '_identityParts', '_identityForEdit', '_identityNeedsRepair']);
 
   H.section('who they are becoming reads as one sentence, however they wrote it');
   [
@@ -16,6 +17,36 @@ module.exports = H => {
     ['show up for my kids', 'I am becoming a person who shows up for my kids'],
     ['sober', 'I am becoming a person who is sober'],
     ['I want to stop drinking', 'I want to stop drinking'],
+    // The four examples onboarding shows in the box itself.
+    ['...keeps their promises', 'I am becoming a person who keeps their promises'],
+    ['...isn’t ruled by what tempts them', 'I am becoming a person who isn’t ruled by what tempts them'],
+    ['...loves without needing to be loved back', 'I am becoming a person who loves without needing to be loved back'],
+    ['...shows up even when it’s hard', 'I am becoming a person who shows up even when it’s hard'],
+    ["wasn't beaten by it", "I am becoming a person who wasn't beaten by it"],
+    ['hasnt given up', 'I am becoming a person who hasnt given up'],
+    ['haven’t given up', 'I am becoming a person who hasn’t given up'],
+    ["aren't ruled by fear", "I am becoming a person who isn't ruled by fear"],
+    // "I am a ..." names the person, the way "I am someone ..." does.
+    ['I am a woman who rests', 'I am becoming a woman who rests'],
+    ['I’m a man who prays', 'I am becoming a man who prays'],
+    ['im a person who keeps their word', 'I am becoming a person who keeps their word'],
+    ['I am the man my kids look up to', 'I am becoming the man my kids look up to'],
+    // A clause that leaves the person out already finishes "a person who ...", so it keeps the frame and every word.
+    ['I would be proud of', 'I am becoming a person who I would be proud of'],
+    ['i’d be proud of', 'I am becoming a person who I’d be proud of'],
+    ['I want to be around', 'I am becoming a person who I want to be around'],
+    ['my kids can be proud of', 'I am becoming a person who my kids can be proud of'],
+    ['people trust', 'I am becoming a person who people trust'],
+    ['God can use', 'I am becoming a person who God can use'],
+    // Finishing the printed frame by hand.
+    ['is someone who rests', 'I am becoming someone who rests'],
+    ['is sober', 'I am becoming a person who is sober'],
+    // And these only look like one.
+    ['I will be around', 'I will be around'],
+    ['I want to be relied on', 'I am becoming a person who is relied on'],
+    ['I want to be easy to be around', 'I am becoming a person who is easy to be around'],
+    ['I can do hard things', 'I can do hard things'],
+    ['I will never give in', 'I will never give in'],
   ].forEach(([typed, want]) => {
     const got = ID._identitySentence(typed);
     H.eq(got, want, 'typed "' + typed + '"');
@@ -23,25 +54,78 @@ module.exports = H => {
     const p = ID._identityParts(typed);
     H.eq(p.lead + p.words, want, 'the two pieces shown side by side make the same sentence, nothing cut ("' + typed + '")');
     H.eq(ID._identitySentence(ID._identityForEdit(got)), want, 'and the words in the edit box save back to the same sentence ("' + typed + '")');
-    H.ok(!/who\s+(?:who|someone|a man|a woman|i )|becoming (?:i |becoming)/i.test(got), 'no doubled frame ("' + typed + '")');
+    H.ok(!/who\s+(?:is\s+)?(?:who|someone|a man|a woman|a person)\b|becoming (?:i |becoming)/i.test(got) && !/who (?:is )?i\b|who is isn/.test(got), 'no doubled frame ("' + typed + '")');
   });
   // The sentence already stored on a phone by the version that doubled it.
-  const mangled = 'I am becoming a person who someone who shows up';
-  H.ok(ID._identityNeedsRepair(mangled), 'a sentence the old version doubled is recognised');
-  H.eq(ID._identitySentence(mangled), 'I am becoming someone who shows up', 'and repaired without losing their words');
-  H.ok(!ID._identityNeedsRepair('I am becoming a person who keeps their word'), 'a good sentence is left exactly as it is');
-
-  // Home's own line of it, through the same two pieces, and as text: they typed this.
-  const strip = stored => {
-    const el = { innerHTML: '' };
-    const g = { ls: k => k === 'totry_identity' ? stored : null, loadV() {}, vices: [], viceIsAbstinence: () => false, getDayCount: () => 1,
-      document: { getElementById: id => id === 'identity-text' ? el : null, querySelector: () => null } };
-    H.load(['renderIdentity', '_identitySentence', '_identityLead', '_identityParts', '_escFew'], g).renderIdentity();
-    return el.innerHTML;
+  const FRAME = 'I am becoming a person who ';
+  // What the next open of the app leaves on a phone that has v677's sentence: the real migration, run twice.
+  const opened = stored => {
+    const st = { totry_schema: 2, totry_identity: stored }, wrote = [];
+    const M = H.load([...IDS, '_identityNeedsRepair', 'runSchemaMigrations'], { CURRENT_SCHEMA: 3,
+      ls: (k, v) => { if (v === undefined) return st[k] === undefined ? null : st[k]; st[k] = v; if (k === 'totry_identity') wrote.push(v); } });
+    M.runSchemaMigrations(); st.totry_schema = 2; M.runSchemaMigrations();
+    return { text: st.totry_identity, wrote: wrote.length };
   };
-  H.eq(strip('I am becoming a person who keeps their word'), 'I am becoming a person who <em>keeps their word</em>', 'the strip on Home: the frame, then their words');
-  H.eq(strip('I am becoming someone who shows up'), 'I am becoming <em>someone who shows up</em>', 'and the same for "someone who"');
-  H.ok(strip('I am becoming a person who is <img src=x onerror=alert(1)> calm').indexOf('<img') === -1, 'and a tag typed into it is read back as text');
+  H.ok(/const CURRENT_SCHEMA = 3;/.test(H.html), 'the app runs the same step this test does');
+  [
+    ['someone who shows up', 'I am becoming someone who shows up'],
+    ['a man who is present', 'I am becoming a man who is present'],
+    ['I want to be patient', FRAME + 'is patient'],
+    ['is i would be proud of', FRAME + 'I would be proud of'],
+    ['is i want to be around', FRAME + 'I want to be around'],
+    ['is my kids can be proud of', FRAME + 'my kids can be proud of'],
+    ['is God can use', FRAME + 'God can use'],
+    ['is isn’t ruled by what tempts them', FRAME + 'isn’t ruled by what tempts them'],
+    ["is hasn't given up", FRAME + "hasn't given up"],
+    ['is a woman who rests', 'I am becoming a woman who rests'],
+    ['is a man who prays', 'I am becoming a man who prays'],
+    ['is a person who keeps their word', FRAME + 'keeps their word'],
+  ].forEach(([rest, want]) => {
+    H.ok(ID._identityNeedsRepair(FRAME + rest), 'stored "who ' + rest + '" is recognised as ours');
+    H.eq(opened(FRAME + rest), { text: want, wrote: 1 }, 'and repaired once, without losing their words');
+  });
+  // Good English already. Nothing may be cut from it, and nothing is written.
+  ['keeps their word', 'I would be proud of', 'I want to be around', 'I’d be proud to know', 'I want to see in the mirror', 'I am proud of',
+    'I needed when I was younger', 'my kids can be proud of', 'the people I love can lean on', 'the world needs', 'people trust', 'is a good father',
+    'is a man of God', 'is the one my kids count on', 'is an example to his kids', 'isn’t ruled by what tempts them'].forEach(rest => {
+    H.eq(ID._identityNeedsRepair(FRAME + rest), false, 'stored "who ' + rest + '" is left alone');
+    H.eq(opened(FRAME + rest), { text: FRAME + rest, wrote: 0 }, 'and the app opens on the same words');
+    H.eq(ID._identitySentence(FRAME + rest), FRAME + rest, 'and saving it again keeps them');
+  });
+
+  H.section('what they type about who they are becoming is judged as they typed it');
+  const onboarding = (src, typed) => {
+    const C = H.load(['detectCrisis', 'crisisInAny', 'journalCrisisOf']), log = { met: 0, kept: null, next: false };
+    const g = { ...ID, ...C, window: { scrollTo() {} }, journalMeetCrisis: (k, back, o) => { if (k && o.saved === false) log.met++; return true; },
+      ls: (k, v) => { if (k === 'totry_identity' && v !== undefined) log.kept = v; return null; },
+      document: { querySelectorAll: () => [], getElementById: id => id === 'ob-identity' ? { value: typed } : { classList: { add() { log.next = true; } } } } };
+    new Function(...Object.keys(g), src + '; obNextToWhy();')(...Object.values(g));
+    return log;
+  };
+  const osrc = H.extractFn('obNextToWhy');
+  const disclosed = ['I want to kill myself', 'I want to be dead', 'take my own life', 'I am a burden to my family', 'I’m done with living', 'give up on life'];
+  disclosed.forEach(t => H.eq(onboarding(osrc, t), { met: 1, kept: null, next: false }, 'onboarding meets "' + t + '", and never stores it as who they are'));
+  ['...isn’t ruled by what tempts them', 'I would be proud of', 'sober', 'someone my kids can count on', 'I am dead to sin', 'takes my life back'].forEach(t => {
+    const r = onboarding(osrc, t);
+    H.ok(!r.met && r.kept === ID._identitySentence(t) && r.next, 'and lets "' + t + '" through');
+  });
+  H.eq(onboarding(osrc, '').met, 0, 'an empty box is not a disclosure');
+  const was = osrc.replace('crisisInAny([_identityRaw, identity])', 'crisisInAny([identity])');
+  H.ok(was !== osrc && disclosed.some(t => !onboarding(was, t).met), 'CALIBRATION: judging only the rewritten sentence misses some of these');
+
+  // The strip on Home, through the same two pieces, and as text: they typed this. If the strip leaves Home, there is nothing to check.
+  if (/\bid="identity-text"/.test(H.html)) {
+    const strip = stored => {
+      const el = { innerHTML: '' };
+      const g = { ls: k => k === 'totry_identity' ? stored : null, loadV() {}, vices: [], viceIsAbstinence: () => false, getDayCount: () => 1,
+        document: { getElementById: id => id === 'identity-text' ? el : null, querySelector: () => null } };
+      H.load(['renderIdentity', ...IDS, '_identityParts', '_escFew'], g).renderIdentity();
+      return el.innerHTML;
+    };
+    H.eq(strip('I am becoming a person who keeps their word'), 'I am becoming a person who <em>keeps their word</em>', 'the strip on Home: the frame, then their words');
+    H.eq(strip('I am becoming someone who shows up'), 'I am becoming <em>someone who shows up</em>', 'and the same for "someone who"');
+    H.ok(strip('I am becoming a person who is <img src=x onerror=alert(1)> calm').indexOf('<img') === -1, 'and a tag typed into it is read back as text');
+  }
 
   H.section('the morning never counts what was not done');
   const DAY = 86400000;

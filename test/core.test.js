@@ -18718,7 +18718,7 @@ H.section('the identity sentence is made in one place, and reads like English');
   // editIdentity, obNextToWhy and a DEAD obNext(4) copy that tested a different prefix — so the same
   // typed sentence could be stored two ways. Byte-identical in v601, so the owner's report was never
   // explained by a stale build; upgrading would have changed nothing.
-  const L = H.load(['_identitySentence', '_identityLead']);
+  const L = H.load(['_identitySentence', '_identityLead', '_identityGap', '_identityNamed', '_identityUnframe']);
   const hero = (id) => { let t = id.replace(/^I am\s+/i, '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
   // THE DOUBLED SUBJECT — the one that is unambiguously broken English.
@@ -18894,7 +18894,7 @@ H.section('the identity frame fits the words, and the migration does not restate
   // — which reads perfectly — and came back as "a person who a man who is present...". Worse, the
   // v1->v2 migration ran the composer over what was ALREADY stored and wrote the result back, so
   // good text was rewritten into broken text in place, with no way back to it.
-  const L = H.load(['_identitySentence', '_identityLead', '_identityNeedsRepair']);
+  const L = H.load(['_identitySentence', '_identityLead', '_identityNeedsRepair', '_identityGap', '_identityNamed', '_identityUnframe']);
 
   // A NOUN PHRASE IS ALREADY THE THING THEY ARE BECOMING — it needs no "person who" at all.
   H.eq(L._identitySentence('A man who is present, steady, and keeps his word.'),

@@ -389,7 +389,7 @@ function addPrayer(){
     answeredAt: null,
     answerNote: ''
   });
-  ls('totry_prayers', prayers);
+  if(ls('totry_prayers', prayers) === false){ _prayerNotSaved(); return; }   // full phone: their words stay in the box
   
   document.getElementById('prayer-text').value = '';
   document.getElementById('prayer-category').value = '';
@@ -406,8 +406,7 @@ function keepOwnPrayer(){
   const _kc = (typeof journalCrisisOf==='function') ? journalCrisisOf(text) : null;
   if(_kc){ if(typeof journalMeetCrisis==='function') journalMeetCrisis(_kc, null, { saved: false }); return; }
   if(!text.trim()){ showToast('Nothing written yet', 'Say it in your own words, then keep it.'); return; }
-  savePrayerToList(text, '');
-  box.value = '';
+  if(savePrayerToList(text, '')) box.value = '';   // only once it is really kept
 }
 // What each path calls a kept prayer and how one ends. Nobody answers a reflection, so theirs settle.
 function _keptWords(){
@@ -426,7 +425,7 @@ function _keptSource(p){
 }
 async function markPrayerAnswered(id){
   const _kw = _keptWords();
-  const note = await askText(_kw.ask, 'Optional \u2014 leave it blank to skip.', {confirmLabel:_kw.markShort, cancelLabel:'Skip'});
+  const note = await askText(_kw.ask, 'Optional. You can leave it blank.', {confirmLabel:_kw.markShort, cancelLabel:'Not yet'});
   if(note === null) return; // cancelled
   const prayers = ls('totry_prayers') || [];
   const p = prayers.find(p => p.id === id);
@@ -435,7 +434,7 @@ async function markPrayerAnswered(id){
   // could see. Its own prompt is "How was it answered?" on a PRAYER surface — the register this
   // app's faith layer invites five ways over — and `renderPrayers()` prints it back afterwards.
   // THE ANSWER IS KEPT AND THE NOTE IS DROPPED, which the surface itself makes easy: the prompt
-  // says "Optional — leave it blank to skip", so marking the prayer answered is the choice and the
+  // says the note is optional, so marking the prayer answered is the choice and the
   // note is the sentence. And the celebration is skipped: "Praise God", a celebrate haptic and a
   // verse toast landing on top of what they just wrote is the app talking over them.
   const _paC = (typeof crisisInAny==='function') ? crisisInAny([note]) : null;

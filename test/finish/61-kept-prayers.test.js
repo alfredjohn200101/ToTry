@@ -9,21 +9,21 @@ module.exports = H => {
   const C = H.load(['detectCrisis', 'crisisInAny']);
 
   // The faith home with a real in-memory list, the real crisis gate and the real renderers.
-  const NAMES = ['_prayerNoun', 'faithPrayer', '_escFew', '_calDaysSince', 'savePrayerToList', 'keepOwnPrayer', '_keptWords', '_keptSource',
+  const NAMES = ['_prayerNoun', 'faithPrayer', '_escFew', '_calDaysSince', 'savePrayerToList', '_prayerNotSaved', 'addPrayer', 'keepOwnPrayer', '_keptWords', '_keptSource',
     'markPrayerAnswered', 'unanswerPrayer', 'deletePrayer', '_prayerCardHTML', 'keptPrayersHTML', 'renderPrayers', 'faithHomeHTML', 'journalCrisisOf'];
   const home = (path, seed, o = {}) => {
     const log = { met: [], toasts: [], haptics: [], verse: 0, asked: [], confirmed: [] };
     const store = { totry_prayers: seed || [] };
     const el = v => ({ value: v || '', innerHTML: '', textContent: '', style: {}, classList: { toggle() {}, add() {}, remove() {} } });
-    const els = { 'fh-prayer-intention': el(o.typed), 'fh-kept': el() };
+    const els = { 'fh-prayer-intention': el(o.typed), 'fh-kept': el(), 'prayer-text': el(o.typed), 'prayer-category': el('Work') };
     const g = {
-      ls: (k, v) => { if (v === undefined) return store[k] === undefined ? null : store[k]; store[k] = JSON.parse(JSON.stringify(v)); },
+      ls: (k, v) => { if (v === undefined) return store[k] === undefined ? null : JSON.parse(JSON.stringify(store[k])); if (o.full) return false; store[k] = JSON.parse(JSON.stringify(v)); return true; },
       faithTradition: () => path, detectCrisis: C.detectCrisis, crisisInAny: C.crisisInAny,
       document: { getElementById: id => els[id] || null, querySelectorAll: () => [] },
       svgIcon: () => '', haptic: h => log.haptics.push(h), showToast: (a, b) => log.toasts.push(a + ' / ' + b),
       showVerseToast: () => { log.verse++; }, setTimeout: f => { f(); },
       journalMeetCrisis: (k, back, opt) => { log.met.push({ k, back, opt }); return true; },
-      askText: (t, ph, opt) => { log.asked.push([t, ph, opt.confirmLabel].join(' / ')); return Promise.resolve(o.note === undefined ? '' : o.note); },
+      askText: (t, ph, opt) => { log.asked.push([t, ph, opt.confirmLabel, opt.cancelLabel].join(' / ')); return Promise.resolve(o.note === undefined ? '' : o.note); },
       askConfirm: t => { log.confirmed.push(t); return Promise.resolve(true); },
       tombstoneRemoved: () => {}, syncToCloud: () => {}, _prayerFilter: 'open', window: {},
     };
@@ -49,6 +49,16 @@ module.exports = H => {
     const t = home('islam', [], { typed: '   ' }); t.F.keepOwnPrayer();
     H.ok(!t.store.totry_prayers.length && /Nothing written yet/.test(t.log.toasts[0]) && !t.log.met.length, 'an empty box keeps nothing and says so');
   }
+
+  // A phone with no room left: ls() answers false and writes nothing.
+  ['keepOwnPrayer', 'addPrayer'].forEach(fn => [true, false].forEach(full => {
+    const t = home(fn === 'addPrayer' ? 'christianity' : 'secular', [], { typed: 'steady hands', full });
+    t.F[fn]();
+    const box = t.els[fn === 'addPrayer' ? 'prayer-text' : 'fh-prayer-intention'].value;
+    H.eq([t.store.totry_prayers.length, box, t.log.haptics.length, t.log.toasts.length], full ? [0, 'steady hands', 0, 1] : [1, '', 1, 1],
+      fn + (full ? ' on a full phone: their words stay in the box and nothing celebrates' : ' with room: kept, and the box is free again'));
+    H.eq(/^Not saved/.test(t.log.toasts[0]), full, fn + ': and it says which one happened (' + t.log.toasts[0] + ')');
+  }));
 
   H.section('a disclosure typed into the faith home is met, never kept');
   PATHS.slice(1).forEach(path => {
@@ -89,6 +99,12 @@ module.exports = H => {
       const p = d.store.totry_prayers.find(x => x.id === 2);
       H.eq([d.log.met.length, p.status, p.answerNote, d.log.toasts.length, d.log.verse], [1, 'answered', '', 0, 0], path + ': a disclosure in the note is met, dropped, and nothing celebrates');
     }));
+    // Both buttons say what they do: one marks it, the other leaves it open.
+    const n = home(path, seed(), { note: null });
+    H.defer(Promise.resolve(n.F.markPrayerAnswered(1)).then(() => {
+      H.eq([n.store.totry_prayers.find(p => p.id === 1).status, n.log.toasts.length, n.log.haptics.length], ['open', 0, 0], path + ': backing out leaves it open');
+      H.ok(/ \/ Optional\. You can leave it blank\. \/ Mark \w+ \/ Not yet$/.test(n.log.asked[0]), path + ': and the button that does that says "Not yet", never "Skip" (' + n.log.asked[0] + ')');
+    }));
     const x = home(path, seed());
     H.defer(Promise.resolve(x.F.deletePrayer(1)).then(() => {
       H.eq(x.store.totry_prayers.map(p => p.id), [2, 3], path + ': remove takes exactly that one');
@@ -114,7 +130,7 @@ module.exports = H => {
   H.ok(/^Attributed to/.test(S.francis.who) && /no author named/.test(S.francis.from), 'the Peace Prayer is not given to St Francis as a fact');
   H.ok(/^Attributed to/.test(S.patrick.who), 'nor the Breastplate to St Patrick');
   {
-    const out = { style: {}, innerHTML: '' };
+    const seen = [], out = { style: {}, innerHTML: '', scrollIntoView(o) { seen.push([o.block, this.innerHTML.length > 100]); } };
     let called = 0; const no = () => { called++; return Promise.resolve(''); };
     const G = H.load(['showSaintPrayer', '_escFew'], { SAINT_PRAYERS: S, _prayerNoun: () => 'prayer', document: { getElementById: () => out }, api: no, aiInvoke: no, fetch: no });
     Object.keys(S).forEach(id => {
@@ -124,6 +140,8 @@ module.exports = H => {
       const save = (out.innerHTML.match(/onclick="savePrayerToList\(([^"]*)\)"/) || [])[1] || '';
       H.eq(new Function('SAINT_PRAYERS', 'return [' + save + '];')(S), [S[id].text, S[id].who], id + ': and Save keeps those words under that name');
     });
+    H.eq(seen, Object.keys(S).map(() => ['start', true]), 'each tap brings the prayer it opened to the top, once its words are in');
+    H.ok(/#saint-prayer-out\{scroll-margin-top:calc\(var\(--st\) \+ 60px\)\}/.test(H.html), 'and stops it below the top bar');
     H.eq(called, 0, 'no model and no connection is involved');
     const chips = (H.html.match(/showSaintPrayer\('(\w+)'\)/g) || []).map(x => x.slice(17, -2));
     H.eq(chips.slice().sort(), Object.keys(S).slice().sort(), 'every button on the screen has its prayer, and every prayer its button');

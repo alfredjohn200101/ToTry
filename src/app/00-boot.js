@@ -1619,25 +1619,23 @@ function _identitySentence(typed){
   // function idempotent: a correct sentence passes straight back out.
   const already = t.match(/^i am becoming a person who\s+([\s\S]*)$/i);
   if(already){
-    let rest = (already[1] || '').trim();
+    const rest = (already[1] || '').trim();
     if(!rest) return '';
-    // What v677 and earlier stored for "someone who shows up", "a man who...", "I want to be patient" and
-    // an iPhone's curly "I\u2019m steady": the frame around words that already were the whole answer.
-    const inner = rest.replace(/^is\s+(?=(?:i|someone|somebody)\b)/i, '');
-    if(/^(?:someone|somebody|a|an|the)\s+\S/i.test(inner) || /^i(?:['\u2019](?:m|d)\b|\s+(?:want|wanna|would)\b)/i.test(inner)) rest = inner;
-    else if(!/^(?:i\s*am\b|i['\u2019]?m\b|who\b)/i.test(rest) && !/^[.\u2026]/.test(rest)){
-      // Shape is right; REBUILD it anyway so the prefix and the fragment's lead are canonical.
-      // Returning `t` here left a stored "a person Who keeps their promises" capitalised, which
-      // two renderers silently corrected and a third did not — the same sentence, two screens,
-      // two spellings.
-      return 'I am becoming a person who ' + _identityLead(rest);
-    }
-    return _identitySentence(rest);
+    const inner = _identityUnframe(rest);
+    if(inner) return _identitySentence(inner);
+    // Shape is right; REBUILD it anyway so the prefix and the fragment's lead are canonical.
+    // Returning `t` here left a stored "a person Who keeps their promises" capitalised, which
+    // two renderers silently corrected and a third did not — the same sentence, two screens,
+    // two spellings.
+    return 'I am becoming a person who ' + _identityLead(rest);
   }
   // Already a complete "I am becoming ..." sentence. The old test only recognised it when it
   // continued "a person who", so "I am becoming the man I said I would be" got prefixed again.
   if(/^i['\u2019]?m becoming\b/i.test(t)) return _identitySentence(t.replace(/^i['\u2019]?m/i, 'I am'));
   if(lower.startsWith('i am becoming')) return t.slice(13).trim() ? 'I am becoming' + t.slice(13) : '';
+  if(_identityGap(t)) return 'I am becoming a person who ' + _identityLead(t);
+  // "is someone who rests", finishing the printed frame by hand: the same unwrapping the stored one gets.
+  if(/^is\s/i.test(t)){ const bare = _identityUnframe(t); if(bare) return _identitySentence(bare); }
   // "I want to be patient" / "to be a better father": the wish is the frame, so only what it names is kept.
   // "I want to stop drinking" names an act, not a person. It is a whole sentence already, so it stands alone.
   const wish = t.match(/^(?:(?:i\s+(?:just\s+|really\s+)?(?:want|wish|hope)|i\s+would\s+like|i['\u2019]d\s+like)\s+to|i\s+wanna|to)\s+(?:be|become)\s+([\s\S]+)$/i) || t.match(/^be(?:come|coming)?\s+([\s\S]+)$/i);
@@ -1651,7 +1649,7 @@ function _identitySentence(typed){
   if(fp){
     const rest = (fp[1] || '').trim();
     if(!rest) return '';                       // they typed only "I am" — nothing to become yet
-    if(/^(?:someone|somebody)\s+\S/i.test(rest)) return 'I am becoming ' + _identityLead(rest);
+    if(/^(?:someone|somebody)\s+\S/i.test(rest) || _identityNamed(rest)) return 'I am becoming ' + _identityLead(rest);
     return 'I am becoming a person who is ' + _identityLead(rest);
   }
   // A NOUN PHRASE IS NOT A VERB PHRASE, and v637 forced every answer into the "who ..." frame.
@@ -1665,13 +1663,52 @@ function _identitySentence(typed){
   // The test is the one English gives for free — a 3rd-person singular verb ends in s — plus the
   // negations and modals that do not.
   // "Show up for my kids", "never give up": the bare verb people write first, made to agree with "who".
-  t = t.replace(/^do(?=n['\u2019]?t\b)/i, 'does').replace(/^((?:never|always|still)\s+)?(keep|show|stay|put|love|live|stand|tell|choose|take|get|give|make|work|pray|train|read|listen|lead|serve|protect|help|walk|fight|follow|trust|speak|wake|turn|come|save|treat|finish|go|do|try)(?=\s|$)/i,
+  t = t.replace(/^do(?=n['\u2019]?t\b)/i, 'does').replace(/^have(?=n['\u2019]?t\b|\s)/i, 'has').replace(/^are(?=n['\u2019]?t\b)/i, 'is').replace(/^((?:never|always|still)\s+)?(keep|show|stay|put|love|live|stand|tell|choose|take|get|give|make|work|pray|train|read|listen|lead|serve|protect|help|walk|fight|follow|trust|speak|wake|turn|come|save|treat|finish|go|do|try)(?=\s|$)/i,
     function(_, adv, v){ return (adv || '') + (/^try$/i.test(v) ? v.slice(0, 2) + 'ies' : v + (/^(?:finish|go|do)$/i.test(v) ? 'es' : 's')); });
   const w0 = (t.match(/^[A-Za-z'\u2019]+/) || [''])[0];
   const isVerb = (/s$/i.test(w0) && !/(?:ss|ous)$/i.test(w0)) ||
-    /^(?:do|does|don['\u2019]?t|doesn['\u2019]?t|won['\u2019]?t|can['\u2019]?t|cannot|will|would|can|never|always|still|refuse|refuses)$/i.test(w0);
+    /^(?:do|does|(?:is|was|has|had|did|does|wo|ca|would|could|should)n['\u2019]?t|cannot|will|would|can|never|always|still|refuse|refuses)$/i.test(w0);
   if(!isVerb && w0) return 'I am becoming a person who is ' + _identityLead(t);
   return 'I am becoming a person who ' + _identityLead(t);
+}
+// "I would be proud of", "my kids can count on", "the world needs": a clause that leaves the person out at its
+// end, so it already finishes "a person who ..." and nothing may be taken off it.
+function _identityGap(said){
+  const t = String(said == null ? '' : said).trim().replace(/[\s.!\u2026]+$/, '')
+    .replace(/\s+(?:in the mirror|one day|again|when i was (?:young|younger|a (?:kid|child|boy|girl)))$/i, '')
+    .replace(/(\btrust)\s+with\s+my\s+\w+$/i, (_, kept) => kept)
+    .replace(/(\bto be)\s+(?:when|for|if|by|at \d+|in \w+ (?:\w+ )?years?)\b.*$/i, (_, kept) => kept);
+  if(/^i\s+(?:know|knew|said)\s+i\s+(?:can|could|would)\s+be$/i.test(t)) return true;
+  const m = t.match(/^(?:i|people|others|everyone|everybody|anyone|anybody|someone|somebody|god|allah|krishna|jesus|christ|(?:a|an|the)\s+[\w'\u2019-]+|(?:my|our|his|her|their)\s+[\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,2}?)((?:['\u2019](?:d|ll|m|ve)|\s+(?:can|could|will|would|am|is|are|was|were|made|look|count|rel(?:y|ie)|depend|lean|turn|come|believe|(?:have|has|had)(?=\s+(?:been|always|long)\b)|(?:want|need|trust|respect|admire|like|love|know|deserve)(?=(?:s|ed|d)?(?:$|\s+(?:me\s+)?to\b|\s+being\b)))(?:s|ed|d)?)\b[\s\S]*)$/i);
+  if(!m) return false;
+  const r = m[1].replace(/\bme to be$/i, 'to be');
+  // Not when something already stands in the gap ("a faith to lean on"), nor when they are the one leaned on ("I want to
+  // be relied on", "I am easy to talk to").
+  if(/[.,;:!?\n]|\b(?:i|me|my|myself|it|them|him|what\w*|who|how|where|when|if|a|an|the|some\w+|any\w+|every\w+|nothing)\b/i.test(r)) return false;
+  if(/\bbe\s+\w+ed\s+(?:up\s+)?\w+$/i.test(r)) return false;
+  if(/^(?:['\u2019]ll|\s+(?:will|am))\s+(?:\w+\s+)?(?:be\s+)?around$/i.test(r)) return false;   // "I will be around" is whole
+  if(/(?:\b(?:be|am|is|are|was|were)|['\u2019]m)\s+(?:worth\s|(?:\w+\s+)?(?!(?:proud|glad|happy|lucky|afraid|scared|ashamed|able|free|safe|grateful)\b)\w+\s+to\s+\w+\s+(?:\w+\s+)?\w+$)/i.test(r)) return false;
+  return /\s(?:of|to|with|without|around|for|about|near|from|beside|like|to be)$/i.test(r) ||
+    /\b(?:(?:count|rely|relies|depend|lean|call)s?\s+on|believes?\s+in|looks?\s+at)$/i.test(r) ||
+    /^(?:['\u2019](?:d|ll|ve)|\s+(?:can|could|will|would|have|has|always|really|truly|still|(?:am|be|is|are)\s+(?:proud|glad|happy)\s+to))*\s+(?:trust|respect|admire|like|love|know|need|want|deserve|thank|use)(?:s|ed)?$/i.test(r);
+}
+// "a woman who rests", "the man my kids look up to": a whole answer by itself, with no "a person who" in front of it.
+function _identityNamed(said){
+  return /^(?:a|an|the)\s+(?:(?:kind|sort|type)\s+of\s+|(?!(?:to|for|of|in|on|with|the)\b)[\w'\u2019-]+\s+){0,2}?(?:man|woman|person|father|mother|dad|mum|mom|parent|husband|wife|partner|son|daughter|brother|sister|friend|leader|one)\s+(?:who|that|whose|i|my|god|allah|people|others)\b/i.test(said);
+}
+// What v677 and earlier stored with the frame round an answer that was already whole. Returns the words to start again
+// from, or '' when the sentence is right as it stands. When in doubt it is right: this rewrites what a person is shown.
+function _identityUnframe(rest){
+  if(_identityGap(rest)) return '';
+  const bare = rest.replace(/^is\s+/i, '');
+  if(bare !== rest) return (/^(?:i\b|someone\b|somebody\b|(?:is|are|was|has|have|had|did|do|does|would|could|should)n['\u2019]?t\b|(?:wo|ca)n['\u2019]t\b)/i.test(bare) ||
+    (_identityNamed(bare) && /\s(?:who|that|whose)\s/i.test(bare)) || _identityGap(bare)) ? bare : '';
+  if(/^(?:i\s*am\b|i['\u2019]?m\b|who\b|[.\u2026])/i.test(rest)) return rest;
+  if(/^i\s+(?:just\s+|really\s+)?(?:wanna|want\s+to)\s+(?:(?:be|become)\s+\S|(?:stop|quit)\b)/i.test(rest)) return rest;
+  if(/^(?:someone|somebody)\s+(?:who|that|whose|i|my|god|allah|people|others|worth)\b/i.test(rest) || _identityNamed(rest)) return rest;
+  // "a good father", "someone stronger" were framed whole; "the people i love can lean on" was not.
+  return /^(?:someone|somebody|a|an|the)\s+\S/i.test(rest) &&
+    !/\b(?:can|could|will|would|is|are|was|were|has|have|needs?|deserves?|looks?|counts?|leans?|rely|relies|trusts?)\b/i.test(rest) ? rest : '';
 }
 // The same sentence in two pieces, for the places that show it: the frame, and the part that is theirs.
 // `lead` is '' when their sentence stands on its own.
@@ -1690,6 +1727,7 @@ function _identityForEdit(stored){
 // are named rather than guessed at, and an all-caps or mixed-case word (GOD, iPhone) is left alone.
 function _identityLead(s){
   const w = (String(s).match(/^\S+/) || [''])[0];
+  if(/^i(?:$|['\u2019])/i.test(w)) return 'I' + s.slice(1);
   if(/^(?:god|christ|jesus|allah|krishna|rama|buddha|lord|father|holy|mary|yahweh|hashem)\b/i.test(w)) return s;
   if(/^[A-Z][a-z'\u2019]*$/.test(w)) return s.charAt(0).toLowerCase() + s.slice(1);
   return s;
@@ -1728,7 +1766,7 @@ function _wallClockZToUtc(stamp){
 // "I am becoming a person who a man who is present, steady, and keeps his word." — good text,
 // rewritten into broken text, in place, with no way back to it.
 // A migration may REPAIR a sentence this app demonstrably mangled. It may not REFRAME one a person
-// wrote. So this touches exactly the three shapes v637 was written for and leaves the rest alone.
+// wrote. So this touches only the shapes this app itself made, and leaves the rest alone.
 function _identityNeedsRepair(stored){
   const t = String(stored == null ? '' : stored).trim();
   if(!t) return false;
@@ -1736,11 +1774,8 @@ function _identityNeedsRepair(stored){
   if(!m) return false;                                   // not a sentence this app composed
   const rest = (m[1] || '').trim();
   if(!rest) return false;
-  if(/^(?:i\s*am\b|i['\u2019]?m\b|who\b)/i.test(rest)) return true;   // doubled subject
-  if(/^(?:is\s+)?(?:someone|somebody|i\s+(?:want|wanna|would)|i['\u2019](?:m|d))\b/i.test(rest)) return true;   // the frame around a whole answer
-  if(/^(?:a|an|the)\s+\S/i.test(rest)) return true;       // "a person who a man who is present"
-  if(/^[.\u2026]/.test(rest)) return true;                       // the placeholder's own ellipsis
-  if(/^[A-Z][a-z'\u2019]*(?:\s|$)/.test(rest)) return true;      // a capital stranded mid-sentence
+  if(_identityUnframe(rest)) return true;                        // a doubled subject, the placeholder's ellipsis, the frame round a whole answer
+  if(/^(?!I\b)[A-Z][a-z'\u2019]*(?:\s|$)/.test(rest)) return true;      // a capital stranded mid-sentence
   // The joining "who" itself, capitalised. It sits INSIDE the prefix this match consumed
   // case-insensitively, so it has to be asked for separately — and it is worth asking, because two
   // renderers silently lowercase it and a third does not, so one stored sentence reads two ways.

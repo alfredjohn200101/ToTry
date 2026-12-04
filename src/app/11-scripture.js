@@ -1395,15 +1395,18 @@ async function searchBible(query){
 // Generate a short personal prayer woven around a verse + the user's situation
 // ── WS-H: AI prayer from intention + saints' library + save-to-list ──
 // Save any prayer text to the prayer list (used by AI prayers, saint prayers, searched verses).
+// Returns true only when it was really written: a full phone must not hear "Saved", and the caller keeps their words.
 function savePrayerToList(text, category){
-  if(!text || !text.trim()) return;
+  if(!text || !text.trim()) return false;
   const prayers = ls('totry_prayers') || [];
   prayers.unshift({ id: Date.now(), text: text.trim(), category: category||'', status:'open', createdAt: new Date().toISOString(), answeredAt:null, answerNote:'' });
-  ls('totry_prayers', prayers);
+  if(ls('totry_prayers', prayers) === false){ _prayerNotSaved(); return false; }
   if(typeof syncToCloud==='function') syncToCloud();
   if(typeof renderPrayers==='function') renderPrayers();
   haptic('success'); showToast('Saved', 'You can come back to this '+_prayerNoun()+' any time.');
+  return true;
 }
+function _prayerNotSaved(){ showToast('Not saved', 'This device is out of room. Settings \u2192 Your data to free some space.'); }
 // The registry already knows what each tradition calls this — du'a, prayer, reflection. Use it rather
 // than hardcoding "prayer", which is the one word a secular person's faith dial exists to avoid.
 function _prayerNoun(){
@@ -1530,6 +1533,8 @@ function showSaintPrayer(id){
     '<div class="passage prayer-words selectable">' + _escFew(p.text) + '</div>' +
     '<p class="card-foot">' + _escFew(p.from) + '</p>' +
     '<button class="btn prayer-save" onclick="savePrayerToList(SAINT_PRAYERS.' + id + '.text, SAINT_PRAYERS.' + id + '.who)">Save to my ' + _prayerNoun() + 's</button>';
+  // Seven buttons sit above it, so on a phone the words opened below the tab bar.
+  try{ out.scrollIntoView({ block:'start' }); }catch(_){ }
 }
 
 async function generatePrayerFor(situation, verse){

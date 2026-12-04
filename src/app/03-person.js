@@ -5203,7 +5203,9 @@ function obNextToWhy(){
   // and already returned "suicide" for it; these three doors simply never asked. Their words are
   // kept, exactly as the journal and the weekly check-in keep them — what changes is that the app
   // stops and meets them first.
-  const _obC = (identity && typeof journalCrisisOf==='function') ? journalCrisisOf(identity) : null;
+  // What they TYPED is judged first, as saveIdentity and editIdentity do: the rewrite turns "I want to be dead" into
+  // "a person who is dead", which the check cannot hear.
+  const _obC = (_identityRaw && typeof crisisInAny==='function') ? crisisInAny([_identityRaw, identity]) : null;
   if(_obC && typeof journalMeetCrisis==='function' && journalMeetCrisis(_obC, null, { saved: false })) return;
   // BEFORE the write, not after. The journal and the weekly check-in keep what a person wrote,
   // deliberately — grace over shame, nothing they said is thrown back at them. This is the opposite
