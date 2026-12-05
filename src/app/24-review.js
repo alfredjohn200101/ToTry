@@ -218,7 +218,7 @@ async function generateWeeklySynthesis(){
   }
   summary+='Journal entries: '+journal.length+'\n';
   summary+='Evening reflections: '+evenings.length+'\n';
-  summary+='Examens completed: '+examens.length+'\n';
+  summary+='Nightly reviews completed'+(typeof _examenNoun==='function' ? ' (their tradition calls it '+_examenNoun()+')' : '')+': '+examens.length+'\n';
   summary+='Prayers added: '+prayers.length+' (answered: '+answeredPrayers.length+')\n';
   summary+='Fight wins: '+wonFights+'/'+fightLog.length+'\n';
   if(avgRating) summary+='Avg day rating: '+avgRating+'/5\n';
@@ -269,7 +269,7 @@ async function generateWeeklySynthesis(){
   let trend = '\n4-week trend (oldest → newest, this week last):\n';
   trend += 'Workouts/wk: '+[w3,w2,w1,w0].map(w=>w.workouts).join(' → ')+'\n';
   trend += 'Reflections/wk: '+[w3,w2,w1,w0].map(w=>w.reflections).join(' → ')+'\n';
-  trend += 'Examens/wk: '+[w3,w2,w1,w0].map(w=>w.examens).join(' → ')+'\n';
+  trend += 'Nightly reviews/wk: '+[w3,w2,w1,w0].map(w=>w.examens).join(' → ')+'\n';
   trend += 'Fight wins/wk: '+[w3,w2,w1,w0].map(w=>w.fightWins+'/'+w.fightTotal).join(' → ')+'\n';
   trend += 'Avg day rating: '+[w3,w2,w1,w0].map(w=>fmtN(w.rating)).join(' → ')+'\n';
   trend += 'Spiritual check-in: '+[w3,w2,w1,w0].map(w=>fmtN(w.spiritual)).join(' → ')+'\n';

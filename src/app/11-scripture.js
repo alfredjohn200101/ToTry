@@ -209,7 +209,7 @@ function renderVerseResults(verses,feeling){
       (v.reflection ? '<p class="card-body flush verse-why">'+_escFew(v.reflection)+'</p>' : '')+
       '<div class="btn-row">'+
         '<button class="btn" onclick="saveVerseResult('+i+')">Save &#9825;</button>'+
-        '<button class="btn" onclick="readVerseContext(\''+encodeURIComponent(v.reference)+'\')">Read in Bible &#8599;</button>'+
+        '<button class="btn" onclick="readVerseContext(\''+_jsAttr(encodeURIComponent(v.reference))+'\')">Read in Bible &#8599;</button>'+
       '</div>';
     card.appendChild(block);
   });

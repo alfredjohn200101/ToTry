@@ -915,7 +915,7 @@ function showPrivacyPolicy(){
       '<p>Once your Coach message or a photo reaches Google, Groq, OpenRouter, Mistral, Cloudflare or Anthropic, that data is governed by their privacy policies, not mine. I have no influence over their model-training practices or retention periods. If a provider has a security breach, I cannot prevent it. Treat your Coach messages the way you would treat a message to any cloud service — not a sealed diary. Apple’s built-in model, which answers on your phone in the iPhone app, is not one of those providers.</p>' +
     
       '<h4>7. Your control</h4>' +
-      '<p>Export everything (Settings → Your data → Export). Delete your account and all server-side data (Settings → Account → Delete account permanently). Clear what is on this device (Settings → Your data &amp; account → Reset all local data). Deleting the iPhone app, or clearing this site\'s data in your browser, does the same. None of those deletes what is already saved to your account. You can do any of these at any time without asking me.</p>' +
+      '<p>Export everything (Settings → Your data &amp; account → Full backup). Delete your account and all server-side data (Settings → Your data &amp; account → Delete account permanently). Clear what is on this device (Settings → Your data &amp; account → Reset all local data). Deleting the iPhone app, or clearing this site\'s data in your browser, does the same. None of those deletes what is already saved to your account. You can do any of these at any time without asking me.</p>' +
     
       '<h4>8. Children</h4>' +
       '<p>ToTry is not designed for users under 16. I cannot verify age. If you are under 16, please don\'t use this app without a parent\'s knowledge.</p>' +

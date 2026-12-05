@@ -944,7 +944,7 @@ function lifeStateBrief(s){
   if(soul.emotional!=null) soulBits.push('emotional '+soul.emotional.toFixed(1)+'/10');
   if(soul.physical!=null) soulBits.push('physical '+soul.physical.toFixed(1)+'/10');
   if(soulBits.length) lines.push('Self-reported (7d avg): '+soulBits.join(', '));
-  if(soul.reflections7 || soul.examens7 || soul.prayers7) lines.push('Inner life (7d): '+soul.reflections7+' reflections, '+soul.examens7+' examens, '+soul.prayers7+' prayers logged');
+  if(soul.reflections7 || soul.examens7 || soul.prayers7) lines.push('Inner life (7d): '+soul.reflections7+' reflections, '+soul.examens7+' nightly reviews'+(typeof _examenNoun==='function' ? ' (their word: '+_examenNoun()+')' : '')+', '+soul.prayers7+' '+(typeof _prayerNoun==='function' ? _prayerNoun() : 'prayer')+'s kept');
   // Sleep is the foundation under every other line above — say it plainly, and say what it MEANS,
   // because a short night is the single best predictor of a hard day across all five pillars.
   try{
@@ -1433,7 +1433,7 @@ function buildCtx(){
     // In the words of their own path: a secular or Buddhist person keeps reflections, and nobody is being prayed to.
     prayerCtx = (typeof _prayerNoun === 'function' && _prayerNoun() === 'reflection')
       ? '\nThings they have written down to reflect on: ' + prayers.length + ' kept, ' + unanswered + ' still open'
-      : '\nPrayer life: ' + prayers.length + ' prayers logged, ' + unanswered + ' still being prayed over';
+      : '\nPrayer life: ' + prayers.length + (prayers.length === 1 ? ' prayer' : ' prayers') + ' logged, ' + unanswered + ' still being prayed over';
   }
   
   // ── END LIVE STATE ──
@@ -8428,7 +8428,7 @@ function openSoulToday(){
   const tm = mornings.find(m => m && m.ts && dayKeyOf(m.ts) === todayKey);
   let moodHtml = '';
   if(tm){
-    if(tm.mood) moodHtml += '<div style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:4px">This morning you felt <span style="color:var(--tx)">'+tm.mood+'</span></div>';
+    if(tm.mood) moodHtml += '<div style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:4px">This morning you felt <span style="color:var(--tx)">'+_escFew(tm.mood)+'</span></div>';
     // Never one the crisis check marked: it is kept, not read back to them as the plan for the day.
     if(tm.intention && !tm.flagged) moodHtml += '<div style="font-size:var(--t-sm);color:var(--tx2);font-style:italic">\u201c'+_escFew(String(tm.intention).slice(0,140))+'\u201d</div>';
   }
