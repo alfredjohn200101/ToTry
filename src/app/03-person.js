@@ -1428,7 +1428,10 @@ function buildCtx(){
   let prayerCtx = '';
   if(recentPrayers.length){
     const unanswered = prayers.filter(p => p.status === 'open').length;
-    prayerCtx = '\nPrayer life: ' + prayers.length + ' prayers logged, ' + unanswered + ' still being prayed over';
+    // In the words of their own path: a secular or Buddhist person keeps reflections, and nobody is being prayed to.
+    prayerCtx = (typeof _prayerNoun === 'function' && _prayerNoun() === 'reflection')
+      ? '\nThings they have written down to reflect on: ' + prayers.length + ' kept, ' + unanswered + ' still open'
+      : '\nPrayer life: ' + prayers.length + ' prayers logged, ' + unanswered + ' still being prayed over';
   }
   
   // ── END LIVE STATE ──
@@ -1906,7 +1909,7 @@ function aiAskSheet(what, opts){
   m.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ai-ask-title">'+
     '<h3 id="ai-ask-title">Let the coach read your data?</h3>'+
     '<div class="modal-sub">'+
-      (what ? '<p style="margin:0 0 10px">' + esc(what) + (phone ? ' needs an AI provider.' : ' uses the coach.') + '</p>' : '')+
+      (what ? '<p style="margin:0 0 10px">' + esc(what) + (phone ? ' needs an AI provider.' : /coach/i.test(what) ? ' needs your yes first.' : ' uses the coach.') + '</p>' : '')+
       // What a yes adds, said for what it is: some things go straight to a provider, and much of the writing
       // still tries the phone first.
       // AND WHAT A YES DOES TO WHAT THE PHONE ALREADY WROTE (v676 fix2). "Nothing goes to an AI provider for
@@ -1927,6 +1930,21 @@ function aiAskSheet(what, opts){
   '</div>';
   document.body.appendChild(m);
 }
+// A message sent before the yes stays in its box, and its bubble and "I'm not on yet" were left in the thread
+// as well, so sending it for real put the same words there twice. Once there is a yes both come out. Only
+// while the box still holds something: otherwise that bubble is the one place their words are.
+// Not when that reply names a person to call (the net adds it as its own paragraph): then both stay.
+function _markUnsent(boxId, mine, reply){
+  const both = [mine, reply].map(id => document.getElementById(id));
+  if(both[1] && /\n/.test(both[1].textContent)) return;
+  both.forEach(n => { if(n) n.dataset.unsent = boxId; });
+}
+function _clearUnsentTurns(){
+  document.querySelectorAll('[data-unsent]').forEach(n => {
+    const box = document.getElementById(n.dataset.unsent);
+    if(box && String(box.value || '').trim()) n.remove();
+  });
+}
 function aiAllow(btn){
   // Lift an earlier refusal and record the permission, versioned. removeItem needs no space; the
   // consent write can still fail on a full phone, which the read-back below catches.
@@ -1946,6 +1964,7 @@ function aiAllow(btn){
   try{ if(btn && typeof closeModal === 'function') closeModal(btn); else { const s = document.getElementById('ai-ask-sheet'); if(s) s.remove(); } }catch(_){}
   try{ const b = document.getElementById('ai-toggle-btn'); if(b) b.checked = true; }catch(_){}
   try{ if(typeof aiSwitchReflect === 'function') aiSwitchReflect(); }catch(_){}
+  try{ _clearUnsentTurns(); }catch(_){}
   try{ showToast('The coach is on', 'Tap that again to go ahead. Settings → Your data turns it off.'); }catch(_){}
 }
 // "KEEP IT ON THIS PHONE" (v676), the sheet's third answer where the phone can answer for itself. It
@@ -1966,6 +1985,7 @@ function aiKeepOnPhone(btn){
   try{ if(window.__lastAIError && /^ai_(off|unasked)$/.test(window.__lastAIError.error || '')) window.__lastAIError = null; }catch(_){}
   // Examples of what still asks, never a closed list. And with its condition: this tap records no yes, so
   // until one nothing goes to a provider — and a turn the phone writes after a yes can.
+  try{ _clearUnsentTurns(); }catch(_){}
   try{ showToast('The coach is on, on this phone', 'Much of what the coach writes, a sentence each morning and a weekly read included, is written with Apple’s built-in model, and until you say yes, nothing goes to an AI provider for it. Anything the phone can’t do, such as a photo, a prayer or a meal plan, still asks you first.'); }catch(_){}
 }
 
@@ -3052,7 +3072,7 @@ async function api(sys, hist, msg, tok, opts){
       if(!onDeviceConsented()){ window.__lastAIError = { error: 'ai_off' }; return ''; }
       if(_r.ok) return _fromPhone(_r.text, true, _r.cut);
       if(_stoodAside(_r.code)) return '';
-      window.__lastAIError = { error: _r.code === 'context' ? 'on_device_too_long' : 'on_device_failed' };
+      window.__lastAIError = { error: _r.code === 'context' ? 'on_device_too_long' : _r.code === 'busy' ? 'on_device_busy' : 'on_device_failed' };
       return '';
     }
     // NEVER ASKED: SAY NOTHING HERE. This floor cannot tell a calm tap from the Feeling Door, the SOS
@@ -3303,6 +3323,8 @@ function getAIErrorMessage(given){
   // person came for. No "try again" either: a guardrail refuses the same text the same way every time.
   // And not "nothing was sent": the conversation still syncs with their logs. What is true is narrower.
   if(err.error === 'on_device_too_long') return 'That one was too long for the phone to answer. Nothing went to an AI provider.';
+  // Nothing refused it: the phone writes one answer at a time, and the last one is still coming.
+  if(err.error === 'on_device_busy') return 'I’m still writing the last one. Give me a moment, then try this again.';
   if(err.error === 'on_device_failed') return 'I couldn’t answer that one on the phone. Nothing went to an AI provider.';
   // The server's daily-limit notice is the most useful message we have — it names the reset and says
   // the rest of the app keeps working. api() stopped returning it as CONTENT (it was being rendered
@@ -3567,12 +3589,28 @@ function syncCoachClear(){
 }
 
 // Restore visible coach messages on page load
+// A MESSAGE THAT BROUGHT UP THE HELP CARD IS STORED AS TWO BRACKETED STAND-INS, for the model's eyes only:
+// what they typed never enters the history. Drawn back as it stands, that read as the app quoting a file on
+// them. So the stand-ins are never drawn. One plain line is, with a way to the same people, and what the
+// model is sent about that turn has not changed. Returns true when the turn was one of them.
+function _redrawHelpTurn(cid, m, before){
+  const stands = x => /^\[(?:the person disclosed something serious;|Crisis resources shown\])/.test(String((x && x.content) || ''));
+  if(!stands(m)) return false;
+  if(stands(before)) return true;
+  addMsg(cid, 'You told me something serious. These people are there any time.', 'coach');
+  const box = document.getElementById(cid), b = document.createElement('button');
+  b.type = 'button'; b.className = 'btn row-btn'; b.textContent = 'See who to call';
+  b.onclick = () => bridgeToRealHelp('heavy');
+  if(box){ box.appendChild(b); box.scrollTop = box.scrollHeight; }
+  return true;
+}
 function restoreCoachMessages(){
   const msgsEl = document.getElementById('coach-msgs');
   if(!msgsEl || !cH.length) return;
   // Clear welcome message — we have real history
   msgsEl.innerHTML = '';
-  cH.slice(-20).forEach(m => {
+  cH.slice(-20).forEach((m, i, all) => {
+    if(typeof _redrawHelpTurn === 'function' && _redrawHelpTurn('coach-msgs', m, all[i-1])) return;
     const cls = m.role === 'user' ? 'user' : 'coach';
     // A reply the phone wrote keeps its line when the conversation is drawn again (v676 fix), from the
     // tag sendCoach stored with it: 'np' when no AI provider could have been asked for it.
@@ -3585,7 +3623,7 @@ function restoreCoachMessages(){
 async function sendCoach(){
   const el=document.getElementById('coach-in'),t=el.value.trim();if(!t)return;
   el.value='';el.style.height='40px';
-  addMsg('coach-msgs',t,'user');
+  const _mine = addMsg('coach-msgs',t,'user');
   
   // CRISIS GATE — runs before AI call. If risk detected, show resources instead.
   //
@@ -3614,7 +3652,8 @@ async function sendCoach(){
   const _phoneOk = (typeof onDeviceAllowed==='function') && onDeviceAllowed();
   if(typeof aiConsent==='function' && aiConsent()==='unasked' && !_phoneOk){
     el.value = t; ar(el);
-    addMsg('coach-msgs',_netted(t,'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.'),'coach');
+    const _not = addMsg('coach-msgs',_netted(t,'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.'),'coach');
+    if(typeof _markUnsent==='function') _markUnsent('coach-in', _mine, _not);   // both come out once there is a yes
     if(typeof aiAskSheet==='function') aiAskSheet('Talking with the coach');
     return;
   }
@@ -3684,9 +3723,13 @@ async function sendCoach(){
     let _back = false;
     // Read once: the line, the box and the offer below all answer to the same error.
     const _tooLong = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_too_long');
+    // Or the phone is still writing the last answer. Same treatment, and their bubble comes out too, so
+    // sending it again does not show it twice.
+    const _busy = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_busy');
     try{
-      _back = _tooLong && !String(el.value || '').trim();
+      _back = (_tooLong || _busy) && !String(el.value || '').trim();
       if(_back){
+        if(_busy) rmMsg(_mine);
         el.value = t; ar(el);   // before the line below is added: a taller box makes the thread shorter
         if(cH.length && cH[cH.length-1].role === 'user' && cH[cH.length-1].content === t) cH.pop();
       }
@@ -3695,7 +3738,10 @@ async function sendCoach(){
     // "While it's down" asserted a cause. The offer underneath is true either way: the journal
     // is there whether the coach failed or was switched off, so it stops naming a reason and
     // leaves errMsg above as the only thing that does.
-    addMsg('coach-msgs', _netted(t, errMsg + (_back ? '\n\nYour message is back in the box, if you want to shorten it.' : '') + '\n\nYou can still get it out — tap to write it in your journal instead, and bring it to the coach later.'), 'coach');
+    const _rest = _busy ? (_back ? ' Your message is back in the box.' : '')
+      : (_back ? '\n\nYour message is back in the box, if you want to shorten it.' : '') + '\n\nYou can still get it out — tap to write it in your journal instead, and bring it to the coach later.';
+    addMsg('coach-msgs', _netted(t, errMsg + _rest), 'coach');
+    if(_busy) return;   // an answer is a moment away: no journal, no provider, offered instead of it
     const msgs = document.getElementById('coach-msgs');
     if(msgs){
       const btn = document.createElement('button');
@@ -4268,6 +4314,16 @@ const MEDICAL_PHRASES = MEDICAL_ACUTE.concat(MEDICAL_AMBIGUOUS);
              + "|ready to|decided to|intend(?:ing)? to) tak(?:e|ing)? my (?:own )?life\\b"
              + "(?!\\s*,?\\s*(?:" + _TML_LIVING + "|" + _TML_ASPIRE
              + "|" + _TML_GIVE + "|" + _TML_PRAY + "))"),
+    // "I ASKED GOD TO TAKE ME" IS THE SAME DECISION AS "I ASKED GOD TO TAKE MY LIFE": reporting a
+    // despairing prayer is a disclosure. Only when the plea ENDS there, though, because every living
+    // completion carries on past it ("...to take me back", "...where he wants me", "...as i am",
+    // "...through this week"). "now" and "already" are left out on purpose: "i asked god to take me
+    // already" is also what a long meeting gets called, and the bare present "i ask god to take me" is
+    // a daily consecration ("take me, use me"), so only the reported and the ongoing plea count. And
+    // "please god take me too" is NOT matched:
+    // after a full stop it is also what somebody types when their friends are off to Bali, and no
+    // bound separates the two. "i won't be here much longer" is refused in docs/CRISIS-REGISTERS.md.
+    /\b(?:asked|asking|begged|begging|prayed(?: for)?|praying(?: for)?|pleaded with|pleading with) (?:god|the lord|lord|jesus|allah|krishna) to (?:just )?take me(?: too| away)?\s*(?:[.!?]|[,\n\r]\s*(?:$|(?:i(?!'?ll\b|\s+will\b)|im|ive|please|none|nothing|no ?one|nobody)\b)|[\n\r]\s*(?:and i|really)\b|$)/,
     /\boffing myself\b/,
     /\b(?:want|wanna|going|gonna|about|ready|plan|planning|thinking about|might)\b[^.!?]{0,24}\boff myself\b/,
     // A NEWLINE IS A CLAUSE END. This was written as `\\s*(?:[.!?,]|$)` with no /m flag, so \\s* swallowed
@@ -4773,15 +4829,40 @@ function showCrisisResponse(containerId, type){
   try{ _crisisMustBeSeen(msg); }catch(_){}
 }
 
-// Only acts when the card is NOT visible: when it is, the container's own scrolling above is already
+// Only acts when the card is NOT usable: when it is, the container's own scrolling above is already
 // right, and second-guessing it would move the screen under people it currently serves well.
+// USABLE IS THE HEADING AND THE FIRST NUMBER, NOT A CORNER OF THE CARD. The test used to be "some part of
+// it is inside the window", and on a page the window runs on behind the top bar and the tab bar, so a card
+// whose first phone number sat under the tab bar was left exactly where it was.
 function _crisisMustBeSeen(msg){
   if(!msg || typeof msg.getBoundingClientRect !== 'function') return;
   const vh = window.innerHeight || 800, vw = window.innerWidth || 400;
-  const seen = () => {
-    const r = msg.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && r.top >= -4 && r.top < vh && r.bottom > 0 && r.left < vw && r.right > 0;
+  const find = sel => typeof msg.querySelector === 'function' ? msg.querySelector(sel) : null;
+  const inside = sel => typeof msg.closest === 'function' && !!msg.closest(sel);
+  const head = find('h2'), num = find('a[href^="tel:"]');
+  const onPage = inside('.tab') && !inside('.modal-bg');          // a sheet has no bars drawn over it
+  const barOf = sel => { const e = onPage && document.querySelector(sel); const r = e && e.getBoundingClientRect(); return r && r.height > 0 ? r : null; };
+  const scrollers = [];                                           // innermost first
+  for(let el = msg.parentElement; el && el !== document.body && window.getComputedStyle; el = el.parentElement){
+    if(/auto|scroll/.test(window.getComputedStyle(el).overflowY)) scrollers.push(el);
+  }
+  // The part of the window a person can really see the card in.
+  const room = () => {
+    const h = barOf('.hdr'), n = barOf('.nav');
+    let top = h ? h.bottom : 0, bottom = n ? n.top : vh;
+    scrollers.forEach(el => { const r = el.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); });
+    return { top: top, bottom: bottom };
   };
+  const inRoom = el => { const r = el.getBoundingClientRect(), v = room(); return r.height > 0 && r.top >= v.top - 4 && r.bottom <= v.bottom + 4; };
+  const underOrb = el => {                                        // the round help button floats over the page too
+    const o = barOf('#need-talk-btn'), r = (el.querySelector('.crisis-num') || el).getBoundingClientRect();
+    return !!o && r.right > o.left && r.left < o.right && r.bottom > o.top && r.top < o.bottom;
+  };
+  const onScreen = () => {
+    const r = msg.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.top < vh && r.bottom > 0 && r.left < vw && r.right > 0 && (num ? true : r.top >= -4);
+  };
+  const seen = () => onScreen() && (!head || inRoom(head)) && (!num || (inRoom(num) && !underOrb(num)));
   if(seen()) return;
   // A sheet slides up from below the screen, so on its first frame nothing in it can be seen. Judge the card
   // where it lands: finish whatever it is riding on, and look again before taking it out of its sheet.
@@ -4790,11 +4871,19 @@ function _crisisMustBeSeen(msg){
   }
   if(seen()) return;
   // Before lifting it into an overlay, try simply scrolling to it — the card may be perfectly placed
-  // and merely out of view, and moving the DOM is the heavier answer.
+  // and merely out of view, and moving the DOM is the heavier answer. Its top goes just under the top bar.
+  const moveBy = (el, dy) => { try{ el.scrollTo({ top: el.scrollTop + dy, behavior: 'instant' }); }catch(_){ el.scrollTop += dy; } };
+  for(let i = 0; i < scrollers.length && !seen(); i++){
+    const h = barOf('.hdr');
+    moveBy(scrollers[i], msg.getBoundingClientRect().top - Math.max(scrollers[i].getBoundingClientRect().top, h ? h.bottom : 0) - 8);
+  }
+  // In a box too short for both, the number wins.
+  if(num && scrollers.length && !inRoom(num)) moveBy(scrollers[0], num.getBoundingClientRect().bottom - room().bottom + 8);
+  const usable = () => onScreen() && (!num || inRoom(num));
+  if(scrollers.length && usable()) return;
   try{
     msg.scrollIntoView({ block: 'start' });
-    const r2 = msg.getBoundingClientRect();
-    if(r2.width > 0 && r2.height > 0 && r2.top >= -4 && r2.top < vh && r2.bottom > 0) return;
+    if(usable()) return;
   }catch(_){}
   const ov = document.createElement('div');
   ov.className = 'crisis-rescue-ov';
@@ -4918,7 +5007,8 @@ function restorePTMessages(){
   const msgsEl = document.getElementById('pt-msgs');
   if(!msgsEl || !ptH.length) return;
   msgsEl.innerHTML = '';
-  ptH.slice(-20).forEach(m => {
+  ptH.slice(-20).forEach((m, i, all) => {
+    if(typeof _redrawHelpTurn === 'function' && _redrawHelpTurn('pt-msgs', m, all[i-1])) return;
     const cls = m.role === 'user' ? 'user' : 'coach';
     const note = (m && m.role === 'assistant' && m.ph && typeof onDeviceNoteText === 'function')
       ? onDeviceNoteText({ byPhone: true, noProvider: m.ph === 'np' }) : '';
@@ -4929,7 +5019,7 @@ function restorePTMessages(){
 async function sendPT(){
   const el=document.getElementById('pt-in'),t=el.value.trim();if(!t)return;
   el.value='';el.style.height='40px';
-  addMsg('pt-msgs',t,'user');
+  const _mine = addMsg('pt-msgs',t,'user');
   
   // Crisis gate also applies to PT Coach. Same redaction as sendCoach: the raw disclosure never enters
   // ptH, because the next message would carry it to the model and persistPTHistory() would sync it.
@@ -4951,7 +5041,8 @@ async function sendPT(){
     const _ptLine = _rowOn
       ? aiOffLine('Training with the PT coach') + ' Your message is still in the box.'
       : 'I\u2019m not on yet, so nothing was sent. Your message is still in the box \u2014 turn me on and send it again.';
-    addMsg('pt-msgs',_netted(t,_ptLine),'coach');
+    const _not = addMsg('pt-msgs',_netted(t,_ptLine),'coach');
+    if(typeof _markUnsent==='function') _markUnsent('pt-in', _mine, _not);   // as the coach does
     if(typeof aiAskSheet==='function') aiAskSheet('Training with the PT coach', { provider: true });
     return;
   }
@@ -4981,16 +5072,18 @@ async function sendPT(){
     // Too long for the phone: the coach's own treatment. Their words go back in an empty box, and a
     // provider is offered, never opened for them.
     const _tooLong = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_too_long');
+    const _busy = !!(window.__lastAIError && window.__lastAIError.error === 'on_device_busy');   // as the coach does
     let _back = false;
     try{
-      _back = _tooLong && !String(el.value || '').trim();
+      _back = (_tooLong || _busy) && !String(el.value || '').trim();
       if(_back){
+        if(_busy) rmMsg(_mine);
         el.value = t; ar(el);
         if(ptH.length && ptH[ptH.length-1].role === 'user' && ptH[ptH.length-1].content === t) ptH.pop();
       }
     }catch(_){ }
     const errMsg = (typeof getAIErrorMessage==='function' && getAIErrorMessage()) || 'I couldn\u2019t reach the coach just now \u2014 check your connection and try again. What you wrote is safe.';
-    addMsg('pt-msgs', _netted(t, errMsg + (_back ? '\n\nYour message is back in the box, if you want to shorten it.' : '')), 'coach');
+    addMsg('pt-msgs', _netted(t, errMsg + (!_back ? '' : _busy ? ' Your message is back in the box.' : '\n\nYour message is back in the box, if you want to shorten it.')), 'coach');
     const msgs = document.getElementById('pt-msgs');
     if(msgs && _tooLong && typeof aiConsent==='function' && aiConsent()==='unasked' && typeof aiAskSheet==='function'){
       const ask = document.createElement('button');
@@ -8339,7 +8432,8 @@ function openSoulToday(){
   let moodHtml = '';
   if(tm){
     if(tm.mood) moodHtml += '<div style="font-size:var(--t-sm);color:var(--tx2);margin-bottom:4px">This morning you felt <span style="color:var(--tx)">'+tm.mood+'</span></div>';
-    if(tm.intention) moodHtml += '<div style="font-size:var(--t-sm);color:var(--tx2);font-style:italic">\u201c'+String(tm.intention).slice(0,140)+'\u201d</div>';
+    // Never one the crisis check marked: it is kept, not read back to them as the plan for the day.
+    if(tm.intention && !tm.flagged) moodHtml += '<div style="font-size:var(--t-sm);color:var(--tx2);font-style:italic">\u201c'+_escFew(String(tm.intention).slice(0,140))+'\u201d</div>';
   }
   const didMorning = !!tm;
   const evenings = (typeof ritualLog === 'function') ? ritualLog('totry_evenings') : (ls('totry_evenings')||[]);

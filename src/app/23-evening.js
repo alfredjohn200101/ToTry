@@ -834,7 +834,8 @@ function showDayActivityDetail(dateKey){
   (ls('totry_examens') || []).forEach(e => { if(matchDate(e.ts)) items.push({kind: (typeof _examenNoun==='function' ? _examenNoun() : 'Review'), text: '5-step walked'}); });
   (ls('totry_wins') || []).forEach(w => { if(matchDate(w.ts)) items.push({kind: 'Win', text: w.text?.slice(0, 80)}); });
   (ls('totry_fight_log') || []).forEach(f => { if(matchDate(f.ts)) items.push({kind: f.won ? 'Fight won' : 'Fight lost', text: f.vice + (f.trigger ? ' · ' + f.trigger : '')}); });
-  (ls('totry_prayers') || []).forEach(p => { if(matchDate(p.createdAt)) items.push({kind: 'Prayer added', text: p.text?.slice(0, 80)}); });
+  const _kept = (w => w.charAt(0).toUpperCase() + w.slice(1))(typeof _prayerNoun==='function' ? _prayerNoun() : 'prayer');
+  (ls('totry_prayers') || []).forEach(p => { if(matchDate(p.createdAt)) items.push({kind: _kept + ' added', text: p.text?.slice(0, 80)}); });
   // ...and it is readable back. getTGT() has always taken a date parameter that nothing passed.
   try{
     const _t = (typeof getTGT === 'function') ? getTGT(dateKey) : null;
@@ -1165,7 +1166,8 @@ function initEveningTab(){
     const _m=ritualLog('totry_mornings').find(x=>x.ts&&dayKeyOf(x.ts)===_t);
     const _recall=document.getElementById('evening-intention-recall');
     const _txt=document.getElementById('evening-intention-text');
-    if(_m&&_m.intention&&_m.intention.trim()&&_recall&&_txt){ _txt.textContent='\u201c'+_m.intention.trim()+'\u201d'; _recall.style.display='block'; }
+    // Never one the crisis check marked: the words are kept, but not read back to them in quotation marks tonight.
+    if(_m&&!_m.flagged&&_m.intention&&_m.intention.trim()&&_recall&&_txt){ _txt.textContent='\u201c'+_m.intention.trim()+'\u201d'; _recall.style.display='block'; }
     else if(_recall){ _recall.style.display='none'; }
   }catch(_){}
   // The winning man sees his evidence: reflect the day he ACTUALLY lived, from the whole-life data,
@@ -1181,7 +1183,7 @@ function initEveningTab(){
     if((ls('totry_workouts')||[]).some(w=>_isToday(w.ts))) ev.push(_evIc('dumbbell')+'Trained');
     const _meals=((ls('totry_nutlog')||{})[_au]||[]).length; if(_meals) ev.push(_evIc('utensils')+'Logged '+_meals+' meal'+(_meals>1?'s':''));
     const _wins=(ls('totry_feeling_wins')||[]).filter(w=>_isToday(w.ts)).length; if(_wins) ev.push(_evIc('shield')+'Outlasted '+_wins+' urge'+(_wins>1?'s':''));
-    if((ls('totry_prayers')||[]).some(p=>_isToday(p.createdAt || p.ts))) ev.push(_evIc('flame')+'Prayed');
+    if((ls('totry_prayers')||[]).some(p=>_isToday(p.createdAt || p.ts))) { const _pn=_prayerNoun(); ev.push(_evIc('flame')+(_pn==='reflection'?'Kept a reflection':'Prayed')); }
     const _tr=(ls('totry_trackers')||{})[_au]||{}; if(_tr.steps>=1000) ev.push(_evIc('shoe')+Number(_tr.steps).toLocaleString()+' steps');
     const _box=document.getElementById('evening-day-evidence');
     const _list=document.getElementById('evening-day-evidence-list');

@@ -2066,6 +2066,7 @@ function renderFeelingWinsMomentum(){
 }
 function openFeelingNow(){
   closeOpenSheets();
+  _feelingNowGo._turn = (_feelingNowGo._turn || 0) + 1;   // an answer still on its way belongs to the sheet just closed
   const m=document.createElement('div');
   m.className='modal-bg open';
   m.id='feelingnow-modal';
@@ -2158,6 +2159,9 @@ async function _feelingNowGo(){
     '<button class="btn quiet" onclick="document.getElementById(\'feelingnow-modal\')?.remove()">Close</button>';
   haptic('light');
   // Generate the personal redirect in the background — shaped by exactly what they said + who they are.
+  // ONLY THE NEWEST ASK MAY WRITE. The box has one id, so an answer to the last feeling, still on its way when
+  // they closed this and came back with another, landed here as the answer to the new one, its net line too.
+  const turn = _feelingNowGo._turn = (_feelingNowGo._turn || 0) + 1;
   try{
     const name=(ls('totry_name')||'').trim();
     const identity=(typeof identityForPrompt==='function') ? identityForPrompt() : '';   // scrubbed, never the raw store
@@ -2166,6 +2170,7 @@ async function _feelingNowGo(){
     // On the phone first where it can answer (v676); its own prompt, the surface's own 500 tokens.
     const fnMeta = {};   // whether THIS reply came from the phone (v676 fix)
     const msg=await api(sys,[],prompt,500,{ onDevice: _onDeviceOpt('feelingNow'), meta: fnMeta });
+    if(turn !== _feelingNowGo._turn) return;
     const box=document.getElementById('feelingnow-redirect');
     if(box && msg && msg.trim()){
       // THE NET, 9 Oct 2026. This is the app's MOST-invited disclosure surface and it was the one
@@ -2182,6 +2187,7 @@ async function _feelingNowGo(){
       box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave is real, but it peaks and breaks within minutes if you don\u2019t feed it. Stand up. Walk to another room. Drink a full glass of water slowly. The feeling is not a command \u2014 you are still the one who chooses. Stay with the breath.',true)+'</div>';
     }
   }catch(e){
+    if(turn !== _feelingNowGo._turn) return;
     const box=document.getElementById('feelingnow-redirect');
     if(box) box.innerHTML='<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.7">'+_netted(feeling,'This wave peaks and breaks within minutes if you don\u2019t feed it. Stand up, change rooms, drink water slowly. The feeling isn\u2019t a command. Stay with the breath.',true)+'</div>';
   }

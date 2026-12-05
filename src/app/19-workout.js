@@ -90,6 +90,9 @@ function setPTTab(tab){
     const p=document.getElementById('pt-panel-'+t);const b=document.getElementById('pt-sub-'+t);
     if(p)p.style.display=t===tab?'block':'none';if(b)b.classList.toggle('active',t===tab);
   });
+  // The PT chat is a conversation screen like Coach, so the orb steps aside here for the same reason:
+  // once the thread fills, the composer drops under it and the orb takes the send button's tap.
+  try{ const _app = document.querySelector('.app'); if(_app) _app.dataset.ptTab = tab; }catch(_){ }
   // renderWorkoutHistory() renders the session list AND calls renderPersonalRecords(). Both were
   // unreachable until v459: the function had no container in the file, so PRs sat under a permanently
   // empty heading (announced by a "New PR!" toast, then impossible to find) and a workout logged in

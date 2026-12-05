@@ -1252,8 +1252,9 @@ async function searchBible(query){
         if(_r){
           _r.style.display='';
           _r.innerHTML='<div id="bsr-crisis-slot"></div>';
+          // showCrisisResponse places the card itself, heading and first number under the top bar. A smooth scroll
+          // of the whole box after it put the heading back behind that bar.
           if(typeof showCrisisResponse==='function') showCrisisResponse('bsr-crisis-slot', _c);
-          try{ _r.scrollIntoView({behavior:'smooth', block:'start'}); }catch(_){}
         } else if(typeof showCrisisResponse==='function'){
           // Last resort only. showCrisisResponse lifts an unseeable card into a fixed overlay itself,
           // so even this path now reaches the person rather than the document.
@@ -1386,11 +1387,12 @@ async function searchBible(query){
     }
   }catch(e){console.error('Bible search failed:',e);}
   
-  if(!navigator.onLine){
-    res.innerHTML='<div class="ios-empty"><div class="ios-empty-body">You\'re offline. Scripture search needs a connection.</div></div>';
-  } else {
-    res.innerHTML='<div class="ios-empty"><div class="ios-empty-body">Couldn\'t reach scripture right now. Try again in a moment.</div></div>';
-  }
+  // The sentence says what really happened (a used-up day is not "try again in a moment"), and a failed search
+  // still names a person when what they typed needs one: every other way out of this function already did.
+  const why = !navigator.onLine ? 'You\u2019re offline. Scripture search needs a connection.'
+    : (getAIErrorMessage() || 'Couldn\u2019t reach scripture right now. Try again in a moment.');
+  res.innerHTML='<div class="ios-empty"><div class="ios-empty-body">'+_escFew(why)+'</div></div>';
+  try{ _netNoteInto(res, query); }catch(_){ }
 }
 
 // Personal prayer woven around a verse + exactly what the user wrote
@@ -1494,8 +1496,15 @@ async function generateIntentionPrayer(pfx){
       // but it is a PRAYER — appending a helpline inside it would put it in their own words to
       // God, so the line is a separate element underneath rather than part of what they pray.
       try{ if(typeof _netNoteInto === 'function') _netNoteInto(out, intention); }catch(_){ }
-    } else if(out){ out.style.display='block'; out.innerHTML='<p class="card-foot">Couldn\u2019t write that just now. Try again in a moment.</p>'; }
-  }catch(e){ if(out){ out.style.display='block'; out.innerHTML='<p class="card-foot">Couldn\u2019t reach the coach right now.</p>'; } }
+    } else if(out){
+      out.style.display='block';
+      out.innerHTML='<p class="card-foot">'+_escFew(getAIErrorMessage() || 'Couldn\u2019t write that just now. Try again in a moment.')+'</p>';
+      try{ _netNoteInto(out, intention); }catch(_){ }   // a failed reply names a person too, when the words need one
+    }
+  }catch(e){ if(out){
+    out.style.display='block'; out.innerHTML='<p class="card-foot">'+_escFew(getAIErrorMessage() || 'Couldn\u2019t reach the coach right now.')+'</p>';
+    try{ _netNoteInto(out, intention); }catch(_){ }
+  } }
   // THE BUTTON RENAMED ITSELF AFTER ONE USE. The surface builds its label from _prayerNoun() — "Write
   // my reflection" for a secular person, "Write my du'a" for a Muslim — and this finally block put
   // 'Write my prayer' back regardless, on success AND on failure. So the composer was correct until you

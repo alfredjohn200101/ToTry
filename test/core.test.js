@@ -25976,7 +25976,8 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
 
   // ── (e) EVERY REJECTION IS AN ORDINARY FAILURE, AND NO RAW TEXT IS EVER KEPT ─────────────────────
   const CODES = [['unavailable', 'on_device_failed'], ['context', 'on_device_too_long'], ['guardrail', 'on_device_failed'],
-    ['busy', 'on_device_failed'], ['timeout', 'on_device_failed'], ['error', 'on_device_failed'],
+    // v679: a phone that is only busy has refused nothing, so it has its own error and its own sentence.
+    ['busy', 'on_device_busy'], ['timeout', 'on_device_failed'], ['error', 'on_device_failed'],
     ['weird', 'on_device_failed'], [{ message: 'Network down 503 FoundationModels guardrailViolation' }, 'on_device_failed'],
     ['nothing', 'on_device_failed']];
   CODES.forEach(function (c) {
@@ -25986,7 +25987,8 @@ H.section('the coach on the phone itself: routing inside api(), and nothing chan
       const U = await drive({ consent: 'unasked', respond: resp }, OD500);
       H.eq(U.W.__lastAIError, { error: c[1] }, 'on-device (e): unasked, ' + label + ' — exactly {error:"' + c[1] + '"}, no raw text kept');
       const line = U.f.getAIErrorMessage() || '';
-      H.ok(/phone/.test(line) && /AI provider/.test(line) && !/online|network|503|guardrail|foundationmodels|raw/i.test(line),
+      H.ok((c[0] === 'busy' ? /still writing the last one/.test(line) && /try this again/.test(line) && !/couldn.t answer/i.test(line)
+          : /phone/.test(line) && /AI provider/.test(line)) && !/online|network|503|guardrail|foundationmodels|raw/i.test(line),
         'on-device (e): unasked, ' + label + ' — the person reads a fixed sentence about the phone (' + line + ')');
       H.ok(U.rec.invoke === 0 && U.rec.fetch === 0 && U.rec.track === 0 && U.out === '', 'on-device (e): unasked, ' + label + ' — and nothing goes to a provider');
       const O = await drive({ consent: 'on', respond: resp }, OD500);

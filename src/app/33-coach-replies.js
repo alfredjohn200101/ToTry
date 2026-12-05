@@ -96,7 +96,12 @@ function renderCoachQuickReplies(){
     chips.push({p: 4, ic:'file', label: 'What habits matter most?', prompt: 'I hit ' + habitsToday + ' of ' + habitsTotal + ' habits today. Which ones matter most, and which could I let go?'});
   }
   if(prayers.length > 0){
-    chips.push({p: 3, label: '🙏 Pray with me', prompt: 'I have ' + prayers.length + ' prayer' + (prayers.length===1?'':'s') + ' I am still praying about. Help me bring them to God right now.'});
+    // Two of the five paths have nobody to pray to, and this put "Help me bring them to God" in their own mouth.
+    const _path = (typeof faithTradition==='function') ? faithTradition() : 'christianity';
+    const _open = prayers.filter(p => p && p.status === 'open').length;
+    if(_path === 'secular' || _path === 'buddhism'){
+      if(_open) chips.push({p: 3, ic:'compass', label: 'Help me think this through', prompt: (_open===1 ? 'There is one thing I wrote down' : 'There are ' + _open + ' things I wrote down') + ' and have not settled yet. Help me think ' + (_open===1 ? 'it' : 'them') + ' through.' + (_path==='secular' ? ' No religious language.' : '')});
+    } else chips.push({p: 3, ic:'flame', label: 'Pray with me', prompt: 'I have ' + prayers.length + ' prayer' + (prayers.length===1?'':'s') + ' I am still praying about. Help me bring them to God right now.'});
   }
   // Cronometer "Oracle"-style: if protein is tracking low today, offer food fixes via Coach.
   try{

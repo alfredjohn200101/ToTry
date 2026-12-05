@@ -1862,6 +1862,9 @@ async function estimateMealMacros(description){
       return null;
     }
   }catch(_){ }
+  // Asked before the wait, as the meal photo does it: without a yes nothing was ever going to answer, and this
+  // ended in "the connection, or my end" for somebody who had only never been asked.
+  if(typeof aiOffNotice==='function' && aiOffNotice('Working out a meal')) return;
   foodWorking(res, 'Working out the macros for "'+String(description||'').slice(0,40)+'"\u2026');
   // Adaptive prompt: honor any quantities the user SPECIFIED (g, ml, count, cups, tbsp) exactly;
   // estimate standard portions ONLY for items left vague. Reason per-item for accuracy, then sum
@@ -1978,6 +1981,7 @@ async function searchFoodOnline(query){
       return null;
     }
   }catch(_){ }
+  if(typeof aiOffNotice==='function' && aiOffNotice('Looking a food up on the web')) return;
   const res=document.getElementById('nut-search-results');
   // THE MODULE'S OWN CONTRACT, WHICH THIS PATH ALONE IGNORED. foodWorking() exists (line 345) and
   // gives the three things this module decided every food path owes a person while it waits: a
