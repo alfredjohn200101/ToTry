@@ -650,6 +650,9 @@ function openAddHabit(){
       // step was ticked on a brand-new install. A checklist that congratulates you for work you have
       // not done teaches you to ignore it. This flag means THEY did something.
       try{ ls('totry_habits_touched', true); }catch(_){}
+      // The checklist on Today is behind this sheet. Without this the step they just did stays unticked
+      // until they leave the tab and come back.
+      try{ if(typeof refreshHomeTop==='function') refreshHomeTop(); }catch(_){}
       try{ if(typeof haptic==='function') haptic('success'); }catch(_){}
       try{ showToast('Added','It shows up on your home from today.'); }catch(_){}
       return true;

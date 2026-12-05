@@ -1726,7 +1726,7 @@ function openWindDown(){
                islam:'Say what you say before sleep, and leave the day with Allah. It is out of your hands now.',
                hinduism:'Set the day down. What is done is done; let it dissolve.',
                buddhism:'Let the day go as it is \u2014 unfinished, imperfect, impermanent. Nothing to hold onto.',
-               secular:'Set the day down. It is finished, whether or not it went well.'}[t] || 'Set the day down.';
+               secular:'Set the day down. It is finished, whether or not it went well.'}[soft ? 'secular' : t] || 'Set the day down.';
   const steps=[
     ['phoneoff','Phone out of the bedroom','This is the whole thing. Each hour of screen time in bed raises the odds of insomnia by well over half \u2014 not the blue light, the being-awake-with-it.'],
     ['sunset','Lights down, not off','Dim what you can. You are telling your body the day is over, and it believes lighting more than it believes you.'],
