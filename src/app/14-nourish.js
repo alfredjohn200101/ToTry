@@ -2623,7 +2623,7 @@ function _bcNext(){
       const sq = parseFloat(f.serving_quantity || 0) || 0;
       if(sq > 0){
         const k = sq / 100;
-        servings.push({ name: (f.serving_size || (sq + 'g')), cal: Math.round((f.cal || 0) * k),
+        servings.push({ name: (f.serving_size || (sq + 'g')), gramsEquiv: sq, cal: Math.round((f.cal || 0) * k),
                         pro: Math.round((f.pro || 0) * k * 10) / 10,
                         carb: Math.round((f.carb || 0) * k * 10) / 10,
                         fat: Math.round((f.fat || 0) * k * 10) / 10 });
@@ -3789,13 +3789,40 @@ function applyFoodOverride(food){
       food.servings = food.servings.map(s => {
         if(!s || !s.gramsEquiv) return s;
         const m = s.gramsEquiv / 100;
-        return Object.assign({}, s, {
+        const out = Object.assign({}, s, {
           cal:(food.cal||0)*m, pro:(food.pro||0)*m, carb:(food.carb||0)*m, fat:(food.fat||0)*m
         });
+        // A serving that carries its own sodium is believed (_nutrientInServing), so correct that one too.
+        _FIX_KEYS.forEach(k => { if(typeof ov[k] === 'number' && !isNaN(ov[k])) out[k] = ov[k] * m; });
+        return out;
       });
     }
   }catch(_){ }
   return food;
+}
+// HOW MUCH OF ONE NUTRIENT IS IN ONE OF THIS SERVING. The sheet, the save, the label correction and the
+// + all ask here, so none of them can disagree. They used to multiply the food's own figure by the
+// weight, which is only right when that figure is per 100g. For the everyday foods it is the usual
+// portion, so 80g of oats showed 3.2g of fibre instead of 8, and 170g of chicken 214mg of sodium, not 126.
+function _nutrientInServing(food, s, k){
+  const num = v => { const n = Number(v); return (isFinite(n) && n > 0) ? n : 0; };
+  const has = x => !!(x && x[k] != null && x[k] !== '');
+  const weigh = x => (x && Number(x.gramsEquiv) > 0) ? Number(x.gramsEquiv)
+    : num((String((x && x.name) || '').match(/([\d.]+)\s*(g|ml)\b/i) || [])[1]);
+  if(has(s)) return num(s[k]);                 // the serving says so itself
+  if(!food) return 0;
+  const g = weigh(s);
+  if(food.per100) return g ? num(food[k]) * g / 100 : num(food[k]);
+  // A food in portions, weighed: scale from one of its servings that has both the weight and the figure.
+  const rest = (food.servings || []).filter(x => x && x !== s && !x.__exact && weigh(x));
+  const full = rest.filter(has), from = full.find(x => weigh(x) === 100) || full[0];
+  if(g && from) return num(from[k]) * g / weigh(from);
+  // Only the food itself carries it, for one portion: the portion the weighing was worked out from.
+  if(s && s.__gram){
+    const base = rest.find(x => /100\s*g/i.test(x.name || '')) || rest[0];
+    return num(food[k]) * g / (base ? weigh(base) : 100);
+  }
+  return num(food[k]);
 }
 // Prefill the fix panel with what we currently show for the SELECTED serving, so a person only has
 // to change what's actually wrong — and reads straight off the label's "per serve" column.
@@ -3826,14 +3853,7 @@ function openFoodFix(){
   set('fix-pro', (_base.pro||0)*m);
   set('fix-carb', (_base.carb||0)*m);
   set('fix-fat', (_base.fat||0)*m);
-  // Micros live on currentFood only, and the preview scales them with the same rule as
-  // updateServingPreview — the serving decides, not the per100 flag.
-  const _gramServing = !!(ge && s && (s.__gram || /^\s*100\s*(g|ml)\b/i.test(String(s.name||''))));
-  const microMult = (s && s.gramsEquiv && (currentFood.per100 || _gramServing)) ? (s.gramsEquiv / 100) : 1;
-  set('fix-fiber', (currentFood.fiber||0)*microMult);
-  set('fix-sugar', (currentFood.sugar||0)*microMult);
-  set('fix-sodium', (currentFood.sodium||0)*microMult);
-  set('fix-potassium', (currentFood.potassium||0)*microMult);
+  ['fiber','sugar','sodium','potassium'].forEach(k => set('fix-' + k, _nutrientInServing(currentFood, s, k)));
   panel.style.display = 'block';
   try{ panel.scrollIntoView({behavior:'smooth', block:'center'}); }catch(_){ }
 }
@@ -3915,7 +3935,7 @@ function openServingModal(food){
     if(realServing){
       // Put the product's own serving first, tagged with its gram-equivalent if we can infer it.
       const sq = parseFloat((realServing.name.match(/([\d.]+)\s*(g|ml)/i)||[])[1]);
-      realServing.gramsEquiv = (sq && sq>0) ? sq : 100;
+      realServing.gramsEquiv = realServing.gramsEquiv || ((sq && sq>0) ? sq : 100);
       food.servings = [realServing, ...built];
     } else {
       food.servings = built;
@@ -4001,21 +4021,16 @@ function updateServingPreview(){
   document.getElementById('sm-carb').textContent=Math.round((s.carb||0)*qty*10)/10+'g';
   document.getElementById('sm-fat').textContent=Math.round((s.fat||0)*qty*10)/10+'g';
   
-  // Micros preview. For per-100 foods, currentFood.micros are per 100g/ml, so scale by the
-  // serving's gram-equivalent × qty / 100. For non-per100 foods, the legacy ×qty path is kept.
+  // Micros preview, by the same rule addFoodToLog saves with.
   const microPreview = document.getElementById('sm-micros-preview');
   if(microPreview){
-    const ge = s.gramsEquiv;
-    // Same rule as below — see the note there on why the serving decides this, not the flag.
-    const _gramServing = !!(ge && (s && (s.__gram || /^\s*100\s*(g|ml)\b/i.test(String(s.name||'')))));
-    const microMult = (ge && (currentFood.per100 || _gramServing)) ? (ge * qty / 100) : qty;
-    const micros = [];
-    if(currentFood.fiber > 0) micros.push('Fibre ' + (Math.round(currentFood.fiber * microMult * 10) / 10) + 'g');
-    if(currentFood.sugar > 0) micros.push('Sugar ' + (Math.round(currentFood.sugar * microMult * 10) / 10) + 'g');
-    if(currentFood.sodium > 0) micros.push('Sodium ' + Math.round(currentFood.sodium * microMult) + 'mg');
-    if(currentFood.iron > 0) micros.push('Iron ' + (Math.round(currentFood.iron * microMult * 10) / 10) + 'mg');
-    if(currentFood.calcium > 0) micros.push('Ca ' + Math.round(currentFood.calcium * microMult) + 'mg');
-    if(currentFood.vit_c > 0) micros.push('Vit C ' + (Math.round(currentFood.vit_c * microMult * 10) / 10) + 'mg');
+    const micros = [], of = k => _nutrientInServing(currentFood, s, k) * qty;
+    if(of('fiber') > 0) micros.push('Fibre ' + (Math.round(of('fiber') * 10) / 10) + 'g');
+    if(of('sugar') > 0) micros.push('Sugar ' + (Math.round(of('sugar') * 10) / 10) + 'g');
+    if(of('sodium') > 0) micros.push('Sodium ' + Math.round(of('sodium')) + 'mg');
+    if(of('iron') > 0) micros.push('Iron ' + (Math.round(of('iron') * 10) / 10) + 'mg');
+    if(of('calcium') > 0) micros.push('Ca ' + Math.round(of('calcium')) + 'mg');
+    if(of('vit_c') > 0) micros.push('Vit C ' + (Math.round(of('vit_c') * 10) / 10) + 'mg');
     
     if(micros.length){
       microPreview.innerHTML = '<div style="color:var(--go);text-transform:uppercase;letter-spacing:0.01em;margin-bottom:4px;font-size:var(--t-micro)">Micros (selected)</div>' + micros.join(' · ');
@@ -4047,37 +4062,25 @@ function addFoodToLog(){
     date:nutDayKey()
   };
   
-  // Carry-through full micronutrient panel if source supplied them.
-  // For per-100 foods micros are per 100g/ml — scale by the serving's gram-equiv, NOT raw qty
-  // (raw qty was the 100x sodium bug). For other foods the legacy per-serving ×qty path stands.
+  // Carry-through full micronutrient panel if source supplied them. How much is in one of the chosen
+  // serving is _nutrientInServing's answer, the same one the preview above showed.
   const MICRO_KEYS = ['fiber','sugar','sodium','sat_fat','cholesterol',
                       'vit_a','vit_c','vit_d','vit_e','vit_k',
                       'b1','b2','b3','b6','b9','b12',
                       'calcium','iron','magnesium','phosphorus','potassium','zinc','selenium','copper'];
-  // Derived from the SERVING rather than a per100 flag the source may never have set. searchUSDA did not
-  // set it, so its per-100g micros took the legacy per-serving path and were multiplied by the raw gram
-  // count: 30g of a food reported 30x its per-100g sodium instead of 0.3x — the 100x-sodium bug by
-  // another door. Any source whose serving is measured in grams is per-100g by construction here, so
-  // that is what decides it, and the flag is only a fallback.
-  const _servIsGrams = !!(s && s.gramsEquiv && (s.__gram || /^\s*100\s*(g|ml)\b/i.test(String(s.name||''))));
-  const microMult = (s && s.gramsEquiv && (currentFood.per100 || _servIsGrams))
-    ? (s.gramsEquiv * qty / 100)
-    : qty;
   MICRO_KEYS.forEach(k => {
     // COERCE, DO NOT DROP. This read `typeof currentFood[k] === 'number'`, so a micro that arrived
     // as a string — which the model path did for fiber/sugar/sodium — was silently left out of the
     // diary row AFTER the serving sheet had already shown it. Fixing only the producer would leave
-    // the next producer free to do it again, so the sink coerces too; _microNum rejects NaN, so
-    // "N/A" still cannot poison a day total.
-    const _mv = _microNum(currentFood[k]);
-    if(_mv > 0){
-      entry[k] = Math.round(_mv * microMult * 100) / 100;
-    }
+    // the next producer free to do it again, so the sink coerces too, and rejects NaN, so "N/A" still
+    // cannot poison a day total.
+    const _mv = _nutrientInServing(currentFood, s, k) * qty;
+    if(_mv > 0) entry[k] = Math.round(_mv * 100) / 100;
   });
   
   // INTO THE RECIPE INSTEAD OF THE DIARY, if that is where this search came from. Placed HERE, after
   // the entry is complete, so the recipe inherits every bit of the scaling above — including the
-  // gramsEquiv rule that fixed the 100x-sodium bug. Re-deriving it would be a second implementation
+  // rule that fixed the 100x-sodium bug. Re-deriving it would be a second implementation
   // of the one thing in this function that has already been got wrong twice.
   //
   // "150g", not "150 \u00d7 g": entry.serving is the UNIT for a weighed food (__exact) and the serving's
@@ -4259,7 +4262,8 @@ function rememberRecentFood(food, meal){
       // twenty nutrients; tap the same food in Recents the next day and it has four, because this
       // is what Recents stored. nutPick keeps whatever the database actually gave us and leaves
       // absent nutrients absent, which is the same rule every other diary writer now follows.
-      ...nutPick(food),
+      // Unrounded, so logging it again is the same sum as the first time.
+      ...nutPick(food, 1, true),
       servings: food.servings || null,
       per100: !!food.per100,   // so _quickServing can label a serving-less entry '100g', not '1 serving'
       source: food.source || '',
@@ -4280,12 +4284,11 @@ function logRecentFood(name){
   const recents = ls('totry_recent_foods') || [];
   const f = recents.find(x => x.name.toLowerCase().trim() === name.toLowerCase().trim());
   if(!f){ showToast('Not found', 'Search for it instead.'); return; }
-  // Open the serving modal pre-loaded so they can confirm quantity/meal
-  currentFood = {
-    name: f.name, brand: f.brand, cal: f.cal, pro: f.pro, carb: f.carb, fat: f.fat,
-    servings: f.servings || [{name:'1 serving', cal:f.cal, pro:f.pro, carb:f.carb, fat:f.fat}],
-    source: f.source
-  };
+  // Open the serving modal pre-loaded so they can confirm quantity/meal. The whole row, not a list of
+  // its parts: naming four macros here lost the fibre, sugar and sodium the row was already holding.
+  currentFood = Object.assign({}, f, {
+    servings: f.servings || [{name:'1 serving', cal:f.cal, pro:f.pro, carb:f.carb, fat:f.fat}]
+  });
   if(typeof openServingModal === 'function') openServingModal(currentFood);
 }
 // MFP-style one-tap (+): logs the food instantly at default serving into the current meal slot,
@@ -4300,7 +4303,7 @@ async function saveMealGroup(meal){
   const saved = ls('totry_saved_meals')||[];
   saved.unshift({
     id: Date.now(), name: name.trim(), meal: meal,
-    items: entries.map(e=>({name:e.name, brand:e.brand||'', serving:e.serving||'1 serving', qty:e.qty||1, cal:e.cal, pro:e.pro, carb:e.carb, fat:e.fat, source:e.source||''}))
+    items: entries.map(e=>({name:e.name, brand:e.brand||'', serving:e.serving||'1 serving', qty:e.qty||1, ...nutPick(e), source:e.source||''}))
   });
   ls('totry_saved_meals', saved.slice(0,30));
   haptic('success');
@@ -4382,15 +4385,17 @@ const NUTRIENTS = ['cal','pro','carb','fat','fiber','sugar','sodium','sat_fat','
 
 // Copy the full nutrient set off any source object, keeping only what is actually a number — an
 // absent nutrient must stay ABSENT, never become 0, or "unknown" silently turns into "none".
-function nutPick(src, mult){
+// Rounded the way the serving sheet rounds (whole calories, macros to 0.1, the rest to 0.01), so the +
+// and the sheet write the same row. `exact` copies the figures as they are.
+function nutPick(src, mult, exact){
   const m = (mult == null) ? 1 : mult;
   const out = {};
   if(!src) return out;
   NUTRIENTS.forEach(function(k){
-    const v = Number(src[k]);
-    if(isFinite(v)) out[k] = Math.round(v * m * 10) / 10;
+    const v = Number(src[k]) * m;
+    const to = (k === 'cal') ? 1 : (k === 'pro' || k === 'carb' || k === 'fat') ? 10 : 100;
+    if(isFinite(v)) out[k] = exact ? v : Math.round(v * to) / to;
   });
-  if(out.cal != null) out.cal = Math.round(out.cal);
   return out;
 }
 
@@ -4404,12 +4409,17 @@ function _quickServing(food){
   const s = (food && Array.isArray(food.servings) && food.servings.length) ? food.servings[0] : null;
   if(s && s.cal != null){
     // was: cal/pro/carb/fat only, discarding the fibre, sugar, sodium and saturated fat the serving
-    // already carried from whichever database answered.
-    return Object.assign({ label: s.name || (s.gramsEquiv ? s.gramsEquiv+'g' : '1 serving') }, nutPick(s));
+    // already carried from whichever database answered. A scanned product keeps those on the food and
+    // not on the serving, so what the serving does not say is worked out the way the sheet does it.
+    const one = Object.assign({}, s);
+    NUTRIENTS.forEach(k => {
+      if(one[k] != null || k === 'cal' || k === 'pro' || k === 'carb' || k === 'fat') return;
+      const v = _nutrientInServing(food, s, k); if(v > 0) one[k] = v;
+    });
+    return Object.assign({ label: s.name || (s.gramsEquiv ? s.gramsEquiv+'g' : '1 serving') }, nutPick(one));
   }
   // No serving info: say plainly that this is the per-100 figure rather than calling it "1 serving".
-  return { label: food && food.per100 ? (food._ml ? '100ml' : '100g') : '1 serving',
-           cal: food.cal, pro: food.pro, carb: food.carb, fat: food.fat };
+  return Object.assign({ label: food && food.per100 ? (food._ml ? '100ml' : '100g') : '1 serving' }, nutPick(food));
 }
 function quickLogSearchFood(food){
   const _qs = _quickServing(food);
@@ -6792,7 +6802,9 @@ function editFoodEntry(date, id){
     food.__unit = /millilitre|\bml\b/i.test(en.serving || '') ? 'ml' : 'g';
   }
   const CORE = ['id','name','cal','pro','carb','fat','serving','qty','meal','ts','date','source'];
-  Object.keys(en).forEach(k => { if(CORE.indexOf(k) === -1 && typeof en[k] === 'number'){ food[k] = en[k] / qty; } });
+  // On the serving as well as the food: these figures are for one of THIS serving, so the sheet must not
+  // scale them again.
+  Object.keys(en).forEach(k => { if(CORE.indexOf(k) === -1 && typeof en[k] === 'number'){ food[k] = food.servings[0][k] = en[k] / qty; } });
   openServingModal(food);
   window.__editingEntry = { date, id };
   document.getElementById('serving-modal')?.classList.remove('for-recipe');   // a diary row stays a diary row

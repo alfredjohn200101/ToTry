@@ -1544,7 +1544,7 @@ function _ptIntel(){
       const top = prNames.map(n=>({n,orm:prs[n].orm||0})).sort((a,b)=>b.orm-a.orm).slice(0,5);
       out += '\nEstimated 1RMs: ' + top.map(x=>x.n+' ~'+x.orm+'kg').join(', ');
       const wk = Date.now()-7*86400000;
-      const recent = prNames.filter(n=>{const d=prs[n].date?new Date(prs[n].date).getTime():0;return d>=wk;});
+      const recent = prNames.filter(n=>{if(prs[n].first)return false;const d=prs[n].date?new Date(prs[n].date).getTime():0;return d>=wk;});
       if(recent.length) out += '\nNEW PRs this week (celebrate): ' + recent.join(', ');
     }
     if(typeof getTodayHevyRoutine==='function'){

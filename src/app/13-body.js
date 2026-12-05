@@ -1634,12 +1634,13 @@ function markDailyLogsDone(){
   const t=(ls('totry_trackers')||{})[today]||{sleep:0};
   const body=ls('totry_body')||[];
   const hasWeight = body.some(b=>dayKeyNorm(b.date)===today || (b.ts && dayKeyOf(b.ts)===today));
-  ls('totry_daily_logged_'+today, 1);
-  try{ renderDailyDoneState(); }catch(_){}
   const bits=[];
   if(hasWeight) bits.push('weight'); 
   if(t.sleep>0) bits.push(t.sleep+'h sleep');
-  haptic('success');
+  // Only a day with something in it is logged: the button said "Logged for today" under a toast saying
+  // nothing was.
+  if(bits.length){ ls('totry_daily_logged_'+today, 1); try{ renderDailyDoneState(); }catch(_){} }
+  haptic(bits.length ? 'success' : 'tap');
   if(bits.length){ showToast('Logged for today', bits.join(' · ') + ' saved.'); }
   else { showToast('Nothing logged yet', 'Add your weight or sleep above first.'); }
 }

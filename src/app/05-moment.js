@@ -636,17 +636,19 @@ function theRelease(opts){
   try{ if(typeof Speak!=='undefined' && Speak.stop) Speak.stop(); }catch(_){}
   closeOpenSheets();
   document.querySelectorAll('.breath-overlay').forEach(o=>o.remove());
-  _logRelease(opts.did||'');
+  // `slip`: they have just told the truth about a slip. Nothing is counted as walking away, and the line
+  // that counts those is left off: it is not what happened.
+  if(!opts.slip) _logRelease(opts.did||'');
   const name = ls('totry_name') || '';
   const n = releaseCount();
   const did = opts.did ? '<div style="font-size:var(--t-sm);color:var(--tx2);line-height:1.6;margin-bottom:22px;max-width:340px">'+opts.did+'</div>' : '';
-  const countLine = n>1 ? '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);letter-spacing:0.01em;margin-top:28px;line-height:1.6">'+n+' times now, you\u2019ve come here and walked back into your life<br>instead of down the glass.</div>' : '';
+  const countLine = (n>1 && !opts.slip) ? '<div style="font-family:var(--font-text);font-size:var(--t-mini);color:var(--tx3);letter-spacing:0.01em;margin-top:28px;line-height:1.6">'+n+' times now, you\u2019ve come here and walked back into your life<br>instead of down the glass.</div>' : '';
   const ov=document.createElement('div');
   ov.className='totry-release-ov';
   ov.style.cssText='position:fixed;inset:0;z-index:9600;background:radial-gradient(circle at 50% 38%,#14180f,#09090c 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--tx);opacity:0;transition:opacity 0.5s ease';
   ov.innerHTML=
     '<div style="font-size:var(--t-2xl);margin-bottom:16px;opacity:0.9">🕊️</div>'+
-    '<div style="font-family:var(--font-display);font-weight:700;font-size:var(--t-title1);line-height:1.3;margin-bottom:14px;max-width:340px">You came here instead.</div>'+
+    '<div style="font-family:var(--font-display);font-weight:700;font-size:var(--t-title1);line-height:1.3;margin-bottom:14px;max-width:340px">'+(opts.title||'You came here instead.')+'</div>'+
     did+
     // Behavioural activation: hand over ONE concrete phone-off act, matched to whichever pillar is
     // actually thinnest tonight. "Go live your life" is a sentiment; this is a thing you can do.
