@@ -2165,7 +2165,12 @@ function openVicePlan(i){
     try{ if(typeof renderVices==='function') renderVices(); }catch(_){}
     try{ if(typeof logEvent==='function') logEvent('vice_plan'); }catch(_){}
     m.remove();
-    if(typeof showToast==='function') showToast('Plan saved','I’ll shape the help around this — and say your why back when it’s hard.');
+    // The goal is kept either way. Only promise to say a why back to somebody who wrote one.
+    if(typeof showToast==='function'){
+      if(_why) showToast('Plan saved','I’ll shape the help around this — and say your why back when it’s hard.');
+      else if(chosen.size) showToast('Plan saved','I’ll bring up what helps you when it’s hard.');
+      else showToast('Goal saved','Add your why and what helps whenever you’re ready.');
+    }
     if(typeof haptic==='function') haptic('success');
   };
   if(typeof haptic==='function') haptic('tap');

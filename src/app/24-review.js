@@ -377,9 +377,9 @@ function showWeeklySynthesisModal(synthesis){
   const statRows = [];
   if(s.workouts > 0) statRows.push({label:'Trained', value: s.workouts + ' session' + (s.workouts===1?'':'s')});
   if(s.evenings > 0) statRows.push({label:'Evenings reflected', value: s.evenings + '/7'});
-  if(s.examens > 0) statRows.push({label:'Examens', value: s.examens});
+  if(s.examens > 0) statRows.push({label:_examenCountLabel(), value: s.examens});
   if(s.fights > 0) statRows.push({label:'Fights won', value: s.wins + '/' + s.fights});
-  if(s.prayers > 0) statRows.push({label:'Prayers added', value: s.prayers + (s.answeredPrayers ? ' (' + s.answeredPrayers + ' answered)' : '')});
+  if(s.prayers > 0){ const pr = _prayersAddedRow(s.prayers, s.answeredPrayers); statRows.push({label:pr[0], value: pr[1]}); }
   if(s.avgRating) statRows.push({label:'Avg day rating', value: s.avgRating + '/5'});
   if(s.spent || s.earned) statRows.push({label:'Money', value: curSym() + _moneyG(s.earned) + ' in / '+curSym() + _moneyG(s.spent) + ' out'});
   
@@ -539,9 +539,9 @@ function showYearInReview(year){
   
   // Detail rows
   const details = [];
-  if(stats.examens > 0) details.push(['Ignatian Examens', stats.examens]);
+  if(stats.examens > 0) details.push([_examenCountLabel(), stats.examens]);
   if(stats.reviews > 0) details.push(['Weekly reviews', stats.reviews]);
-  if(stats.prayers > 0) details.push(['Prayers added', stats.prayers + (stats.answered > 0 ? ' (' + stats.answered + ' answered)' : '')]);
+  if(stats.prayers > 0) details.push(_prayersAddedRow(stats.prayers, stats.answered));
   if(stats.savedVerses > 0) details.push(['Verses saved', stats.savedVerses]);
   if(stats.prCount > 0) details.push(['Exercises with PRs', stats.prCount]);
   if(stats.totalVolume > 0) details.push(['Total volume moved', stats.totalVolume.toLocaleString() + ' kg']);
@@ -624,9 +624,9 @@ function showSynthesisHistory(){
     const stats = s.stats || {};
     const summary = [];
     if(stats.workouts > 0) summary.push(stats.workouts + ' workout' + (stats.workouts===1?'':'s'));
-    if(stats.examens > 0) summary.push(stats.examens + ' examen' + (stats.examens===1?'':'s'));
+    if(stats.examens > 0) summary.push(plural(stats.examens, _examenCountNoun()));
     if(stats.wins > 0) summary.push(stats.wins + ' fight' + (stats.wins===1?'':'s') + ' won');
-    if(stats.prayers > 0) summary.push(stats.prayers + ' prayer' + (stats.prayers===1?'':'s'));
+    if(stats.prayers > 0) summary.push(plural(stats.prayers, _prayerNoun()));
     const summaryLine = summary.length ? '<span class="synth-stats">' + summary.join(' · ') + '</span>' : '';
     const previewText = (s.text || '').slice(0, 130) + ((s.text || '').length > 130 ? '…' : '');
     

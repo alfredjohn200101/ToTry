@@ -598,12 +598,14 @@ and none gates a feature.
 totrybyaj@gmail.com
 ```
 
-### Notes — BUILD 19 (v679) — 3937/4000 — the one to paste for build 19
+### Notes — BUILD 19 (v679) — 3941/4000 — the one to paste for build 19
 
 It is the build 18 note, changed in two places. The way in: the first button it names, "Open it now, no account",
 arrived in v679, and an older binary does not have it. And the phone's model now also writes the PT's
 answers, the morning sentence and the weekly read, the last two without being asked. The health sentence now says
-"says yes to an AI provider", since on such a phone the coach is on before anybody has said yes to one. The notes
+"says yes to an AI provider", since on such a phone the coach is on before anybody has said yes to one. It names where
+Apple Health is switched on and off (Grow → Track) and where a path is chosen, and it no longer mentions Strava,
+which nobody without an invite is shown any more. The notes
 under it belong to builds 17 and 18 and stay as they were written.
 
 ```
@@ -615,9 +617,9 @@ The button under it, "Something's pulling at me right now →", is for a person 
 
 If you would rather sign in, email totrybyaj@gmail.com and I will create an account and send you the code within the hour.
 
-Settings → Account has "Make an account", and "Delete account permanently", which removes the account and all of its server data.
+Settings → Your data & account has "Make an account", and "Delete account permanently", which removes the account and all of its server data.
 
-HEALTH DATA. To Try reads steps, active energy, workouts, heart rate, mindful minutes and sleep from Apple Health so they count toward the day without manual logging. It can also write back — workouts, active energy, body mass and mindful sessions — but only when the person turns that on themselves in Settings; it is off by default. Health data is backed up to our own server so a person's own devices stay in step, which is why Health and Fitness are declared as COLLECTED and LINKED on the App Privacy label. Only if the person says yes to an AI provider are their sleep and recent training part of what is sent to one when it writes coaching. It is never used for advertising, never sold, and never shared for any other purpose. The app works fully without granting either permission.
+HEALTH DATA. To Try reads steps, active energy, workouts, heart rate, mindful minutes and sleep from Apple Health so they count toward the day without manual logging. It can also write back — workouts, active energy, body mass and mindful sessions — but only when the person turns on "Send my logs back"; it is off by default. That switch, connecting and "Turn off Apple Health" are all on Grow → Track. Health data is backed up to our own server so a person's own devices stay in step, which is why Health and Fitness are declared as COLLECTED and LINKED on the App Privacy label. Only if the person says yes to an AI provider are their sleep and recent training part of what is sent to one when it writes coaching. It is never used for advertising, never sold, and never shared for any other purpose. The app works fully without granting either permission.
 
 AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The first time a feature would send to one (such as the meal camera), a sheet names what is sent - what they type, a summary of their logs including Apple Health sleep and recent workouts, and any photo they choose to have read - and who receives it (Google Gemini, Groq, OpenRouter, Mistral, Cloudflare and Anthropic, through our own server). "Not now" leaves the app fully usable. With Apple Intelligence on, much of what the coach writes (such as its chat, training advice, a morning sentence and a weekly read) is written on the device first with Apple's Foundation Models; until the person says yes nothing goes to a provider for that, so no sheet appears. After a yes a provider can write those too. Permission can be withdrawn in Settings -> Your data -> "Let the coach read my data"; with it off nothing reaches a model, the on-device one included, and everything else keeps working. The round button on Today opens the support screen, not the coach: it and SOS never ask for permission, and without it they answer on the phone or with built-in steps.
 
@@ -625,9 +627,7 @@ SHARED CONTENT. Community food and exercise names are pre-moderated — nothing 
 
 CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (56 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
 
-STRAVA appears as invite-only by design — Strava's API caps our connected-athlete count, so most users see an honest explanation plus a manual-log alternative.
-
-MULTI-FAITH. At onboarding the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None) and the app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice.
+MULTI-FAITH. In setup ("Set my foundation first"), or any time in Settings → Faith & meaning, the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None; secular until then). The app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice.
 ```
 
 ### Notes — BUILD 17 (v675) — 3901/4000, paste exactly this

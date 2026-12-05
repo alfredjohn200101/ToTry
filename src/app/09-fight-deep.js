@@ -617,6 +617,7 @@ function leadFightIdx(){
 
 function renderVices(){
   loadV();const list=document.getElementById('vices-list');if(!list)return;
+  const _tk=document.getElementById('v-track-kept'); if(_tk && typeof whereItIsKept==='function') _tk.textContent=whereItIsKept();
   list.innerHTML='';let tw=0;
   // ── MANY FIGHTS HAVE TO FIT ────────────────────────────────────────────────────────────────
   // "one person may have one or many things to fight — i have so many that i want to tackle."

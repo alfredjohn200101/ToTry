@@ -146,10 +146,10 @@ function openCycleLog(){
     '<div class="lbl">Start date</div>'+
     '<input type="date" id="cyc-date" value="'+today+'" max="'+today+'" style="margin-bottom:14px">'+
     '<div class="lbl">Flow (optional)</div><div class="qbtns" id="cyc-flow">'+
-      ['Light','Medium','Heavy'].map(f=>'<button type="button" class="qb" data-f="'+f.toLowerCase()+'" onclick="_cycPick(this,1)">'+f+'</button>').join('')+
+      ['Light','Medium','Heavy'].map(f=>'<button type="button" class="qb" aria-pressed="false" data-f="'+f.toLowerCase()+'" onclick="_cycPick(this,1)">'+f+'</button>').join('')+
     '</div>'+
     '<div class="lbl">How it is landing (optional)</div><div class="qbtns" id="cyc-sym">'+
-      CYCLE_SYMPTOMS.map(s=>'<button type="button" class="qb" data-s="'+_escFew(s)+'" onclick="_cycPick(this,0)">'+_escFew(s)+'</button>').join('')+
+      CYCLE_SYMPTOMS.map(s=>'<button type="button" class="qb" aria-pressed="false" data-s="'+_escFew(s)+'" onclick="_cycPick(this,0)">'+_escFew(s)+'</button>').join('')+
     '</div>'+
     '<div id="cyc-err" style="display:none;color:var(--re);font-size:var(--t-sm);margin-bottom:10px"></div>'+
     '<button class="btn primary" onclick="saveCycleLog(this)" style="margin-bottom:8px">Save cycle log</button>'+
@@ -160,10 +160,12 @@ function openCycleLog(){
 }
 function _cycPick(btn,single){
   const on=btn.dataset.on==='1';
-  if(single) btn.parentNode.querySelectorAll('.qb').forEach(b=>{ b.dataset.on='0'; b.style.borderColor='var(--bd)'; b.style.color='var(--tx2)'; });
-  btn.dataset.on=on?'0':'1';
-  btn.style.borderColor=on?'var(--bd)':'var(--go-bd)';
-  btn.style.color=on?'var(--tx2)':'var(--go)';
+  // Painted by the shared .qb.on class. The inline border and ink this used to set lose to the
+  // stylesheet, so a tapped chip was saved and looked exactly like one nobody had touched. data-on
+  // stays: saveCycleLog() reads it.
+  const set=(b,v)=>{ b.dataset.on=v?'1':'0'; b.classList.toggle('on',v); b.setAttribute('aria-pressed',v?'true':'false'); };
+  if(single) btn.parentNode.querySelectorAll('.qb').forEach(b=>set(b,false));
+  set(btn,!on);
   haptic('tap');
 }
 function saveCycleLog(el){
@@ -5304,6 +5306,9 @@ function obBack(){
 }
 function obDots(id){
   try{
+    // Every step starts at its own top. #onboard is the scroller, not the window, so a step reached
+    // from the bottom of a long one opened with its title already scrolled off the screen.
+    const _ob = document.getElementById('onboard'); if(_ob) _ob.scrollTop = 0;
     const row = document.getElementById('ob-prog');
     if(!row) return;
     // No argument means "whichever screen is showing" — see the observer below. Passing an id stays
@@ -5712,7 +5717,7 @@ const VS_BUDDHIST=[
   {t:"The mind is hard to check, swift, and flies wherever it wills; to master it is good.",r:"Dhammapada 35"},
   {t:"By oneself is one purified; purity and impurity depend on oneself.",r:"Dhammapada 165"},
   {t:"Know your own good, and be intent upon it.",r:"Dhammapada 166"},
-  {t:"Him I call wise who, though wronged, bears no ill will.",r:"Dhammapada 400"},
+  {t:"Him I call wise who, though wronged, bears no ill will.",r:"Dhammapada 399"},
   {t:"Let go of the past, let go of the future, let go of the present.",r:"Dhammapada 348"},
   {t:"Heedfulness is the path to the deathless; heedlessness the path to death.",r:"Dhammapada 21"},
   {t:"As rain breaks through an ill-thatched house, passion breaks through an untrained mind.",r:"Dhammapada 13"},
@@ -5723,30 +5728,30 @@ const VS_BUDDHIST=[
   {t:"Better than a hundred years lived without seeing the deathless is one day lived seeing it.",r:"Dhammapada 114"},
 ];
 const VS_SECULAR=[
-  {t:"You have power over your mind — not outside events. Realize this, and you will find strength.",r:"Marcus Aurelius, Meditations"},
-  {t:"We suffer more often in imagination than in reality.",r:"Seneca"},
-  {t:"It is not what happens to you, but how you react to it, that matters.",r:"Epictetus"},
-  {t:"The happiness of your life depends upon the quality of your thoughts.",r:"Marcus Aurelius, Meditations"},
-  {t:"No one is free who is not master of himself.",r:"Epictetus"},
-  {t:"Waste no more time arguing what a good person should be. Be one.",r:"Marcus Aurelius, Meditations"},
-  {t:"First say to yourself what you would be; then do what you have to do.",r:"Epictetus"},
+  {t:"Such as are thy habitual thoughts, such also will be the character of thy mind; for the soul is dyed by the thoughts.",r:"Marcus Aurelius, Meditations 5.16"},
+  {t:"We suffer more often in imagination than in reality.",r:"Seneca, Letters 13.4"},
+  {t:"It is circumstances which show what men are.",r:"Epictetus, Discourses 1.24"},
+  {t:"The happiness of your life depends upon the quality of your thoughts.",r:"Marcus Aurelius, Meditations 3.9"},
+  {t:"Freedom is acquired not by the full possession of the things which are desired, but by removing the desire.",r:"Epictetus, Discourses 4.1"},
+  {t:"Waste no more time arguing what a good person should be. Be one.",r:"Marcus Aurelius, Meditations 10.16"},
+  {t:"First say to yourself what you would be; then do what you have to do.",r:"Epictetus, Discourses 3.23"},
   {t:"Difficulties strengthen the mind, as labour does the body.",r:"Seneca"},
-  {t:"The impediment to action advances action. What stands in the way becomes the way.",r:"Marcus Aurelius, Meditations"},
-  {t:"How long will you wait before you demand the best of yourself?",r:"Epictetus"},
-  {t:"Begin at once to live, and count each day as a separate life.",r:"Seneca"},
-  {t:"Wealth consists not in having great possessions, but in having few wants.",r:"Epictetus"},
-  {t:"He who is brave is free.",r:"Seneca"},
-  {t:"Luck is what happens when preparation meets opportunity.",r:"Seneca"},
-  {t:"Confine yourself to the present.",r:"Marcus Aurelius, Meditations"},
-  {t:"The best revenge is not to be like your enemy.",r:"Marcus Aurelius, Meditations"},
-  {t:"When you arise in the morning, think of what a precious privilege it is to be alive.",r:"Marcus Aurelius"},
-  {t:"Very little is needed to make a happy life; it is all within yourself, in your way of thinking.",r:"Marcus Aurelius, Meditations"},
-  {t:"Choose not to be harmed — and you won’t feel harmed. Don’t feel harmed — and you haven’t been.",r:"Marcus Aurelius, Meditations"},
-  {t:"While we wait for life, life passes.",r:"Seneca"},
-  {t:"It is not that we have a short time to live, but that we waste a lot of it.",r:"Seneca"},
-  {t:"Make the best use of what is in your power, and take the rest as it happens.",r:"Epictetus"},
-  {t:"It is not things that disturb us, but our judgements about things.",r:"Epictetus"},
-  {t:"Don’t explain your philosophy. Embody it.",r:"Epictetus"},
+  {t:"The impediment to action advances action. What stands in the way becomes the way.",r:"Marcus Aurelius, Meditations 5.20"},
+  {t:"How long will you wait before you demand the best of yourself?",r:"Epictetus, Enchiridion 51"},
+  {t:"Begin at once to live, and count each separate day as a separate life.",r:"Seneca, Letters 101.10"},
+  {t:"It is not the man who has too little, but the man who craves more, that is poor.",r:"Seneca, Letters 2.6"},
+  {t:"Our lack of confidence is not the result of difficulty; the difficulty comes from our lack of confidence.",r:"Seneca, Letters 104.26"},
+  {t:"When a man does not know what harbour he is making for, no wind is the right wind.",r:"Seneca, Letters 71.3"},
+  {t:"Confine yourself to the present.",r:"Marcus Aurelius, Meditations 7.29"},
+  {t:"The best revenge is not to be like your enemy.",r:"Marcus Aurelius, Meditations 6.6"},
+  {t:"In the morning when thou risest unwillingly, let this thought be present: I am rising to the work of a human being.",r:"Marcus Aurelius, Meditations 5.1"},
+  {t:"Very little is needed to make a happy life.",r:"Marcus Aurelius, Meditations 7.67"},
+  {t:"Choose not to be harmed — and you won’t feel harmed. Don’t feel harmed — and you haven’t been.",r:"Marcus Aurelius, Meditations 4.7"},
+  {t:"While we are postponing, life speeds by.",r:"Seneca, Letters 1.2"},
+  {t:"It is not that we have a short time to live, but that we waste a lot of it.",r:"Seneca, On the Shortness of Life 1"},
+  {t:"Make the best use of what is in your power, and take the rest as it happens.",r:"Epictetus, Discourses 1.1"},
+  {t:"It is not things that disturb us, but our judgements about things.",r:"Epictetus, Enchiridion 5"},
+  {t:"Never proclaim yourself a philosopher, nor make much talk among the ignorant about your principles, but show them by actions.",r:"Epictetus, Enchiridion 46"},
 ];
 
 // ── FAITH REGISTRY ────────────────────────────────────────────────────────────
@@ -7243,7 +7248,7 @@ const SHARED_THREADS = [
     islam:{t:'The strong is not the one who overpowers others, but the one who controls himself when angry.',r:'Hadith (Bukhari)'},
     hinduism:{t:'For one who has conquered the self, the self is a friend.',r:'Bhagavad Gita 6.6'},
     buddhism:{t:'One who conquers himself is greater than one who conquers a thousand in battle.',r:'Dhammapada 103'},
-    secular:{t:'No one is free who is not master of himself.',r:'Epictetus'} } },
+    secular:{t:'Freedom is acquired not by the full possession of the things which are desired, but by removing the desire.',r:'Epictetus, Discourses 4.1'} } },
   { theme:'Stillness & inner peace', lines:{
     christianity:{t:'Be still, and know that I am God.',r:'Psalm 46:10'},
     islam:{t:'Verily, in the remembrance of Allah do hearts find rest.',r:'Qur’an 13:28'},
@@ -7255,7 +7260,7 @@ const SHARED_THREADS = [
     islam:{t:'If you are grateful, I will surely increase you.',r:'Qur’an 14:7'},
     hinduism:{t:'Whatever you do, offer it as a gift.',r:'Bhagavad Gita 9.27'},
     buddhism:{t:'Health is the greatest gift, contentment the greatest wealth.',r:'Dhammapada 204'},
-    secular:{t:'Wealth consists not in having great possessions, but in having few wants.',r:'Epictetus'} } },
+    secular:{t:'It is not the man who has too little, but the man who craves more, that is poor.',r:'Seneca, Letters 2.6'} } },
   { theme:'Compassion & mercy', lines:{
     christianity:{t:'Be kind to one another, tenderhearted, forgiving one another.',r:'Ephesians 4:32'},
     islam:{t:'The merciful are shown mercy by the Most Merciful.',r:'Hadith (Tirmidhi)'},

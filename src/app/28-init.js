@@ -792,9 +792,11 @@ async function initApp(){
   // Welcome back if installed PWA
   if(isStandalone()){
     const today=dayKeyOf();
-    if(ls('totry_last_open')!==today){
+    const _lastOpen=ls('totry_last_open');
+    if(_lastOpen!==today){
       ls('totry_last_open',today);
-      setTimeout(()=>showToast('Day '+getDayCount()+', '+userName,'Good to see you back. Let\'s make today count.'),1000);
+      // Nobody is welcomed back on the first open they ever make.
+      if(_lastOpen) setTimeout(()=>showToast('Day '+getDayCount()+', '+userName,'Good to see you back. Let\'s make today count.'),1000);
     }
   }
   // Install button

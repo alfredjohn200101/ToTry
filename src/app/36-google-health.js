@@ -185,11 +185,21 @@ function openLinkedAppDirect(appId){
   else if(app.web) window.open(app.web, '_blank');
 }
 
-function removeLinkedApp(appId){
+async function removeLinkedApp(appId){
+  // This row only ever opened the Health app, and the cross on it said "unlinked" while the reading went
+  // on. So for anybody who still has it, the cross is the real switch: it asks, turns Apple Health off and
+  // says so itself, and if they change their mind the row stays.
+  const _wasOn = appId === 'applehealth' && !!ls('totry_health_connected');
+  if(_wasOn){
+    await disconnectAppleHealth();
+    if(ls('totry_health_connected')) return;
+  }
   const used = ls('totry_apps_used') || [];
   const filtered = used.filter(a => a !== appId);
   ls('totry_apps_used', filtered);
   renderConnectedApps();
+  if(_wasOn) return;
+  if(appId === 'applehealth'){ showToast('Removed', 'Apple Health is turned on and off on Grow, then Track.'); return; }
   showToast('Removed', APP_REGISTRY[appId]?.name+' unlinked.');
 }
 
@@ -201,6 +211,8 @@ function showAddAppPicker(){
   const available = Object.entries(APP_REGISTRY)
     .filter(([id]) => !used.includes(id))
     .filter(([id]) => id !== 'strava' || stravaOk)
+    // Apple Health is connected on Grow, then Track. Offered here it said "Linked" and linked nothing.
+    .filter(([id]) => id !== 'applehealth')
     // Google Health cannot work in the iOS shell at all: GOOGLE_REDIRECT_URI becomes
     // capacitor://localhost/, which a Google web client rejects outright (redirect_uri_mismatch), and
     // Capacitor hands accounts.google.com to Safari with no route back into the app. So it was a

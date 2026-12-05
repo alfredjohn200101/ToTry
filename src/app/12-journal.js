@@ -317,7 +317,7 @@ function renderJournal(){
   const all=[...journal,...mornings,...evenings].sort((a,b)=>new Date(b.ts||0)-new Date(a.ts||0));
   // Empty: the app's empty state, with the privacy promise as its footnote. It was a centred italic
   // serif in the tertiary grey over a centred paragraph, also tertiary, holding three sentences.
-  if(!all.length){list.innerHTML='<div class="ios-empty">'+svgIcon('book',44)+'<div class="ios-empty-title">Your journal is empty.</div><div class="ios-empty-body">Tap New entry, or complete a morning or evening reflection — they all gather here.</div></div><div class="ios-footnote">Nobody else reads your journal. It is backed up to your account so a lost phone can’t take it, and the coach sees a short excerpt so it can speak to what you’re actually carrying. Settings → Your data says exactly what goes where.</div>';return;}
+  if(!all.length){list.innerHTML='<div class="ios-empty">'+svgIcon('book',44)+'<div class="ios-empty-title">Your journal is empty.</div><div class="ios-empty-body">Tap New entry, or complete a morning or evening reflection — they all gather here.</div></div><div class="ios-footnote">Nobody else reads your journal. '+whereItIsKept()+' The coach sees a short excerpt so it can speak to what you’re actually carrying. Settings → Your data says exactly what goes where.</div>';return;}
   list.innerHTML='';
   // ONE ENTRY, ONE SHAPE, three kinds. Each was a grey-bordered box with its date in 11px tint, the mood
   // at 22px on a line of its own, the words at 15px secondary and its tags as 11px pills — green for

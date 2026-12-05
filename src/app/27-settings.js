@@ -562,8 +562,8 @@ const TOUR_STEPS = [
   // statement" either: that is the largest ask in the app at the smallest amount of earned trust.
   { tab:'money', find:()=>document.getElementById('money-gate'),
     title:'Money, honestly', caption:'Log what you spend, name what you owe, and see what a habit actually costs you a year \u2014 the same habit you\u2019re fighting one tab over. Start with one number; it builds from there.' },
-  { tab:'soul', title:'Faith, woven in \u2014 or not', caption:'A daily verse, the Examen, and prayer. It works for Christian, Muslim, Hindu, Buddhist and secular \u2014 Settings lets you choose, or dial faith all the way down. Nothing is forced on you.' },
-  { tab:'reflect', title:'Close the day', caption:'Each evening: one win, one thing to release, tomorrow\u2019s priorities, ending in the Examen. You can edit it right up until midnight.' },
+  { tab:'soul', title:'Faith, woven in \u2014 or not', caption:'A daily reading, an honest look back at the day, and prayer. It works for Christian, Muslim, Hindu, Buddhist and secular \u2014 Settings lets you choose, or dial faith all the way down. Nothing is forced on you.' },
+  { tab:'reflect', title:'Close the day', caption:'Each evening: one win, one thing to release, tomorrow\u2019s priorities, and five quiet questions at the end if you want them. You can edit it right up until midnight.' },
   { tab:'home', title:'It won\u2019t chase you', caption:'No streak held over your head, no guilt, no notifications begging you back. At most a few quiet check-ins a week, before your hardest hour \u2014 and you can turn even those off.' },
   { tab:'home', title:'Free, and built with care', caption:'No ads, no paywall \u2014 this was made to help, not to profit. The goal is to keep it free for as long as that\u2019s possible.' },
 ];
@@ -836,10 +836,10 @@ function showPrivacyPolicy(){
       '<p>This is a one-person project, not a corporation. I (Alfred) built this and I run it. I will not pretend the app does more privacy work than it does. Here is exactly what happens to your data.</p>' +
     
       '<h4>1. What is collected</h4>' +
-      '<p>Your email (to sign in), and everything you log inside the app: vices, habits, journal entries, training, nutrition, finances, prayers, goals, reflections, scripture, examens, measurements. Plus an anonymous identifier that links your data to your sign-in.</p>' +
+      '<p>Your email (to sign in), and everything you log inside the app: vices, habits, journal entries, training, nutrition, finances, prayers, goals, reflections, scripture, evening reviews, measurements. Plus an anonymous identifier that links your data to your sign-in.</p>' +
     
       '<h4>2. Where it lives</h4>' +
-      '<p>Two places. (a) On your device, in your browser\'s local storage. (b) In a Supabase database hosted on AWS in Sydney, Australia. Supabase encrypts data at rest. I (Alfred), as the project owner, can technically read this database — I have not, and I don\'t intend to, but it is not zero-knowledge encryption. If that matters to you, you should know it.</p>' +
+      '<p>Two places. (a) On this device, in the app\'s own storage. (b) In a Supabase database hosted on AWS in Sydney, Australia. Supabase encrypts data at rest. I (Alfred), as the project owner, can technically read this database — I have not, and I don\'t intend to, but it is not zero-knowledge encryption. If that matters to you, you should know it.</p>' +
     
       '<h4>3. What gets sent to third parties</h4>' +
       '<p>Some app features call external services to work. Each one sees something specific:</p>' +
@@ -878,7 +878,7 @@ function showPrivacyPolicy(){
         '<li><strong>Food search</strong> — when you type a food name, that text goes to <strong>four</strong> nutrition databases at once, and the first useful answers are merged: USDA (api.nal.usda.gov), FatSecret, Open Food Facts (au.openfoodfacts.org) and Nutritionix. FatSecret and Nutritionix are reached through my own server, which holds the keys, so they see the words you typed and not you. This used to be described as "the barcode is sent to OpenFoodFacts", which was true of scanning and understated searching — corrected 30 Oct 2026.</li><li><strong>Barcode scanning</strong> — the barcode number is sent to Open Food Facts. If the camera cannot read the code, the photo path above applies instead.</li>' +
         
         '<li><strong>Messages you send me</strong> — if you write to me through Help improve ToTry, report shared content, or answer the progress check-in, your message and the email address you give reach my inbox by email through Resend (api.resend.com). Resend sees both.</li>' +
-        '<li><strong>Apple Health</strong> — on iPhone, only if you grant it. Your steps, sleep and imported workout summaries (type, duration, distance, calories, average heart rate) are saved to your account so they follow you between devices. Once you have said yes to an AI provider, your sleep and recent training form part of the context sent to it whenever a provider writes coaching for you — including the day’s sentence on your first open each day, when the phone did not write it; until then none of it goes to an AI provider. The model on your phone reads the same summary on the phone itself. See the first item in this list. Never sold, never advertising. Turn it off any time in Settings, and revoke it in iOS Settings &#8594; Health.</li>' +
+        '<li><strong>Apple Health</strong> — on iPhone, only if you grant it. Your steps, sleep and imported workout summaries (type, duration, distance, calories, average heart rate) are saved to your account so they follow you between devices. Once you have said yes to an AI provider, your sleep and recent training form part of the context sent to it whenever a provider writes coaching for you — including the day’s sentence on your first open each day, when the phone did not write it; until then none of it goes to an AI provider. The model on your phone reads the same summary on the phone itself. See the first item in this list. Never sold, never advertising. Turn it off any time on Grow &#8594; Track &#8594; Turn off Apple Health, and revoke it in iOS Settings &#8594; Health.</li>' +
         '<li><strong>Prayer times</strong> — if you use them, your location is rounded to about a kilometre and sent to api.aladhan.com to work out the times where you are. The rounded figure is not stored on my server and is not linked to your account. You can skip location entirely and type your city instead.</li>' +
         // Exercise GIFs were listed here and no longer happen: a census of every https:// in src/
         // finds ZERO requests to exercisedb or wger (calibrated against api.aladhan.com, which
@@ -899,7 +899,7 @@ function showPrivacyPolicy(){
       '</ul>' +
     
       '<h4>4. What never leaves your device</h4>' +
-      '<p>Progress photos. They are stored only in your browser\'s local storage. They are not uploaded to my database, not synced across devices, not sent to any AI provider. If you clear your browser data, they\'re gone.</p>' +
+      '<p>Progress photos. They are stored only on this device, in the app\'s own storage. They are not uploaded to my database, not synced across devices, not sent to any AI provider. If you tap Reset all local data in Settings, delete the iPhone app, or clear this site\'s data in your browser, they\'re gone.</p>' +
       '<p>Your cycle data, if you track it. Period dates, flow and symptoms are stored in local storage on your device only. They are not written to my database and not synced. They are never sent to any AI provider \u2014 with one exception you control: if you switch on Settings &rarr; Your cycle &rarr; "Let the coach see my phase" (off by default), the coach is told the phase word only (e.g. "luteal"), never your dates, flow or symptoms. Leave it off and nothing about your cycle ever leaves the device. Backing them up to your account is off by default and only happens if you switch it on yourself in Settings &rarr; Your cycle &mdash; which also has a one-tap delete that erases them here and on the server. I will not sell, share or hand this data to anyone, and while backup is off there is nothing on my server for anyone to ask me for.</p>' +
     
       '<h4>5. What I do not do</h4>' +
@@ -915,7 +915,7 @@ function showPrivacyPolicy(){
       '<p>Once your Coach message or a photo reaches Google, Groq, OpenRouter, Mistral, Cloudflare or Anthropic, that data is governed by their privacy policies, not mine. I have no influence over their model-training practices or retention periods. If a provider has a security breach, I cannot prevent it. Treat your Coach messages the way you would treat a message to any cloud service — not a sealed diary. Apple’s built-in model, which answers on your phone in the iPhone app, is not one of those providers.</p>' +
     
       '<h4>7. Your control</h4>' +
-      '<p>Export everything (Settings → Your data → Export). Delete your account and all server-side data (Settings → Account → Delete account permanently). Clear local data by clearing your browser. You can do any of these at any time without asking me.</p>' +
+      '<p>Export everything (Settings → Your data → Export). Delete your account and all server-side data (Settings → Account → Delete account permanently). Clear what is on this device (Settings → Your data &amp; account → Reset all local data). Deleting the iPhone app, or clearing this site\'s data in your browser, does the same. None of those deletes what is already saved to your account. You can do any of these at any time without asking me.</p>' +
     
       '<h4>8. Children</h4>' +
       '<p>ToTry is not designed for users under 16. I cannot verify age. If you are under 16, please don\'t use this app without a parent\'s knowledge.</p>' +
@@ -1032,7 +1032,7 @@ function openUniversalSearch(){
   m.className = 'modal-bg open';
   m.innerHTML = '<div class="modal" style="max-height:92vh"><div class="modal-handle"></div>' +
     '<h3>Search your history</h3>' +
-    '<p class="modal-sub">Your journal, wins, saved verses, ' + (typeof _examenNoun==='function' ? _examenNoun().toLowerCase() : 'examen') + 's and prayers. Two letters or more.</p>' +
+    '<p class="modal-sub">Your journal, wins, saved verses' + _examenPrayerListEnd() + '. Two letters or more.</p>' +
     '<input type="text" id="search-input" class="search-field" placeholder="Try a word, a name, a feeling..." oninput="runUniversalSearch(this.value)" autofocus>' +
     '<div id="search-results" class="search-results"></div>' +
     '<button class="btn quiet" onclick="closeModal(this)">Close</button>' +
@@ -1109,7 +1109,7 @@ function runUniversalSearch(query){
   const q = (query || '').trim().toLowerCase();
   if(q.length < 2){
     // An empty state, so centred — but upright, in the secondary grey. It was italic in the third grey.
-    box.innerHTML = '<div class="ios-empty"><div class="ios-empty-body">Start typing to search across your journal entries, wins, saved verses, examens, and prayers.</div></div>';
+    box.innerHTML = '<div class="ios-empty"><div class="ios-empty-body">Start typing to search across your journal entries, wins, saved verses' + _examenPrayerListEnd() + '.</div></div>';
     return;
   }
   
@@ -1169,7 +1169,8 @@ function runUniversalSearch(query){
     if(allText.includes(q)){
       const preview = [e.gratitude, e.review, e.repent, e.renewal].filter(Boolean).find(t => t.toLowerCase().includes(q)) || '';
       results.push({
-        source: 'Examen',
+        source: _examenNoun(),
+        rank: 2,   // its name changes with the path, so it cannot be looked up by name below
         sourceColor: 'var(--pu)',
         date: e.date + (e.day ? ' · Day ' + e.day : ''),
         body: preview,
@@ -1199,8 +1200,9 @@ function runUniversalSearch(query){
   }
   
   // Sort: journal/examen first (richest content), then verses, then wins, then prayers
-  const order = {Journal: 1, Examen: 2, Verse: 3, Win: 4};
-  results.sort((a, b) => (order[a.source.split(' ')[0]] || 5) - (order[b.source.split(' ')[0]] || 5));
+  const order = {Journal: 1, Verse: 3, Win: 4};
+  const rankOf = r => r.rank || order[r.source.split(' ')[0]] || 5;
+  results.sort((a, b) => rankOf(a) - rankOf(b));
   
   // Highlight matched word in preview
   const highlight = (text, q) => {

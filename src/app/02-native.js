@@ -1179,6 +1179,13 @@ function isSetUpPerson(){
   try{ return !!(ls('totry_onboarded') || ls('totry_name') || ls('totry_guest')); }catch(_){ return false; }
 }
 function isGuest(){ try{ return !!ls('totry_guest') && !currentUser; }catch(_){ return false; } }
+// Where what they write is kept, said truly for this person now. Without an account there is nothing to be
+// backed up to, and two screens told everybody it already was. The second sentence is also true for somebody
+// whose account has not answered yet, so it is the one to fall back on.
+function whereItIsKept(){
+  return currentUser ? 'It is backed up to your account, so a lost phone can\u2019t take it.'
+    : 'It is backed up once you have an account, and lives only on this device until then.';
+}
 // {setup:true} is "Open it now, no account": the same guest, sent through setup instead of to the Feeling Door.
 let _guestSetup = false;
 function enterAsGuest(opts){

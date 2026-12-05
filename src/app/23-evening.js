@@ -338,6 +338,28 @@ function _examenNoun(){
     return f.noun || 'Review';
   }catch(_){ return 'Review'; }
 }
+// The same word when it is counted or listed. "Reviews" beside "Weekly reviews", or "reflections" beside
+// the reflections a person has kept, does not say which, so those two carry the evening they belong to.
+function _examenCountNoun(){
+  const n = _examenNoun().toLowerCase();
+  return (n === 'reflection' || n === 'review') ? 'evening ' + n : n;
+}
+// How a list of what they have kept ends: ", examens and prayers", in their own path's words. The Buddhist
+// path calls both of them reflections, so there they are named once.
+function _examenPrayerListEnd(){
+  const p = _prayerNoun() + 's';
+  return _examenNoun().toLowerCase() + 's' === p ? ' and ' + p : ', ' + _examenCountNoun() + 's and ' + p;
+}
+// The label for a count of them: "Examens", "Muhāsabas", "Evening reviews".
+function _examenCountLabel(){
+  const n = _examenCountNoun();
+  return n.charAt(0).toUpperCase() + n.slice(1) + 's';
+}
+// The label and the value for what was kept: "Prayers added" and "4 (1 answered)", "Reflections added" and "4 (1 settled)".
+function _prayersAddedRow(added, done){
+  const w = _keptWords();
+  return [w.noun.charAt(0).toUpperCase() + w.noun.slice(1) + 's added', added + (done > 0 ? ' (' + done + ' ' + w.done.toLowerCase() + ')' : '')];
+}
 // The button label lives in static markup, so it is swapped here with every other faith-facing string
 // rather than left as the one Christian noun on an otherwise translated screen.
 function _syncExamenNounLabels(){
@@ -350,7 +372,7 @@ function _syncExamenNounLabels(){
     const dn = document.getElementById('examen-done-noun');
     if(dn) dn.textContent = _examenNoun();
     const sn = document.getElementById('examen-noun-search');
-    if(sn) sn.textContent = _examenNoun().toLowerCase() + 's';
+    if(sn) sn.textContent = _examenPrayerListEnd();
   }catch(_){ }
 }
 function applyFaithExamen(){

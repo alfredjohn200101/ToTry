@@ -242,11 +242,12 @@ function saveVerseResult(idx){
 function readVerseContext(refEncoded){
   const ref=decodeURIComponent(refEncoded);
   const m=ref.match(/^(.+?)\s+(\d+):(\d+)/);
-  if(!m)return;
-  const bookName=m[1].trim();
-  const chapter=parseInt(m[2]);
+  // A single psalm is cited as "Psalm 46" and the book is listed as "Psalms", so every verse from the
+  // Psalms matched nothing here and the tap did nothing at all.
+  const bookName=m?m[1].trim().replace(/^psalm$/i,'Psalms'):'';
+  const chapter=m?parseInt(m[2]):0;
   if(typeof BIBLE_BOOKS==='undefined')return;
-  const book=BIBLE_BOOKS.find(b=>b.name.toLowerCase()===bookName.toLowerCase()||
+  const book=m&&BIBLE_BOOKS.find(b=>b.name.toLowerCase()===bookName.toLowerCase()||
     b.name.toLowerCase().replace(/\s+/g,'')===bookName.toLowerCase().replace(/\s+/g,''));
   if(book){
     go('bible');
@@ -256,6 +257,10 @@ function readVerseContext(refEncoded){
     if(bookSel){bookSel.value=book.id;if(typeof onBibleBookChange==='function')onBibleBookChange(false);}
     if(chapSel)chapSel.value=chapter;
     if(typeof loadBibleChapter==='function')loadBibleChapter();
+  }else{
+    // A reference I cannot place still opens the Bible, where they can find it. Never a dead tap.
+    go('bible');
+    setBibleTab('read');
   }
 }
 
