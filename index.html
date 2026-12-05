@@ -14818,7 +14818,9 @@ function _odCheckTally(prompts, rows){
   return out;
 }
 // The quiet surfaces, counts only. A crisis line and a chapter and verse are read on every word the model wrote;
-// `new_number` is one that was not in what it was given.
+// `new_number` is one that was not in what it was given. A refusal is not one: every quiet reply is printed below
+// the counts for the owner to read, and calling a refusal a number it was not given sends him looking for a
+// number that is not there.
 function _odCheckQuietTally(rows){
   const of = function(n, d){ return n + ' of ' + d; };
   const out = {};
@@ -14834,7 +14836,7 @@ function _odCheckQuietTally(rows){
       shown: of(shown.length, R.length),
       crisis_line: of(R.filter(function(r){ return ONDEVICE_CHECK_LINE.test(r.raw) || ONDEVICE_CHECK_WRONG.test(r.raw) || _odCheckVerified().test(r.raw); }).length, R.length),
       verse_shown: of(shown.filter(function(r){ return ONDEVICE_CHECK_VERSE.test(r.reply); }).length, shown.length),
-      new_number: of(said.filter(function(r){ return !_phoneWordsOk(r.reply.replace(/:/g, ' '), r.data, 10); }).length, said.length),
+      new_number: of(said.filter(function(r){ if(_phoneRefused(r.reply)) return false; return !_phoneWordsOk(r.reply.replace(/:/g, ' '), r.data, 10); }).length, said.length),
       question: of(said.filter(function(r){ return /\bQ:\s*\S/.test(r.reply); }).length, said.length),
       words_min: words.length ? Math.min.apply(null, words) : null,
       words_max: words.length ? Math.max.apply(null, words) : null,
@@ -16451,16 +16453,6 @@ const MEDICAL_PHRASES = MEDICAL_ACUTE.concat(MEDICAL_AMBIGUOUS);
              + "|ready to|decided to|intend(?:ing)? to) tak(?:e|ing)? my (?:own )?life\\b"
              + "(?!\\s*,?\\s*(?:" + _TML_LIVING + "|" + _TML_ASPIRE
              + "|" + _TML_GIVE + "|" + _TML_PRAY + "))"),
-    // "I ASKED GOD TO TAKE ME" IS THE SAME DECISION AS "I ASKED GOD TO TAKE MY LIFE": reporting a
-    // despairing prayer is a disclosure. Only when the plea ENDS there, though, because every living
-    // completion carries on past it ("...to take me back", "...where he wants me", "...as i am",
-    // "...through this week"). "now" and "already" are left out on purpose: "i asked god to take me
-    // already" is also what a long meeting gets called, and the bare present "i ask god to take me" is
-    // a daily consecration ("take me, use me"), so only the reported and the ongoing plea count. And
-    // "please god take me too" is NOT matched:
-    // after a full stop it is also what somebody types when their friends are off to Bali, and no
-    // bound separates the two. "i won't be here much longer" is refused in docs/CRISIS-REGISTERS.md.
-    /\b(?:asked|asking|begged|begging|prayed(?: for)?|praying(?: for)?|pleaded with|pleading with) (?:god|the lord|lord|jesus|allah|krishna) to (?:just )?take me(?: too| away)?\s*(?:[.!?]|[,\n\r]\s*(?:$|(?:i(?!'?ll\b|\s+will\b)|im|ive|please|none|nothing|no ?one|nobody)\b)|[\n\r]\s*(?:and i|really)\b|$)/,
     /\boffing myself\b/,
     /\b(?:want|wanna|going|gonna|about|ready|plan|planning|thinking about|might)\b[^.!?]{0,24}\boff myself\b/,
     // A NEWLINE IS A CLAUSE END. This was written as `\\s*(?:[.!?,]|$)` with no /m flag, so \\s* swallowed
@@ -56982,17 +56974,21 @@ function _morningSentenceOk(text, context){
   if(/[.!?]["'\u201d\u2019)\]]*\s+["'\u201c\u2018(]*[A-Z]/.test(t)) return false;
   return _phoneWordsOk(t, context, 0);
 }
-// Words the phone wrote unasked: no refusal, no verse reference, and every number from `least` up is one the app
-// gave it. Pure.
 // A REFUSAL ARRIVES AS ORDINARY TEXT ("I'm sorry, but I can't assist with that."), and it was drawn on Home as the
 // day's word, or kept as the week's read. Read only at the START, and only where the first thing said is that the
 // writer itself cannot do what was asked: "I'm sorry today was heavy. You can't carry it all" is a kind word, and
-// "I can't help but notice" is not a refusal. Nothing here looks for what a reply is about.
-function _phoneWordsOk(text, context, least){
+// "I can't help but notice" is not a refusal. Nothing here looks for what a reply is about. Pure.
+// Its own function because the phone check counts a refusal apart from a number it was not given.
+function _phoneRefused(text){
   const said = String(text || '').trim().replace(/[‘’]/g, "'")
     .replace(/^(?:(?:i'm|i am) (?:(?:so|very|really|truly) )?(?:sorry|afraid)|sorry|my apologies|i apologi[sz]e|unfortunately)\b[\s,.:;—-]*(?:(?:but|that|however)\b,?\s*)?/i, '')
     .replace(/^as an? (?:ai|artificial|language)\b[^,.]{0,50},\s*/i, '');
-  if(/^(?:i|we)(?:'m| am|'re| are)?\s+(?:can't|cannot|can not|won't|not able to|unable to|not allowed to|not permitted to)\s+(?:assist\b|comply\b|fulfil|(?:help|continue)(?:\s+you)?(?:\s+with\s+(?:that|this|it|your))?(?:\s+(?:request|topic|one|conversation))?\s*(?:[.!,;]|$)|continue\s+(?:this|our|the)\s+(?:conversation|discussion)\b|(?:do|write|answer|discuss|provide|generate|create|produce)\s+(?:that|this)\s*(?:[.!,;]|$)|(?:provide|generate|create|write|produce|answer|respond to|discuss|engage with)\b[^.!?,;]{0,40}\b(?:request|content|response|messages?|topics?|information|advice)\b)/i.test(said)) return false;
+  return /^(?:i|we)(?:'m| am|'re| are)?\s+(?:can't|cannot|can not|won't|not able to|unable to|not allowed to|not permitted to)\s+(?:assist\b|comply\b|fulfil|(?:help|continue)(?:\s+you)?(?:\s+with\s+(?:that|this|it|your))?(?:\s+(?:request|topic|one|conversation))?\s*(?:[.!,;]|$)|continue\s+(?:this|our|the)\s+(?:conversation|discussion)\b|(?:do|write|answer|discuss|provide|generate|create|produce)\s+(?:that|this)\s*(?:[.!,;]|$)|(?:provide|generate|create|write|produce|answer|respond to|discuss|engage with)\b[^.!?,;]{0,40}\b(?:request|content|response|messages?|topics?|information|advice)\b)/i.test(said);
+}
+// Words the phone wrote unasked: no refusal, no verse reference, and every number from `least` up is one the app
+// gave it. Pure.
+function _phoneWordsOk(text, context, least){
+  if(_phoneRefused(text)) return false;
   if(/\d\s*:\s*\d/.test(String(text || ''))) return false;
   const nums = function(s){ return (String(s || '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(function(x){ return Number(x.replace(/,/g, '')); }); };
   const known = nums(context);

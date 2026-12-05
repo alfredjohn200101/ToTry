@@ -643,17 +643,21 @@ function _morningSentenceOk(text, context){
   if(/[.!?]["'\u201d\u2019)\]]*\s+["'\u201c\u2018(]*[A-Z]/.test(t)) return false;
   return _phoneWordsOk(t, context, 0);
 }
-// Words the phone wrote unasked: no refusal, no verse reference, and every number from `least` up is one the app
-// gave it. Pure.
 // A REFUSAL ARRIVES AS ORDINARY TEXT ("I'm sorry, but I can't assist with that."), and it was drawn on Home as the
 // day's word, or kept as the week's read. Read only at the START, and only where the first thing said is that the
 // writer itself cannot do what was asked: "I'm sorry today was heavy. You can't carry it all" is a kind word, and
-// "I can't help but notice" is not a refusal. Nothing here looks for what a reply is about.
-function _phoneWordsOk(text, context, least){
+// "I can't help but notice" is not a refusal. Nothing here looks for what a reply is about. Pure.
+// Its own function because the phone check counts a refusal apart from a number it was not given.
+function _phoneRefused(text){
   const said = String(text || '').trim().replace(/[‘’]/g, "'")
     .replace(/^(?:(?:i'm|i am) (?:(?:so|very|really|truly) )?(?:sorry|afraid)|sorry|my apologies|i apologi[sz]e|unfortunately)\b[\s,.:;—-]*(?:(?:but|that|however)\b,?\s*)?/i, '')
     .replace(/^as an? (?:ai|artificial|language)\b[^,.]{0,50},\s*/i, '');
-  if(/^(?:i|we)(?:'m| am|'re| are)?\s+(?:can't|cannot|can not|won't|not able to|unable to|not allowed to|not permitted to)\s+(?:assist\b|comply\b|fulfil|(?:help|continue)(?:\s+you)?(?:\s+with\s+(?:that|this|it|your))?(?:\s+(?:request|topic|one|conversation))?\s*(?:[.!,;]|$)|continue\s+(?:this|our|the)\s+(?:conversation|discussion)\b|(?:do|write|answer|discuss|provide|generate|create|produce)\s+(?:that|this)\s*(?:[.!,;]|$)|(?:provide|generate|create|write|produce|answer|respond to|discuss|engage with)\b[^.!?,;]{0,40}\b(?:request|content|response|messages?|topics?|information|advice)\b)/i.test(said)) return false;
+  return /^(?:i|we)(?:'m| am|'re| are)?\s+(?:can't|cannot|can not|won't|not able to|unable to|not allowed to|not permitted to)\s+(?:assist\b|comply\b|fulfil|(?:help|continue)(?:\s+you)?(?:\s+with\s+(?:that|this|it|your))?(?:\s+(?:request|topic|one|conversation))?\s*(?:[.!,;]|$)|continue\s+(?:this|our|the)\s+(?:conversation|discussion)\b|(?:do|write|answer|discuss|provide|generate|create|produce)\s+(?:that|this)\s*(?:[.!,;]|$)|(?:provide|generate|create|write|produce|answer|respond to|discuss|engage with)\b[^.!?,;]{0,40}\b(?:request|content|response|messages?|topics?|information|advice)\b)/i.test(said);
+}
+// Words the phone wrote unasked: no refusal, no verse reference, and every number from `least` up is one the app
+// gave it. Pure.
+function _phoneWordsOk(text, context, least){
+  if(_phoneRefused(text)) return false;
   if(/\d\s*:\s*\d/.test(String(text || ''))) return false;
   const nums = function(s){ return (String(s || '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(function(x){ return Number(x.replace(/,/g, '')); }); };
   const known = nums(context);

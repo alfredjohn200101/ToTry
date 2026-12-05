@@ -9,7 +9,7 @@ module.exports = H => {
     'surfaceSysTail', '_onDeviceOpt', 'onDeviceNoteText', 'onDeviceNoteInto', 'onDeviceFit', 'onDeviceAsk', 'onDeviceCut', 'onDeviceTrim',
     'aiConsentVersion', 'aiConsent', 'aiOff', 'aiInvoke', 'api', '_histForModel',
     '_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine', 'safeJournal',
-    '_morningPrompt', '_morningSentenceOk', '_phoneWordsOk', '_paintMorningSentence', 'showAIMorningSentence', 'refreshAIMorning',
+    '_morningPrompt', '_morningSentenceOk', '_phoneWordsOk', '_phoneRefused', '_paintMorningSentence', 'showAIMorningSentence', 'refreshAIMorning',
     '_synthesisPrompt', '_homeIsClear', 'generateWeeklySynthesis', 'getWeekKey', '_escFew'];
   const SRC = NAMES.map(H.extractFn).join('\n\n');
   const one = (name, close) => {

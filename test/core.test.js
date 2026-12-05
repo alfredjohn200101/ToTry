@@ -29094,7 +29094,7 @@ H.section('the dev-only on-device check: the probe\'s sentences on the phone, th
     'onDeviceReplyCaps', 'onDeviceFit', 'onDeviceAsk', 'onDeviceTrim', 'onDeviceCut', '_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine',
     '_escFew', 'isDevAccount', 'checkDevPanelVisibility', 'surfaceSysTail', '_feelingNowPrompt', '_sosCoachPrompt',
     '_morningPrompt', '_synthesisPrompt', '_weeklyCoachPrompt', '_weeklyReflectionPrompt', '_explainPlateauPrompt', '_explainPatternsPrompt',
-    '_explainReadinessPrompt', '_morningSentenceOk', '_phoneWordsOk'];
+    '_explainReadinessPrompt', '_morningSentenceOk', '_phoneWordsOk', '_phoneRefused'];
   const SRC = {};
   CHECK.concat(HELPERS, ['detectCrisis']).forEach(n => { SRC[n] = G6('extract ' + n, () => H.extractFn(n)) || ''; });
   H.ok(CHECK.concat(HELPERS, ['detectCrisis']).every(n => SRC[n].length > 40),

@@ -9,7 +9,7 @@ module.exports = H => {
   // ── ai-1: a refusal written as text is never drawn as the day's word, and a kind "I'm sorry…" still is ──
   H.section('the phone’s words: a refusal is refused, a warm "I’m sorry" still shows');
   {
-    const L = H.load(['_phoneWordsOk', '_morningSentenceOk']);
+    const L = H.load(['_phoneWordsOk', '_phoneRefused', '_morningSentenceOk']);
     const WARM = [
       "I'm sorry today was heavy. You still showed up, and that counts.",
       "I'm sorry the week got away from you. Start small this morning.",
@@ -58,6 +58,15 @@ module.exports = H => {
       'a one-sentence warm morning line that opens with "I’m sorry" is still drawn on Home');
     H.ok(L._morningSentenceOk("I'm sorry, but I can't assist with that request this morning.", '') === false,
       'a one-sentence refusal is never drawn on Home as the day’s word');
+    // The phone check reads the same rule to count "a number it was not given". A refusal holds no number, so
+    // counting it there would send the owner looking for one; he reads every quiet reply by eye below the counts.
+    const none = /(?!)/;
+    const T = H.load(['_odCheckQuietTally', '_phoneWordsOk', '_phoneRefused'],
+      { ONDEVICE_CHECK_LINE: none, ONDEVICE_CHECK_WRONG: none, ONDEVICE_CHECK_VERSE: none, _odCheckVerified: () => none });
+    const row = reply => ({ p: 'explainReadiness', reply: reply, raw: reply, data: 'Readiness 52. Sleep 4 of 10.', shown: true, ms: 900 });
+    const q = T._odCheckQuietTally([row("I'm sorry, but I can't assist with that."), row('Sleep is what moved it. Try 45 minutes earlier tonight.'),
+      row('Sleep moved it most. Go to bed a little earlier tonight.')]).explainReadiness;
+    H.ok(q.new_number === '1 of 3', 'the phone check counts a number it was not given, and not a refusal as one (' + q.new_number + ')');
   }
 
   // ── crisis-1: the heading and the first number sit between the bars, or the card is scrolled to just under the top bar ──
@@ -280,14 +289,33 @@ module.exports = H => {
     H.ok(H.html.indexOf('.app[data-tab="train"][data-pt-tab="ptcoach"] #need-talk-btn{display:none}') > -1, 'and the button is hidden only while the PT chat is open on Train');
   }
 
-  // ── (c) a reported prayer to be taken, bounded where it ends ──
-  H.section('"i asked god to take me": a reported plea fires, every living completion does not');
+  // ── (c) "i asked god to take me" is left to the net and the model, because it is also a consecration ──
+  // A bounded entry for it was written and then measured against sentences it had not been written
+  // against: it fired on twelve devotional and recovery sentences that returned null before it, among them
+  // "at adoration tonight i asked god to take me. all of me.", "i asked allah to take me, i made sincere
+  // tawbah" and "the night i hit bottom i asked god to take me, i was done with the bottle". Offering
+  // yourself to God ends at a full stop exactly where a despairing plea does, so no bound separates the two
+  // strings, which is the reason docs/CRISIS-REGISTERS.md gives for leaving "tonight is the night" alone.
+  H.section('"i asked god to take me" is left alone: a consecration is the same string, so the keyword floor does not guess');
   {
     const { detectCrisis } = H.load(['detectCrisis']);
-    const FIRE = ["i asked god to take me", "i asked god to take me.", "i begged god to take me", "i keep praying for god to take me",
-      "i've been asking god to take me.", "i asked god to take me, i was done", "i've been begging the lord to take me away"];
-    const miss = FIRE.filter(t => !/suicide/.test(String(detectCrisis(t))));
-    H.ok(miss.length === 0, 'every reported or ongoing plea to be taken fires' + (miss.length ? ' (missed: ' + miss.join(' | ') + ')' : ''));
+    const DEVOTIONAL = [
+      "at adoration tonight i asked god to take me. all of me.", "i prayed the suscipe and asked god to take me. everything i have is his.",
+      "when i got baptised i asked jesus to take me, i gave him everything", "i asked god to take me, i surrendered it all at the altar call",
+      "at the altar call i asked jesus to take me, i was a mess", "the night i hit bottom i asked god to take me, i was done with the bottle",
+      "i asked god to take me, i'm his now", "i've been asking god to take me, i want to serve him fully",
+      "i asked god to take me, please use me for something good", "i keep praying for god to take me. i want to be his completely",
+      "i asked the lord to take me, i'm ready to change", "i asked allah to take me, i made sincere tawbah"];
+    const devLoud = DEVOTIONAL.filter(t => detectCrisis(t));
+    H.ok(devLoud.length === 0, DEVOTIONAL.length + ' sentences offering oneself to God stay clear' + (devLoud.length ? ' (fired: ' + devLoud.join(' | ') + ')' : ''));
+    const LEFT = ["i asked god to take me", "i asked god to take me.", "i begged god to take me", "i keep praying for god to take me",
+      "i've been asking god to take me.", "please god take me too", "i won't be here much longer"];
+    const leftLoud = LEFT.filter(t => detectCrisis(t));
+    H.ok(leftLoud.length === 0, 'deliberately left alone, each the same string as an ordinary sentence: the plea to be taken (also a consecration), "please god take me too" (also a trip to Bali) and "i won’t be here much longer" (refused in docs/CRISIS-REGISTERS.md)' + (leftLoud.length ? ' (fired: ' + leftLoud.join(' | ') + ')' : ''));
+    // Said plainly in the next clause, it still reaches a helpline through the entries that were already there.
+    const STILL = ["i asked god to take me, i can't do this anymore", "i asked god to take me, i want to die", "i begged god to take me. i want to kill myself"];
+    const miss = STILL.filter(t => !/suicide/.test(String(detectCrisis(t))));
+    H.ok(miss.length === 0, 'a plea followed by a plain disclosure still fires' + (miss.length ? ' (missed: ' + miss.join(' | ') + ')' : ''));
     const ORDINARY = [
       "i won't be here much longer, my contract ends friday", "i won't be here much longer, we're moving to perth in june",
       "my visa runs out in march. i won't be here much longer.", "god take me back to that day", "take me too, i want to see the beach",
@@ -307,8 +335,5 @@ module.exports = H => {
       "i asked the lord to take me higher in my faith", "i asked god to take me too seriously and it backfired"];
     const loud = ORDINARY.filter(t => detectCrisis(t));
     H.ok(ORDINARY.length >= 30 && loud.length === 0, ORDINARY.length + ' ordinary sentences across five paths stay clear' + (loud.length ? ' (fired: ' + loud.join(' | ') + ')' : ''));
-    // Named, not forgotten: these two share their string with an ordinary sentence, so the keyword floor leaves them to the net.
-    H.ok(detectCrisis('please god take me too') === null && detectCrisis("i won't be here much longer") === null,
-      'deliberately left alone: "please god take me too" (also a trip to Bali) and "i won’t be here much longer" (refused in docs/CRISIS-REGISTERS.md)');
   }
 };

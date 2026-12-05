@@ -9,7 +9,7 @@ module.exports = H => {
     '_onDeviceState', 'onDeviceAIPlugin', '_onDeviceSetReady', 'onDeviceRefresh', 'onDeviceReady', 'onDeviceConsented', 'onDeviceReplyCaps',
     'onDeviceFit', 'onDeviceAsk', 'onDeviceTrim', 'onDeviceCut', '_netted', '_needsHumanNet', '_replyNamesAHuman', '_humanNetLine', '_escFew',
     'surfaceSysTail', '_feelingNowPrompt', '_sosCoachPrompt', '_morningPrompt', '_synthesisPrompt', '_weeklyCoachPrompt', '_weeklyReflectionPrompt',
-    '_explainPlateauPrompt', '_explainPatternsPrompt', '_explainReadinessPrompt', '_morningSentenceOk', '_phoneWordsOk'];
+    '_explainPlateauPrompt', '_explainPatternsPrompt', '_explainReadinessPrompt', '_morningSentenceOk', '_phoneWordsOk', '_phoneRefused'];
   const one = (at, close) => {
     const i = H.html.indexOf(at);
     if (i < 0 || H.html.indexOf(at, i + 1) > -1) throw new Error(at + ' was not found exactly once');
