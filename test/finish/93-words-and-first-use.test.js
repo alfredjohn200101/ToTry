@@ -199,6 +199,13 @@ module.exports = H => {
   const accGroup = groupOf('id="settings-keep-row"');
   H.eq([accGroup, groupOf('onclick="deleteAccount()"')], ['Your data & account', 'Your data & account'], 'both account rows sit in the Settings group "Your data & account"');
   H.ok(note.indexOf('Settings → ' + accGroup + ' has "Make an account"') >= 0, 'and the note sends the reviewer to that group by its own name');
+  // Reviewed: the coach switch sits in the same group, and the note named it "Settings -> Your data" four lines
+  // further down. A group has one name, so the note uses it both times.
+  const aiGroup = groupOf('id="ai-toggle-sub"');
+  H.eq(aiGroup, 'Your data & account', 'the coach switch sits in that group too');
+  const sendsTo = n => (n.match(/Settings (?:→|->) ([^"→]*?) (?:→|->) "Let the coach read my data"/) || [])[1];
+  H.eq(sendsTo(note), aiGroup, 'and the note names that group in full when it says where the coach is switched off');
+  H.ok(sendsTo(note.replace('Settings → Your data & account → "Let', 'Settings -> Your data -> "Let')) === 'Your data', 'CALIBRATION: the short name it used before is read and reported');
 
   // ── reviewer-4 ───────────────────────────────────────────────────────────────────────────────────────────
   H.section('the policy says things are kept on this device, and how to clear them on the web and on the phone');
@@ -271,11 +278,18 @@ module.exports = H => {
       { getElementById: id => id === 'search-results' ? box : null }, k => store[k] || null, () => t, FACE, () => 0, () => null, () => {});
     return box.innerHTML; };
   const sources = h => (h.match(/search-hit-source">[^<]*/g) || []).map(s => s.slice(19));
-  H.eq(sources(search('secular', 'calm')), ['Journal', 'Review', 'Verse', 'Win', 'Reflection · settled'], 'searching, secular: the review is named as theirs and still sorts beside the journal');
+  // Reviewed: the hit is labelled with the COUNT noun. The bare one made a Buddhist's evening reflection and a
+  // reflection they had kept both read "Reflection", and the label is the only thing on a hit that tells them apart.
+  const SRC_NOW = 'source: _examenCountNoun().charAt(0).toUpperCase() + _examenCountNoun().slice(1),';
+  H.ok(H.extractFn('runUniversalSearch').indexOf(SRC_NOW) >= 0, 'the search hit is labelled from the count noun (so the calibrations below really edit it)');
+  H.eq(sources(search('secular', 'calm')), ['Journal', 'Evening review', 'Verse', 'Win', 'Reflection · settled'], 'searching, secular: the review is named as theirs and still sorts beside the journal');
+  H.eq(sources(search('buddhism', 'calm')), ['Journal', 'Evening reflection', 'Verse', 'Win', 'Reflection · settled'], 'searching, Buddhist: the evening reflection and a kept reflection read as two different things');
+  H.eq(sources(search('islam', 'calm')), ['Journal', 'Muhāsaba', 'Verse', 'Win', 'Du’a · answered'], 'searching, Muslim: muhāsaba and du’a');
   H.eq(sources(search('christianity', 'calm')), ['Journal', 'Examen', 'Verse', 'Win', 'Prayer · answered'], 'control: the Christian order and names are as before');
   H.ok(text(search('secular', 'c')).indexOf('saved verses, evening reviews and reflections.') >= 0 && text(search('buddhism', 'c')).indexOf('saved verses and reflections.') >= 0, 'the search box says what it searches in their words');
-  H.ok(sources(search('secular', 'calm', s => s.replace('source: _examenNoun(),', "source: 'Examen',"))).indexOf('Examen') >= 0, 'CALIBRATION: the old fixed name is caught');
-  H.eq(sources(search('secular', 'calm', s => s.replace('rank: 2,', ''))), ['Journal', 'Verse', 'Win', 'Review', 'Reflection · settled'], 'CALIBRATION: named by path without its rank, the review falls to the bottom');
+  H.ok(sources(search('secular', 'calm', s => s.replace(SRC_NOW, "source: 'Examen',"))).indexOf('Examen') >= 0, 'CALIBRATION: the old fixed name is caught');
+  H.eq(sources(search('buddhism', 'calm', s => s.replace(SRC_NOW, 'source: _examenNoun(),'))), ['Journal', 'Reflection', 'Verse', 'Win', 'Reflection · settled'], 'CALIBRATION: with the bare noun, a Buddhist reads two "Reflection" hits');
+  H.eq(sources(search('secular', 'calm', s => s.replace('rank: 2,', ''))), ['Journal', 'Verse', 'Win', 'Evening review', 'Reflection · settled'], 'CALIBRATION: named by path without its rank, the review falls to the bottom');
   const sn = { textContent: '' };
   new Function('faithTradition', '_EXAMEN_FACE', 'document', nounSrc + '; _syncExamenNounLabels();')(() => 'buddhism', FACE, { getElementById: id => id === 'examen-noun-search' ? sn : null });
   H.eq(sn.textContent, ' and reflections', 'the Soul footnote is swapped too');
