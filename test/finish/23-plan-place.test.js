@@ -5,17 +5,18 @@ module.exports = H => {
     { name:'Overnight oats (520 kcal)', cal:520 }, { name:'Chicken rice bowl', cal:620 }, { name:'Yoghurt', cal:340 }, { name:'Salmon and greens', cal:610 } ],
     shopping:[{ item:'Oats', price:2.5 }, { item:'Salmon', got:true, price:20 }, { item:'Cumin', fromRecipe:'Chilli', price:0 }] }, over);
   const names = ['renderFuelPlanCard','_fuelNextHtml','_fuelNextMeal','_fuelMealSlot','_fuelSetupLine','_fuelRecipeRow','_planMealName','dayKeyOf',
-    'nutMealWord','iosRow','iosList','plural','svgIcon','_fuelNotEating','fastSeasonNow','_salahDateStr','getFastingState'];
+    'nutMealWord','iosRow','iosList','plural','svgIcon','_fuelNotEating','fastSeasonNow','_salahDateStr','getFastingState','_salahPlace','_salahUrl','salahChoice','_salahDefaults','geoCoarse'];
+  const SALAH = { SALAH_METHODS:[{ id:3 }], SALAH_SCHOOLS:[{ id:0 }], SALAH_ZONES:[] };
   const seasons = H.html.slice(H.html.indexOf('const FAST_SEASONS = {') + 21);
   const FAST_SEASONS = new Function('return ' + seasons.slice(0, seasons.indexOf('\n};') + 2))();
   const card = (o = {}) => {
     const els = { 'fuel-plan-next':{ innerHTML:'' }, 'fuel-plan-card':{ innerHTML:'' } };
     const at = class extends Date { getHours(){ return o.hr == null ? 13 : o.hr; } getMinutes(){ return 30; } };
     const L = H.load(names, { Date:at, document:{ getElementById:id => els[id] }, nutIsToday:() => !o.past, nutGentle:() => !!o.gentle,
-      FAST_SEASONS, getMealPrefs:() => o.prefs || {}, curSym:() => '$', _moneyG:String, vices:o.vices || [],
+      FAST_SEASONS, ...SALAH, getMealPrefs:() => o.prefs || {}, curSym:() => '$', _moneyG:String, vices:o.vices || [],
       classifyVice:n => /scroll/i.test(n) ? 'scrolling' : 'general',
       ls:k => ({ totry_meal_plan:o.plan, totry_recipes:o.recipes, totry_nutlog:o.log,
-        totry_fast_season:o.fast || { choice:'off' }, totry_fast_times:o.times, totry_fasting:o.clock })[k] || null });
+        totry_fast_season:o.fast || { choice:'off' }, totry_fast_times:o.times, totry_city:o.city, totry_fasting:o.clock })[k] || null });
     L.renderFuelPlanCard();
     const t = x => x.innerHTML.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
     return { top:t(els['fuel-plan-next']), low:t(els['fuel-plan-card']), html:els['fuel-plan-next'].innerHTML + els['fuel-plan-card'].innerHTML };
@@ -56,13 +57,17 @@ module.exports = H => {
   const none = 'Your fuel plan', lunch = 'Chicken rice bowl', dinner = 'Salmon and greens', oats = 'Overnight oats';
   H.eq(Object.keys(FAST_SEASONS).sort().join(), 'lent,navratri,own,ramadan,uposatha,window', 'CALIBRATION: these are the seasons the app has, so a new one has to be decided here');
   H.eq([next({ fast:keep('lent', 46, 10), hr:12 }), next({ fast:keep('lent', 46, 10), hr:19 })], [lunch, dinner], 'Lent has its meals');
-  const d0 = new Date(), today = p2(d0.getDate()) + '-' + p2(d0.getMonth() + 1) + '-' + d0.getFullYear();
-  const ram = (hr, times) => next({ fast:keep('ramadan', 30, 5), hr, times });
-  const sun = { key:today, fajr:'05:08 (AEDT)', maghrib:'18:12 (AEDT)' };
+  // Kept the way _seasonTimes keeps them: under the address they came from, which holds the day and the place.
+  const d0 = new Date(), day0 = p2(d0.getDate()) + '-' + p2(d0.getMonth() + 1) + '-' + d0.getFullYear();
+  const url = H.load(['_salahUrl','salahChoice','_salahDefaults','_salahDateStr'], Object.assign({ ls:() => null }, SALAH))._salahUrl({ city:'Melbourne' });
+  H.ok(url.includes('/' + day0 + '?city=Melbourne'), 'CALIBRATION: the key is today\'s address for their city: ' + url);
+  const ram = (hr, times, city) => next({ fast:keep('ramadan', 30, 5), hr, times, city:city || 'Melbourne' });
+  const sun = { key:url, fajr:'05:08 (AEDT)', maghrib:'18:12 (AEDT)' };
   H.eq([12, 17, 18, 21].map(h => ram(h, sun)), [none, none, dinner, dinner], 'Ramadan: nothing is offered by day, and dinner is there from sunset');
   H.eq(ram(4, sun), oats, 'and breakfast is, before first light');
   H.eq([12, 19, 21].map(h => ram(h)), [none, none, dinner], 'with no sunset known for where they are, it waits until nine');
-  H.eq(ram(19, Object.assign({}, sun, { key:'01-01-2020' })), none, 'and yesterday\'s sunset is not today\'s');
+  H.eq(ram(19, Object.assign({}, sun, { key:url.replace(day0, '01-01-2020') })), none, 'and yesterday\'s sunset is not today\'s');
+  H.eq(ram(19, sun, 'Perth'), none, 'nor is another city\'s');
   H.eq([9, 12].map(hr => next({ fast:keep('uposatha', 1), hr })), [oats, none], 'Uposatha: the morning meal, and nothing after midday');
   const openWin = h => next({ fast:keep('window', 0, 20), clock:h == null ? null : { startTs:Date.now() - h * 3600000, protocol:16 } });
   H.eq([openWin(null), openWin(10), openWin(17)], [lunch, none, lunch], 'an eating window is open unless its clock is still running');

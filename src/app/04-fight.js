@@ -1464,7 +1464,7 @@ function _graceAfterRelapse(viceName){
     '</div>';
   document.body.appendChild(m);
 }
-function _graceGo(){ theRelease({did:'You told the truth about it. That was the hard part, and it is done.'}); }
+function _graceGo(){ theRelease({slip:true, title:'You came back.', did:'You told the truth about it. That was the hard part, and it is done.'}); }
 // "Life happens" — for when a reset isn't honest (illness, an impossible day). Undoes the streak
 // reset the relapse flow just applied, records it as a protected day instead of a relapse. Used
 // sparingly by design (it's tucked in the grace moment, not a one-tap dodge on the card).

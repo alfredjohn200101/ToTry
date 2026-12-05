@@ -733,7 +733,7 @@ function getLifeState(){
           const prs = ls('totry_prs') || {};
           const rows = Object.keys(prs).map(function(n){
             const p = prs[n] || {};
-            return { name: n, orm: Math.round(p.orm || 0), ts: new Date(p.date || 0).getTime() };
+            return { name: n, orm: p.first ? 0 : Math.round(p.orm || 0), ts: new Date(p.date || 0).getTime() };
           }).filter(function(x){ return x.orm > 0 && !isNaN(x.ts) && x.ts > 0; });
           if(!rows.length) return null;
           rows.sort(function(a, b){ return b.ts - a.ts; });
@@ -1371,7 +1371,7 @@ function buildCtx(){
         trainingInsightCtx += '\nEstimated 1RMs: ' + top.map(x => x.n + ' ~' + x.orm + 'kg').join(', ');
         // Any PR set in the last 7 days?
         const wk = Date.now() - 7*86400000;
-        const recentPRs = prNames.filter(n => { const d = prs[n].date ? new Date(prs[n].date).getTime() : 0; return d >= wk; });
+        const recentPRs = prNames.filter(n => { if(prs[n].first) return false; const d = prs[n].date ? new Date(prs[n].date).getTime() : 0; return d >= wk; });
         if(recentPRs.length) trainingInsightCtx += '\nNEW PRs this week (celebrate these): ' + recentPRs.join(', ');
       }
     }catch(e){}

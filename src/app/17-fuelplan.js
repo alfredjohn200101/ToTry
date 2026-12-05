@@ -129,7 +129,8 @@ function _fuelNotEating(s, plan){
   const d = new Date(), hr = d.getHours();
   if(s.id === 'ramadan'){
     const t = ls('totry_fast_times') || {}, now = String(hr).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-    if(t.key === _salahDateStr() && t.fajr && t.maghrib) return now >= t.fajr.slice(0,5) && now < t.maghrib.slice(0,5);
+    const place = _salahPlace();   // saved under the address they came from, which holds the day as well as the place
+    if(place && t.key === _salahUrl(place) && t.fajr && t.maghrib) return now >= t.fajr.slice(0,5) && now < t.maghrib.slice(0,5);
     return hr >= 4 && hr < 21;   // no times known for where they are, so the longest day it could be
   }
   if(s.id === 'uposatha') return hr >= 12;

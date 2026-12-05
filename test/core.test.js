@@ -1267,7 +1267,7 @@ H.section('one-tap food logging — the (+) must log the real serving');
   // logged ~535 cal while tapping the row logged ~134 — two buttons, same row, different numbers.
   // _quickServing now carries the full nutrient set through nutPick, so the harness has to load its
   // dependency too — the extract-by-name loader gives each function only what it is handed.
-  const { _quickServing } = H.load(['nutPick', '_quickServing'], { NUTRIENTS:['cal','pro','carb','fat','fiber','sugar','sodium','sat_fat'] });
+  const { _quickServing } = H.load(['nutPick', '_quickServing', '_nutrientInServing'], { NUTRIENTS:['cal','pro','carb','fat','fiber','sugar','sodium','sat_fat'] });
 
   const bar = { name:'Milk chocolate', per100:true, cal:535, pro:7.6, carb:59, fat:30,
                 servings:[{ name:'25 g', gramsEquiv:25, cal:134, pro:1.9, carb:14.8, fat:7.5 },
@@ -3828,7 +3828,11 @@ H.section('numbers a person eats to, and trains by')
 
   // The micro multiplier keyed off a per100 flag searchUSDA never set, so per-100g micros took the
   // per-serving path and were multiplied by the raw gram count: 30g reported 30x the sodium, not 0.3x.
-  H.ok(/_servIsGrams/.test(code) && /_gramServing/.test(code),
+  // v679: that rule now lives in _nutrientInServing, shared by the sheet and the save, so it is run here.
+  const _gram = { name:'g', gramsEquiv:1, __gram:true, __exact:true }, _hundred = { name:'100g', gramsEquiv:100 };
+  const _unflagged = { sodium:500, servings:[_hundred, _gram] };
+  const _of = H.load(['_nutrientInServing'])._nutrientInServing;
+  H.eq([_of(_unflagged, _gram, 'sodium') * 30, _of(_unflagged, _hundred, 'sodium')], [150, 500],
     'the serving decides the micro scale, not a flag the source may not set');
   H.ok(!/const microMult = \(currentFood\.per100 && s\.gramsEquiv\) \? \(s\.gramsEquiv \* qty \/ 100\) : qty;/.test(code),
     'and the flag-only version is gone');
@@ -10326,7 +10330,7 @@ H.section('the food search can feed a recipe, and cannot leak into tomorrow\'s d
     // _microNum travels WITH addFoodToLog: H.load extracts functions BY NAME, so a helper the
     // function under test now calls is absent unless it is named here — and an absent helper
     // throws from inside the real code path, which is this repo's recorded H.load trap.
-    const fns = H.load(['addFoodToLog', '_microNum', '_recipeTake'], {
+    const fns = H.load(['addFoodToLog', '_microNum', '_recipeTake', '_nutrientInServing'], {
       window: win, currentFood, NUTRIENTS,
       document: { getElementById: el, querySelector: () => null },
       ls: (k, v) => (v === undefined ? (k === 'totry_nutlog' ? log : null) : (k === 'totry_nutlog' ? Object.assign(log, v) : v)),
@@ -14239,7 +14243,8 @@ H.section('Settings: every on/off is a switch that shows what was saved, and the
   // v678: recents, saved meals and recipes are one list, drawn by _yoursAll(); same names, same checks.
   H.section('every handler the Yours list emits compiles');
   const names = ['Oats', "Mum's granola", 'Line\nBreak Bar', 'Trailing\\', 'a&apos;b', 'Oak 2% "Lite"'];
-  const L = H.load(['_yoursAll','_yoursItems','_yoursRow','iosRow','iosList','_jsCode','_escFew','_quickServing','nutGentle','svgIcon','currentMealSlot'], {
+  const L = H.load(['_yoursAll','_yoursItems','_yoursRow','iosRow','iosList','_jsCode','_escFew','_quickServing','nutPick','nutGentle','svgIcon','currentMealSlot'], {
+    NUTRIENTS: ['cal','pro','carb','fat'],
     ls: (k) => k === 'totry_recent_foods' ? names.map((n, i) => ({ name: n, cal: 100 + i, pro: 10, count: 1, fav: i % 2 === 0 })) : null,
   });
   const html = L._yoursAll();
@@ -18711,8 +18716,13 @@ H.section('a micro it showed you is a micro it counts');
     'at BOTH mapping sites — there are two, and fixing one is the half-applied shape');
   H.ok(!/typeof currentFood\[k\] === 'number'/.test(src),
     'and the sink no longer DROPS a micro that is not already a number');
-  H.ok(/const _mv = _microNum\(currentFood\[k\]\);/.test(src),
-    'it coerces it instead');
+  // v679: the sheet and the sink ask one function for the amount, so the coercion lives in it. Run, not read.
+  H.ok(/const _mv = _nutrientInServing\(currentFood, s, k\) \* qty;/.test(src), 'the sink asks _nutrientInServing');
+  const N = H.load(['_nutrientInServing']);
+  const sink = v => [N._nutrientInServing({ fiber:v }, { name:'1 serving', cal:1 }, 'fiber'),
+                     N._nutrientInServing({}, { name:'1 serving', fiber:v }, 'fiber')];
+  H.eq(sink('10'), [10, 10], 'it coerces it instead');
+  H.eq([sink('N/A'), sink(null), sink(-3), sink(NaN)], [[0,0],[0,0],[0,0],[0,0]], 'and what is not an amount is none');
 }
 
 

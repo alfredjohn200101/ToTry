@@ -171,6 +171,14 @@ function bestE1RMFromSets(sets){
   (sets || []).forEach(s => { const e = estE1RM(s.weight, s.reps); if(e > best) best = e; });
   return best;
 }
+// A FIRST FIGURE IS A STARTING POINT, NOT A RECORD. Is there anything from before today's session for this
+// lift to have beaten? `had` is the stored best; one written as a first figure today came from this same
+// session. `mine` is how many saved sessions are this one: 0 while still training, 1 once it is saved.
+function _liftHasPast(name, had, mine){
+  const today = new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
+  if(had && !(had.first && had.date === today)) return true;
+  return (ls('totry_workouts') || []).filter(w => w && (w.exercises || []).some(e => e && e.name === name && (e.sets || []).some(s => s && s.done))).length > mine;
+}
 // Detect + record PRs for a finished workout's exercises. Returns an array of
 // {name, e1rm, weight, reps, kind} for any exercise that beat its stored best.
 // Used by BOTH manual finish and Hevy sync (Hevy workouts never celebrated PRs before).
@@ -178,6 +186,7 @@ function detectAndRecordPRs(exercises, opts){
   opts = opts || {};
   const prs = ls('totry_prs') || {};
   const newPRs = [];
+  let stored = false;
   const today = new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
   (exercises || []).forEach(ex => {
     if(!ex || !ex.name) return;
@@ -209,11 +218,14 @@ function detectAndRecordPRs(exercises, opts){
     if(bestE <= 0) return;
     const prev = prs[ex.name];
     if(!prev || bestE > (prev.orm || 0)){
+      const beat = _liftHasPast(ex.name, prev, 1);
       prs[ex.name] = { orm: bestE, weight: bestW, reps: bestR, heaviest, date: today };
-      newPRs.push({ name: ex.name, e1rm: bestE, weight: bestW, reps: bestR, kind: 'e1rm' });
+      if(!beat) prs[ex.name].first = true;
+      stored = true;
+      if(beat) newPRs.push({ name: ex.name, e1rm: bestE, weight: bestW, reps: bestR, kind: 'e1rm' });
     }
   });
-  if(newPRs.length){ ls('totry_prs', prs); if(typeof syncToCloud==='function') syncToCloud(); }
+  if(stored){ ls('totry_prs', prs); if(typeof syncToCloud==='function') syncToCloud(); }
   return newPRs;
 }
 // Progressive-overload suggestion for an exercise, from its own history.

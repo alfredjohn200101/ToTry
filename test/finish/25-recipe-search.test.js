@@ -73,7 +73,7 @@ module.exports = H => {
   H.eq([go.__editingRecipe.name, go.__editingRecipe.servings, order], ['Beef stew', 6, ['closed','line true','yours']], 'the name and servings typed before searching are kept, and the line says so at once');
 
   const amt = (qty, serving) => { const w = { __recipeSearch:true, __editingRecipe:recipe(), __editingRecipeIdx:0 };
-    H.load(['addFoodToLog','_recipeTake','_microNum'], { window:w, currentFood:{ name:'Salmon', servings:[serving] }, NUTRIENTS:['cal'], nutDayKey:() => 'D', nutStampFor:() => 'now', showToast(){}, haptic(){}, editRecipe(){},
+    H.load(['addFoodToLog','_recipeTake','_microNum','_nutrientInServing'], { window:w, currentFood:{ name:'Salmon', servings:[serving] }, NUTRIENTS:['cal'], nutDayKey:() => 'D', nutStampFor:() => 'now', showToast(){}, haptic(){}, editRecipe(){},
       document:{ getElementById:id => ({ value:id === 'sm-qty' ? String(qty) : '0', classList:{ remove(){} } }) } }).addFoodToLog(); return w.__editingRecipe.ingredients[1].name; };
   H.eq([amt(1, { name:'1 fillet', cal:312 }), amt(2, { name:'1 fillet', cal:312 }), amt(1, { name:'Grams', __exact:true, cal:2 })], ['Salmon (1 fillet)', 'Salmon (2 \u00d7 1 fillet)', 'Salmon (1g)'],
     'the amount reads the same whichever button added it');
@@ -92,7 +92,7 @@ module.exports = H => {
 
   // Changing a row already in the diary is about the diary, whatever else was going on.
   const row = { id:5, name:'Oats', cal:300, qty:1, serving:'1 bowl', meal:'breakfast' }, log = { D:[row] }, wn = { __recipeSearch:true, __editingRecipe:recipe(), __editingEntry:{ date:'D', id:5 }, __currentMeal:'breakfast' };
-  H.load(['addFoodToLog','_recipeTake','_microNum'], { window:wn, currentFood:{ name:'Oats', servings:[{ name:'1 bowl', cal:300 }] }, NUTRIENTS:['cal'], nutDayKey:() => 'D', nutStampFor:() => 'now', nutGentle:() => false,
+  H.load(['addFoodToLog','_recipeTake','_microNum','_nutrientInServing'], { window:wn, currentFood:{ name:'Oats', servings:[{ name:'1 bowl', cal:300 }] }, NUTRIENTS:['cal'], nutDayKey:() => 'D', nutStampFor:() => 'now', nutGentle:() => false,
     ls:(k, v) => v === undefined ? log : v, showToast(){}, haptic(){}, renderNutritionLog(){}, editRecipe(){},
     document:{ getElementById:id => ({ value:id === 'sm-qty' ? '2' : '0', classList:{ remove(){} } }) } }).addFoodToLog();
   H.eq([log.D.map(x => x.cal), wn.__editingRecipe.ingredients.length, wn.__recipeSearch], [[600], 1, true], 'the row is changed and the recipe is not');

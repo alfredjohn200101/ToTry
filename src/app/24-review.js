@@ -481,7 +481,7 @@ function computeYearInReview(year){
   
   // PRs set this year (we can't tell exactly, but count distinct exercises)
   const prs = ls('totry_prs') || {};
-  const prCount = Object.keys(prs).length;
+  const prCount = Object.keys(prs).filter(n => !(prs[n] && prs[n].first)).length;   // a first figure is not a record yet
   
   // Reviews + examens
   const reviews = (ls('totry_reviews')||[]).filter(r => inYear(r.ts)).length;
@@ -492,7 +492,6 @@ function computeYearInReview(year){
     daysTried: allActivityDates.size,
     totalWins,
     totalFights,
-    winRate: totalFights > 0 ? Math.round((totalWins / totalFights) * 100) : 0,
     workouts: workouts.length,
     totalVolume: Math.round(totalVolume),
     viceSavings: Math.round(viceSavings),
@@ -551,7 +550,6 @@ function showYearInReview(year){
     : (typeof wDelta==='function' ? wDelta(stats.weightChange) : ((stats.weightChange>0?'+':'')+stats.weightChange+' kg'))]);
   if(stats.viceSavings > 0) details.push(['Money saved from vices', curSym() + stats.viceSavings.toLocaleString()]);
   if(stats.yearIncome > 0 || stats.yearExpenses > 0) details.push(['Money flow', curSym() + stats.yearIncome.toLocaleString() + ' in / '+curSym() + stats.yearExpenses.toLocaleString() + ' out']);
-  if(stats.winRate > 0) details.push(['Battle win rate', stats.winRate + '%']);
   
   // The rest as an inset list with the value on the trailing edge. Values are the app's own numbers and
   // labels, so they go through iosRow's escaping like every other row.

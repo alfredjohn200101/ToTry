@@ -2289,7 +2289,7 @@ function viceSpendPicture(v){
   const _bankedDays = Math.max(0, (parseFloat(v.cleanDaysTotal) || 0)) + days;
   if(per === 'day'){ avoided = amt * _bankedDays; }
   else if(per === 'use'){ avoided = amt * ((parseFloat(v.costUses)||7) * (_bankedDays/7)); }
-  else { avoided = amt * (_bankedDays/7); }   // 'week' is the DEFAULT costPer, so this is the common case
+  else if(per !== 'purchase'){ avoided = amt * (_bankedDays/7); }   // 'week' is the DEFAULT costPer, so this is the common case
   avoided = Math.round(avoided);
   const net = avoided - Math.round(owed);
   return {

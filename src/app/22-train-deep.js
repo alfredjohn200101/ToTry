@@ -92,6 +92,16 @@ function exSearchInput(v){
   }
   window.__exSearchT = setTimeout(function(){ searchExercises(v, { typeahead: true }); }, 260);
 }
+// ONE RULE FOR HOW AN EXERCISE IS SPELLED, read by the workout search AND the routine builder's box.
+// "push ups", "pushup" and "press-ups" are all the Push-up: spaces, hyphens and a last s do not count.
+// The rule lived only in searchExercises, so the builder still said "No library match" to "push ups",
+// and "+ Add" then put a second name for the Push-up into a routine, with its own records.
+function _exerciseSpellingKey(t){ return String(t||'').toLowerCase().replace(/[\s-]+/g,''); }
+function _exerciseQueryKey(q){
+  let pq=_exerciseSpellingKey(q).replace('pressup','pushup');
+  if(pq.length>3 && /[^s]s$/.test(pq)) pq=pq.slice(0,-1);
+  return pq;
+}
 async function searchExercises(query, opts){
   if(!query.trim())return;
   const _gen = ++_exSearchGen;
@@ -103,6 +113,9 @@ async function searchExercises(query, opts){
   res.className='tr-results'; res.innerHTML='<div class="tr-loading pulsing">Finding exercises\u2026</div>';
   
   const q=query.toLowerCase().trim();
+  // "push ups", "pushup" and "press-ups" are all the Push-up: spaces, hyphens and a last s do not count.
+  const plain=_exerciseSpellingKey;
+  const pq=_exerciseQueryKey(q);
   let exercises=[];
   const customs = getCustomExercises();
   const shared = (typeof getSharedExercises==='function') ? getSharedExercises() : [];
@@ -116,23 +129,16 @@ async function searchExercises(query, opts){
 
   // Second: search by name across all body parts (library + custom + shared)
   if(!exercises.length){
-    customs.forEach(c => {
-      if(c.name.toLowerCase().includes(q) || (c.primary && c.primary.toLowerCase().includes(q))){
-        exercises.push({...c, source:'Custom'});
-      }
-    });
-    shared.forEach(c => {
-      if((c.name||'').toLowerCase().includes(q) || (c.primary && c.primary.toLowerCase().includes(q))){
-        exercises.push({...c, source:'Community'});
-      }
-    });
-    for(const [bodyPart, list] of Object.entries(EXERCISE_DB)){
-      list.forEach(e=>{
-        if(e.name.toLowerCase().includes(q) || (e.primary && e.primary.toLowerCase().includes(q))){
-          exercises.push({...e,bodyPart,source:'Library'});
-        }
-      });
-    }
+    const near=[];   // the same word written another way, listed after the ones that match as typed
+    const take=(e,row)=>{
+      const has=test=>[e.name,e.primary].some(t=>t && test(String(t)));
+      if(has(t=>t.toLowerCase().includes(q))) exercises.push(row);
+      else if(pq.length>2 && has(t=>plain(t).includes(pq))) near.push(row);
+    };
+    customs.forEach(c => take(c, {...c, source:'Custom'}));
+    shared.forEach(c => take(c, {...c, source:'Community'}));
+    for(const [bodyPart, list] of Object.entries(EXERCISE_DB)) list.forEach(e => take(e, {...e,bodyPart,source:'Library'}));
+    exercises=exercises.concat(near);
   }
   
   // Third: if still nothing, and the person actually asked, ask the AI for custom exercises
@@ -967,7 +973,10 @@ function renderSets(ei){
         // for the thing they came here to stop needing — and it was firing because this read the
         // positive displayed value. Assisted sets do not set records.
         const w=(trk==='assisted') ? 0 : parseFloat(_readWeight()),r=parseInt(rIn.value);
-        if(w&&r&&(s.type||'normal')!=='warmup'){const orm=estE1RM(w,r);const prs=ls('totry_prs')||{};if(!prs[ex.name]||orm>prs[ex.name].orm){showToast('New PR!',ex.name+' \u2014 est. 1RM: '+orm+'kg');prs[ex.name]={orm,weight:w,reps:r,date:new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})};ls('totry_prs',prs);_sessionPRs=(_sessionPRs||[]).filter(p=>p.name!==ex.name).concat([{name:ex.name,orm:orm}]);setTimeout(()=>showVerseToast('pr','Word for your PR'),800);}}
+        if(w&&r&&(s.type||'normal')!=='warmup'){const orm=estE1RM(w,r);const prs=ls('totry_prs')||{};const had=prs[ex.name];if(!had||orm>had.orm){
+          const beat=_liftHasPast(ex.name,had,0);
+          prs[ex.name]={orm,weight:w,reps:r,date:new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})};if(!beat)prs[ex.name].first=true;ls('totry_prs',prs);
+          if(beat){showToast('New PR!',ex.name+' \u2014 est. 1RM: '+orm+'kg');_sessionPRs=(_sessionPRs||[]).filter(p=>p.name!==ex.name).concat([{name:ex.name,orm:orm}]);setTimeout(()=>showVerseToast('pr','Word for your PR'),800);}}}
         // Rest timer: use this exercise's remembered rest, default 90s. Hevy-style per-exercise.
         // Hevy rip: warmup sets don't trigger rest \u2014 you ramp, you don't sit.
         const justDone = currentSession[ei] && currentSession[ei].sets && currentSession[ei].sets[si];
@@ -1160,7 +1169,7 @@ function showWorkoutSummary(s){
       '<div class="tr-sheet-body">'+
         (_gentle
           ? 'You have just asked something of your body \u2014 give it what it needs. The meal after training is the one that matters most.'
-          : ((burnEst ? 'Roughly <span style="color:var(--go)">~'+burnEst+' cal</span> burned (added to today\'s net). ' : '')+
+          : ((burnEst ? 'Roughly <span style="color:var(--go)">~'+burnEst+' cal</span> burned. It shows under Net today in Nourish. It does not add to your calories left, because your target already counts training. ' : '')+
              (proLeft > 0 ? 'Protein: <span style="color:var(--gr)">'+proSoFar+'g of '+proGoal+'g</span> — '+proLeft+'g to go. The next meal matters most after training.' : 'Protein: <span style="color:var(--gr)">'+proSoFar+'g</span> — goal hit. Well fuelled.')))+
       '</div>'+
       '<button class="btn tr-sheet-go" onclick="closeModal(this);go(\'nourish\')">Log a meal</button>'+
@@ -1488,7 +1497,8 @@ function saveEditTraining(id){
   const effort = parseInt(document.getElementById('edit-cardio-effort')?.value||'')||0;
   const dateVal = document.getElementById('edit-cardio-date')?.value;
   let when = workouts[idx].ts ? new Date(workouts[idx].ts) : new Date();
-  if(dateVal){ const [y,mo,d]=dateVal.split('-').map(Number); when = new Date(y, mo-1, d, 12, 0, 0); }
+  // Same day, same time. Noon is only for another day: on today's it is a time that has not come yet until lunch.
+  if(dateVal && dateVal !== _todayLocalISO(when)){ const [y,mo,d]=dateVal.split('-').map(Number); when = dateVal === _todayLocalISO() ? new Date() : new Date(y, mo-1, d, 12, 0, 0); }
   // ONLY WRITE WHAT THE FORM ACTUALLY SHOWED. This used to null every field unconditionally, so any
   // input the sheet failed to render — one missing label was enough to render none of them — silently
   // erased a real figure and then reported success. A blank box the person SAW means "clear it"; a box
@@ -1711,9 +1721,10 @@ function saveCardioManually(){
   const effort = parseInt(document.getElementById('cardio-effort')?.value||'')||null;
   const dateVal = document.getElementById('cardio-date')?.value;
   if(!mins && !cal){ showToast('Add a little more','Enter at least the time or the calories.'); return; }
-  // Build a Date from the chosen day (noon, to avoid timezone edge cases).
+  // Build a Date from the chosen day (noon, to avoid timezone edge cases). Today is now: stamped for noon, a
+  // walk logged at seven in the morning was in the future, and nothing counted it until lunch.
   let when = new Date();
-  if(dateVal){ const [y,mo,d]=dateVal.split('-').map(Number); when = new Date(y, mo-1, d, 12, 0, 0); }
+  if(dateVal && dateVal !== _todayLocalISO()){ const [y,mo,d]=dateVal.split('-').map(Number); when = new Date(y, mo-1, d, 12, 0, 0); }
   const workouts = ls('totry_workouts') || [];
   workouts.unshift({
     id: 'manual_' + Date.now(),
@@ -1885,7 +1896,7 @@ function confirmScreenshotWorkout(detected){
   document.getElementById('workout-screenshot-result').innerHTML = '';
   document.getElementById('workout-screenshot-input').value = '';
   
-  showToast('Workout logged', type + ' · ' + mins + ' min · ' + cal + ' cal added to today.');
+  showToast('Workout logged', type + ' · ' + mins + ' min · ' + cal + ' cal burned.');
   haptic('celebrate');
   if(typeof renderNutritionLog === 'function') renderNutritionLog();
 }
@@ -2231,14 +2242,17 @@ function builderSearchExercises(q){
   if(!box) return;
   q = (q || '').trim().toLowerCase();
   if(q.length < 2){ box.innerHTML = ''; return; }
-  const matches = [];
+  const matches = [], near = [], pq = _exerciseQueryKey(q);   // another spelling of the same word comes after
   for(const [bodyPart, list] of Object.entries(EXERCISE_DB)){
     list.forEach(ex => {
       if(ex.name.toLowerCase().includes(q) || bodyPart.includes(q) || (ex.primary||'').toLowerCase().includes(q)){
         matches.push({ name: ex.name, meta: ex.equipment + ' · ' + (ex.primary||bodyPart) });
+      } else if(pq.length > 2 && [ex.name, ex.primary].some(t => t && _exerciseSpellingKey(t).includes(pq))){
+        near.push({ name: ex.name, meta: ex.equipment + ' · ' + (ex.primary||bodyPart) });
       }
     });
   }
+  matches.push(...near);
   if(!matches.length){ box.innerHTML = '<div style="font-size:var(--t-cap);color:var(--tx3);padding:6px 2px;font-style:italic">No library match — tap "+ Add" to use what you typed.</div>'; return; }
   box.innerHTML = matches.slice(0, 8).map(m =>
     '<button onclick="builderAddNamed(&apos;' + m.name.replace(/'/g, "\\'") + '&apos;)" style="display:block;width:100%;text-align:left;background:var(--bg3);border-radius:var(--rs);padding:9px 12px;margin-bottom:4px;cursor:pointer;color:var(--tx)">' +

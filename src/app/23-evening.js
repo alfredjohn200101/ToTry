@@ -1068,7 +1068,6 @@ function _eveningLetGo(){
   window.__eveningHeld=null;
 }
 function completeEvening(){
-  const _todayStrForBurns = () => dayKeyOf();
   const win=document.getElementById('evening-win')?.value.trim()||'';
   const release=document.getElementById('evening-release')?.value.trim()||'';
   // The heaviest question ("if the people you love watched today, what would they see?"). It used
@@ -1088,7 +1087,9 @@ function completeEvening(){
   if(tasks.length)ls('totry_tomorrow_tasks',{tasks,date:dayKeyOf(),ts:new Date().toISOString()});
   // Steps entered at night (from the user's watch) — store where the rest of the app reads them.
   const stepsVal=parseInt(document.getElementById('evening-steps')?.value||'0');
-  if(stepsVal>0){ ls('totry_today_steps', stepsVal); try{ const _tr=ls('totry_trackers')||{}; const _dk=dayKeyOf(); if(!_tr[_dk])_tr[_dk]={water:0,sleep:0,steps:0}; _tr[_dk].steps=stepsVal; ls('totry_trackers',_tr); }catch(_){} }
+  // The day this evening belongs to, not the day it is saved: closed at half past midnight, last night's steps
+  // and burn went onto a morning that had not happened yet.
+  if(stepsVal>0){ if(nightKey()===dayKeyOf()) ls('totry_today_steps', stepsVal); try{ const _tr=ls('totry_trackers')||{}; const _dk=nightKey(); if(!_tr[_dk])_tr[_dk]={water:0,sleep:0,steps:0}; _tr[_dk].steps=stepsVal; ls('totry_trackers',_tr); }catch(_){} }
   // Apple Watch rings, entered at a glance. Move = active calories → feed the burn ledger so it
   // affects the nutrition net (idempotent via its own per-day key, like Strava/strength).
   const moveCal=parseInt(document.getElementById('evening-move')?.value||'0')||0;
@@ -1102,7 +1103,7 @@ function completeEvening(){
       // Write it only to the watch sub-ledger; reconcileBurns() makes it SUPERSEDE the per-session
       // estimates for the day (max), instead of stacking on top (which double-counted the workout).
       const prevWatch = ls('totry_watch_burns_byday')||{};
-      prevWatch[_todayStrForBurns()] = moveCal;
+      prevWatch[nightKey()] = moveCal;
       ls('totry_watch_burns_byday', prevWatch);
       reconcileBurns();
     }
@@ -1531,13 +1532,15 @@ function initReviewTab(){
   // wants the lifetime figure and keeps it; a weekly card gets the dated count.
   loadV();
   const _weekAgo = Date.now() - 7*86400000;
-  const tw = (ls('totry_wins')||[]).filter(function(w){
-    try{ return w && w.ts && new Date(w.ts).getTime() >= _weekAgo; }catch(_){ return false; }
+  // The won rows of the fight log, which is what Fight and Score count. totry_wins is the list of wins a
+  // person types by hand, so this said 0 to somebody who had turned away five times.
+  const tw = (ls('totry_fight_log')||[]).filter(function(w){
+    try{ return w && w.won && w.ts && new Date(w.ts).getTime() >= _weekAgo; }catch(_){ return false; }
   }).length;
   const ws=document.getElementById('week-stats');
   // Stat tiles, label over figure. The third label was "Habits this week" under a header that already
   // says this week, and in a third of a phone's width it wrapped onto two lines of capitals.
-  if(ws){ws.innerHTML='';[{num:getDayCount(),lbl:'Day'},{num:tw,lbl:'Vice wins'},{num:getStreak(),lbl:'Habits'}].forEach(s=>{const m=document.createElement('div');m.className='ios-stat';m.innerHTML='<div class="ios-stat-label">'+s.lbl+'</div><div class="ios-stat-value">'+s.num+'</div>';ws.appendChild(m);});}
+  if(ws){ws.innerHTML='';[{num:getDayCount(),lbl:'Day'},{num:tw,lbl:'Urges met'},{num:getStreak(),lbl:'Habits'}].forEach(s=>{const m=document.createElement('div');m.className='ios-stat';m.innerHTML='<div class="ios-stat-label">'+s.lbl+'</div><div class="ios-stat-value">'+s.num+'</div>';ws.appendChild(m);});}
   renderReviewHistory();
 }
 function saveWeeklyReview(){
