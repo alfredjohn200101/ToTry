@@ -50455,6 +50455,16 @@ function exSearchInput(v){
   }
   window.__exSearchT = setTimeout(function(){ searchExercises(v, { typeahead: true }); }, 260);
 }
+// ONE RULE FOR HOW AN EXERCISE IS SPELLED, read by the workout search AND the routine builder's box.
+// "push ups", "pushup" and "press-ups" are all the Push-up: spaces, hyphens and a last s do not count.
+// The rule lived only in searchExercises, so the builder still said "No library match" to "push ups",
+// and "+ Add" then put a second name for the Push-up into a routine, with its own records.
+function _exerciseSpellingKey(t){ return String(t||'').toLowerCase().replace(/[\s-]+/g,''); }
+function _exerciseQueryKey(q){
+  let pq=_exerciseSpellingKey(q).replace('pressup','pushup');
+  if(pq.length>3 && /[^s]s$/.test(pq)) pq=pq.slice(0,-1);
+  return pq;
+}
 async function searchExercises(query, opts){
   if(!query.trim())return;
   const _gen = ++_exSearchGen;
@@ -50467,9 +50477,8 @@ async function searchExercises(query, opts){
   
   const q=query.toLowerCase().trim();
   // "push ups", "pushup" and "press-ups" are all the Push-up: spaces, hyphens and a last s do not count.
-  const plain=t=>String(t||'').toLowerCase().replace(/[\s-]+/g,'');
-  let pq=plain(q).replace('pressup','pushup');
-  if(pq.length>3 && /[^s]s$/.test(pq)) pq=pq.slice(0,-1);
+  const plain=_exerciseSpellingKey;
+  const pq=_exerciseQueryKey(q);
   let exercises=[];
   const customs = getCustomExercises();
   const shared = (typeof getSharedExercises==='function') ? getSharedExercises() : [];
@@ -52596,14 +52605,17 @@ function builderSearchExercises(q){
   if(!box) return;
   q = (q || '').trim().toLowerCase();
   if(q.length < 2){ box.innerHTML = ''; return; }
-  const matches = [];
+  const matches = [], near = [], pq = _exerciseQueryKey(q);   // another spelling of the same word comes after
   for(const [bodyPart, list] of Object.entries(EXERCISE_DB)){
     list.forEach(ex => {
       if(ex.name.toLowerCase().includes(q) || bodyPart.includes(q) || (ex.primary||'').toLowerCase().includes(q)){
         matches.push({ name: ex.name, meta: ex.equipment + ' · ' + (ex.primary||bodyPart) });
+      } else if(pq.length > 2 && [ex.name, ex.primary].some(t => t && _exerciseSpellingKey(t).includes(pq))){
+        near.push({ name: ex.name, meta: ex.equipment + ' · ' + (ex.primary||bodyPart) });
       }
     });
   }
+  matches.push(...near);
   if(!matches.length){ box.innerHTML = '<div style="font-size:var(--t-cap);color:var(--tx3);padding:6px 2px;font-style:italic">No library match — tap "+ Add" to use what you typed.</div>'; return; }
   box.innerHTML = matches.slice(0, 8).map(m =>
     '<button onclick="builderAddNamed(&apos;' + m.name.replace(/'/g, "\\'") + '&apos;)" style="display:block;width:100%;text-align:left;background:var(--bg3);border-radius:var(--rs);padding:9px 12px;margin-bottom:4px;cursor:pointer;color:var(--tx)">' +

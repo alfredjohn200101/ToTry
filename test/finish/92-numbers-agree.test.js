@@ -286,7 +286,7 @@ module.exports = H => {
       const g = { EXERCISE_DB, _exSearchGen: 0, getCustomExercises: () => mine || [], getSharedExercises: () => [], api: async () => '[]',
         _escFew: x => x, _jsAttr: x => x, svgIcon: () => '', addExerciseToSession() {}, openCreateExercise() {}, console,
         document: { getElementById: id => id === 'pt-ex-results' ? res : (id === 'pt-pick' ? { classList: { add() {} } } : null), createElement: () => ({}) } };
-      return H.load(['searchExercises'], g).searchExercises(q, { typeahead: true }).then(() => shown.map(h => (h.match(/<div class="ex-name">([^<]*)/) || [])[1]).filter(n => n && !/Create a new/.test(n)));
+      return H.load(['searchExercises', '_exerciseSpellingKey', '_exerciseQueryKey'], g).searchExercises(q, { typeahead: true }).then(() => shown.map(h => (h.match(/<div class="ex-name">([^<]*)/) || [])[1]).filter(n => n && !/Create a new/.test(n)));
     };
     H.defer(Promise.all(['push ups', 'pushup', 'press up', 'press-ups', 'pushups', 'squats', 'pull ups', 'situps'].map(q => search(q)))
       .then(r => {
@@ -314,6 +314,32 @@ module.exports = H => {
       const was = asTyped('push-up');
       H.eq([r.slice(0, was.length), r[was.length]], [was, 'Pushups on rings'], 'their own "Pushups on rings" is found by "push-up", after the library\u2019s Push-Ups');
     }));
+
+    // THE ROUTINE BUILDER HAS ITS OWN BOX (Train \u2192 Build a routine), and it said "No library match \u2014 tap
+    // + Add" to "push ups", so + Add put a second name for the Push-up into the routine, with its own records.
+    const build = q => {
+      const box = { innerHTML: '' };
+      H.load(['builderSearchExercises', '_exerciseSpellingKey', '_exerciseQueryKey'], { EXERCISE_DB,
+        document: { getElementById: id => id === 'builder-ex-suggestions' ? box : null } }).builderSearchExercises(q);
+      return (box.innerHTML.match(/<div style="font-size:var\(--t-base\)">[^<]*/g) || []).map(d => d.replace(/^.*>/, ''));
+    };
+    ['push ups', 'pushup', 'press-ups', 'pushups'].forEach(q =>
+      H.eq(build(q)[0], 'Push-Up', 'in the routine builder "' + q + '" offers the Push-Up first'));
+    H.eq(build('pull ups')[0], 'Pull-Up', 'and "pull ups" offers the Pull-Up');
+    H.ok(build('lunges').length > 2 && build('lunges').every(n => /lunge/i.test(n)), 'and "lunges" offers lunges');
+    // CONTROLS: what matched as typed is offered first and in the same order, body-part matches included.
+    const builderAsTyped = q => { const out = [];
+      Object.keys(EXERCISE_DB).forEach(bp => EXERCISE_DB[bp].forEach(e => {
+        if (e.name.toLowerCase().includes(q) || bp.includes(q) || String(e.primary || '').toLowerCase().includes(q)) out.push(e.name); }));
+      return out.slice(0, 8); };
+    ['bench', 'squat', 'chest', 'push-up', 'curl'].forEach(q => {
+      const was = builderAsTyped(q);
+      H.ok(was.length > 0, 'CALIBRATION: "' + q + '" matches ' + was.length + ' in the builder as typed');
+      H.eq(build(q).slice(0, was.length), was, 'the builder still offers "' + q + '" matches first, in the same order');
+    });
+    H.ok(/No library match/.test((() => { const box = { innerHTML: '' }; H.load(['builderSearchExercises', '_exerciseSpellingKey', '_exerciseQueryKey'],
+      { EXERCISE_DB, document: { getElementById: () => box } }).builderSearchExercises('zqxwv'); return box.innerHTML; })()),
+      'and a word that is no exercise still says so');
   }
 
   // ── newperson-6 ──────────────────────────────────────────────────────────────────────────────────────
