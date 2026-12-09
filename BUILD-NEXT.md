@@ -5,6 +5,14 @@
 > Do not treat a CLAIMED item as true until it is driven — this repo's own record is that most
 > "missing" features are already built.
 
+> ## ▶ 9 Dec 2026 — AFTER BUILD 19: what competitors shipped since October, ranked
+>
+> `COMPETITIVE-2026-12.md` — 120 features across about 60 apps, each checked against `src/`, with a source.
+> Nothing in it holds build 19; it is the list for the build after the phone test. Two of its claims were
+> checked by hand and hold: the toolkit keeps "the sentence it uses on you" and never says it back at the
+> urge (`05-moment.js:1015`, read only by `openToolkit`), and the rest card shows on Sunday for every
+> tradition (`32-presence.js:284`). Treat the rest as CLAIMED until driven.
+
 > ## ▶ 4 Dec 2026, evening — THE OWNER DECIDED: FINISH THE APP FIRST, THEN ONE PHONE TEST, THEN SUBMIT. BUILD 19.
 >
 > "No point uploading onto app store a half baked app." Builds 17 and 18 are NOT uploaded. The phone is an iPhone
