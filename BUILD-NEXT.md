@@ -5,6 +5,18 @@
 > Do not treat a CLAIMED item as true until it is driven — this repo's own record is that most
 > "missing" features are already built.
 
+> ## ▶ 10 Dec 2026 — BUILD 19 IS CUT. The owner's steps, in order:
+>
+> 1. Upload `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v679-build19.ipa` to TestFlight (Transporter, or
+>    Organizer → Distribute App on the one archive it shows).
+> 2. On the iPhone 16 Pro Max, from TestFlight: Settings → "On-device check (dev)", then paste the copied results
+>    to Claude, who runs `node scripts/ondevice-stamp.mjs <file>`.
+> 3. Submit build 19 with "Notes — BUILD 19 (v679)" from `ASC-SUBMIT-PACK.md`.
+>
+> Verified out of the IPA and gated on the same sha (`a1d09a3350e6`, also live): see the top of `SUBMIT-CHECKLIST.md`.
+> The store screenshots are still the v669 set; re-cutting them from v679 is Claude's next job and does not hold
+> the TestFlight upload.
+
 > ## ▶ 9 Dec 2026 — AFTER BUILD 19: what competitors shipped since October, ranked
 >
 > `COMPETITIVE-2026-12.md` — 120 features across about 60 apps, each checked against `src/`, with a source.

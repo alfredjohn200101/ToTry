@@ -3,7 +3,21 @@
 
 ---
 
-## ▶ 4 Dec 2026, evening — UPLOAD NOTHING YET. THE SUBMISSION IS BUILD 19 (v679), being finished now.
+## ▶ 10 Dec 2026 — BUILD 19 (v679) IS CUT AND VERIFIED. Upload it to TestFlight, test once, then submit.
+> | What | Where |
+> |---|---|
+> | Archive (the ONLY one in Organizer) | `~/Library/Developer/Xcode/Archives/2026-12-10/ToTry-v679.xcarchive` |
+> | Distribution IPA | `~/Library/Developer/Xcode/ToTry-current-build/ToTry-v679-build19.ipa` (sha256 `a9091e6ae816…`, identical to the copy beside the archive) |
+> | Review note to paste | "Notes — BUILD 19 (v679)" in `ASC-SUBMIT-PACK.md` |
+>
+> Verified out of the IPA, not the archive: `Apple Distribution: Alfred John (L4BD53PLVF)`,
+> `get-task-allow = false`, 1.0 (19), arm64 only, minos 15.0, FoundationModels **weak**-linked,
+> 12 privacy types, web bundle `a1d09a3350e6` = repo = www = the live site.
+> Gate on that same sha: `npm test`, crisis (61 doors dialable, 56 ordinary sentences left alone),
+> panels (93 checks), personas 566/0, craft, orb, engines, edge, preflight — all green.
+> Builds 17 and 18 are superseded and were moved out of Organizer; upload neither.
+
+## (superseded 10 Dec) 4 Dec 2026, evening — UPLOAD NOTHING YET. THE SUBMISSION IS BUILD 19 (v679), being finished now.
 > Owner's decision: finish the app, test once, then submit. Do not upload 17 or 18. The list and the order of
 > steps are at the top of `BUILD-NEXT.md`.
 
