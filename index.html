@@ -2581,7 +2581,12 @@ button.footnote-link{background:transparent;border:0;padding:0;font-family:var(-
 .nut-diary .ios-row-value{font-variant-numeric:tabular-nums}
 /* Edit and delete live at the end of a diary row; .fli-del already holds the 40x34 hit box that
    three separate attempts proved must not be pulled back with a negative margin. */
-.nut-diary .ios-row-acts{flex:none;display:flex;align-items:center;gap:2px;margin-right:-8px}
+/* And they stay out of the floating orb's column, the way .fr-add below does. v679 moved the diary up the
+   screen (the top of Nourish got shorter), and on a 440x956 phone at rest the first row's delete then sat
+   20px inside the orb: its centre lost, its x hidden. Which row lands there is decided by content height,
+   so no single row can be moved clear; keeping every row's actions out of that column is the only fix that
+   holds at every scroll position. npm run orb measures it. */
+.nut-diary .ios-row-acts{flex:none;display:flex;align-items:center;gap:2px;margin-right:40px}
 .nut-diary .ios-row-acts .ic{width:17px;height:17px}
 .nut-diary .ios-row-acts .fli-del{font-size:var(--t-base)}
 /* "Log instantly" on a search result: a tinted round add control, not a hand-painted gold square

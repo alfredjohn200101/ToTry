@@ -2816,6 +2816,19 @@ const AWKWARD = { totry_guest:true, totry_onboarded:true, totry_name:"Aisha O'Br
       const seen = () => { const r=document.getElementById('nut-search-results').getBoundingClientRect();
         return r.top<innerHeight-60 && r.bottom>0; };
       const out = {};
+      // SOMEBODY NEVER ASKED IS ASKED FIRST (v679). Without a yes nothing was ever going to answer, so the old
+      // wait ended in "the connection, or my end" for a person whose only problem was never being asked. The
+      // invitation is what they are owed, and no wait is started behind it.
+      localStorage.removeItem('totry_ai_consent'); localStorage.removeItem('totry_ai_off');
+      window.api = async()=>{ out.sentUnasked = true; return ''; };
+      await estimateMealMacros('Gyros open plate'); await new Promise(r=>setTimeout(r,500));
+      out.askedFirst = !!document.getElementById('ai-ask-sheet');
+      out.waitedUnasked = !!document.getElementById('food-wait-el');
+      document.getElementById('ai-ask-sheet')?.closest('.modal-bg')?.remove();
+      document.getElementById('ai-ask-sheet')?.remove();
+      // Everything below is the wait, which only exists for somebody who said yes. The version is read from
+      // the app, so a future consent bump cannot quietly turn this back into the never-asked case.
+      localStorage.setItem('totry_ai_consent', aiConsentVersion());
       // his network: the request that never answers
       window.api = async()=>new Promise(()=>{});
       estimateMealMacros('Gyros open plate');
@@ -2838,6 +2851,8 @@ const AWKWARD = { totry_guest:true, totry_onboarded:true, totry_name:"Aisha O'Br
       out.retryWorks = reran;
       return out;
     });
+    if (!food.askedFirst) findings.push('food: somebody never asked about the coach got no invitation when they asked for an estimate');
+    if (food.waitedUnasked || food.sentUnasked) findings.push('food: a meal estimate started waiting on, or sent to, a model nobody said yes to');
     if (!food.waitSeen)  findings.push('food: the wait renders BELOW the fold — tapping search moves nothing on screen');
     if (!food.wayOutNow) findings.push('food: no way to log the meal himself while the AI is thinking');
     if (!/moment|still working|hold on/i.test(food.aliveEarly))
@@ -3819,30 +3834,28 @@ const AWKWARD = { totry_guest:true, totry_onboarded:true, totry_name:"Aisha O'Br
       const row = n => { const e = [...document.querySelectorAll('#tab-home *')]
         .filter(x => (x.innerText||'').indexOf(n) === 0 && x.children.length <= 3)[0];
         return e ? (e.innerText||'').replace(/\s+/g,' ').trim() : ''; };
-      return { seededHits: hit, dayIdx: ti, withTarget: row('Gym session'), noTarget: row('Read 10 pages') };
+      const ticked = [...document.querySelectorAll('#home-habit-list .hab-tick')].map(b => b.getAttribute('aria-checked'));
+      return { seededHits: hit, dayIdx: ti, withTarget: row('Gym session'), noTarget: row('Read 10 pages'), ticked };
     });
     await ctx.close();
     if (r.err) findings.push(`habits: ${r.err}`);
     else if (r.seededHits < 1) findings.push('habits: the seed produced no ticks — check tIdx/_habitWeekStamp');
-    else if (r.dayIdx === 0) {
-      // MONDAY IS ITS OWN ASSERTION. knowable = Math.min(6, tIdx()) is 0 on the first day of the week,
-      // so there is no honest fraction to print yet and 31-nextstep.js renders "day one" ON PURPOSE.
-      // Asserting "N of N" here reported three regressions that did not exist. Check the deliberate
-      // first-day copy instead, so this group means something on every day of the week.
-      if (!/day one/i.test(r.withTarget))
-        findings.push(`habits: on the first day of the week a targeted habit reads "${r.withTarget.slice(0,50)}", not the day-one copy`);
-      if (!/day one/i.test(r.noTarget))
-        findings.push(`habits: on the first day of the week an untargeted habit reads "${r.noTarget.slice(0,50)}", not the day-one copy`);
-    }
     else {
-      // With a target of 3 and 3 done it must read as MET, not as a fraction of elapsed days.
-      if (!new RegExp('\\b' + r.seededHits + ' of ' + r.seededHits + '\\b').test(r.withTarget))
+      // THE ROW CHANGED ON PURPOSE IN v679 (lane B, "a habit can be ticked on Home"): it says "3 of 3 this week"
+      // or "3 this week", draws the week as a ring with today's circle as the tick, and carries no fraction,
+      // no "day one" and no score — test/finish/22-home-habits.test.js asserts exactly that ("no perfect days,
+      // no fractions"). This group used to demand the old card's green ✓ and its "3/5" elapsed-days line, so it
+      // went red on the deliberate design. What it still owes the person is the same: a week they set a number
+      // for is measured against that number, every day of the week including Monday.
+      if (!new RegExp('\\b' + r.seededHits + ' of ' + r.seededHits + ' this week\\b').test(r.withTarget))
         findings.push(`habits: a ${r.seededHits}-a-week habit with ${r.seededHits} done reads "${r.withTarget.slice(0,50)}"`);
-      if (!/✓/.test(r.withTarget))
-        findings.push('habits: the target was met and nothing said so');
-      // And a habit with no target keeps the old behaviour, so nothing existing changed.
-      if (!/\d\/\d/.test(r.noTarget))
-        findings.push(`habits: a habit with no target lost its elapsed-days line — "${r.noTarget.slice(0,50)}"`);
+      if (!new RegExp('\\b' + r.seededHits + ' this week\\b').test(r.noTarget) || / of \d/.test(r.noTarget))
+        findings.push(`habits: a habit with no target should say how many this week and claim no target — "${r.noTarget.slice(0,50)}"`);
+      if (/\d\/\d|day one/i.test(r.withTarget + ' ' + r.noTarget))
+        findings.push('habits: a fraction of elapsed days, or day-one copy, is back on the row');
+      // The seed ticks today, so today's circle on Home must read ticked: it is the same tick the evening shows.
+      if (!(r.ticked || []).length || r.ticked.some(x => x !== 'true'))
+        findings.push(`habits: today was ticked and Home's circle says otherwise (${(r.ticked||[]).join(',')})`);
     }
     if (!findings.some(f => f.startsWith('habits:')))
       console.log('habits: a weekly target is measured against itself — three of three is done, not three out of five');
