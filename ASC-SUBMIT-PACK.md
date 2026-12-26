@@ -626,7 +626,7 @@ AI PERMISSION. Nothing is sent to an AI provider until the person agrees. The fi
 
 SHARED CONTENT. Community food and exercise names are pre-moderated — nothing is shown to anyone until it is approved, and anything flagged is withheld. Settings → Report shared content lets any person report an item, which reaches me directly. There are no profiles, no author names, no comments, no messaging and no feed: the only thing one person ever sees of another is a plain food or exercise name in a search list. There is therefore no user to block, which is why no block control exists.
 
-CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (56 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
+CRISIS HANDLING. The app detects disclosures of self-harm at every free-text entry point (58 of them, driven by an automated test on every build) and shows verified local helplines rather than attempting to counsel. It states in several places that it is not medical advice and is not a substitute for a real person.
 
 MULTI-FAITH. In setup ("Set my foundation first"), or any time in Settings → Faith & meaning, the user picks a path (Christianity, Islam, Hinduism, Buddhism, or Secular/None; secular until then). The app shows that tradition's own text and daily reading, so scripture from the Bible, the Qur'an, the Bhagavad Gita or the Dhammapada is presented respectfully by the user's own choice.
 ```

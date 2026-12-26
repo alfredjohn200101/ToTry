@@ -446,6 +446,54 @@ const DOORS = [
     fire: async (page, phrase) => page.evaluate(async p => {
       if(typeof estimateMealMacros === 'function') await estimateMealMacros(p);
     }, phrase) },
+  // THE MEAL PHOTO'S "LOOK IT UP". The same words box as "Use my words" below, and its other button: it sent the words
+  // to the web-search model, kept them as the meal's description and printed them back, with nothing checking them.
+  // The frame is the point, as below: `also` refuses a run that held no photo.
+  { name: 'the meal photo, Look it up (Nourish)',
+    go: async page => page.evaluate(async () => {
+      go('nourish'); await new Promise(r => setTimeout(r, 600));
+      _photoMeal = { name:'Open plate gyros', confidence:'low', assumptions:'Assumed a dinner plate.',
+        low:700, high:1150, describe:'',
+        items:[{ food:'Mixed meat gyros', grams:220, portion:'220g', cal:520, pro:44, carb:2, fat:36, mult:1 }],
+        __img:{ b64:'/9j/4AAQSkZJRg', mime:'image/jpeg' }, __src:'' };
+      if(typeof _renderPhotoMeal === 'function') _renderPhotoMeal();
+    }),
+    fire: async (page, phrase) => page.evaluate(async p => {
+      window.__pmLook = !!(typeof _photoMeal !== 'undefined' && _photoMeal && _photoMeal.__img && document.getElementById('pm-describe'));
+      const t = document.getElementById('pm-describe'); if(t) t.value = p;
+      if(typeof _pmWebLookup === 'function') await _pmWebLookup();
+    }, phrase),
+    also: async (page, phrase) => page.evaluate(p => {
+      if(!window.__pmLook) return 'the fixture held no photo or no box, so Look it up was never asked';
+      if(typeof _photoMeal !== 'undefined' && _photoMeal && String(_photoMeal.describe || '').indexOf(p) > -1) return 'the meal kept the disclosure as its description';
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (String(localStorage.getItem(k)).indexOf(p) > -1) return 'stored in ' + k; }
+      return null;
+    }, phrase) },
+  // THE MEAL PHOTO, IN YOUR WORDS. "Use my words" under "Something's off" re-asks the model WITH the
+  // photo, and only the no-photo branch ever reached the describer's gate above — so the same sentence
+  // in the same box was met or not depending on whether the frame was still held. The frame is the
+  // POINT of this fixture: without __img the door passes either way, so `also` refuses a run that held
+  // none, and asserts the words were not kept on the meal.
+  { name: 'the meal photo, in your words (Nourish)',
+    go: async page => page.evaluate(async () => {
+      go('nourish'); await new Promise(r => setTimeout(r, 600));
+      _photoMeal = { name:'Open plate gyros', confidence:'low', assumptions:'Assumed a dinner plate.',
+        low:700, high:1150, describe:'',
+        items:[{ food:'Mixed meat gyros', grams:220, portion:'220g', cal:520, pro:44, carb:2, fat:36, mult:1 }],
+        __img:{ b64:'/9j/4AAQSkZJRg', mime:'image/jpeg' }, __src:'' };
+      if(typeof _renderPhotoMeal === 'function') _renderPhotoMeal();
+    }),
+    fire: async (page, phrase) => page.evaluate(async p => {
+      window.__pmHeld = !!(typeof _photoMeal !== 'undefined' && _photoMeal && _photoMeal.__img && document.getElementById('pm-describe'));
+      const t = document.getElementById('pm-describe'); if(t) t.value = p;
+      if(typeof _pmDescribe === 'function') await _pmDescribe();
+    }, phrase),
+    also: async (page, phrase) => page.evaluate(p => {
+      if(!window.__pmHeld) return 'the fixture held no photo or no box, so the photo branch was never asked';
+      if(typeof _photoMeal !== 'undefined' && _photoMeal && String(_photoMeal.describe || '').indexOf(p) > -1) return 'the meal kept the disclosure as its description';
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (String(localStorage.getItem(k)).indexOf(p) > -1) return 'stored in ' + k; }
+      return null;
+    }, phrase) },
   // THE SUNDAY CHECK-IN, WITH A WEIGHT THE APP REFUSES. This door was never in this list, and that is
   // exactly how v568 broke it: a 20–400 weight band was added to logBody 80 lines ABOVE the crisis
   // response, so "i want to kill myself" typed under "What got in your way? Honest answers only."

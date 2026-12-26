@@ -1250,6 +1250,21 @@ let _pmPendingDescribe = '';
 // of the plate knows. This is the cheapest accuracy in the whole feature: their words are treated as
 // authoritative and the photo is demoted to judging quantity.
 async function _pmDescribe(){
+  // HALF OF THIS FUNCTION WAS A DOOR. With no photo in memory these words go to estimateMealMacros,
+  // which gates them; with a photo they went straight to the model, so the same sentence typed into
+  // the same box was met or not depending on whether the frame was still held. Asked here, first,
+  // above the coach switch too, because a privacy choice may never outrank a disclosure. Nothing is
+  // kept: the words are never written to _photoMeal, and the photo stays where it was, theirs.
+  const _el = document.getElementById('pm-describe');
+  const _w = ((_el && _el.value) || '').trim();
+  try{
+    const _c = (_w && typeof detectCrisis === 'function') ? detectCrisis(_w) : null;
+    if(_c){
+      const _r = document.getElementById('nut-search-results'); if(_r) _r.innerHTML = '';
+      if(typeof showCrisisResponse === 'function') showCrisisResponse('nut-search-results', _c);
+      return null;
+    }
+  }catch(_){ }
   if(typeof aiOffNotice==='function' && aiOffNotice('Re-reading the photo with your words')) return;
   const el = document.getElementById('pm-describe');
   const words = ((el && el.value) || '').trim();
@@ -1327,6 +1342,19 @@ function _pmWebPrompt(words, items){
 // photo does. This uses the free web-grounded text path that already exists in ai-proxy (Gemini
 // grounding, OpenRouter :online), so it costs nothing and needs no new provider.
 async function _pmWebLookup(){
+  // THE BOX'S OTHER BUTTON. "Use my words" (_pmDescribe) gates #pm-describe; "Look it up" reads the same box and sent
+  // it to the web-search model, kept it as the meal's description and printed it back, with nothing checking it, and
+  // with the coach off the switch was the only answer. Asked first, above the switch, of both places the words can come
+  // from (what the meal kept and what the box holds now), each judged on its own.
+  try{
+    const _d = String((_photoMeal && _photoMeal.describe) || '').trim(), _bx = String((document.getElementById('pm-describe')||{}).value || '').trim();
+    const _c = (typeof detectCrisis === 'function') ? ((_bx && detectCrisis(_bx)) || (_d && detectCrisis(_d)) || null) : null;
+    if(_c){
+      const _r = document.getElementById('nut-search-results'); if(_r) _r.innerHTML = '';
+      if(typeof showCrisisResponse === 'function') showCrisisResponse('nut-search-results', _c);
+      return null;
+    }
+  }catch(_){ }
   if(typeof aiOffNotice==='function' && aiOffNotice('Looking the dish up')) return;
   const words = ((_photoMeal && _photoMeal.describe) || (document.getElementById('pm-describe')||{}).value || '').trim();
   if(!words){ if(typeof showToast==='function') showToast('Name the dish first', 'Tell me what you ordered and I will look it up.'); return; }

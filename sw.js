@@ -1,6 +1,6 @@
 // To Try — Service Worker
 // Bump CACHE version with every new deploy to force update
-const CACHE = 'totry-v679-finished'
+const CACHE = 'totry-v679.1-photo-words'
 
 const CORE = [
   './',

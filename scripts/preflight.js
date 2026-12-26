@@ -489,7 +489,7 @@ try {
       .map(d => ({ dir: d, v: (/v(\d+)/.exec(d) || [])[1] }))
       .filter(x => x.v)
       .sort((a, b) => Number(b.v) - Number(a.v));
-    const cur = (/APP_VERSION\s*=\s*'v(\d+)'/.exec(read('src/app/00-boot.js') || '') || [])[1];
+    const cur = (/APP_VERSION\s*=\s*'v(\d+)(?:\.\d+)?'/.exec(read('src/app/00-boot.js') || '') || [])[1];
     if (!sets.length) soft('build/appstore-screenshots has no vNNN set — the listing images are not versioned, so nothing can say whether they are current');
     else if (!cur) soft('could not read APP_VERSION out of src/app/00-boot.js — THE CHECK IS WRONG, NOT THE SCREENSHOTS');
     else {

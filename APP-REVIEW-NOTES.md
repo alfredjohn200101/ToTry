@@ -71,7 +71,7 @@ Every row below was re-checked against the source on 29 Oct 2026, not recalled.
 | HealthKit read | **Yes** | `NSHealthShareUsageDescription` present; steps, energy, workouts, HR, mindful, sleep |
 | HealthKit write | **Yes, opt-in, off by default** | `NSHealthUpdateUsageDescription` present; `HealthWritePlugin.swift` writeTypes: workout, activeEnergyBurned, bodyMass, mindfulSession — Settings toggle (`toggleHealthWrite`) |
 
-**61 crisis doors** is `npm run crisis`'s own number: 56 entries in its `DOORS` table plus five
+**63 crisis doors** is `npm run crisis`'s own number: 58 entries in its `DOORS` table plus five
 surfaces it drives separately (the safety net with its container deleted, the guest door, the breath
 ending, the letting-go breath, and a stalled sign-in). Counted in `test/crisis.js`, not remembered.
 
