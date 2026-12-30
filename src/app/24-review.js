@@ -594,9 +594,21 @@ function checkYearInReviewPrompt(){
     // had not been here for: "No data logged in 2026 yet. Come back at year-end." It is year-end. A
     // retrospective needs something to look back on, so wait until there is.
     if(typeof daysInstalled === 'function' && daysInstalled() < 30){ ls(seenKey, true); return; }
-    if(!ls(seenKey)){
-      ls(seenKey, true);
-      setTimeout(() => showYearInReview(year), 1500);
+    // NEVER OVER HELP (v679.2). This opened 1.5s after Home with no look at what was on screen, so the
+    // companion's sheet, the SOS, the Feeling Door, a crisis card or the breath could be covered by a
+    // review of the year nobody asked for — and launch opens Home, so it raced the companion's own
+    // unbidden sheet. It asks _homeIsClear() when the timer fires, the same question the weekly read
+    // asks. Not clear: the seen flag stays unset, so a later calm visit to Home shows it instead. One
+    // timer at a time, and the flag is checked again when it fires.
+    if(!ls(seenKey) && !checkYearInReviewPrompt._pending){
+      checkYearInReviewPrompt._pending = true;
+      setTimeout(() => {
+        checkYearInReviewPrompt._pending = false;
+        if(ls(seenKey)) return;
+        if(typeof _homeIsClear === 'function' && !_homeIsClear()) return;
+        ls(seenKey, true);
+        showYearInReview(year);
+      }, 1500);
     }
   }
 }
