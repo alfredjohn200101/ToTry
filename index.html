@@ -8821,7 +8821,7 @@ function applyTextScale(){
   }catch(_){ return 1; }
 }
 
-const APP_VERSION = 'v679.2';
+const APP_VERSION = 'v679.3';
 const CHANGELOG = {
   // Example of a major release entry (set major:true to surface the modal):
   // 'v50': { major:true, title:'Big update', items:['...'] }
@@ -16772,8 +16772,11 @@ const MONEY_LINES = [
 // v676 fix3: no runtime check reads this list any more — a reply cut at its cap is trimmed to its whole
 // sentences whatever numbers it holds (onDeviceTrim). It is not a crisis line: it stays out of
 // CRISIS_LINES, which the voice stamp hashes and the model is handed.
+// BUTTERFLY'S HOURS (v679.3, from step/feelings). It is not a 24-hour line and the card gave no sign of it, so a
+// call on 1 January reached a closed line. Read on butterfly.org.au/get-support/helpline/ on 29 Dec 2026: open
+// 8am to midnight (AEST/AEDT), 7 days a week, and closed on National Public Holidays. Lifeline stays beside it.
 const ED_LINES = [
-  {region: 'Australia', name: 'Butterfly Foundation', contact: '1800 33 4673', detail: 'National ED helpline \u00b7 phone, chat, email'}
+  {region: 'Australia', name: 'Butterfly Foundation', contact: '1800 33 4673', detail: 'National ED helpline \u00b7 8am to midnight (AEST/AEDT), 7 days \u00b7 closed on national public holidays'}
 ];
 // A CURRENCY NOBODY CHOSE IS NOT WHERE THEY LIVE. This read getUserCurrency(), whose own default is
 // 'AUD', so a person in the US, NZ or Canada who never opened Settings was handed an Australian 1800
@@ -42784,8 +42787,17 @@ function catholicFastingDay(d){
   const inLent = dayMid >= new Date(y,ashWed.getMonth(),ashWed.getDate()) && dayMid < easter;
   const sameDay = (a,b)=>a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
   const dow = d.getDay(); // 5 = Friday
+  // NO FRIDAY PENANCE ON A SOLEMNITY (v679.3). Canon 1251 keeps Friday abstinence "unless a solemnity
+  // falls on a Friday", and this said "Friday — the Church's ancient day of penance" on Christmas Day 2026
+  // and on 1 January 2027 (Mary, Mother of God). The universal solemnities that can fall on a Friday: the
+  // fixed ones below, the Easter Octave (Easter Friday) and the Sacred Heart (Easter + 68 days).
+  const _addDays = n => { const x = new Date(easter); x.setDate(easter.getDate() + n); return x; };
+  const _fixedSol = ['0-1','2-19','2-25','5-24','5-29','7-15','10-1','11-8','11-25'];
+  const _solemnity = _fixedSol.indexOf(dayMid.getMonth() + '-' + dayMid.getDate()) >= 0 ||
+    sameDay(dayMid, _addDays(5)) || sameDay(dayMid, _addDays(68));
   if(sameDay(dayMid, ashWed)) return {kind:'Ash Wednesday', note:'Ash Wednesday — a day of fasting and abstinence. The Church begins Lent hungry on purpose: a small emptiness that makes room for God.'};
   if(sameDay(dayMid, goodFri)) return {kind:'Good Friday', note:'Good Friday — a day of fasting and abstinence. Today the fast is a way of keeping watch at the Cross.'};
+  if(dow===5 && _solemnity) return null;
   if(inLent && dow===5) return {kind:'Lenten Friday', note:'A Friday in Lent — traditionally a day of abstinence from meat. Offering up a small hunger this Friday joins it to something larger.'};
   if(dow===5) return {kind:'Friday', note:'Friday — the Church\u2019s ancient day of penance, kept in memory of the Cross. A simple fast or abstinence today is a quiet way to mark it.'};
   return null;
@@ -56103,9 +56115,13 @@ function showYearInReview(year){
 // Auto-prompt year in review in the last 5 days of December
 function checkYearInReviewPrompt(){
   const now = new Date();
-  // Dec 27, 28, 29, 30, 31
-  if(now.getMonth() === 11 && now.getDate() >= 27){
-    const year = now.getFullYear();
+  // 27 December to 7 January (v679.3). The window used to close at midnight on the 31st, so a review that
+  // waited for a calm Home (v679.2) and did not get one by then was never offered at all. In January it is
+  // last year's review.
+  const dec = now.getMonth() === 11 && now.getDate() >= 27;
+  const jan = now.getMonth() === 0 && now.getDate() <= 7;
+  if(dec || jan){
+    const year = dec ? now.getFullYear() : now.getFullYear() - 1;
     const seenKey = 'totry_year_review_shown_' + year;
     // Install on 28 December and the very first thing the app did was hand you a review of a year you
     // had not been here for: "No data logged in 2026 yet. Come back at year-end." It is year-end. A
@@ -56227,7 +56243,10 @@ function renderRecordControls(){
   let h = '';
   for(let y = now; y >= first; y--) h += '<option value="' + y + '">' + y + '</option>';
   sel.innerHTML = h;
-  sel.value = String((keep >= first && keep <= now) ? keep : now);
+  // In January the year worth looking back on is the one that just ended (v679.3): defaulting to the
+  // current year opened "2027 in review" on 1 January, empty, with the all-time rows under the new year.
+  const def = (new Date().getMonth() === 0 && now - 1 >= first) ? now - 1 : now;
+  sel.value = String((keep >= first && keep <= now) ? keep : def);
   const row = sel.closest('.ios-row');
   if(row) row.style.display = first === now ? 'none' : '';
 }

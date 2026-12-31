@@ -4623,8 +4623,11 @@ const MONEY_LINES = [
 // v676 fix3: no runtime check reads this list any more — a reply cut at its cap is trimmed to its whole
 // sentences whatever numbers it holds (onDeviceTrim). It is not a crisis line: it stays out of
 // CRISIS_LINES, which the voice stamp hashes and the model is handed.
+// BUTTERFLY'S HOURS (v679.3, from step/feelings). It is not a 24-hour line and the card gave no sign of it, so a
+// call on 1 January reached a closed line. Read on butterfly.org.au/get-support/helpline/ on 29 Dec 2026: open
+// 8am to midnight (AEST/AEDT), 7 days a week, and closed on National Public Holidays. Lifeline stays beside it.
 const ED_LINES = [
-  {region: 'Australia', name: 'Butterfly Foundation', contact: '1800 33 4673', detail: 'National ED helpline \u00b7 phone, chat, email'}
+  {region: 'Australia', name: 'Butterfly Foundation', contact: '1800 33 4673', detail: 'National ED helpline \u00b7 8am to midnight (AEST/AEDT), 7 days \u00b7 closed on national public holidays'}
 ];
 // A CURRENCY NOBODY CHOSE IS NOT WHERE THEY LIVE. This read getUserCurrency(), whose own default is
 // 'AUD', so a person in the US, NZ or Canada who never opened Settings was handed an Australian 1800

@@ -586,9 +586,13 @@ function showYearInReview(year){
 // Auto-prompt year in review in the last 5 days of December
 function checkYearInReviewPrompt(){
   const now = new Date();
-  // Dec 27, 28, 29, 30, 31
-  if(now.getMonth() === 11 && now.getDate() >= 27){
-    const year = now.getFullYear();
+  // 27 December to 7 January (v679.3). The window used to close at midnight on the 31st, so a review that
+  // waited for a calm Home (v679.2) and did not get one by then was never offered at all. In January it is
+  // last year's review.
+  const dec = now.getMonth() === 11 && now.getDate() >= 27;
+  const jan = now.getMonth() === 0 && now.getDate() <= 7;
+  if(dec || jan){
+    const year = dec ? now.getFullYear() : now.getFullYear() - 1;
     const seenKey = 'totry_year_review_shown_' + year;
     // Install on 28 December and the very first thing the app did was hand you a review of a year you
     // had not been here for: "No data logged in 2026 yet. Come back at year-end." It is year-end. A
@@ -710,7 +714,10 @@ function renderRecordControls(){
   let h = '';
   for(let y = now; y >= first; y--) h += '<option value="' + y + '">' + y + '</option>';
   sel.innerHTML = h;
-  sel.value = String((keep >= first && keep <= now) ? keep : now);
+  // In January the year worth looking back on is the one that just ended (v679.3): defaulting to the
+  // current year opened "2027 in review" on 1 January, empty, with the all-time rows under the new year.
+  const def = (new Date().getMonth() === 0 && now - 1 >= first) ? now - 1 : now;
+  sel.value = String((keep >= first && keep <= now) ? keep : def);
   const row = sel.closest('.ios-row');
   if(row) row.style.display = first === now ? 'none' : '';
 }

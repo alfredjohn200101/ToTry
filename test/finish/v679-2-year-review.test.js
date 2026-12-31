@@ -101,9 +101,11 @@ module.exports = H => {
       r.check(); r.store[r.key] = true; r.fire();
       if (r.st.shown.length) bad.push('it opened although it had been seen'); return bad;
     },
-    'v679.2: unchanged outside 27 to 31 December, and for someone here under 30 days': s => {
+    // v679.3 moved the window's end from 31 December to 7 January (test/finish/v679-3-new-year.test.js), so the
+    // January day asked about here is the 8th, the first day outside it.
+    'v679.2: unchanged outside 27 December to 7 January, and for someone here under 30 days': s => {
       const bad = [];
-      for (const when of ['2026-12-26T09:00:00', '2027-01-02T09:00:00', '2026-06-29T09:00:00']) {
+      for (const when of ['2026-12-26T09:00:00', '2027-01-08T09:00:00', '2026-06-29T09:00:00']) {
         const r = run(s, { when });
         if (!r.compiled) return ['did not compile: ' + r.err];
         r.check();

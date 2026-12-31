@@ -7280,8 +7280,17 @@ function catholicFastingDay(d){
   const inLent = dayMid >= new Date(y,ashWed.getMonth(),ashWed.getDate()) && dayMid < easter;
   const sameDay = (a,b)=>a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
   const dow = d.getDay(); // 5 = Friday
+  // NO FRIDAY PENANCE ON A SOLEMNITY (v679.3). Canon 1251 keeps Friday abstinence "unless a solemnity
+  // falls on a Friday", and this said "Friday — the Church's ancient day of penance" on Christmas Day 2026
+  // and on 1 January 2027 (Mary, Mother of God). The universal solemnities that can fall on a Friday: the
+  // fixed ones below, the Easter Octave (Easter Friday) and the Sacred Heart (Easter + 68 days).
+  const _addDays = n => { const x = new Date(easter); x.setDate(easter.getDate() + n); return x; };
+  const _fixedSol = ['0-1','2-19','2-25','5-24','5-29','7-15','10-1','11-8','11-25'];
+  const _solemnity = _fixedSol.indexOf(dayMid.getMonth() + '-' + dayMid.getDate()) >= 0 ||
+    sameDay(dayMid, _addDays(5)) || sameDay(dayMid, _addDays(68));
   if(sameDay(dayMid, ashWed)) return {kind:'Ash Wednesday', note:'Ash Wednesday — a day of fasting and abstinence. The Church begins Lent hungry on purpose: a small emptiness that makes room for God.'};
   if(sameDay(dayMid, goodFri)) return {kind:'Good Friday', note:'Good Friday — a day of fasting and abstinence. Today the fast is a way of keeping watch at the Cross.'};
+  if(dow===5 && _solemnity) return null;
   if(inLent && dow===5) return {kind:'Lenten Friday', note:'A Friday in Lent — traditionally a day of abstinence from meat. Offering up a small hunger this Friday joins it to something larger.'};
   if(dow===5) return {kind:'Friday', note:'Friday — the Church\u2019s ancient day of penance, kept in memory of the Cross. A simple fast or abstinence today is a quiet way to mark it.'};
   return null;
